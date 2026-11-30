@@ -118,7 +118,7 @@ Add a new kind of object here and in the code together. A failed tool step keeps
 
 ### Spending categories (`HermexSeries`, `Config/HermexColors.swift`)
 
-Spending's charts color data, not objects, so the categories have their own set outside the papers: the share ring, the legend, the dot on every category, charge, place and stand-out row, and the Needs a group pips (`rest`, one per unplaced merchant). A category keeps its color in every month and in the year, and the ring keeps their order, so a slice never moves or repaints when the month changes. There is no blue, so a slice never reads as a control, and amounts beside a dot stay in `hxTextPrimary`. The order passed a colorblind check (adjacent pairs, the ring's wrap included) in both appearances. Groups without their own color (loans, fees and interest, fun, travel, cash, other) share `rest` and fold into one "Everything else" slice.
+Spending's charts color data, not objects, so the categories have their own set outside the papers: the share ring (no legend: the group rows under it carry the names and shares), the dot on every category, charge, place and Worth a look row, and the Needs a group pips (`rest`, one per unplaced merchant). A category keeps its color in every month and in the year, and the ring keeps their order, so a slice never moves or repaints when the month changes. There is no blue, so a slice never reads as a control, and amounts beside a dot stay in `hxTextPrimary`. The order passed a colorblind check (adjacent pairs, the ring's wrap included) in both appearances. Groups without their own color (loans, fees and interest, fun, travel, cash, other) share `rest` and fold into one "Everything else" slice.
 
 | Key | Category | Light | Dark |
 |---|---|---|---|

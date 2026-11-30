@@ -1,11 +1,11 @@
 import Foundation
 
 /// `spending.json`'s `months` and `year`, written by the vault's `finance/sync/money_months.py`:
-/// each month with its pace, what stood out, its one-off charges and every transaction, and the
+/// each month with its pace, what stood out and every transaction, and the
 /// year so far by month and category. Every field is optional on the wire.
 extension MoneySpending {
     /// One month: shaped like `month`, plus its running total against the usual pace, what stood
-    /// out, its biggest one-off charges (not rent or bills) and every transaction, newest first.
+    /// out and every transaction, newest first.
     struct MonthDetail: Decodable, Equatable, Identifiable {
         /// "2026-10".
         let month: String
@@ -16,11 +16,10 @@ extension MoneySpending {
         var partial = false
         var pace: Pace?
         var stands: [Stand] = []
-        var biggest: [String] = []
         var txns: [String] = []
         var id: String { month }
 
-        enum CodingKeys: String, CodingKey { case month, current, partial, pace, stands, biggest, txns }
+        enum CodingKeys: String, CodingKey { case month, current, partial, pace, stands, txns }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -30,7 +29,6 @@ extension MoneySpending {
             partial = (try? c.decodeIfPresent(Bool.self, forKey: .partial)) ?? current
             pace = try? c.decodeIfPresent(Pace.self, forKey: .pace)
             stands = c.lossyArray(Stand.self, .stands)
-            biggest = (try? c.decodeIfPresent([String].self, forKey: .biggest)) ?? []
             txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
         }
 
@@ -232,14 +230,6 @@ extension MoneySpendingCopy {
         }
     }
 
-    /// The legend beside the ring: the four biggest colored slices, then everything else together.
-    static func legend(_ slices: [Slice]) -> [Slice] {
-        let named = slices.filter { $0.key != "rest" }.sorted { $0.amount > $1.amount }
-        let shown = Array(named.prefix(4))
-        let restAmount = slices.map(\.amount).reduce(0, +) - shown.map(\.amount).reduce(0, +)
-        return restAmount >= 0.5 ? shown + [Slice(key: "rest", name: "Everything else", amount: restAmount)] : shown
-    }
-
     /// The pace chart's caption.
     static func paceCaption(_ detail: MoneySpending.MonthDetail) -> String {
         let against = against(detail).map { ", " + $0.replacingOccurrences(of: "against ", with: "") } ?? ""
@@ -255,12 +245,47 @@ extension MoneySpendingCopy {
         detail.current ? "\(count) this month" : "\(count) in \(monthName(detail.month))"
     }
 
-    /// This month's flags that "What stands out" hasn't already told: none with the same title or
-    /// only charges a stand-out names.
-    static func untold(_ flags: [MoneySpending.Flag], _ detail: MoneySpending.MonthDetail) -> [MoneySpending.Flag] {
-        let titles = Set(detail.stands.map(\.title))
-        let told = Set(detail.stands.flatMap(\.txns))
-        return flags.filter { !titles.contains($0.title) && !(!$0.txns.isEmpty && Set($0.txns).isSubset(of: told)) }
+    /// One row of Worth a look: a month's stand-out (its group's dot) or a flag (its kind's symbol).
+    struct WorthALookItem: Equatable, Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+        var group: String?
+        var symbol: String?
+        let question: String
+    }
+
+    /// Worth a look: the stand-outs in their own order, then the flags by amount, biggest first, those
+    /// without one last. A flag a stand-out already tells (the same title, or only charges that one
+    /// stand-out names) is left out.
+    static func worthALook(stands: [MoneySpending.Stand], flags: [MoneySpending.Flag]) -> [WorthALookItem] {
+        let titles = Set(stands.map(\.title))
+        let groups = stands.map { Set($0.txns) }
+        let untold = flags.filter { flag in
+            !titles.contains(flag.title) && !(!flag.txns.isEmpty && groups.contains { Set(flag.txns).isSubset(of: $0) })
+        }
+        let ordered = untold.enumerated().sorted { a, b in
+            switch (a.element.amount, b.element.amount) {
+            case let (x?, y?) where x != y: x > y
+            case (_?, nil): true
+            case (nil, _?): false
+            default: a.offset < b.offset
+            }
+        }.map(\.element)
+        return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group, question: $0.question) }
+            + ordered.map { WorthALookItem(id: "flag|" + $0.id, title: $0.title, detail: $0.detail, symbol: $0.symbol, question: $0.question) }
+    }
+
+    /// A month's Worth a look. The flags cover the last 45 days, so only this month shows them.
+    static func worthALook(_ spending: MoneySpending, _ detail: MoneySpending.MonthDetail) -> [WorthALookItem] {
+        worthALook(stands: detail.stands, flags: detail.current ? spending.flags : [])
+    }
+
+    /// The first `limit` items until all are asked for, and the button's words that swap between
+    /// them; no button when everything fits.
+    static func preview<Item>(_ items: [Item], limit: Int, showsAll: Bool) -> (shown: [Item], toggle: String?) {
+        guard items.count > limit else { return (items, nil) }
+        return showsAll ? (items, "Show fewer") : (Array(items.prefix(limit)), "Show all \(items.count)")
     }
 
     /// The month's transactions by day, newest first.

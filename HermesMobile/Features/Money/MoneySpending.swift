@@ -174,13 +174,14 @@ struct MoneySpending: Decodable, Equatable {
         }
     }
 
-    /// Something worth a look. `question` is what Ask Atlas starts with.
+    /// Something worth a look over the last 45 days. `question` is what Ask Atlas starts with;
+    /// `amount` orders it among the rest and is nil when the vault gives none.
     struct Flag: Decodable, Equatable, Identifiable {
         enum Kind: String { case twice, fee, creep, unusual, other }
         let kind: Kind
         let title: String
         var detail: String
-        var amount: Double
+        var amount: Double?
         var day: String
         var question: String
         var txns: [String]
@@ -193,7 +194,7 @@ struct MoneySpending: Decodable, Equatable {
             kind = (try? c.decodeIfPresent(String.self, forKey: .kind)).flatMap { $0 }.flatMap(Kind.init) ?? .other
             title = try c.decode(String.self, forKey: .title)
             detail = (try? c.decodeIfPresent(String.self, forKey: .detail)) ?? ""
-            amount = (try? c.decodeIfPresent(Double.self, forKey: .amount)) ?? 0
+            amount = (try? c.decodeIfPresent(Double.self, forKey: .amount)).flatMap { $0 }
             day = (try? c.decodeIfPresent(String.self, forKey: .day)) ?? ""
             question = (try? c.decodeIfPresent(String.self, forKey: .question)) ?? title
             txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
