@@ -484,8 +484,8 @@ enum MoneySpendingCopy {
 
     /// The next 30 days' bills that Before payday doesn't already list, in the file's order (by day): what its Show all reveals.
     static func laterBills(_ spending: MoneySpending) -> [MoneySpending.Due] {
-        let shown = Set((spending.payday?.due ?? []).map { $0.day + "|" + $0.name })
-        return spending.due.filter { !shown.contains($0.day + "|" + $0.name) }
+        let shown = Set((spending.payday?.due ?? []).map(\.id))
+        return spending.due.filter { !shown.contains($0.id) }
     }
 
     static func laterBillsToggle(_ count: Int, showsAll: Bool) -> String {

@@ -143,6 +143,14 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: false), "Show 7 more bills")
         XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(1, showsAll: false), "Show 1 more bill")
         XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: true), "Show fewer")
+        // The same bill name on the same day from another account is its own bill, never dropped.
+        let json = #"""
+        {"payday": {"next": "2026-10-30", "due": [{"day": "2026-10-25", "name": "Card Payment", "amount": 100, "account": "a"}]},
+         "due": [{"day": "2026-10-25", "name": "Card Payment", "amount": 100, "account": "a"},
+                 {"day": "2026-10-25", "name": "Card Payment", "amount": 40, "account": "b"}]}
+        """#
+        let twin = try MoneySpending.decode(Data(json.utf8))
+        XCTAssertEqual(MoneySpendingCopy.laterBills(twin).map(\.account), ["b"])
         var noPayday = s
         noPayday.payday = nil
         XCTAssertEqual(MoneySpendingCopy.laterBills(noPayday), s.due, "Without a payday every bill is the rest")
@@ -523,6 +531,17 @@ final class MoneySpendingTests: XCTestCase {
             MoneySpendingView(viewModel: model, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
         }, size: CGSize(width: 402, height: 1800), style: style) { window in
             try write(window, to: directory.appendingPathComponent("spending-with-fixes-\(name).png"))
+        }
+        // Fixes saved and nothing left to place: Your fixes on its own card under Where it went.
+        object["unplaced"] = []
+        let fixedClient = try MockMoneyClient.withFixtures()
+        fixedClient.files[MoneyPaths.spending] = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let fixedModel = try await loaded(fixedClient)
+        if revealed { fixedModel.toggleReveal() }
+        try await host({ appeared in
+            MoneySpendingView(viewModel: fixedModel, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 1800), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-fixes-only-\(name).png"))
         }
         try await host({ appeared in
             MoneySpendingView(viewModel: model, ask: { _ in }, span: .year).dynamicTypeSize(typeSize).onAppear(perform: appeared)

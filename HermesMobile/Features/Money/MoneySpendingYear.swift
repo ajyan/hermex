@@ -216,13 +216,7 @@ struct MoneySpendingYearSections: View {
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)
             }
-            Button { ask(MoneyQuestions.apr) } label: {
-                HXChip(paper: .money, symbol: "percent", label: MoneyQuestions.apr)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.chatTactile(.capsule))
-            .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
+            MoneyAskChip(question: MoneyQuestions.apr, symbol: "percent") { ask(MoneyQuestions.apr) }
         }
     }
 }

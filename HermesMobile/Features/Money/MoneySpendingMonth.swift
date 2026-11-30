@@ -40,7 +40,8 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 case .worth:
                     if !worth.isEmpty { worthALook(worth) }
                 case .whereItWent:
-                    if !detail.summary.categories.isEmpty { categories }
+                    // A month with nothing spent still keeps the way to the queue and Your fixes.
+                    if !detail.summary.categories.isEmpty { categories } else { fixing }
                 case .log:
                     if !detail.txns.isEmpty { log }
                 default:
@@ -306,6 +307,23 @@ struct MoneyShowAllButton: View {
         .font(AppFont.subheadline(weight: .medium))
         .padding(.horizontal, inset)
         .frame(minHeight: 44)
+    }
+}
+
+/// A question for Atlas as a Money chip, a 44 pt target: Ask Atlas's row and the year's APR question.
+struct MoneyAskChip: View {
+    let question: String
+    var symbol = "bubble.left"
+    let ask: () -> Void
+
+    var body: some View {
+        Button(action: ask) {
+            HXChip(paper: .money, symbol: symbol, label: question)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.chatTactile(.capsule))
+        .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
     }
 }
 

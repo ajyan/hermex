@@ -224,7 +224,7 @@ struct MoneySpendingView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(MoneyQuestions.all, id: \.self) { question in
-                        askChip(question)
+                        MoneyAskChip(question: question) { ask(question) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -232,16 +232,6 @@ struct MoneySpendingView: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, -16)
         }
-    }
-
-    private func askChip(_ question: String, symbol: String = "bubble.left") -> some View {
-        Button { ask(question) } label: {
-            HXChip(paper: .money, symbol: symbol, label: question)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.chatTactile(.capsule))
-        .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
     }
 
     // MARK: Before payday
@@ -317,7 +307,8 @@ struct MoneySpendingView: View {
                 .foregroundStyle(.hxSecondary)
                 .frame(width: billDayWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: bill.name).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
+                // Two lines at large text, so a name keeps more than its first letters.
+                Text(verbatim: bill.name).foregroundStyle(Color.hxTextPrimary).lineLimit(2)
                 if let account {
                     Text(verbatim: account).font(AppFont.caption()).foregroundStyle(.hxSecondary).lineLimit(2)
                 }
@@ -335,7 +326,6 @@ struct MoneySpendingView: View {
     // MARK: Coming up
 
     /// The next 30 days' bills on their own, for a file without a payday.
-
     private func comingUp(_ spending: MoneySpending) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Coming up", trailing: "next 30 days")
