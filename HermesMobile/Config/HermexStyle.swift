@@ -326,7 +326,7 @@ struct HXNavigationTitle: View {
     var body: some View {
         VStack(spacing: 1) {
             Text(verbatim: title)
-                .font(AppFont.display(style: .subheadline, weight: .semibold))
+                .font(AppFont.display(style: .headline, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)

@@ -379,3 +379,55 @@ struct ChatGreeting: View {
         }
     }
 }
+
+// MARK: - Search
+
+/// The app's one search field (DESIGN.md § Controls): a magnifier, the words, and a clear
+/// button once there are some, on `hxSurface` with `sm` corners. The caller adds its margins.
+struct HXSearchField: View {
+    let prompt: String
+    @Binding var text: String
+    var submitLabel: SubmitLabel = .search
+    /// The caller's focus, when it needs to raise or drop the keyboard itself.
+    var focus: FocusState<Bool>.Binding?
+    var onSubmit: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: HXSpace.sm) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.hxSecondary)
+                .accessibilityHidden(true)
+
+            field
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(submitLabel)
+                .onSubmit(onSubmit)
+
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.hxSecondary)
+                        .frame(minWidth: 28, minHeight: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.hxPress(.icon))
+                .accessibilityLabel(Text(verbatim: "Clear search"))
+            }
+        }
+        .padding(.horizontal, HXSpace.md)
+        .frame(minHeight: 40)
+        .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        if let focus {
+            TextField(prompt, text: $text).focused(focus)
+        } else {
+            TextField(prompt, text: $text)
+        }
+    }
+}

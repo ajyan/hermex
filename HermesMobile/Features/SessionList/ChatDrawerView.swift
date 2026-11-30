@@ -126,35 +126,9 @@ struct ChatDrawerView<ServerMenu: View>: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-
-            TextField("Search", text: $searchText)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused(searchFocus)
-                .submitLabel(.search)
-
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+        HXSearchField(prompt: String(localized: "Search"), text: $searchText, focus: searchFocus)
     }
 
-    /// The second brain's sections, in `DrawerSection` order. The operator screens
-    /// (Projects, Tasks, Kanban, Feedback) live in Settings' Tools card.
     /// Two tiles to a row, so the whole day fits above the chats; one row each at the largest text sizes.
     @ViewBuilder
     private var navigationRows: some View {

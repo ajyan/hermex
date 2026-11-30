@@ -37,6 +37,61 @@ final class ShellNavigationStateTests: XCTestCase {
         XCTAssertFalse(state.isDrawerOpen)
     }
 
+    // The drawer is home: a screen it opened returns to it, and nothing else does.
+
+    func testAScreenTheDrawerOpenedReturnsToTheDrawer() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+
+        state.pushFromDrawer(.dailyDeck)
+
+        XCTAssertEqual(state.path, [.dailyDeck])
+        XCTAssertFalse(state.isDrawerOpen)
+        XCTAssertTrue(state.returnsToDrawer)
+        XCTAssertTrue(state.coversChat)
+
+        // Back empties the path; the chat stays covered until the drawer has reopened.
+        state.path = []
+        XCTAssertTrue(state.coversChat)
+        state.isDrawerOpen = true
+        state.clearDrawerReturn()
+        XCTAssertFalse(state.returnsToDrawer)
+        XCTAssertTrue(state.coversChat)
+    }
+
+    func testAScreenPushedOverItStillReturnsToTheDrawer() {
+        var state = ShellNavigationState()
+        state.pushFromDrawer(.brain)
+        state.push(.goals)
+
+        XCTAssertTrue(state.returnsToDrawer)
+    }
+
+    func testAScreenOpenedFromAChatDoesNotReturnToTheDrawer() {
+        var state = ShellNavigationState()
+        state.push(.dailyDeck)
+        XCTAssertFalse(state.returnsToDrawer)
+
+        // A drawer return left over from an earlier visit never leaks into a later push.
+        state.path = []
+        state.pushFromDrawer(.brain)
+        state.path = []
+        state.push(.goals)
+        XCTAssertFalse(state.returnsToDrawer)
+    }
+
+    func testADeepLinkOrANewRootForgetsTheDrawerReturn() {
+        var state = ShellNavigationState()
+        state.pushFromDrawer(.brain)
+        state.showOnly(.dailyDeck)
+        XCTAssertFalse(state.returnsToDrawer)
+
+        state.pushFromDrawer(.brain)
+        state.select(SessionSummary(sessionId: "s1"))
+        XCTAssertFalse(state.returnsToDrawer)
+        XCTAssertFalse(state.coversChat)
+    }
+
     func testAChatOpenedFromARunOffersTheRunBack() {
         var state = ShellNavigationState()
         let run: [ShellPushDestination] = [.brain, .brainRoute(.prep(.home)), .brainRoute(.prep(.run))]

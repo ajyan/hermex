@@ -158,11 +158,11 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 
 All in `Config/HermexControls.swift`. A screen never builds its own button capsule.
 
-- **Buttons** (`HXButtonStyle`, as `.buttonStyle(.hxPrimary)`, `.hxSecondary`, `.hxDestructive`; add `(.large)` for the one main action of a card or screen). Capsules, full width, 40 pt, 50 pt when large. Primary fills with the object's `glow` and `onGlow` text on a paper, and with Nous blue on plain surfaces. Secondary sits on the wash and edge. One primary per surface. A quiet action (Undo, a link) is plain text in the tint.
-- **Press** (`HXPressStyle`, as `.buttonStyle(.hxPress(.row))`). Every other tappable thing: `.row` dims, `.card` and `.capsule` also give slightly, `.icon` gives more. `.buttonStyle(.plain)` is not used; a button that must not respond says why.
+- **Buttons** (`HXButtonStyle`, as `.buttonStyle(.hxPrimary)`, `.hxSecondary`, `.hxDestructive`; `.hxPrimary(.large)` for the one main action of a card or screen). Capsules, full width, 40 pt, 50 pt when large. Primary fills with the object's `glow` and `onGlow` text on a paper, and with Nous blue on plain surfaces. Secondary sits on the wash and edge. One primary per surface. A quiet action (Undo, a link) is plain text in the tint.
+- **Press** (`HXPressStyle`, as `.buttonStyle(.hxPress(.row))`). Every other tappable thing: `.row` dims, `.card` and `.capsule` also give slightly, `.icon` gives more. New code does not use `.buttonStyle(.plain)` (the drift check flags it); a button that must not respond says why. `.chatTactile` and `.chatDecision` are Chat's older names for the same two styles.
 - **Choices** (`ChoiceButton`). A chosen capsule fills with the glow; the others sit on the wash and edge.
 - **Chips** (`HXChip`). The one chip.
-- **Search** (`HXSearchField`). One field: `hxSurface`, `md` corners, a magnifier, a clear button. No shadow.
+- **Search** (`HXSearchField`). One field: `hxSurface`, `sm` corners, a magnifier, a clear button. No shadow. The Brain home's "Ask or find anything" is not a search field: it asks Atlas, so it is drawn as a composer.
 - **Header** (`.hxNavigationTitle(_:subtitle:)`). Every screen: a glass circle on the left (back, or the menu on a chat), a centered title in the display voice, at most two glass actions on the right.
 - **Section header** (`HXSectionHeader`). Sentence case, never uppercase, with an optional trailing note.
 - **Sheets.** Cancel leads and Done or Save trails. A sheet that writes has a Done; one that only shows has a close mark. The drag indicator is visible on any sheet that can be pulled down.
@@ -173,15 +173,15 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Neutral card** (`.hxCard()`): `hxSurface`, an `hxSeparator` hairline, `lg` corners. Grouped rows on any screen.
 - **Glow card** (`HXCard`, `.hxCardSurface(_:)`): the object's `card` fill, `edge` hairline, `xl` corners, the `paper` shadow. A card sets its paper as the tint and as `\.hxPaper`, so the controls inside take its color.
 - **Request card** (`HXNeedsYouCard`, `.glowSurface(.request, …)`): anything waiting on the user.
-- **Card foot** (`.hxCardFoot { … }`). A card's main action is pinned to the foot of the card, under a hairline, so it is at the same height on every card and the words scroll above it.
+- **Card foot.** A card's main action is pinned to the foot of the card, under a hairline on the card's own paper, so it is at the same height on every card and the words scroll above it. The deck's writing cards do this (`DeckCardView`'s `foot`).
 - **Supporting text** on any card is `.foregroundStyle(.hxSecondary)`.
 
 ## Screens
 
-- **Home** (the drawer, `ChatDrawerView`). The app opens here. Top to bottom: the date; **Ask Atlas**, which starts a chat; the modules, each row carrying the one fact that matters now ("Filed 8:19 AM", "Push next"); then Pinned and Recents; Status and Settings at the foot. Back from a module returns here.
+- **Home** (the drawer, `ChatDrawerView`). The app opens here, unless something asked for a chat or a screen (an intent, a widget, a notification, a share). Top to bottom: search; the modules as a grid of tiles, two to a row, each carrying the one fact that matters now ("Filed 8:19 AM", "Push next"); Pinned and Recents; then, pinned at the foot, **Ask Atlas** (drawn like the composer at rest; it starts a chat), Status and Settings. Back out of a screen the drawer opened returns here; a screen opened from a chat or a link returns to where it was opened. The chat under the drawer never takes the keyboard.
 - **Module home.** Same order on every module, 16 pt gutter, 16 pt between blocks: **Now** (one glow card for the one thing to act on), **Needs you** (request cards, only when something waits), **This week** (neutral cards of dots), then the rest.
-- **The deck** (the Daily Brief and reviews). One card at a time. A row of pips under the header shows where you are and what is answered. Each card: kicker, headline, the words, and the card foot with its one action.
-- **Chat.** The transcript is flat and neutral. Objects in it (tool steps, files, citations, requests) are the only color. The composer is a pill that grows while typing and shrinks when the message is sent.
+- **The deck** (the Daily Brief and reviews). One card at a time. A row of pips under the header (`DeckProgressPips`) shows where you are and what is answered. Each card: kicker, headline, the words, and the card foot with its one action. Writing happens in one sheet (`DeckWritingSheet`): the question, the words, and a foot bar with the mic in the middle as its largest control, what the mic is doing, and the sheet's one Done.
+- **Chat.** The transcript is flat and neutral. Objects in it (tool steps, files, citations, requests) are the only color. A new chat greets for the time of day (`ChatGreeting`). The composer is a pill that grows while typing; sending shrinks it back and drops the keyboard, so the reply has the screen (Settings can keep the keyboard up). Send wears the control color.
 
 ## States
 

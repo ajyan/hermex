@@ -94,8 +94,12 @@ struct MealsHomeView: View {
                     // The module home order (DESIGN.md § Module home): tonight, then the week
                     // and its planner, then what's coming up and what he ate a year ago.
                     tonightCard(home)
+                    // With nothing planned, planning the week is the screen's one action, so it
+                    // leads and wears Meals' glow; otherwise it follows the week, quietly.
+                    let weekIsEmpty = home.days.allSatisfy { $0.night == nil && $0.logged == nil }
+                    if weekIsEmpty { planButton(leads: true) }
                     week(home)
-                    planButton
+                    if !weekIsEmpty { planButton(leads: false) }
                     if !home.occasions.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             HXSectionHeader(title: "Coming up")
@@ -311,14 +315,12 @@ struct MealsHomeView: View {
     // MARK: The week
 
     /// Opens the weekend planner: next week from Friday on, else the rest of this week.
-    private var planButton: some View {
+    private func planButton(leads: Bool) -> some View {
         Button { planning = true } label: {
             Label { Text(verbatim: MealsCopy.planTitle(Date())) } icon: { Image(systemName: "calendar.badge.plus") }
-                .font(AppFont.subheadline(weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(leads ? .hxPrimary(.large) : .hxSecondary(.large))
+        .environment(\.hxPaper, leads ? paper : nil)
         .accessibilityHint(Text(verbatim: "Review this week, what's left, fill the nights and send groceries"))
     }
 
@@ -432,12 +434,14 @@ private struct MealsDayRow: View {
             Spacer(minLength: 8)
             trailing
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .padding(.horizontal, HXSpace.md)
+        .padding(.vertical, isEmpty ? 0 : HXSpace.sm)
+        .frame(maxWidth: .infinity, minHeight: isEmpty ? HXSpace.rowCompact : HXSpace.row, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+
+    private var isEmpty: Bool { day.night == nil && day.logged == nil }
 
     @ViewBuilder
     private var meal: some View {
@@ -456,11 +460,9 @@ private struct MealsDayRow: View {
                         .foregroundStyle(Color.hxTextSecondary)
                 }
             }
-        } else {
-            Text(verbatim: "Nothing planned")
-                .font(AppFont.subheadline())
-                .foregroundStyle(Color.hxTextSecondary)
         }
+        // A night with nothing planned says so once, through its off dot and the plus: seven
+        // rows of "Nothing planned" say nothing.
     }
 
     @ViewBuilder
@@ -484,8 +486,6 @@ private struct MealsDayRow: View {
             .animation(HXMotion.pop(reduceMotion: reduceMotion), value: dot)
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: MealsCopy.dayDotLabel(day, today: today)))
-            // "Nothing planned" is already the row's words.
-            .accessibilityHidden(dot == "off")
     }
 }
 

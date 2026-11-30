@@ -55,6 +55,14 @@ class FindingsTests(unittest.TestCase):
     def test_whole_tree_rules_leave_out_new_code_rules(self):
         self.assertEqual(self.titles(gated=False), [("retry copy", 13)])
 
+    def test_new_code_must_answer_a_touch_and_use_the_shared_control_names(self):
+        lines = [("HermesMobile/Features/Meals/A.swift", 1, ".buttonStyle(.plain)"),
+                 ("HermesMobile/Features/Meals/A.swift", 2, ".buttonStyle(.chatDecision(.primary))"),
+                 ("HermesMobile/Features/Meals/A.swift", 3, ".buttonStyle(.hxPress(.row))"),
+                 ("HermesMobile/Features/Chat/B.swift", 4, ".buttonStyle(.chatTactile(.icon))")]
+        self.assertEqual([(rule.title, number) for rule, _, number in drift.findings(lines, True)],
+                         [("button with no press feedback", 1), ("chat-named control style", 2)])
+
     def test_divider_rule_ignores_names_that_end_in_divider(self):
         lines = [("HermesMobile/Features/A.swift", 1, "PrepRowDivider()"),
                  ("HermesMobile/Features/A.swift", 2, "BrainHomeDivider()")]

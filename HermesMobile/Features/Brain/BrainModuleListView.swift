@@ -381,31 +381,7 @@ struct BrainModuleListView: View {
 
     /// A search field pinned above a list, with a clear button; Return runs `onSubmit`.
     private func listSearchField(prompt: String, text: Binding<String>, onSubmit: @escaping () -> Void) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.hxTextSecondary)
-                .accessibilityHidden(true)
-
-            TextField(prompt, text: text)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .onSubmit(onSubmit)
-
-            if !text.wrappedValue.isEmpty {
-                Button {
-                    text.wrappedValue = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.hxTextSecondary)
-                }
-                .buttonStyle(.hxPress(.row))
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+        HXSearchField(prompt: prompt, text: text, submitLabel: .go, onSubmit: onSubmit)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Color.hxCanvas)

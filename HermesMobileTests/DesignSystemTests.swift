@@ -166,4 +166,50 @@ final class DesignSystemTests: XCTestCase {
         let (l1, l2) = (luminance(a), luminance(b))
         return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
     }
+
+    // MARK: Controls (DESIGN.md § Space, § Controls, § States)
+
+    func testTheSpacingScaleStepsUpAndTheGutterIsSixteen() {
+        let scale = [HXSpace.xxs, HXSpace.xs, HXSpace.sm, HXSpace.md, HXSpace.lg, HXSpace.xl, HXSpace.xxl]
+        XCTAssertEqual(scale, scale.sorted())
+        XCTAssertEqual(Set(scale).count, scale.count)
+        XCTAssertEqual(HXSpace.gutter, 16)
+        XCTAssertGreaterThanOrEqual(HXSpace.rowCompact, 44, "the smallest row is still a touch target")
+    }
+
+    func testARowDimsWithoutMovingAndEveryOtherPressGives() {
+        XCTAssertEqual(HXPressStyle.Variant.row.pressedScale, 1)
+        XCTAssertLessThan(HXPressStyle.Variant.row.pressedOpacity, 0.7)
+        for variant in [HXPressStyle.Variant.icon, .capsule, .card, .thumbnail] {
+            XCTAssertLessThan(variant.pressedScale, 1)
+        }
+    }
+
+    func testTheMainActionIsTallerThanARegularButton() {
+        XCTAssertEqual(HXButtonStyle.Size.regular.minHeight, 40)
+        XCTAssertEqual(HXButtonStyle.Size.large.minHeight, 50)
+    }
+
+    func testSendWearsTheControlColorUnlessStoppedOrDisabled() {
+        func appearance(stop: Bool = false, disabled: Bool = false) -> ChatComposerActionAppearance {
+            ChatComposerActionAppearance(isStop: stop, isDisabled: disabled, colorScheme: .light,
+                                         tintsPrimaryActions: false, themeHex: HeaderLogoColor.defaultHex)
+        }
+        XCTAssertEqual(appearance().background, Color.accentColor)
+        XCTAssertEqual(appearance().foreground, Color.hxOnAccent)
+        XCTAssertNotEqual(appearance(disabled: true).background, Color.accentColor)
+        XCTAssertEqual(appearance(stop: true).foreground, Color.hxDanger)
+    }
+
+    func testANewChatGreetsForTheTimeOfDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func title(hour: Int) -> String {
+            ChatGreeting.title(at: Date(timeIntervalSince1970: TimeInterval(hour * 3600)), calendar: calendar)
+        }
+        XCTAssertEqual(title(hour: 7), "Good morning")
+        XCTAssertEqual(title(hour: 13), "Good afternoon")
+        XCTAssertEqual(title(hour: 21), "Good evening")
+        XCTAssertEqual(title(hour: 2), "Good evening")
+    }
 }
