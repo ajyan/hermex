@@ -302,9 +302,11 @@ struct MoneySpending: Decodable, Equatable {
         var description: String
         var count: Int
         var txns: [String]
+        /// The group the local model suggests; the queue pre-selects it, and nothing moves until a tap.
+        var suggest: MoneyGroup?
         var id: String { key }
 
-        enum CodingKeys: String, CodingKey { case key, name, description, count, txns }
+        enum CodingKeys: String, CodingKey { case key, name, description, count, txns, suggest }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -313,6 +315,7 @@ struct MoneySpending: Decodable, Equatable {
             description = (try? c.decodeIfPresent(String.self, forKey: .description)) ?? ""
             txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
             count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? txns.count
+            suggest = (try? c.decodeIfPresent(String.self, forKey: .suggest)).flatMap { $0 }.flatMap(MoneyGroup.init(rawValue:))
         }
     }
 

@@ -179,13 +179,30 @@ final class MoneyFixTests: XCTestCase {
 
     // MARK: Needs a group
 
-    private func spending(unplaced count: Int) throws -> MoneySpending {
+    private func spending(unplaced count: Int, suggest: [Int: String] = [:]) throws -> MoneySpending {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: MoneyModelsTests.fixture("spending.json")) as? [String: Any])
         object["unplaced"] = (0..<count).map { index in
             ["key": "merchant \(index)", "name": "Merchant \(index)", "description": "SQ *MERCHANT \(index)",
-             "count": 1, "txns": ["fx-card:q\(index)"]] as [String: Any]
+             "count": 1, "txns": ["fx-card:q\(index)"]].merging(suggest[index].map { ["suggest": $0] } ?? [:]) { $1 } as [String: Any]
         }
         return try MoneySpending.decode(JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testQueuePreselectsSuggestion() throws {
+        let merchants = try spending(unplaced: 3, suggest: [0: "food", 1: "groceries"]).unplaced
+        XCTAssertEqual(merchants[0].suggest, .food)
+        XCTAssertNil(merchants[1].suggest, "a group the app doesn't know reads as no suggestion")
+        XCTAssertNil(merchants[2].suggest)
+
+        var queue = MoneyFixQueue(merchants: merchants)
+        XCTAssertEqual(queue.suggested, .food, "the first page opens with the suggestion picked")
+        XCTAssertEqual(queue.index, 0, "and nothing is placed until a tap")
+        XCTAssertEqual(queue.skipped, 0)
+        queue.skip()
+        XCTAssertNil(queue.suggested)
+        queue.placed()
+        queue.placed()
+        XCTAssertNil(queue.suggested, "the end has none")
     }
 
     func testQueueStepsAndSkips() throws {

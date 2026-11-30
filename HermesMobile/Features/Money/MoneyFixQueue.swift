@@ -13,6 +13,8 @@ struct MoneyFixQueue {
     }
 
     var current: MoneySpending.Unplaced? { isDone ? nil : merchants[index] }
+    /// The model's suggestion for the current merchant, shown picked until he taps (a tap saves).
+    var suggested: MoneyGroup? { current?.suggest }
     var isDone: Bool { index >= merchants.count }
     var left: Int { max(merchants.count - index, 0) }
     /// "3 of 9", the header's subtitle.
@@ -164,8 +166,13 @@ struct MoneyFixQueueSheet: View {
             if !model.unsupported {
                 VStack(alignment: .leading, spacing: 8) {
                     HXSectionHeader(title: "Move to")
-                    MoneyGroupPicker(groups: MoneyGroup.allCases, picked: picked) { pick($0, for: merchant) }
+                    MoneyGroupPicker(groups: MoneyGroup.allCases, picked: picked ?? queue.suggested) { pick($0, for: merchant) }
                         .disabled(model.isWorking)
+                    if picked == nil, let suggested = queue.suggested {
+                        Text(verbatim: "Suggested: \(suggested.name)")
+                            .font(AppFont.caption())
+                            .foregroundStyle(.hxSecondary)
+                    }
                 }
             }
             if let error = model.error {
