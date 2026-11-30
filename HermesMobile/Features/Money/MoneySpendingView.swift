@@ -3,14 +3,15 @@ import SwiftUI
 
 /// A Month section of Spending, named for `MoneySpendingView.monthSections`.
 enum MoneySpendingSection: String, Identifiable {
-    case headline, worth, whereItWent = "where", payday, due, weeks, interest, log, fixes, ask
+    case headline, worth, whereItWent = "where", payday, weeks, log, ask
     var id: String { rawValue }
 }
 
 /// Spending, opened from Money's spending card. Month steps back through each month the log
 /// covers, in `monthSections` order: the total against the usual and its pace, Worth a look, where
-/// it went, and every transaction; this month adds what's left before payday, what's due, the
-/// weeks and interest. Year sums up the year so far. Questions start a chat with Atlas, which
+/// it went (with Needs a group and Your fixes), and every transaction; this month adds what's left
+/// before payday (the rest of the next 30 days' bills behind Show all) and the weeks. Year sums up
+/// the year so far, interest included. Questions start a chat with Atlas, which
 /// answers from the same `spending.json`. Amounts follow Money's eye button.
 struct MoneySpendingView: View {
     enum Span: String, CaseIterable, Identifiable {
@@ -20,7 +21,7 @@ struct MoneySpendingView: View {
 
     /// The Month view, top to bottom. A section with nothing to show for a month is left out.
     static let monthSections: [MoneySpendingSection] = [
-        .headline, .worth, .whereItWent, .payday, .due, .weeks, .interest, .log, .fixes, .ask,
+        .headline, .worth, .whereItWent, .payday, .weeks, .log, .ask,
     ]
 
     let viewModel: MoneyViewModel
@@ -31,6 +32,7 @@ struct MoneySpendingView: View {
     @State private var showsAllWorth = false
     @State private var openWorth: String?
     @State private var showsAllLog = false
+    @State private var showsAllBills = false
     @State private var fixModel: MoneyFixModel
     /// The charge Fix group is open for, with Spending as it stood when it opened.
     @State private var fixing: MoneyFixTarget?
@@ -39,15 +41,18 @@ struct MoneySpendingView: View {
     /// The queue's end asked for Your fixes: pushed once the sheet is down.
     @State private var opensFixesAfterQueue = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The payday card's day column, wide enough for "Nov 18" at every text size.
+    @ScaledMetric(relativeTo: .subheadline) private var billDayWidth: CGFloat = 50
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0,
-         picked: String? = nil, openWorth: String? = nil) {
+         picked: String? = nil, openWorth: String? = nil, showsAllBills: Bool = false) {
         self.viewModel = viewModel
         self.ask = ask
         _span = State(initialValue: span)
         _monthIndex = State(initialValue: monthIndex)
         _picked = State(initialValue: picked)
         _openWorth = State(initialValue: openWorth)
+        _showsAllBills = State(initialValue: showsAllBills)
         _fixModel = State(initialValue: MoneyFixModel(client: viewModel.fixClient, reload: { [viewModel] in
             await viewModel.reloadSpending()
         }))
@@ -64,14 +69,14 @@ struct MoneySpendingView: View {
                     }
                     if spending.year != nil { spanPicker }
                     if span == .year, let year = spending.year {
-                        MoneySpendingYearSections(year: year, hidden: hidden, ask: ask)
-                        section(.fixes, spending, nil)
-                        section(.ask, spending, nil)
+                        MoneySpendingYearSections(spending: spending, year: year, hidden: hidden, ask: ask)
+                        yourFixes(spending)
+                        questions
                     } else if let index = monthIndex(spending) {
                         month(spending, index: index)
                     } else {
-                        section(.fixes, spending, nil)
-                        section(.ask, spending, nil)
+                        yourFixes(spending)
+                        questions
                     }
                     footer(spending)
                 }
@@ -155,7 +160,8 @@ struct MoneySpendingView: View {
             newer: index > 0 ? { step(to: index - 1) } : nil,
             picked: $picked, showsAllWorth: $showsAllWorth, openWorth: $openWorth, showsAllLog: $showsAllLog, ask: ask,
             fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
-            placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil
+            placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil,
+            openFixes: fixCount(spending).map { _ in { showsFixes = true } }
         ) { id in
             section(id, spending, detail)
         }
@@ -168,25 +174,23 @@ struct MoneySpendingView: View {
             showsAllWorth = false
             openWorth = nil
             showsAllLog = false
+            showsAllBills = false
         }
     }
 
-    /// The sections the screen owns: this month's own (`detail` current), and Your fixes and Ask
-    /// Atlas, which the year shows too.
+    /// The sections the screen owns, this month's own (`detail` current): Before payday, the weeks and Ask Atlas.
     @ViewBuilder
     private func section(_ id: MoneySpendingSection, _ spending: MoneySpending, _ detail: MoneySpending.MonthDetail?) -> some View {
         let current = detail?.current == true
         switch id {
         case .payday:
-            if current, let payday = spending.payday { beforePayday(payday, spending) }
-        case .due:
-            if current, !spending.due.isEmpty { comingUp(spending) }
+            if current, let payday = spending.payday {
+                beforePayday(payday, spending)
+            } else if current, !spending.due.isEmpty {
+                comingUp(spending)
+            }
         case .weeks:
             if current, spending.weeks.count > 1 { weeks(spending.weeks) }
-        case .interest:
-            if current, let interest = spending.interest, interest.total > 0 { interestSection(interest, spending) }
-        case .fixes:
-            if spending.canFix, !fixModel.unsupported, let fixes = spending.fixes, !fixes.isEmpty { yourFixes(fixes) }
         case .ask:
             questions
         case .headline, .worth, .whereItWent, .log:
@@ -196,26 +200,19 @@ struct MoneySpendingView: View {
 
     // MARK: Your fixes
 
-    /// The way to every fix saved, to take one back.
-    private func yourFixes(_ fixes: [MoneySpending.Fix]) -> some View {
-        Button { showsFixes = true } label: {
-            HStack(spacing: 8) {
-                Text(verbatim: "Your fixes")
-                    .font(AppFont.subheadline(weight: .medium))
-                    .foregroundStyle(Color.hxTextPrimary)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(AppFont.caption(weight: .semibold))
-                    .foregroundStyle(.hxSecondary)
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+    /// How many fixes are saved, or nil when there are none or they can't be changed here.
+    private func fixCount(_ spending: MoneySpending) -> Int? {
+        guard spending.canFix, !fixModel.unsupported, let fixes = spending.fixes, !fixes.isEmpty else { return nil }
+        return fixes.count
+    }
+
+    /// The way to every fix saved, on its own card where there's no Where it went (the year).
+    @ViewBuilder
+    private func yourFixes(_ spending: MoneySpending) -> some View {
+        if let count = fixCount(spending) {
+            MoneyYourFixesRow(count: count) { showsFixes = true }
+                .hxCard()
         }
-        .buttonStyle(.chatTactile(.card))
-        .hxCard()
-        .accessibilityLabel(Text(verbatim: fixes.count == 1 ? "Your fixes, 1 fix" : "Your fixes, \(fixes.count) fixes"))
-        .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
     }
 
     // MARK: Questions
@@ -249,6 +246,8 @@ struct MoneySpendingView: View {
 
     // MARK: Before payday
 
+    /// The days to payday as dots, the bills before it and what's left after them; Show all adds the
+    /// rest of the next 30 days' bills, with their account, so there's one look ahead.
     private func beforePayday(_ payday: MoneySpending.Payday, _ spending: MoneySpending) -> some View {
         let days = MoneySpendingCopy.daysUntil(payday, today: spending.month?.end)
         return VStack(alignment: .leading, spacing: 8) {
@@ -263,19 +262,8 @@ struct MoneySpendingView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: MoneySpendingCopy.dotsLabel(days)))
                 }
-                ForEach(payday.due) { bill in
-                    HStack {
-                        Text(verbatim: MoneySpendingCopy.weekdayLabel(bill.day)).foregroundStyle(Color.hxTextSecondary)
-                            .frame(minWidth: 82, alignment: .leading)
-                        Text(verbatim: bill.name).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(verbatim: (bill.estimate ? "about " : "") + MoneyFormat.cents(bill.amount, hidden: hidden))
-                            .foregroundStyle(Color.hxTextPrimary)
-                            .monospacedDigit()
-                    }
-                    .font(AppFont.subheadline())
-                    .accessibilityElement(children: .combine)
-                }
+                // Payday's bills all come out of the account the Left line names.
+                ForEach(payday.due) { billRow($0, account: nil) }
                 if let left = payday.left {
                     Divider().overlay(HermexPaper.money.edge)
                     HStack(alignment: .firstTextBaseline) {
@@ -290,6 +278,7 @@ struct MoneySpendingView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                laterBills(spending)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,7 +286,55 @@ struct MoneySpendingView: View {
         }
     }
 
+    /// The rest of the next 30 days behind Show all, in the card's color (a control on Money's paper).
+    @ViewBuilder
+    private func laterBills(_ spending: MoneySpending) -> some View {
+        let later = MoneySpendingCopy.laterBills(spending)
+        if !later.isEmpty {
+            if showsAllBills {
+                Divider().overlay(HermexPaper.money.edge) // design-drift: allow the paper's edge hairline, like the Left line's above (HXRowDivider is a neutral card's)
+                Text(verbatim: "Also due in the next 30 days")
+                    .font(AppFont.caption(weight: .medium))
+                    .foregroundStyle(.hxSecondary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(later) { billRow($0, account: spending.account($0.account)?.label) }
+            }
+            // The 44 pt target reaches into the card's padding, so the words keep the card's margins.
+            MoneyShowAllButton(title: MoneySpendingCopy.laterBillsToggle(later.count, showsAll: showsAllBills),
+                               showsAll: $showsAllBills, inset: 0)
+                .tint(HermexPaper.money.glow)
+                .padding(.top, -6)
+                .padding(.bottom, -12)
+        }
+    }
+
+    /// A bill on the payday card: its day in a fixed column so the names line up (the header names
+    /// payday's weekday and the dots carry the days), the name over its account when it isn't the
+    /// pay account, and the amount, "about" when estimated, never wrapped.
+    private func billRow(_ bill: MoneySpending.Due, account: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: MoneyPoint.label(day: bill.day))
+                .foregroundStyle(.hxSecondary)
+                .frame(width: billDayWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: bill.name).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
+                if let account {
+                    Text(verbatim: account).font(AppFont.caption()).foregroundStyle(.hxSecondary).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 6)
+            Text(verbatim: (bill.estimate ? "about " : "") + MoneyFormat.cents(bill.amount, hidden: hidden))
+                .foregroundStyle(Color.hxTextPrimary)
+                .monospacedDigit()
+                .fixedSize()
+        }
+        .font(AppFont.subheadline())
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: Coming up
+
+    /// The next 30 days' bills on their own, for a file without a payday.
 
     private func comingUp(_ spending: MoneySpending) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -361,40 +398,6 @@ struct MoneySpendingView: View {
             Text(verbatim: "Dotted line: \(MoneyFormat.amount(average, hidden: hidden)) a week on average. Rent weeks run high.")
                 .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextSecondary)
-        }
-    }
-
-    // MARK: Interest
-
-    private func interestSection(_ interest: MoneySpending.Interest, _ spending: MoneySpending) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Interest this year", trailing: interest.since.map { MoneySpendingCopy.sinceLabel($0) })
-            VStack(spacing: 0) {
-                ForEach(Array(interest.accounts.enumerated()), id: \.element.id) { offset, row in
-                    if offset > 0 { Divider().overlay(Color.hxSeparator).padding(.leading, 12) }
-                    let account = spending.account(row.account)
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: account?.label ?? "Card").foregroundStyle(Color.hxTextPrimary).lineLimit(1)
-                            if let limit = account?.limit {
-                                Text(verbatim: "\(MoneyFormat.amount(limit, hidden: hidden)) limit")
-                                    .font(AppFont.caption())
-                                    .foregroundStyle(Color.hxTextSecondary)
-                            }
-                        }
-                        Spacer()
-                        Text(verbatim: MoneyFormat.cents(row.amount, hidden: hidden))
-                            .foregroundStyle(Color.hxTextPrimary)
-                            .monospacedDigit()
-                    }
-                    .font(AppFont.subheadline())
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .hxCard()
-            askChip(MoneyQuestions.apr, symbol: "percent")
         }
     }
 

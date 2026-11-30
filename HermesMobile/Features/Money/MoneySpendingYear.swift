@@ -1,8 +1,11 @@
 import SwiftUI
 
 /// The year in Spending: what went out and what was kept, the best and toughest months, where the
-/// most went, money in and spent month by month, what stood out, and each category's months.
+/// most went, money in and spent month by month, what stood out, each category's months, and the
+/// interest paid this year.
 struct MoneySpendingYearSections: View {
+    /// The file the year comes from, for its accounts and interest.
+    let spending: MoneySpending
     let year: MoneySpending.Year
     let hidden: Bool
     let ask: (String) -> Void
@@ -14,6 +17,7 @@ struct MoneySpendingYearSections: View {
             if year.months.count > 1 { monthByMonth }
             if !year.stands.isEmpty { stands }
             if !year.categories.isEmpty { categories }
+            if let interest = spending.interest, interest.total > 0 { interestSection(interest) }
         }
     }
 
@@ -182,6 +186,43 @@ struct MoneySpendingYearSections: View {
                     .foregroundStyle(Color.hxTextSecondary)
                     .padding(.horizontal, 4)
             }
+        }
+    }
+
+    // MARK: Interest
+
+    /// What each card charged in interest this year, and the APR question for Atlas.
+    private func interestSection(_ interest: MoneySpending.Interest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HXSectionHeader(title: "Interest this year", trailing: interest.since.map { MoneySpendingCopy.sinceLabel($0) })
+            MoneyRowsCard(interest.accounts) { row in
+                let account = spending.account(row.account)
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: account?.label ?? "Card").foregroundStyle(Color.hxTextPrimary).lineLimit(1)
+                        if let limit = account?.limit {
+                            Text(verbatim: "\(MoneyFormat.amount(limit, hidden: hidden)) limit")
+                                .font(AppFont.caption())
+                                .foregroundStyle(.hxSecondary)
+                        }
+                    }
+                    Spacer()
+                    Text(verbatim: MoneyFormat.cents(row.amount, hidden: hidden))
+                        .foregroundStyle(Color.hxTextPrimary)
+                        .monospacedDigit()
+                }
+                .font(AppFont.subheadline())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
+            }
+            Button { ask(MoneyQuestions.apr) } label: {
+                HXChip(paper: .money, symbol: "percent", label: MoneyQuestions.apr)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.chatTactile(.capsule))
+            .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
         }
     }
 }

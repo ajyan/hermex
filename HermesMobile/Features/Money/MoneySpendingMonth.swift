@@ -21,6 +21,8 @@ struct MoneySpendingMonthSections<Rest: View>: View {
     var fix: ((MoneySpending.Transaction) -> Void)?
     /// Opens the Needs a group queue; nil when nothing is unplaced or fixes can't be saved.
     var placeUnplaced: (() -> Void)?
+    /// Opens Your fixes; nil when none are saved or fixes can't be changed.
+    var openFixes: (() -> Void)?
     @ViewBuilder let rest: (MoneySpendingSection) -> Rest
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -172,9 +174,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
         let slices = MoneySpendingCopy.slices(detail.summary.categories)
         return VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Where it went", trailing: MoneySpendingCopy.against(detail))
-            if let placeUnplaced, !spending.unplaced.isEmpty {
-                MoneyFixQueueRow(count: spending.unplaced.count, open: placeUnplaced)
-            }
+            fixing
             VStack(spacing: 0) {
                 if !slices.isEmpty {
                     MoneyShareRing(slices: slices, picked: picked.map { HermexSeries.key(for: $0) })
@@ -186,6 +186,21 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                     if offset > 0 { HXRowDivider().padding(.leading, 12) }
                     categoryRow(category)
                 }
+            }
+            .hxCard()
+        }
+    }
+
+    /// Needs a group over Your fixes, one card: what's left to place, then what's been placed.
+    @ViewBuilder
+    private var fixing: some View {
+        let unplaced = placeUnplaced.flatMap { spending.unplaced.isEmpty ? nil : $0 }
+        let fixCount = spending.fixes?.count ?? 0
+        if unplaced != nil || openFixes != nil {
+            VStack(spacing: 0) {
+                if let unplaced { MoneyFixQueueRow(count: spending.unplaced.count, open: unplaced) }
+                if unplaced != nil, openFixes != nil { HXRowDivider().padding(.leading, 12) }
+                if let openFixes { MoneyYourFixesRow(count: fixCount, open: openFixes) }
             }
             .hxCard()
         }
@@ -280,6 +295,8 @@ struct MoneySpendingMonthSections<Rest: View>: View {
 struct MoneyShowAllButton: View {
     let title: String
     @Binding var showsAll: Bool
+    /// The words' side inset: a card row's 12, or none inside a card that pads its own content.
+    var inset: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -287,7 +304,7 @@ struct MoneyShowAllButton: View {
             withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAll.toggle() }
         }
         .font(AppFont.subheadline(weight: .medium))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, inset)
         .frame(minHeight: 44)
     }
 }

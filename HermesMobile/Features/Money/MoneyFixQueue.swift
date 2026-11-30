@@ -100,7 +100,7 @@ extension MoneyFixModel {
 }
 
 /// Needs a group, at the top of "Where it went": a pip per merchant no rule placed, in Everything
-/// else's gray, and how many are left. Opens the queue.
+/// else's gray, and how many are left. Opens the queue. It sits on the caller's card, over Your fixes.
 struct MoneyFixQueueRow: View {
     let count: Int
     let open: () -> Void
@@ -128,7 +128,6 @@ struct MoneyFixQueueRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.chatTactile(.card))
-        .hxCard()
         .accessibilityLabel(Text(verbatim: MoneyFixQueue.spoken(count)))
         .accessibilityHint(Text(verbatim: "Places them one at a time"))
     }

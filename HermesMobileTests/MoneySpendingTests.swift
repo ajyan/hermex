@@ -134,6 +134,26 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.weekdayLabel(payday.next), "Fri, Oct 30")
     }
 
+    func testTheRestOfThirtyDaysSkipsTheBillsBeforePayday() throws {
+        let s = try fixture()
+        // Verizon comes out of a card before payday, so it isn't one of payday's bills.
+        XCTAssertEqual(MoneySpendingCopy.laterBills(s).map(\.name),
+                       ["Verizon Wireless", "Rent Property Mgmt", "Con Edison", "Netflix", "Spectrum Internet",
+                        "Spotify USA", "Cash Back Card"])
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: false), "Show 7 more bills")
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(1, showsAll: false), "Show 1 more bill")
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: true), "Show fewer")
+        var noPayday = s
+        noPayday.payday = nil
+        XCTAssertEqual(MoneySpendingCopy.laterBills(noPayday), s.due, "Without a payday every bill is the rest")
+    }
+
+    func testFooterKeepsTheBankCheckWithoutReadOnly() throws {
+        let footer = MoneySpendingCopy.footer(try fixture())
+        XCTAssertFalse(footer.contains("Read-only"), footer)
+        XCTAssertTrue(footer.contains("check important figures with your bank"), footer)
+    }
+
     // MARK: Months and the year
 
     func testMonthsStepBackToWhereTheLogStarts() throws {
@@ -347,7 +367,7 @@ final class MoneySpendingTests: XCTestCase {
 
     func testSectionOrder() {
         XCTAssertEqual(MoneySpendingView.monthSections.map(\.rawValue),
-                       ["headline", "worth", "where", "payday", "due", "weeks", "interest", "log", "fixes", "ask"])
+                       ["headline", "worth", "where", "payday", "weeks", "log", "ask"])
     }
 
     func testHiddenFlagDetailsMaskEveryAmount() {
@@ -427,6 +447,13 @@ final class MoneySpendingTests: XCTestCase {
             }, size: CGSize(width: 402, height: 2700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("spending-where-open-\(name).png"))
             }
+            // Before payday with the rest of the next 30 days shown.
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, showsAllBills: true)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 2700), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-bills-open-\(name).png"))
+            }
             for (suffix, span, index) in [("september", MoneySpendingView.Span.month, 1), ("year", .year, 0)] {
                 try await host({ appeared in
                     MoneySpendingView(viewModel: model, ask: { _ in }, span: span, monthIndex: index)
@@ -491,7 +518,12 @@ final class MoneySpendingTests: XCTestCase {
                                                       hidden: !revealed, model: fixModel)), false),
             ("your-fixes", AnyView(MoneyYourFixesView(viewModel: model, model: fixModel)), true),
         ]
-        // The Your fixes row sits above Ask Atlas; the year is short enough to show it.
+        // Your fixes sits under Needs a group in Where it went, and on its own card above Ask Atlas on the year.
+        try await host({ appeared in
+            MoneySpendingView(viewModel: model, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 1800), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-with-fixes-\(name).png"))
+        }
         try await host({ appeared in
             MoneySpendingView(viewModel: model, ask: { _ in }, span: .year).dynamicTypeSize(typeSize).onAppear(perform: appeared)
         }, size: CGSize(width: 402, height: 2700), style: style) { window in
