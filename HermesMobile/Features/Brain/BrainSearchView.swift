@@ -103,7 +103,7 @@ struct BrainSearchResults: View {
     /// A small inline spinner; search never takes over the screen.
     private var progressRow: some View {
         ProgressView()
-            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
             .accessibilityLabel(Text(verbatim: "Searching"))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
@@ -122,14 +122,14 @@ struct BrainSearchResults: View {
                     value: ShellPushDestination.brainRoute(.searchAll(group.module, query: Self.trimmed(query)))
                 ) {
                     Text(verbatim: "See all \(group.total)")
-                        .font(BrainStyle.rowSubtitle)
+                        .font(AppFont.subheadline())
                         .foregroundStyle(Color.accentColor)
-                        .frame(minHeight: BrainStyle.minTapTarget)
+                        .frame(minHeight: HXSpace.rowCompact)
                 }
                 .brainListRow()
             }
         } header: {
-            BrainSectionHeader(
+            HXSectionHeader(
                 title: moduleTitles[group.module] ?? group.module.defaultTitle,
                 count: group.total
             )
@@ -157,7 +157,7 @@ struct BrainSearchResultRow: View {
     }
 
     var body: some View {
-        BrainRow(
+        HXRow(
             leading: { leading },
             title: ref.title.isEmpty ? ref.id : ref.title,
             subtitle: subtitle,

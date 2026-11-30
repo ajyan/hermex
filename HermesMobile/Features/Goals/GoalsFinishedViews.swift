@@ -6,12 +6,12 @@ struct GoalsFinishedShelf: View {
     let goals: [GoalFinishedSummary]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HStack(alignment: .firstTextBaseline) {
-                BrainSectionHeader(title: "Finished", count: goals.count)
+                HXSectionHeader(title: "Finished", count: goals.count)
                 if GoalsFinishedCopy.showsSeeAll(goals) {
                     NavigationLink(value: ShellPushDestination.finishedGoals) {
-                        Text(verbatim: "See all").font(BrainStyle.meta)
+                        Text(verbatim: "See all").font(AppFont.caption())
                     }
                     .accessibilityHint(Text(verbatim: "Opens every finished goal"))
                 }
@@ -20,12 +20,12 @@ struct GoalsFinishedShelf: View {
                 link(goal) { GoalFinishedRow(goal: goal) }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: BrainStyle.s) {
+                    LazyHStack(spacing: HXSpace.sm) {
                         ForEach(goals) { goal in
                             link(goal) { GoalFinishedCard(goal: goal) }
                         }
                     }
-                    .padding(.vertical, BrainStyle.s)
+                    .padding(.vertical, HXSpace.sm)
                 }
                 .scrollClipDisabled()
                 .fixedSize(horizontal: false, vertical: true)
@@ -51,15 +51,15 @@ private struct GoalFinishedRow: View {
 
     var body: some View {
         let paper = GoalPaper.palette(named: goal.color, slug: goal.slug).colors
-        HXCard(.glow(paper), spacing: BrainStyle.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+        HXCard(.glow(paper), spacing: HXSpace.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
                 Image(systemName: "medal.fill").foregroundStyle(HermexPaper.opener.glow)
                 Text(verbatim: GoalsFinishedCopy.name(goal))
                     .font(AppFont.display(style: .headline, weight: .semibold))
                     .foregroundStyle(paper.glow)
             }
             Text(verbatim: GoalsFinishedCopy.rowLine(goal))
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextPrimary)
                 .monospacedDigit()
         }
@@ -73,7 +73,7 @@ private struct GoalFinishedCard: View {
 
     var body: some View {
         let paper = GoalPaper.palette(named: goal.color, slug: goal.slug).colors
-        HXCard(.glow(paper), spacing: BrainStyle.xs) {
+        HXCard(.glow(paper), spacing: HXSpace.xs) {
             HStack {
                 Text(verbatim: GoalFinishCopy.shortDate(goal.finished)).font(AppFont.caption(weight: .semibold))
                 Spacer(minLength: 0)
@@ -137,14 +137,14 @@ struct GoalsFinishedListView: View {
             }
         case .loaded(let home):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     // The lifetime numbers summarize every goal, so they sit on the neutral summary card.
                     HXCard(.summary) {
                         GoalStatGrid(tiles: GoalsFinishedCopy.lifetime(home.finished))
                     }
                     ForEach(GoalsFinishedCopy.byYear(home.finished), id: \.year) { group in
-                        VStack(alignment: .leading, spacing: BrainStyle.s) {
-                            BrainSectionHeader(title: group.year)
+                        VStack(alignment: .leading, spacing: HXSpace.sm) {
+                            HXSectionHeader(title: group.year)
                             SectionCard {
                                 VStack(spacing: 0) {
                                     ForEach(Array(group.goals.enumerated()), id: \.element.id) { offset, goal in
@@ -156,7 +156,7 @@ struct GoalsFinishedListView: View {
                         }
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -166,7 +166,7 @@ struct GoalsFinishedListView: View {
     private func row(_ goal: GoalFinishedSummary) -> some View {
         let paper = GoalPaper.palette(named: goal.color, slug: goal.slug).colors
         return NavigationLink(value: ShellPushDestination.finishedGoal(goal.slug)) {
-            BrainRow(
+            HXRow(
                 leading: {
                     Image(systemName: GoalPaper.symbol(goal.icon))
                         .font(AppFont.subheadline(weight: .semibold))

@@ -320,7 +320,7 @@ struct BrainModuleListView: View {
                         .brainListRow()
                     }
                 } header: {
-                    BrainSectionHeader(title: section.title)
+                    HXSectionHeader(title: section.title)
                 }
             }
         }
@@ -345,11 +345,11 @@ struct BrainModuleListView: View {
                     Text(verbatim: "No one marked \(label)")
                         .font(AppFont.subheadline())
                         .foregroundStyle(Color.hxTextSecondary)
-                    Spacer(minLength: BrainStyle.s)
+                    Spacer(minLength: HXSpace.sm)
                     Button { self.relationship = nil } label: {
                         Text(verbatim: "Show everyone").font(AppFont.subheadline(weight: .medium))
                     }
-                    .frame(minHeight: BrainStyle.minTapTarget)
+                    .frame(minHeight: HXSpace.rowCompact)
                 }
                 .brainListRow()
             }
@@ -410,12 +410,12 @@ struct BrainModuleListView: View {
                 .brainListRow()
             }
             NavigationLink(value: ShellPushDestination.brainRoute(.searchAll(.wiki, query: query))) {
-                BrainRow(leading: { BrainModuleIcon(systemName: "text.magnifyingglass") },
+                HXRow(leading: { BrainModuleIcon(systemName: "text.magnifyingglass") },
                          title: "Search inside pages for \u{201C}\(query)\u{201D}")
             }
             .brainListRow()
         } header: {
-            BrainSectionHeader(title: matches.isEmpty ? "No pages match" : "Pages", count: matches.isEmpty ? nil : matches.count)
+            HXSectionHeader(title: matches.isEmpty ? "No pages match" : "Pages", count: matches.isEmpty ? nil : matches.count)
         }
     }
 
@@ -433,7 +433,7 @@ struct BrainModuleListView: View {
                 }
             } header: {
                 if !section.title.isEmpty {
-                    BrainSectionHeader(title: section.title, count: section.count)
+                    HXSectionHeader(title: section.title, count: section.count)
                 }
             }
         }
@@ -465,7 +465,7 @@ struct BrainModuleListView: View {
             Section {
                 ForEach(section.items, id: \.id) { item in
                     NavigationLink(value: link(item.id)) {
-                        BrainRow(
+                        HXRow(
                             leading: { BrainModuleIcon(systemName: module.symbolName, paper: module.paper) },
                             title: item.title,
                             subtitle: item.preview
@@ -476,7 +476,7 @@ struct BrainModuleListView: View {
                 }
             } header: {
                 if !section.title.isEmpty {
-                    BrainSectionHeader(title: section.title, count: section.items.count)
+                    HXSectionHeader(title: section.title, count: section.items.count)
                 }
             }
         }
@@ -591,12 +591,12 @@ struct BrainCardRows: View {
         let chunks = BrainListLayout.chunks(BrainListLayout.uniqueItems(items), size: columns)
         let lastChunkID = chunks.last?.id
         ForEach(chunks, id: \.id) { chunk in
-            HStack(alignment: .top, spacing: BrainStyle.m) {
+            HStack(alignment: .top, spacing: HXSpace.md) {
                 ForEach(chunk.items, id: \.id) { item in
                     Button { open(item.id) } label: {
                         if let destination {
                             BrainCard(item: item, style: style)
-                                .zoomSource(for: destination(item.id), cornerRadius: BrainStyle.cardCorner)
+                                .zoomSource(for: destination(item.id), cornerRadius: HXRadius.lg)
                         } else {
                             BrainCard(item: item, style: style)
                         }
@@ -612,8 +612,8 @@ struct BrainCardRows: View {
                 }
             }
             // Half the card spacing above and below, so rows sit one card gap apart.
-            .listRowInsets(EdgeInsets(top: BrainStyle.m / 2, leading: BrainStyle.l,
-                                      bottom: BrainStyle.m / 2, trailing: BrainStyle.l))
+            .listRowInsets(EdgeInsets(top: HXSpace.md / 2, leading: HXSpace.lg,
+                                      bottom: HXSpace.md / 2, trailing: HXSpace.lg))
             .brainListClearRow()
             .onAppear { if chunk.id == lastChunkID { onLastAppear() } }
         }
@@ -628,17 +628,17 @@ struct BrainListFooter: View {
     var showsPageSpinner = true
 
     var body: some View {
-        VStack(spacing: BrainStyle.s) {
+        VStack(spacing: HXSpace.sm) {
             if showsPageSpinner, viewModel.isLoadingMore {
                 ProgressView()
             }
             if viewModel.isShowingCachedCopy {
                 Text(verbatim: "Offline, showing saved copy")
-                    .brainText(.meta)
+                    .hxText(.meta)
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, BrainStyle.s)
+        .padding(.vertical, HXSpace.sm)
     }
 }
 
@@ -651,14 +651,14 @@ struct BrainTagChipBar: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: BrainStyle.s) {
+                HStack(spacing: HXSpace.sm) {
                     chip(title: "All", tag: nil)
                     ForEach(tags, id: \.self) { tag in
                         chip(title: tag, tag: tag)
                             .id(tag)
                     }
                 }
-                .padding(.horizontal, BrainStyle.l)
+                .padding(.horizontal, HXSpace.lg)
             }
             // A list opened on a tag (a page's #tag) may have it past the edge: bring it in view.
             .onAppear {
@@ -671,8 +671,8 @@ struct BrainTagChipBar: View {
         Button {
             selected = tag
         } label: {
-            BrainTagChip(tag: title, selected: selected == tag)
-                .frame(minHeight: BrainStyle.minTapTarget)
+            HXFilterChip(tag: title, selected: selected == tag)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))
@@ -686,7 +686,7 @@ struct BrainPeopleRow: View {
     @ScaledMetric(relativeTo: .body) private var side = BrainStyle.thumbnailSize
 
     var body: some View {
-        BrainRow(
+        HXRow(
             leading: { BrainMonogram(name: item.title, size: side) },
             title: item.title,
             subtitle: item.subtitle,
@@ -711,7 +711,7 @@ struct BrainWikiRow: View {
 
     var body: some View {
         // At accessibility sizes the title wraps in full; two lines would cut most of it.
-        BrainRow(title: item.title, subtitle: item.preview, trailing: age,
+        HXRow(title: item.title, subtitle: item.preview, trailing: age,
                  titleLineLimit: dynamicTypeSize.isAccessibilitySize ? nil : 2)
     }
 }
@@ -730,11 +730,11 @@ struct BrainCoverRow: View {
     }
 
     var body: some View {
-        BrainRow(
+        HXRow(
             leading: {
                 BrainCoverView(spec: cover)
                     .frame(width: baseSide * scale, height: baseSide * scale)
-                    .clipShape(RoundedRectangle(cornerRadius: BrainStyle.thumbnailCorner, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
                     .drawingGroup()
             },
             title: item.title,

@@ -200,7 +200,7 @@ struct MealsSeasonView: View {
             HXFailedView(title: "Couldn't load the season", message: message) { Task { await model.load() } }
         case .loaded(let record):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     weeks(record)
                     if !record.mains.isEmpty { counted("Most made", record.mains) }
                     if !record.sides.isEmpty { counted("Go-to sides", record.sides) }
@@ -208,7 +208,7 @@ struct MealsSeasonView: View {
                     if !record.loved.isEmpty { chips("You loved", record.loved) }
                     if !record.occasions.isEmpty { occasions(record.occasions) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await model.load() }

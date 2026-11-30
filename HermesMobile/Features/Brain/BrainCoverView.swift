@@ -199,7 +199,7 @@ enum BrainCoverRenderer {
             ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
                 BrainCoverView(spec: spec)
                     .aspectRatio(BrainStyle.coverAspectRatio, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: BrainStyle.thumbnailCorner, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
                     .drawingGroup()
             }
         }

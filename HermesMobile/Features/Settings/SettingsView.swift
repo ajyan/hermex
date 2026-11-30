@@ -1846,17 +1846,31 @@ private struct SettingsPickerRow<SelectionValue: Hashable, Options: View>: View 
     }
 }
 
+/// A Settings row's icon: every one sits on the same 28 pt tile, in its object's wash and glow
+/// when the row opens an object (Skills and Memory are `.recall`), on the canvas otherwise.
+private struct SettingsIconTile: View {
+    let systemImage: String
+    var paper: HermexPaper?
+
+    static let size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(AppFont.footnote(weight: .medium))
+            .foregroundStyle(paper?.glow ?? Color.hxTextSecondary)
+            .frame(width: Self.size, height: Self.size)
+            .background(paper?.wash ?? Color.hxCanvas, in: RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
 private struct SettingsRowLabel: View {
     let title: String
     let systemImage: String
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(AppFont.subheadline(weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-                .accessibilityHidden(true)
+            SettingsIconTile(systemImage: systemImage)
 
             Text(title)
                 .font(AppFont.subheadline(weight: .medium))
@@ -1992,7 +2006,7 @@ private struct SettingsAccessoryRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
-                        .padding(.leading, 34)
+                        .padding(.leading, SettingsIconTile.size + 10)
                 }
             } else {
                 HStack(alignment: .center, spacing: 10) {
@@ -2014,20 +2028,18 @@ private struct SettingsAccessoryRow: View {
             }
         }
         .foregroundStyle(.primary)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        // The row is as tall as its tile, so with the card's spacing rows sit 52 pt apart
+        // (DESIGN.md § Space); the touch target reaches 44 pt without taking that room.
+        .frame(maxWidth: .infinity, minHeight: SettingsIconTile.size, alignment: .leading)
+        .padding(.vertical, HXSpace.sm)
         .contentShape(Rectangle())
+        .padding(.vertical, -HXSpace.sm)
         .accessibilityElement(children: .combine)
     }
 
     private var leadingLabel: some View {
         HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(AppFont.subheadline(weight: .medium))
-                .foregroundStyle(paper?.glow ?? Color.hxTextSecondary)
-                .frame(width: 24, height: paper == nil ? nil : 24)
-                .background(paper?.wash ?? Color.clear, in: RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
-                .accessibilityHidden(true)
+            SettingsIconTile(systemImage: systemImage, paper: paper)
 
             Text(title)
                 .font(AppFont.subheadline(weight: .medium))

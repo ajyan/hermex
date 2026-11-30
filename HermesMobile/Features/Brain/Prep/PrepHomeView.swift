@@ -69,7 +69,7 @@ struct PrepHomeView: View {
             }
         case .loaded(let home):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     if let pack = searchModel.pipeline?.pack {
                         PrepInterviewPackCard(pack: pack, mock: mockViewModel)
                         PrepPipelineSection(model: searchModel)
@@ -90,7 +90,7 @@ struct PrepHomeView: View {
                         PrepUnitPath(course: course, catchingUp: home.run.catchingUp)
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await load() }
@@ -159,13 +159,13 @@ struct PrepRunButton: View {
         let paper = HermexPaper.prep
         let filled = enabled && prominent
         return Text(verbatim: title)
-            .font((fullWidth ? AppFont.body(weight: .semibold) : BrainStyle.rowSubtitle.weight(.semibold)))
+            .font((fullWidth ? AppFont.body(weight: .semibold) : AppFont.subheadline().weight(.semibold)))
             .foregroundStyle(filled ? paper.onGlow : enabled ? paper.glow : paper.secondaryInk)
             .lineLimit(fullWidth ? 2 : 1)
             .fixedSize(horizontal: !fullWidth, vertical: true)
-            .padding(.horizontal, BrainStyle.l)
-            .padding(.vertical, BrainStyle.s)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: BrainStyle.minTapTarget)
+            .padding(.horizontal, HXSpace.lg)
+            .padding(.vertical, HXSpace.sm)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: HXSpace.rowCompact)
             .background(filled ? paper.glow : enabled ? paper.wash : paper.glow.opacity(0.15), in: Capsule())
             .overlay { if enabled && !prominent { Capsule().strokeBorder(paper.edge, lineWidth: 0.5) } }
             .contentShape(Capsule())
@@ -224,13 +224,13 @@ struct PrepWeakSpotsSection: View {
 
     var body: some View {
         let spots = spots
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Weak spots", trailing: PrepCopy.weakSpotsHeader(
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Weak spots", trailing: PrepCopy.weakSpotsHeader(
                 gaps: gaps.filter { $0.status == .open || $0.status == .improving }.count, missed: missed.count))
             SectionCard {
                 VStack(spacing: 0) {
                     if spots.isEmpty {
-                        BrainRow(title: "Nothing open",
+                        HXRow(title: "Nothing open",
                                  subtitle: "A gap opens when the same point is missed across answers.")
                     }
                     ForEach(Array(spots.prefix(showsAll ? spots.count : Self.shown).enumerated()), id: \.element.id) { offset, spot in
@@ -243,11 +243,11 @@ struct PrepWeakSpotsSection: View {
                     }
                     if closed > 0 {
                         PrepRowDivider()
-                        BrainRow(title: "Gaps closed this week", trailing: "\(closed)")
+                        HXRow(title: "Gaps closed this week", trailing: "\(closed)")
                     }
                     if let claims, claims.audited > 0 {
                         PrepRowDivider()
-                        BrainRow(title: "Your \u{201C}I had that\u{201D} this week", subtitle: PrepCopy.claimsLine(claims))
+                        HXRow(title: "Your \u{201C}I had that\u{201D} this week", subtitle: PrepCopy.claimsLine(claims))
                     }
                 }
             }
@@ -259,13 +259,13 @@ struct PrepWeakSpotsSection: View {
         switch spot {
         case .gap(let gap):
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.gap(gap.id)))) {
-                BrainRow(leading: { PrepGapStatusDot(status: gap.status) }, title: gap.label,
+                HXRow(leading: { PrepGapStatusDot(status: gap.status) }, title: gap.label,
                          trailing: PrepCopy.gapRowDetail(gap))
             }
             .buttonStyle(.chatTactile(.card))
         case .lesson(let lesson):
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.lessonRun(lesson.id)))) {
-                BrainRow(leading: { PrepMissedLessonMark() }, title: lesson.title, subtitle: "In reviews",
+                HXRow(leading: { PrepMissedLessonMark() }, title: lesson.title, subtitle: "In reviews",
                          trailing: "Try it now", trailingTint: HermexPaper.prep.glow)
             }
             .buttonStyle(.chatTactile(.card))
@@ -340,7 +340,7 @@ struct PrepGapView: View {
             }
         case .loaded(let gap):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     header(gap)
                     if gap.practice > 0 {
                         PrepPracticeLink(title: "Practice this gap",
@@ -350,10 +350,10 @@ struct PrepGapView: View {
                     if !gap.evidence.isEmpty { evidence(gap.evidence) }
                     if !gap.cards.isEmpty { cards(gap.cards) }
                     Text(verbatim: "A gap closes after you make its point on 3 different cards across 2 or more days.")
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -361,8 +361,8 @@ struct PrepGapView: View {
     }
 
     private func header(_ gap: PrepGapDetail) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            HStack(spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HStack(spacing: HXSpace.sm) {
                 HXChip(paper: .prep, label: statusWord(gap)) { EmptyView() }
                 if let stage = PrepCopy.stageChip(gap.stage) {
                     HXChip(paper: .prep, label: stage) { EmptyView() }
@@ -370,7 +370,7 @@ struct PrepGapView: View {
             }
             if !gap.summary.isEmpty {
                 Text(verbatim: gap.summary)
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -386,22 +386,22 @@ struct PrepGapView: View {
     }
 
     private func evidence(_ rows: [PrepGapEvidence]) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Your answers", count: rows.count)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Your answers", count: rows.count)
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                         if offset > 0 { PrepRowDivider() }
-                        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                        VStack(alignment: .leading, spacing: HXSpace.xs) {
                             Text(verbatim: [row.date.isEmpty ? "" : BrainStyle.displayDate(row.date), row.itemTitle].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .brainText(.meta)
+                                .hxText(.meta)
                                 .lineLimit(2)
                             Text(verbatim: "\u{201C}\(row.quote)\u{201D}")
-                                .brainText(.quote)
+                                .hxText(.quote)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, BrainStyle.s)
+                        .padding(.vertical, HXSpace.sm)
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -410,13 +410,13 @@ struct PrepGapView: View {
     }
 
     private func cards(_ rows: [PrepGapCard]) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Cards that target it", count: rows.count)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Cards that target it", count: rows.count)
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { offset, card in
                         if offset > 0 { PrepRowDivider() }
-                        BrainRow(
+                        HXRow(
                             title: card.title,
                             subtitle: card.due.map { PrepCopy.dueLine($0) },
                             badge: card.isCoachWritten ? "Atlas" : nil,
@@ -439,9 +439,9 @@ struct PrepShowAllButton: View {
             showsAll.toggle()
         } label: {
             Text(verbatim: showsAll ? "Show fewer" : "See all \(count)")
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(HermexPaper.prep.glow)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))
@@ -456,14 +456,14 @@ struct PrepPracticeLink: View {
     let route: PrepRoute
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(route))) {
                 PrepPrimaryLabel(title: title)
             }
             .buttonStyle(.chatTactile(.capsule))
             if let detail {
                 Text(verbatim: detail)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

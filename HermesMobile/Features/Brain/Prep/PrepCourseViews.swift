@@ -52,16 +52,16 @@ struct PrepReadinessRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Interview-ready", trailing: "\(checks.filter(\.met).count) of \(checks.count)")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Interview-ready", trailing: "\(checks.filter(\.met).count) of \(checks.count)")
             if let countdown {
                 Label { Text(verbatim: countdown) } icon: { Image(systemName: "calendar") }
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.glow)
             }
             SectionCard {
                 let columns = dynamicTypeSize.isAccessibilitySize ? 2 : 4
-                Grid(alignment: .topLeading, horizontalSpacing: BrainStyle.m, verticalSpacing: BrainStyle.m) {
+                Grid(alignment: .topLeading, horizontalSpacing: HXSpace.md, verticalSpacing: HXSpace.md) {
                     ForEach(Array(stride(from: 0, to: checks.count, by: columns)), id: \.self) { start in
                         GridRow {
                             ForEach(checks[start..<min(start + columns, checks.count)]) { check in
@@ -77,7 +77,7 @@ struct PrepReadinessRow: View {
                         }
                     }
                 }
-                .padding(.vertical, BrainStyle.s)
+                .padding(.vertical, HXSpace.sm)
             }
         }
     }
@@ -91,7 +91,7 @@ private struct PrepReadinessPip: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 12
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             Group {
                 if check.met {
                     Circle().fill(HermexPaper.prep.glow)
@@ -102,24 +102,24 @@ private struct PrepReadinessPip: View {
             .frame(width: side, height: side)
             HStack(spacing: 2) {
                 Text(verbatim: PrepCopy.readinessLabel(check))
-                    .font(BrainStyle.rowSubtitle.weight(.semibold))
+                    .font(AppFont.subheadline().weight(.semibold))
                     .foregroundStyle(Color.hxTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if opens {
                     Image(systemName: "chevron.right")
-                        .font(BrainStyle.meta.weight(.semibold))
+                        .font(AppFont.caption().weight(.semibold))
                         .foregroundStyle(HermexPaper.prep.glow)
                         .accessibilityHidden(true)
                 }
             }
             Text(verbatim: PrepCopy.readinessValue(check))
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextSecondary)
                 .monospacedDigit()
             if let aim = PrepCopy.readinessAim(check) {
                 Text(verbatim: aim)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
         }
@@ -147,15 +147,15 @@ struct PrepTodayCard: View {
     var body: some View {
         let action = PrepCopy.runAction(reps: run.reps, remaining: run.remaining)
         HXCard(.wash(.prep), title: PrepCopy.todayTitle(action, catchingUp: run.catchingUp),
-               titleStyle: .title3, spacing: BrainStyle.m, kicker: { EmptyView() }, content: {
+               titleStyle: .title3, spacing: HXSpace.md, kicker: { EmptyView() }, content: {
             if action != .done {
                 Text(verbatim: PrepCopy.runSize(reps: run.reps, minutes: run.minutes))
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
             }
             if run.catchingUp && action != .done {
                 Text(verbatim: PrepCopy.catchUpLine(reviewsDue: run.reviewsDue, hold: run.reviewHold))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,10 +165,10 @@ struct PrepTodayCard: View {
                 // Reward gold: a mark, not an object.
                 Image(systemName: "flame").foregroundStyle(HermexPaper.opener.glow)
             }
-            .font(BrainStyle.meta)
+            .font(AppFont.caption())
             .foregroundStyle(HermexPaper.prep.secondaryInk)
         }, footer: {
-            VStack(spacing: BrainStyle.m) {
+            VStack(spacing: HXSpace.md) {
                 // Once started: how far it got. Before, the size line above already says it.
                 if let today, today.done > 0 { PrepRunProgress(today: today).frame(maxWidth: .infinity, alignment: .leading) }
                 PrepRunButton(action: action, fullWidth: true, prominent: leads)
@@ -182,10 +182,10 @@ private struct PrepRunProgress: View {
     let today: PrepDayCount
 
     var body: some View {
-        HStack(spacing: BrainStyle.s) {
+        HStack(spacing: HXSpace.sm) {
             PrepDayRing(done: today.done, total: today.total, side: 32)
             Text(verbatim: PrepCopy.runProgressLine(done: today.done, total: today.total))
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(Color.hxTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -219,8 +219,8 @@ struct PrepUnitPath: View {
         let later = course.units.indices.filter { i in
             course.units[i].state != .passed && course.units[i].state != .current && i != nextLocked
         }.count
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
-            BrainSectionHeader(title: "Course")
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            HXSectionHeader(title: "Course")
             ForEach(Array(course.units.enumerated()), id: \.element.id) { index, unit in
                 if unit.id == teaching {
                     PrepCurrentUnit(index: index, unit: unit, catchingUp: catchingUp)
@@ -238,15 +238,15 @@ struct PrepUnitPath: View {
             }
             if showsAll, later > 0 {
                 Text(verbatim: Self.moreUnitsLine(later))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
             if course.units.count > 1 {
                 Button { showsAll.toggle() } label: {
                     Text(verbatim: showsAll ? "Show only this unit" : "All \(course.units.count) units")
-                        .font(BrainStyle.rowSubtitle)
+                        .font(AppFont.subheadline())
                         .foregroundStyle(HermexPaper.prep.glow)
-                        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
@@ -265,18 +265,18 @@ private struct PrepPassedUnitRow: View {
     let unit: PrepUnit
 
     var body: some View {
-        HStack(spacing: BrainStyle.m) {
+        HStack(spacing: HXSpace.md) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: PrepCopy.unitHeader(index: index, title: unit.title))
                     .font(AppFont.display(style: .subheadline))
                     .foregroundStyle(Color.hxTextPrimary)
                 Text(verbatim: PrepCopy.readyLine(ready: unit.readyCount, total: unit.lessonsTotal))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: BrainStyle.minTapTarget)
+        .frame(minHeight: HXSpace.rowCompact)
         .accessibilityElement(children: .combine)
     }
 }
@@ -290,22 +290,22 @@ private struct PrepFoldedUnitRow: View {
 
     var body: some View {
         Button(action: unfold) {
-            HStack(spacing: BrainStyle.m) {
+            HStack(spacing: HXSpace.md) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: PrepCopy.unitHeader(index: index, title: unit.title))
                         .font(AppFont.display(style: .subheadline))
                         .foregroundStyle(Color.hxTextPrimary)
                     Text(verbatim: PrepCopy.foldedUnitLine(unit))
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(Color.hxTextSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.down")
-                    .font(BrainStyle.meta.weight(.semibold))
+                    .font(AppFont.caption().weight(.semibold))
                     .foregroundStyle(Color.hxTextSecondary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: BrainStyle.minTapTarget)
+            .frame(minHeight: HXSpace.rowCompact)
             .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))
@@ -319,24 +319,24 @@ private struct PrepLockedUnitRow: View {
     let unit: PrepUnit
 
     var body: some View {
-        HStack(spacing: BrainStyle.m) {
+        HStack(spacing: HXSpace.md) {
             VStack(alignment: .leading, spacing: 2) {
                 Label {
                     Text(verbatim: PrepCopy.unitHeader(index: index, title: unit.title))
                 } icon: {
                     Image(systemName: "lock")
                 }
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(Color.hxTextSecondary)
                 // What Test out does, once, where it's offered.
                 Text(verbatim: "Pass its check to skip its lessons")
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.testout(unit.id)))) {
                 HXChip(paper: .prep, label: "Test out") { EmptyView() }
-                    .frame(minHeight: BrainStyle.minTapTarget)
+                    .frame(minHeight: HXSpace.rowCompact)
             }
             .buttonStyle(.chatTactile(.capsule))
             .accessibilityLabel(Text(verbatim: "Test out of \(unit.title)"))
@@ -354,14 +354,14 @@ private struct PrepCurrentUnit: View {
     private static let pattern: [CGFloat] = [0, 1, 2, 1]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.m) {
-            HStack(alignment: .center, spacing: BrainStyle.m) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
+            HStack(alignment: .center, spacing: HXSpace.md) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: PrepCopy.unitHeader(index: index, title: unit.title))
                         .font(AppFont.display(style: .headline))
                         .foregroundStyle(HermexPaper.prep.glow)
                     Text(verbatim: PrepCopy.readyLine(ready: unit.readyCount, total: unit.lessonsTotal))
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(Color.hxTextPrimary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -370,13 +370,13 @@ private struct PrepCurrentUnit: View {
                 if unit.boss == .locked {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.testout(unit.id)))) {
                         HXChip(paper: .prep, label: "Test out") { EmptyView() }
-                            .frame(minHeight: BrainStyle.minTapTarget)
+                            .frame(minHeight: HXSpace.rowCompact)
                     }
                     .buttonStyle(.chatTactile(.capsule))
                     .accessibilityLabel(Text(verbatim: "Test out of \(unit.title)"))
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .glowSurface(.prep, cornerRadius: HXRadius.xl, opaque: true)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(unit.lessons.enumerated()), id: \.element.id) { offset, lesson in
@@ -388,7 +388,7 @@ private struct PrepCurrentUnit: View {
                     PrepBossNodeRow(unit: unit)
                 }
             }
-            .padding(.leading, BrainStyle.s)
+            .padding(.leading, HXSpace.sm)
         }
     }
 
@@ -406,7 +406,7 @@ private struct PrepPathRow<Content: View>: View {
     var body: some View {
         content
             .padding(.leading, offset)
-            .padding(.bottom, BrainStyle.m)
+            .padding(.bottom, HXSpace.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .topLeading) {
                 if let next {
@@ -505,25 +505,25 @@ private struct PrepLessonNodeLink: View {
     }
 
     private var row: some View {
-        HStack(spacing: BrainStyle.m) {
+        HStack(spacing: HXSpace.md) {
             PrepNodeDisc(kind: kind)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: lesson.title)
-                    .font(kind == .next ? AppFont.display(style: .body) : BrainStyle.rowTitle)
+                    .font(kind == .next ? AppFont.display(style: .body) : AppFont.body())
                     .foregroundStyle(kind == .locked ? Color.hxTextSecondary : Color.hxTextPrimary)
                     .lineLimit(2)
                 if kind == .shaky {
-                    Text(verbatim: "In reviews").font(BrainStyle.meta).foregroundStyle(Color.hxTextSecondary)
+                    Text(verbatim: "In reviews").font(AppFont.caption()).foregroundStyle(.hxSecondary)
                 } else if kind == .next {
-                    Text(verbatim: PrepCopy.nextLessonLine(catchingUp: catchingUp)).font(BrainStyle.meta)
+                    Text(verbatim: PrepCopy.nextLessonLine(catchingUp: catchingUp)).font(AppFont.caption())
                         .foregroundStyle(HermexPaper.prep.glow)
                 } else if lesson.reteach {
-                    Text(verbatim: "Another way to see it is waiting").font(BrainStyle.meta)
+                    Text(verbatim: "Another way to see it is waiting").font(AppFont.caption())
                         .foregroundStyle(HermexPaper.prep.glow)
                 }
             }
         }
-        .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
+        .frame(minHeight: HXSpace.rowCompact, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -533,13 +533,13 @@ private struct PrepBossNodeRow: View {
 
     var body: some View {
         let label = PrepCopy.bossNode(unit.boss, back: unit.bossBack)
-        let row = HStack(spacing: BrainStyle.m) {
+        let row = HStack(spacing: HXSpace.md) {
             PrepNodeDisc(kind: .boss)
             Text(verbatim: label)
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(unit.boss == .ready ? Color.hxTextPrimary : Color.hxTextSecondary)
         }
-        .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
+        .frame(minHeight: HXSpace.rowCompact, alignment: .leading)
         .contentShape(Rectangle())
         // The boss comes up inside a run (the server schedules it), so the row says where, and opens nothing.
         row

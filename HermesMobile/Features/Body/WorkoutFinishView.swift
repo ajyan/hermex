@@ -20,14 +20,14 @@ struct WorkoutFinishView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 if viewModel.phase == .saved {
                     saved
                 } else {
                     checkCard
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         .scrollDismissesKeyboard(.interactively)

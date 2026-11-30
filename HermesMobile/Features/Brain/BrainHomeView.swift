@@ -204,7 +204,7 @@ struct BrainHomeView: View {
 
     private var home: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 suggestions
                 if !viewModel.home.bites.isEmpty || !dueCatchUps.isEmpty {
                     today
@@ -217,13 +217,13 @@ struct BrainHomeView: View {
                 }
                 if viewModel.isShowingCachedCopy {
                     Text(verbatim: "Offline, showing saved copy")
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, BrainStyle.s)
+                        .padding(.vertical, HXSpace.sm)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, BrainStyle.m)
+            .padding(.vertical, HXSpace.md)
             // The sections land from separate reads; each arrival crossfades and the rest slide,
             // instead of the screen jumping. Keyed on how many rows each holds, not on their data.
             .hxLoadSwap(sectionLayout)
@@ -241,7 +241,7 @@ struct BrainHomeView: View {
 
     /// "Try" over the suggested questions; each starts a chat with Atlas.
     private var suggestions: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Ask Atlas")
                 .padding(.horizontal, 4)
             // One row that slides sideways, running to the screen's edges.
@@ -251,7 +251,7 @@ struct BrainHomeView: View {
                         Button { ask(suggestion.question) } label: {
                             HXChip(paper: suggestion.module.paper, symbol: suggestion.module.symbolName,
                                    label: suggestion.question)
-                                .frame(minHeight: BrainStyle.minTapTarget)
+                                .frame(minHeight: HXSpace.rowCompact)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.chatTactile(.capsule))
@@ -268,7 +268,7 @@ struct BrainHomeView: View {
     /// Today's review and anyone due for a catch-up.
     private var today: some View {
         let bites = viewModel.home.bites.count
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Today")
                 .padding(.horizontal, 4)
             BrainHomeCard {
@@ -287,10 +287,10 @@ struct BrainHomeView: View {
 
     /// Review with today's bites as dots: filled for the ones swiped past, a ring on the next one.
     private func reviewRow(bites: Int, paper: HermexPaper) -> some View {
-        HStack(alignment: .center, spacing: BrainStyle.m) {
+        HStack(alignment: .center, spacing: HXSpace.md) {
             BrainModuleIcon(systemName: "rectangle.stack", paper: paper)
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
-                Text(verbatim: "Review").brainText(.rowTitle).lineLimit(1)
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                Text(verbatim: "Review").hxText(.rowTitle).lineLimit(1)
                 HStack(spacing: 0) {
                     ForEach(0..<bites, id: \.self) { index in
                         DeckDot(state: BrainHomeLayout.reviewDot(index, at: viewModel.reviewIndex), ink: paper.glow,
@@ -300,8 +300,8 @@ struct BrainHomeView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, BrainStyle.s)
-        .frame(minHeight: BrainStyle.minTapTarget)
+        .padding(.vertical, HXSpace.sm)
+        .frame(minHeight: HXSpace.rowCompact)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Review, \(bites) bites from what you've saved"))
@@ -312,14 +312,14 @@ struct BrainHomeView: View {
     private var browse: some View {
         let modules = BrainShelfLayout.browseModules(BrainHomeLayout.ordered(viewModel.modules),
                                                      showingShelf: !shelf.rows.isEmpty)
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Browse")
                 .padding(.horizontal, 4)
             BrainHomeCard {
                 ForEach(modules, id: \.id) { module in
                     if module.id != modules.first?.id { BrainHomeDivider() }
                     link(.module(module.id)) {
-                        BrainRow(
+                        HXRow(
                             leading: { BrainModuleIcon(systemName: module.id.symbolName, paper: module.id.paper) },
                             title: module.title.isEmpty ? module.id.defaultTitle : module.title,
                             subtitle: module.subtitle,
@@ -331,7 +331,7 @@ struct BrainHomeView: View {
                 if isShowingPrep {
                     if !modules.isEmpty { BrainHomeDivider() }
                     link(.prep(.home)) {
-                        BrainRow(
+                        HXRow(
                             leading: { BrainModuleIcon(systemName: dailyAsk?.isLocked == true ? "lock.fill" : "target", paper: .prep) },
                             title: "Interview prep",
                             subtitle: dailyAsk?.isLocked == true ? "After today's Ask" : "Today's run, mocks and stories",
@@ -346,7 +346,7 @@ struct BrainHomeView: View {
     private func link<Label: View>(_ route: BrainRoute, @ViewBuilder label: () -> Label) -> some View {
         NavigationLink(value: ShellPushDestination.brainRoute(route)) {
             label()
-                .padding(.horizontal, BrainStyle.cardHorizontalPadding)
+                .padding(.horizontal, HXSpace.cardInset)
                 .zoomSource(for: .brainRoute(route), cornerRadius: HXRadius.sm)
         }
         .buttonStyle(.chatTactile(.card))
@@ -359,7 +359,7 @@ struct BrainHomeCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .padding(.vertical, BrainStyle.xs)
+            .padding(.vertical, HXSpace.xs)
             .hxCard()
     }
 }
@@ -370,7 +370,7 @@ struct BrainHomeDivider: View {
         Rectangle()
             .fill(Color.hxSeparator)
             .frame(height: 0.5)
-            .padding(.leading, BrainStyle.cardHorizontalPadding)
+            .padding(.leading, HXSpace.cardInset)
     }
 }
 
@@ -381,10 +381,10 @@ struct BrainAskRow: View {
 
     var body: some View {
         Button(action: action) {
-            BrainRow(
+            HXRow(
                 leading: {
                     Image(systemName: "bubble.left.and.text.bubble.right")
-                        .font(BrainStyle.rowSubtitle.weight(.semibold))
+                        .font(AppFont.subheadline().weight(.semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: BrainStyle.iconSize, height: BrainStyle.iconSize)
                         .accessibilityHidden(true)

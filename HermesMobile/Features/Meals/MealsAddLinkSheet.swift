@@ -16,7 +16,7 @@ struct MealsAddLinkSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     linkField
                     found
                     if model.canSave {
@@ -30,7 +30,7 @@ struct MealsAddLinkSheet: View {
                             .foregroundStyle(Color.hxDanger)
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.hxCanvas.ignoresSafeArea())
@@ -198,7 +198,7 @@ struct MealsAddLinkSheet: View {
         }
         .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
         .disabled(!model.canSave)
-        .padding(.horizontal, BrainStyle.l)
+        .padding(.horizontal, HXSpace.lg)
         .padding(.bottom, 8)
     }
 
@@ -211,7 +211,7 @@ struct MealsAddLinkSheet: View {
 
     private func chip(_ title: String, selected: Bool, symbol: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            BrainTagChip(tag: symbol == nil ? title : "✓ \(title)", selected: selected)
+            HXFilterChip(tag: symbol == nil ? title : "✓ \(title)", selected: selected)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

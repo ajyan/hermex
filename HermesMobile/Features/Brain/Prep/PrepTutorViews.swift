@@ -23,7 +23,7 @@ struct PrepTutorDialogueView: View {
     var body: some View {
         PrepRunCard {
             Text(verbatim: kicker)
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(HermexPaper.prep.glow)
             Text(verbatim: prompt)
                 .font(AppFont.display(style: .headline))
@@ -31,10 +31,10 @@ struct PrepTutorDialogueView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
         }
-        VStack(alignment: .leading, spacing: BrainStyle.m) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             if let followup {
                 Text(verbatim: followup)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.glow)
             }
             if !firstAnswer.isEmpty {
@@ -54,13 +54,13 @@ struct PrepTutorDialogueView: View {
                 }
             }
             if let error {
-                VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                VStack(alignment: .leading, spacing: HXSpace.xs) {
                     PrepSubmitError(message: error)
                     Button(action: retry) {
                         Text(verbatim: "Try again")
-                            .font(BrainStyle.rowTitle)
+                            .font(AppFont.body())
                             .foregroundStyle(HermexPaper.prep.glow)
-                            .frame(minHeight: BrainStyle.minTapTarget)
+                            .frame(minHeight: HXSpace.rowCompact)
                     }
                     .buttonStyle(.hxPress(.row))
                 }
@@ -76,7 +76,7 @@ private struct PrepBubble: View {
 
     var body: some View {
         HStack {
-            if !isTutor { Spacer(minLength: BrainStyle.xl) }
+            if !isTutor { Spacer(minLength: HXSpace.xl) }
             if isTutor {
                 label.glowSurface(.prep, cornerRadius: HXRadius.lg)
             } else {
@@ -85,7 +85,7 @@ private struct PrepBubble: View {
                     .overlay(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous)
                         .strokeBorder(Color.hxSeparator, lineWidth: 0.5))
             }
-            if isTutor { Spacer(minLength: BrainStyle.xl) }
+            if isTutor { Spacer(minLength: HXSpace.xl) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(isTutor ? "Tutor" : "You"): \(text)"))
@@ -96,8 +96,8 @@ private struct PrepBubble: View {
             .font(AppFont.body())
             .foregroundStyle(Color.hxTextPrimary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, BrainStyle.m)
-            .padding(.vertical, BrainStyle.s)
+            .padding(.horizontal, HXSpace.md)
+            .padding(.vertical, HXSpace.sm)
     }
 }
 
@@ -114,10 +114,10 @@ private struct PrepThinkingBubble: View {
             }
             .font(AppFont.body(weight: .semibold))
             .foregroundStyle(HermexPaper.prep.glow)
-            .padding(.horizontal, BrainStyle.m)
-            .padding(.vertical, BrainStyle.s)
+            .padding(.horizontal, HXSpace.md)
+            .padding(.vertical, HXSpace.sm)
             .glowSurface(.prep, cornerRadius: HXRadius.lg)
-            Spacer(minLength: BrainStyle.xl)
+            Spacer(minLength: HXSpace.xl)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "The tutor is thinking"))
@@ -136,13 +136,13 @@ struct PrepTutorReplyBar: View {
     @State private var confirmingShowMe = false
 
     var body: some View {
-        VStack(spacing: BrainStyle.s) {
+        VStack(spacing: HXSpace.sm) {
             if canReply {
                 TextField(text: $draft, axis: .vertical) { Text(verbatim: "Answer out loud or type…") }
                     .font(AppFont.body())
                     .lineLimit(1...6)
                     .disabled(isBusy)
-                    .padding(BrainStyle.m)
+                    .padding(HXSpace.md)
                     .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous)
                         .strokeBorder(Color.hxSeparator, lineWidth: 0.5))
@@ -156,7 +156,7 @@ struct PrepTutorReplyBar: View {
                 Text(verbatim: "Show me")
                     .font(AppFont.body(weight: .semibold))
                     .foregroundStyle(HermexPaper.prep.glow)
-                    .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                    .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
             }
             .buttonStyle(.hxPress(.row))
             .disabled(isBusy && !canReply)

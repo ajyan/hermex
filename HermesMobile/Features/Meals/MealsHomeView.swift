@@ -85,7 +85,7 @@ struct MealsHomeView: View {
             }
         case .loaded(let home):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     if let error = viewModel.saveError {
                         Text(verbatim: error)
                             .font(AppFont.footnote())
@@ -108,7 +108,7 @@ struct MealsHomeView: View {
                     }
                     if !home.yearAgo.isEmpty { yearAgo(home.yearAgo) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }

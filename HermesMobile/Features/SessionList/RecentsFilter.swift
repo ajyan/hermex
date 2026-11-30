@@ -11,9 +11,10 @@ enum RecentsFilter: String, CaseIterable, Hashable {
     case scheduled
 
     /// The session's kind, never `.all`. Earlier checks win: a cron row that
-    /// also carries an import marker is Scheduled.
+    /// also carries an import marker is Scheduled. A one-off scripted run is Scheduled
+    /// too, so it stays out of Atlas's own chats.
     static func kind(of session: SessionSummary) -> RecentsFilter {
-        if session.isCronSession { return .scheduled }
+        if session.isCronSession || session.isOneshotSession { return .scheduled }
         if session.isClaudeCodeSession { return .claudeCode }
         if session.isMessagingSession { return .messaging }
         if session.requiresExternalImport { return .cli }

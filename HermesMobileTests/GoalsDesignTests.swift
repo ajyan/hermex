@@ -195,7 +195,7 @@ final class GoalsDesignTests: XCTestCase {
         XCTAssertEqual(GoalHeroLayout.sections(hasLastWeek: true), [.thisWeek, .lastWeek])
         XCTAssertEqual(GoalHeroLayout.sections(hasLastWeek: false), [.thisWeek])
         XCTAssertEqual(GoalHeroLayout.lastWeekRowHeight(.standard), 24)
-        XCTAssertLessThan(GoalHeroLayout.lastWeekRowHeight(.standard), BrainStyle.minTapTarget)
+        XCTAssertLessThan(GoalHeroLayout.lastWeekRowHeight(.standard), HXSpace.rowCompact)
         let huge = GoalDotMetrics.scaled(60)
         XCTAssertGreaterThan(GoalHeroLayout.lastWeekRowHeight(huge), huge.dot, "large dots still fit their line")
     }

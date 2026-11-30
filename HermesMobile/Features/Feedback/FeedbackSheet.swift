@@ -55,7 +55,7 @@ struct FeedbackSheet: View {
             Section {
                 // The section header names the field; no placeholder repeats it.
                 TextField(text: $viewModel.text, axis: .vertical) { Text(verbatim: "") }
-                .font(BrainStyle.quote)
+                .font(AppFont.quote)
                 .lineLimit(4...12)
                 .focused($isEditing)
                 .accessibilityLabel(Text(verbatim: "What should change?"))

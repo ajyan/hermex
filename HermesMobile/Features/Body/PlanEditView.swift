@@ -101,7 +101,7 @@ struct PlanEditView: View {
                     ForEach(viewModel.dayKeys, id: \.self) { Text(verbatim: PlanEditCopy.dayTitle($0)).tag($0) }
                 } label: { Text(verbatim: "Day") }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, BrainStyle.l)
+                .padding(.horizontal, HXSpace.lg)
                 .padding(.vertical, 8)
                 .onChange(of: selectedDay) { openID = nil }
                 list
@@ -115,7 +115,7 @@ struct PlanEditView: View {
             .foregroundStyle(Color.hxDanger)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, BrainStyle.l)
+            .padding(.horizontal, HXSpace.lg)
             .padding(.top, 8)
             .accessibilityAddTraits(.isStaticText)
     }

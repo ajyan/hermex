@@ -214,10 +214,10 @@ struct BrainReaderView: View {
                 if let hub = viewModel.page?.hub, BrainConnectionsLayout.showsPager(hub) {
                     BrainHubPager(hub: hub, onStep: step, onShowPages: { showsHubPages = true },
                                   pendingStep: pendingStep, stepFailed: stepFailed, onRetry: retry)
-                        .padding(.horizontal, BrainStyle.l)
-                        .padding(.bottom, BrainStyle.s)
+                        .padding(.horizontal, HXSpace.lg)
+                        .padding(.bottom, HXSpace.sm)
                 } else if let page = viewModel.page, let person = page.person {
-                    VStack(spacing: BrainStyle.s) {
+                    VStack(spacing: HXSpace.sm) {
                         if viewModel.factsUndo != nil {
                             BrainPersonFactsUndoBar(isWorking: isUndoingFacts, failure: factsUndoFailure,
                                                     undo: { Task { await undoFacts() } },
@@ -225,8 +225,8 @@ struct BrainReaderView: View {
                         }
                         personActions(page: page, person: person)
                     }
-                    .padding(.horizontal, BrainStyle.l)
-                    .padding(.bottom, BrainStyle.s)
+                    .padding(.horizontal, HXSpace.lg)
+                    .padding(.bottom, HXSpace.sm)
                 }
             }
             .sheet(isPresented: $showsFacts) {
@@ -489,8 +489,8 @@ struct BrainReaderContent: View {
 
     private var scrollContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     BrainTrail(hub: page.hub?.ref)
                     if let person {
                         BrainPersonCardView(item: page.item, facts: [], subtitle: person.layout.subtitle)
@@ -518,7 +518,7 @@ struct BrainReaderContent: View {
                     // Up top, where it changes how the page should be read, not after the mentions.
                     if isShowingCachedCopy {
                         Text(verbatim: BrainReaderLayout.cachedCopyFooter(isMissing: isMissing))
-                            .brainText(.meta)
+                            .hxText(.meta)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if let diagram = page.diagram {
@@ -541,7 +541,7 @@ struct BrainReaderContent: View {
                 }
                 // No sideways swipe here: code blocks and tables scroll sideways, and the pager
                 // and its list already move through the hub.
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     bodyAndMentions
                 }
                 // A hub's pages come after its own words: the first screen is the page.
@@ -552,11 +552,11 @@ struct BrainReaderContent: View {
                 journalPaging
                 if let rating {
                     RateControl(label: "Rate this page", key: rating.key, title: page.item.title, labels: rating.labels)
-                        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-                        .brainCardSurface()
+                        .padding(.horizontal, HXSpace.cardInset)
+                        .hxClippedCard()
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         .sheet(isPresented: $showsDiagram) {
@@ -622,20 +622,20 @@ struct BrainReaderContent: View {
 
     /// The title, then what kind of page it is and how fresh.
     private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             Text(verbatim: page.item.title)
-                .brainText(.readerTitle)
+                .hxText(.readerTitle)
                 .accessibilityAddTraits(.isHeader)
             if !hubPages.isEmpty {
                 // A hub's pages sit after its words; its meta line is the way down to them.
                 Button { jumpsToHubPages += 1 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: BrainStyle.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.xs) {
                         Text(verbatim: meta)
                         Image(systemName: "arrow.down")
                             .accessibilityHidden(true)
                     }
-                    // The meta size in Nous blue: `brainText(.meta)` would set its own grey.
-                    .font(BrainStyle.Role.meta.font)
+                    // The meta size in Nous blue: `hxText(.meta)` would set its own grey.
+                    .font(HXTextRole.meta.font)
                     .foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(.hxPress(.row))
@@ -643,7 +643,7 @@ struct BrainReaderContent: View {
                 .accessibilityHint(Text(verbatim: "Jumps to the hub's pages"))
             } else if !meta.isEmpty {
                 Text(verbatim: meta)
-                    .brainText(.meta)
+                    .hxText(.meta)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -655,11 +655,11 @@ struct BrainReaderContent: View {
     private var tagRow: some View {
         let tags = BrainReaderLayout.displayTags(page.item.tags)
         if BrainReaderLayout.tagsFilter(page.item.module) {
-            FlowRow(spacing: BrainStyle.m) {
+            FlowRow(spacing: HXSpace.md) {
                 ForEach(tags, id: \.self) { tag in
                     Button { push(.moduleTagged(page.item.module, tag: tag)) } label: {
                         Text(verbatim: "#\(tag)")
-                            .font(BrainStyle.Role.meta.font)
+                            .font(HXTextRole.meta.font)
                             .foregroundStyle(Color.accentColor)
                     }
                     .buttonStyle(.hxPress(.row))
@@ -671,7 +671,7 @@ struct BrainReaderContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(verbatim: BrainReaderLayout.tagLine(page.item.tags))
-                .brainText(.meta)
+                .hxText(.meta)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -748,7 +748,7 @@ struct BrainReaderContent: View {
     @ViewBuilder
     private var journalPaging: some View {
         if page.item.module == .journal, page.prev != nil || page.next != nil {
-            HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+            HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                 if let prev = page.prev {
                     pagingLink(prev, text: "‹ \(title(of: prev))", label: "Previous day, \(title(of: prev))")
                 }
@@ -768,10 +768,10 @@ struct BrainReaderContent: View {
     private func pagingLink(_ ref: BrainRef, text: String, label: String) -> some View {
         NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
             Text(verbatim: text)
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(Color.accentColor)
                 .lineLimit(2)
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))
@@ -799,20 +799,20 @@ struct BrainReaderRefSection: View {
     /// Off when every row is the same kind, so the tile would only repeat.
     var showsIcons = true
     /// The separator starts where the row's text does (thumbnail plus spacing).
-    @ScaledMetric(relativeTo: .body) private var separatorInset = BrainStyle.searchThumbnailSize + BrainStyle.m
+    @ScaledMetric(relativeTo: .body) private var separatorInset = BrainStyle.searchThumbnailSize + HXSpace.md
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: title, count: count, trailing: trailing)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: title, count: count, trailing: trailing)
             VStack(spacing: 0) {
                 // A section's rows never reorder ("Show all" only appends), so position is a stable id.
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     if index > 0 { separator }
                     NavigationLink(value: ShellPushDestination.brainRoute(route(row.ref))) {
-                        HStack(spacing: BrainStyle.s) {
+                        HStack(spacing: HXSpace.sm) {
                             BrainSearchResultRow(ref: row.ref, subtitle: row.subtitle, showsLeading: showsIcons)
                             Image(systemName: "chevron.right")
-                                .font(BrainStyle.meta.weight(.semibold))
+                                .font(AppFont.caption().weight(.semibold))
                                 .foregroundStyle(Color.hxTextSecondary)
                                 .accessibilityHidden(true)
                         }
@@ -823,16 +823,16 @@ struct BrainReaderRefSection: View {
                     separator
                     Button(action: onShowAll) {
                         Text(verbatim: showAllTitle)
-                            .font(BrainStyle.rowSubtitle)
+                            .font(AppFont.subheadline())
                             .foregroundStyle(Color.accentColor)
-                            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.hxPress(.row))
                 }
             }
-            .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-            .brainCardSurface()
+            .padding(.horizontal, HXSpace.cardInset)
+            .hxClippedCard()
         }
     }
 

@@ -52,6 +52,9 @@ enum AppFont {
         system(style, design: .serif, weight: weight)
     }
 
+    /// Saved words set as a block: serif with loose leading.
+    static let quote: Font = serif().leading(.loose)
+
     static func mono(style: Font.TextStyle = .body, weight: Font.Weight? = nil) -> Font {
         system(style, design: .monospaced, weight: weight)
     }

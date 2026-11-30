@@ -432,3 +432,157 @@ struct HXSearchField: View {
         }
     }
 }
+
+// MARK: - Text roles
+
+/// A text role: its font and its color (DESIGN.md § Type, Roles). `.hxText(.rowTitle)` in place
+/// of a font and a color chosen at each site. Secondary roles take the card's `secondaryInk`
+/// on a glow or wash card.
+enum HXTextRole: CaseIterable {
+    /// An in-content heading that stands in for a large title.
+    case screenTitle
+    case sectionCaption, rowTitle, rowSubtitle, meta
+    /// A page's own title in a reader.
+    case readerTitle
+    /// Saved words: the only serif.
+    case quote
+
+    var font: Font {
+        switch self {
+        case .screenTitle: AppFont.display(style: .largeTitle)
+        case .sectionCaption: AppFont.footnote()
+        case .rowTitle: AppFont.body()
+        case .rowSubtitle: AppFont.subheadline()
+        case .meta: AppFont.caption()
+        case .readerTitle: AppFont.display(style: .title)
+        case .quote: AppFont.quote
+        }
+    }
+
+    var isSecondary: Bool {
+        switch self {
+        case .sectionCaption, .rowSubtitle, .meta: true
+        case .screenTitle, .rowTitle, .readerTitle, .quote: false
+        }
+    }
+}
+
+extension View {
+    /// Applies a text role's font and color.
+    @ViewBuilder
+    func hxText(_ role: HXTextRole) -> some View {
+        if role.isSecondary {
+            font(role.font).foregroundStyle(.hxSecondary)
+        } else {
+            font(role.font).foregroundStyle(Color.hxTextPrimary)
+        }
+    }
+}
+
+// MARK: - Rows and filter chips
+
+/// The app's one list row (DESIGN.md § Controls): a leading slot (a thumbnail, an avatar or an
+/// icon tile), a title, an optional subtitle, and an optional trailing note or chip.
+struct HXRow<Leading: View>: View {
+    let leading: Leading
+    let title: String
+    let subtitle: String?
+    let trailing: String?
+    /// The trailing text's colour when it marks an object (a due catch-up's opener glow).
+    let trailingTint: Color?
+    /// A trailing accent capsule (e.g. an upcoming birthday); read by VoiceOver.
+    let badge: String?
+    /// The badge's paper: the module the row belongs to (a person's, Prep's).
+    let badgePaper: HermexPaper
+    let subtitleLineLimit: Int
+    /// Nil lets the title wrap in full (the card grows), for rows whose title is a sentence.
+    let titleLineLimit: Int?
+
+    init(
+        @ViewBuilder leading: () -> Leading,
+        title: String,
+        subtitle: String? = nil,
+        trailing: String? = nil,
+        trailingTint: Color? = nil,
+        badge: String? = nil,
+        badgePaper: HermexPaper = .knowledge,
+        subtitleLineLimit: Int = 2,
+        titleLineLimit: Int? = 2
+    ) {
+        self.leading = leading()
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing
+        self.trailingTint = trailingTint
+        self.badge = badge
+        self.badgePaper = badgePaper
+        self.subtitleLineLimit = subtitleLineLimit
+        self.titleLineLimit = titleLineLimit
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: HXSpace.md) {
+            leading
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                Text(verbatim: title)
+                    .hxText(.rowTitle)
+                    .lineLimit(titleLineLimit)
+                    .fixedSize(horizontal: false, vertical: titleLineLimit == nil)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .hxText(.rowSubtitle)
+                        .lineLimit(subtitleLineLimit)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let badge, !badge.isEmpty {
+                HXChip(paper: badgePaper, label: badge).fixedSize()
+            }
+            if let trailing, !trailing.isEmpty {
+                Text(verbatim: trailing)
+                    .font(HXTextRole.meta.font)
+                    .foregroundStyle(trailingTint ?? Color.hxTextSecondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .padding(.vertical, HXSpace.sm)
+        .frame(minHeight: HXSpace.rowCompact)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension HXRow where Leading == EmptyView {
+    init(title: String, subtitle: String? = nil, trailing: String? = nil, badge: String? = nil,
+         badgePaper: HermexPaper = .knowledge, subtitleLineLimit: Int = 2, titleLineLimit: Int? = 2) {
+        self.init(leading: { EmptyView() }, title: title, subtitle: subtitle, trailing: trailing,
+                  badge: badge, badgePaper: badgePaper, subtitleLineLimit: subtitleLineLimit,
+                  titleLineLimit: titleLineLimit)
+    }
+}
+
+/// A filter or tag capsule (DESIGN.md § Controls). Purely visual: wrap it in a `Button` to make
+/// it act. The chosen one takes the control color.
+struct HXFilterChip: View {
+    let tag: String
+    var selected: Bool = false
+
+    var body: some View {
+        Text(verbatim: tag)
+            .font(AppFont.footnote().weight(.medium))
+            .foregroundStyle(selected ? Color.hxOnAccent : Color.hxTextPrimary)
+            .lineLimit(1)
+            .padding(.horizontal, HXSpace.md)
+            .padding(.vertical, HXSpace.sm)
+            .background {
+                Capsule().fill(selected ? Color.accentColor : Color.hxSurface)
+            }
+            .overlay {
+                Capsule().strokeBorder(selected ? Color.clear : Color.hxSeparator, lineWidth: 0.5)
+            }
+            .contentShape(Capsule())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

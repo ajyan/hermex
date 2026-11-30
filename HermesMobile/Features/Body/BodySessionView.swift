@@ -40,12 +40,12 @@ struct BodySessionView: View {
             }
         case .loaded(let session):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     howItWent(session)
                     LiftResultsCard(session: session, frame: .past, opensLifts: true)
                     baki(session)
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }

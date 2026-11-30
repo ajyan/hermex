@@ -124,14 +124,14 @@ struct BrainHighlightsView: View {
             } else if viewModel.isShowingCachedCopy, viewModel.list?.nextCursor != nil {
                 // The saved copy is only the first page; this segment may start on a later one.
                 Text(verbatim: "Offline. More are on the server.")
-                    .brainText(.rowSubtitle)
+                    .hxText(.rowSubtitle)
             } else {
                 Text(verbatim: segment == .books ? "No book highlights yet" : "No videos yet")
-                    .brainText(.rowSubtitle)
+                    .hxText(.rowSubtitle)
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, BrainStyle.xl)
+        .padding(.vertical, HXSpace.xl)
         .brainListClearRow()
     }
 
@@ -205,14 +205,14 @@ struct BrainHighlightsBookContent: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: BrainStyle.m) {
+            LazyVStack(alignment: .leading, spacing: HXSpace.md) {
                 header
-                    .padding(.bottom, BrainStyle.s)
+                    .padding(.bottom, HXSpace.sm)
                 if page.highlights.isEmpty {
                     Text(verbatim: "No highlights in this book yet")
-                        .brainText(.rowSubtitle)
+                        .hxText(.rowSubtitle)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, BrainStyle.xl)
+                        .padding(.vertical, HXSpace.xl)
                 }
                 // A page's highlights never reorder, so their position is a stable id.
                 ForEach(Array(page.highlights.enumerated()), id: \.offset) { _, highlight in
@@ -220,27 +220,27 @@ struct BrainHighlightsBookContent: View {
                 }
                 if isShowingCachedCopy {
                     Text(verbatim: "Offline, showing saved copy")
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, BrainStyle.s)
+                        .padding(.vertical, HXSpace.sm)
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .adaptiveReadableScrollContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             Text(verbatim: page.item.title)
-                .brainText(.readerTitle)
+                .hxText(.readerTitle)
                 .accessibilityAddTraits(.isHeader)
             if !page.item.subtitle.isEmpty {
                 Text(verbatim: page.item.subtitle)
-                    .brainText(.rowSubtitle)
+                    .hxText(.rowSubtitle)
             }
             Text(verbatim: Self.countLabel(page.highlights.count))
-                .brainText(.meta)
+                .hxText(.meta)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -252,18 +252,18 @@ struct BrainQuoteCard: View {
     let highlight: BrainHighlight
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             Text(verbatim: highlight.text)
-                .brainText(.quote)
+                .hxText(.quote)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let note = highlight.note, !note.isEmpty {
                 Text(verbatim: note)
-                    .brainText(.meta)
+                    .hxText(.meta)
             }
         }
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
-        .brainCardSurface()
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
+        .hxClippedCard()
         .contentShape(.contextMenuPreview, BrainStyle.cardShape())
         .contextMenu {
             Button(action: copy) {

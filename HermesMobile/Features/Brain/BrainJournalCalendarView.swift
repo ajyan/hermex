@@ -202,14 +202,14 @@ struct BrainJournalCalendarView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: BrainStyle.xl) {
+            LazyVStack(alignment: .leading, spacing: HXSpace.xl) {
                 ForEach(months) { month in
                     BrainJournalMonthView(month: month, entries: entries, todayKey: todayKey,
                                           entryCount: BrainJournalCalendarLayout.entryCount(monthCounts[month.id] ?? 0))
                 }
                 footer
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
     }
@@ -220,11 +220,11 @@ struct BrainJournalCalendarView: View {
             HXFailedView(title: "Couldn't load older days", style: .inline, retry: onRetry)
         } else if isShowingCachedCopy {
             Text(verbatim: "Offline, showing saved copy")
-                .brainText(.meta)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .hxText(.meta)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
         } else if isLoadingOlder {
             ProgressView()
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                 .accessibilityLabel(Text(verbatim: "Loading older days"))
                 // The lazy stack builds the foot only once it nears the screen; while it stays there, each page
                 // that lands asks for the next.
@@ -240,13 +240,13 @@ struct BrainJournalMonthView: View {
     let todayKey: String
     /// "12 days", counted by the calendar.
     let entryCount: String?
-    private static let columns = Array(repeating: GridItem(.flexible(), spacing: BrainStyle.xs), count: 7)
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: HXSpace.xs), count: 7)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: BrainJournalCalendarLayout.title(of: month),
                             trailing: entryCount)
-            LazyVGrid(columns: Self.columns, spacing: BrainStyle.xs) {
+            LazyVGrid(columns: Self.columns, spacing: HXSpace.xs) {
                 ForEach(Array(BrainJournalCalendarLayout.weekdaySymbols().enumerated()), id: \.offset) { _, symbol in
                     Text(verbatim: symbol)
                         .font(AppFont.caption2(weight: .semibold))
@@ -258,7 +258,7 @@ struct BrainJournalMonthView: View {
                     if let day {
                         dayCell(day)
                     } else {
-                        Color.clear.frame(minHeight: BrainStyle.minTapTarget).accessibilityHidden(true)
+                        Color.clear.frame(minHeight: HXSpace.rowCompact).accessibilityHidden(true)
                     }
                 }
             }
@@ -311,7 +311,7 @@ struct JournalDayCell<Mark: View>: View {
                 .foregroundStyle(hasEntry ? paper.glow : (isToday ? Color.hxTextPrimary : Color.hxTextSecondary))
             mark().frame(height: 6)
         }
-        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
         .background(hasEntry ? paper.wash : Color.clear, in: Self.shape)
         .overlay {
             if isToday {

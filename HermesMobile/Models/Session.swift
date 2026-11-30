@@ -614,6 +614,14 @@ extension SessionSummary {
     /// source marker (`session_source` / `source_tag` / `source_label`) or a
     /// `cron_`-prefixed session id. Tolerant — a row with no cron markers is
     /// treated as a normal session, so unknown/missing fields never hide it.
+    /// A one-off scripted run (`hermes` oneshot: the night chain, an ingest job). Nobody chatted
+    /// in it, so Recents files it with the scheduled runs.
+    var isOneshotSession: Bool {
+        [sessionSource, sourceTag, rawSource, sourceLabel]
+            .compactMap(Self.normalizedSourceMarker)
+            .contains("oneshot")
+    }
+
     var isCronSession: Bool {
         if let sessionId = sessionId?
             .trimmingCharacters(in: .whitespacesAndNewlines)

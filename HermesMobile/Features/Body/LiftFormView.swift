@@ -46,7 +46,7 @@ struct LiftFormView: View {
         case .loaded(let lift):
             if let form = lift.form {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         if let focus = form.focus { focusCard(focus) }
                         if !form.cues.isEmpty { cues(form) }
                         if !form.setup.isEmpty { setup(form.setup) }
@@ -57,7 +57,7 @@ struct LiftFormView: View {
                         }
                         if !form.sources.isEmpty { sources(form.sources) }
                     }
-                    .padding(BrainStyle.l)
+                    .padding(HXSpace.lg)
                     .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
                 }
                 .refreshable { await viewModel.load() }

@@ -62,7 +62,7 @@ struct GoalsHomeView: View {
             }
         case .loaded(let home):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     if viewModel.refreshFailed {
                         HXFailedView(title: "Couldn't refresh goals", style: .inline) {
                             Task { await viewModel.load() }
@@ -70,7 +70,7 @@ struct GoalsHomeView: View {
                     }
                     if let error = viewModel.error {
                         Text(verbatim: error)
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(Color.hxDanger)
                     }
                     if home.goals.isEmpty && home.errors.isEmpty {
@@ -82,7 +82,7 @@ struct GoalsHomeView: View {
                     if !home.finished.isEmpty { GoalsFinishedShelf(goals: home.finished) }
                     if !home.agentGoals.isEmpty { agentRow(home.agentGoals) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -110,13 +110,13 @@ struct GoalsHomeView: View {
         } icon: {
             Image(systemName: "flame").foregroundStyle(HermexPaper.opener.glow)
         }
-        .font(BrainStyle.meta)
+        .font(AppFont.caption())
         .foregroundStyle(Color.hxTextPrimary)
-        .padding(.horizontal, BrainStyle.xs)
+        .padding(.horizontal, HXSpace.xs)
     }
 
     private func activeSection(_ home: GoalsHome) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.m) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             ForEach(home.goals) { goal in
                 goalRow(goal, home: home)
             }
@@ -125,7 +125,7 @@ struct GoalsHomeView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(home.errors.enumerated()), id: \.element.id) { offset, error in
                             if offset > 0 { PrepRowDivider() }
-                            BrainRow(title: error.slug, subtitle: "Can't read this goal — fix in chat")
+                            HXRow(title: error.slug, subtitle: "Can't read this goal — fix in chat")
                         }
                     }
                 }
@@ -144,7 +144,7 @@ struct GoalsHomeView: View {
         // Not a NavigationLink: its label would swallow the dots' taps and hide them from
         // VoiceOver. The card opens on a tap anywhere else; VoiceOver reads it as one button
         // whose actions are the check-ins.
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
             GoalHeroCard(goal: goal, isCompact: true, today: home.today, checkIn: checkIn)
                 .zoomSource(for: .goal(goal.slug), cornerRadius: HXRadius.xl)
             // What the goal is waiting on sits right under its card, as every module home's
@@ -197,17 +197,17 @@ struct GoalsHomeView: View {
                 }
             }
         }
-        .padding(.horizontal, BrainStyle.l)
-        .padding(.bottom, BrainStyle.s)
+        .padding(.horizontal, HXSpace.lg)
+        .padding(.bottom, HXSpace.sm)
         .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
     }
 
     /// Atlas's own goals live in chat; Goals home keeps them to one quiet row that lists them.
     private func agentRow(_ goals: [AgentGoalSummary]) -> some View {
         Button { showsAgentGoals = true } label: {
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 Text(verbatim: GoalsCopy.agentGoalsLine(goals.count))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -215,8 +215,8 @@ struct GoalsHomeView: View {
                     .foregroundStyle(Color.hxTextSecondary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, BrainStyle.xs)
-            .frame(minHeight: BrainStyle.minTapTarget)
+            .padding(.horizontal, HXSpace.xs)
+            .frame(minHeight: HXSpace.rowCompact)
             .contentShape(Rectangle())
         }
         .buttonStyle(.chatTactile(.card))

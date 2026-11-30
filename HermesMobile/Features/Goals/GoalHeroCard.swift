@@ -26,14 +26,14 @@ struct GoalHeroCard: View {
         let today = today ?? checkIn?.today
         let lastWeek = goal.week.commitments.filter { GoalHeroLayout.showsLastWeek($0, today: today) }
         HXCard(.glow(palette.colors), title: goal.title, titleStyle: isCompact ? .title3 : .title,
-               spacing: BrainStyle.s) {
+               spacing: HXSpace.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: GoalHeroCopy.countdown(goal))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
 
                 Spacer(minLength: 0)
                 Image(systemName: GoalPaper.symbol(goal.icon))
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
 
                     .accessibilityHidden(true)
             }
@@ -45,13 +45,13 @@ struct GoalHeroCard: View {
             }
             if !isCompact, !why.isEmpty {
                 Text(verbatim: why)
-                    .font(whyInSerif ? AppFont.serif(style: .subheadline) : BrainStyle.rowSubtitle)
+                    .font(whyInSerif ? AppFont.serif(style: .subheadline) : AppFont.subheadline())
 
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             if !goal.week.commitments.isEmpty {
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
                     ForEach(GoalHeroLayout.sections(hasLastWeek: !lastWeek.isEmpty), id: \.self) { section in
                         switch section {
                         case .thisWeek:
@@ -64,7 +64,7 @@ struct GoalHeroCard: View {
                             }
                         case .lastWeek:
                             GoalWeekLabel(text: "Last week", ink: palette.ink)
-                                .padding(.top, BrainStyle.xs)
+                                .padding(.top, HXSpace.xs)
                             ForEach(lastWeek) { row in
                                 GoalCommitmentWeek(row: row, atRisk: false, paper: palette.colors, today: today,
                                                    checkIn: checkIn, isLastWeek: true, metrics: metrics, stacked: stacked)
@@ -185,7 +185,7 @@ private struct GoalWeekLetters: View {
         .frame(width: metrics.trailingWidth, alignment: .leading)
         .accessibilityHidden(true)
         if stacked {
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 if let label { GoalWeekLabel(text: label, ink: ink) }
                 letters
             }
@@ -226,12 +226,12 @@ struct GoalCommitmentWeek: View {
         let dates = isLastWeek ? (row.lastWeek?.days.map(\.date) ?? []) : row.weekDays.map(\.date)
         // A row with a dot to tap is a 44 pt row.
         let tall = checkIn != nil
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             Group {
                 if isLastWeek {
                     lastWeekLine(pips, dates: dates)
                 } else if stacked {
-                    VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
                         label(pips)
                         dots(pips, dates: dates)
                     }
@@ -242,7 +242,7 @@ struct GoalCommitmentWeek: View {
                             .padding(.trailing, 6)
                         dots(pips, dates: dates)
                     }
-                    .frame(minHeight: tall ? BrainStyle.minTapTarget : 24)
+                    .frame(minHeight: tall ? HXSpace.rowCompact : 24)
                 }
             }
             .accessibilityElement(children: .ignore)

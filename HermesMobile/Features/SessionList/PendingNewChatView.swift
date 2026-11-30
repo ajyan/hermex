@@ -120,10 +120,12 @@ struct PendingNewChatView: View {
                 .accessibilityHidden(true)
         )
         .task {
-            await prepareNewChat()
+            await prepareNewChat(isCovered: homeIsOpen)
         }
         .onChange(of: homeIsOpen) { _, isOpen in
-            if !isOpen { requestPendingComposerFocus() }
+            guard !isOpen else { return }
+            requestPendingComposerFocus()
+            Task { await createSessionIfNeeded() }
         }
         .onChange(of: scenePhase) {
             if scenePhase != .active {
@@ -300,9 +302,13 @@ struct PendingNewChatView: View {
         )
     }
 
-    private func prepareNewChat() async {
+    /// The server session is made when the chat is first uncovered, not while home (or a screen
+    /// home opened) sits over it: opening the app to read the Brief leaves no empty session behind.
+    /// `isCovered` is the value at the time this view was built; uncovering later arrives through
+    /// `onChange(of: homeIsOpen)`.
+    private func prepareNewChat(isCovered: Bool) async {
         await hydrateDraft()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isCovered else { return }
         await createSessionIfNeeded()
     }
 

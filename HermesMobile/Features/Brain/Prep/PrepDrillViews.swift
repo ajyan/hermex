@@ -28,9 +28,9 @@ struct PrepProblemCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             if !meta.isEmpty {
-                Text(verbatim: meta).brainText(.meta)
+                Text(verbatim: meta).hxText(.meta)
             }
             Text(verbatim: title)
                 .font(AppFont.display(style: .headline))
@@ -38,9 +38,9 @@ struct PrepProblemCard: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
-        .brainCardSurface()
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
+        .hxClippedCard()
         .transaction { $0.animation = nil }
     }
 }
@@ -65,8 +65,8 @@ struct PrepChoiceView: View {
     let onChoose: (PrepOption) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: title)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: title)
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(options.enumerated()), id: \.offset) { offset, option in
@@ -86,7 +86,7 @@ struct PrepChoiceView: View {
         if let grading {
             let isCorrect = PrepCopy.isSameChoice(option.id, grading.correctID)
             let isWrongPick = PrepCopy.isSameChoice(option.id, grading.chosenID) && !isCorrect
-            HStack(spacing: BrainStyle.m) {
+            HStack(spacing: HXSpace.md) {
                 optionTitle(option)
                 if isCorrect {
                     Image(systemName: "checkmark").foregroundStyle(Color.hxSuccess)
@@ -95,8 +95,8 @@ struct PrepChoiceView: View {
                     Image(systemName: "circle.dashed").foregroundStyle(Color.hxWarning)
                 }
             }
-            .font(BrainStyle.rowTitle.weight(.semibold))
-            .frame(minHeight: BrainStyle.minTapTarget)
+            .font(AppFont.body().weight(.semibold))
+            .frame(minHeight: HXSpace.rowCompact)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: option.title))
             .accessibilityValue(Text(verbatim: isCorrect
@@ -105,13 +105,13 @@ struct PrepChoiceView: View {
         } else {
             let isSelected = PrepCopy.isSameChoice(option.id, selectedID)
             Button { onChoose(option) } label: {
-                HStack(spacing: BrainStyle.m) {
+                HStack(spacing: HXSpace.md) {
                     optionTitle(option)
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isSelected ? HermexPaper.prep.glow : Color.hxTextSecondary)
                         .accessibilityHidden(true)
                 }
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.hxPress(.row))
@@ -123,10 +123,10 @@ struct PrepChoiceView: View {
 
     private func optionTitle(_ option: PrepOption) -> some View {
         Text(verbatim: option.title)
-            .font(BrainStyle.rowTitle)
+            .font(AppFont.body())
             .foregroundStyle(Color.hxTextPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, BrainStyle.s)
+            .padding(.vertical, HXSpace.sm)
     }
 }
 
@@ -140,33 +140,33 @@ struct PrepAnswerEditor: View {
     @ScaledMetric(relativeTo: .body) private var editorHeight: CGFloat = 180
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Your answer")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Your answer")
             TextEditor(text: $text)
                 .font(AppFont.body())
                 .foregroundStyle(Color.hxTextPrimary)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: editorHeight)
-                .padding(.horizontal, BrainStyle.m)
-                .padding(.vertical, BrainStyle.s)
+                .padding(.horizontal, HXSpace.md)
+                .padding(.vertical, HXSpace.sm)
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
                         Text(verbatim: "How would you solve this?")
                             .font(AppFont.body())
                             .foregroundStyle(Color.hxTextSecondary)
-                            .padding(.horizontal, BrainStyle.m + 5)
-                            .padding(.vertical, BrainStyle.s + 8)
+                            .padding(.horizontal, HXSpace.md + 5)
+                            .padding(.vertical, HXSpace.sm + 8)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
-                .brainCardSurface()
+                .hxClippedCard()
                 .disabled(isSubmitting)
                 .accessibilityLabel(Text(verbatim: "Your answer"))
                 .accessibilityHint(Text(verbatim: "How would you solve this?"))
             if PrepCopy.isAtApproachLimit(text) {
                 Text(verbatim: "\(PrepCopy.approachMaxLength) characters max")
-                    .brainText(.meta)
+                    .hxText(.meta)
                     .foregroundStyle(Color.hxTextSecondary)
             }
         }
@@ -187,7 +187,7 @@ struct PrepResultView: View {
             if result.isUngraded {
                 PrepNoteCard {
                     Text(verbatim: "Saved — Atlas will grade this tonight.")
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(Color.hxTextPrimary)
                 }
             } else {
@@ -210,10 +210,10 @@ struct PrepResultView: View {
         if let reference = result.referenceMD, !reference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             DisclosureGroup {
                 MarkdownRenderer(content: reference)
-                    .padding(.top, BrainStyle.s)
+                    .padding(.top, HXSpace.sm)
             } label: {
                 Text(verbatim: "See the solution")
-                    .font(BrainStyle.rowTitle)
+                    .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
             }
             .tint(Color.hxTextSecondary)
@@ -237,18 +237,18 @@ struct PrepJudgmentGradeView: View {
 
     var body: some View {
         if !grade.pointsHit.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "What landed")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "What landed")
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(grade.pointsHit.enumerated()), id: \.offset) { offset, hit in
                             if offset > 0 { PrepRowDivider() }
                             Label {
-                                VStack(alignment: .leading, spacing: BrainStyle.xs) {
-                                    Text(verbatim: point(hit.pointID)).brainText(.meta)
+                                VStack(alignment: .leading, spacing: HXSpace.xs) {
+                                    Text(verbatim: point(hit.pointID)).hxText(.meta)
                                     if !hit.quote.isEmpty {
                                         Text(verbatim: hit.quote)
-                                            .brainText(.quote)
+                                            .hxText(.quote)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
@@ -256,7 +256,7 @@ struct PrepJudgmentGradeView: View {
                                 Image(systemName: "checkmark").foregroundStyle(Color.hxSuccess)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, BrainStyle.s)
+                            .padding(.vertical, HXSpace.sm)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: "Hit: \(point(hit.pointID)). \(hit.quote)"))
                         }
@@ -265,13 +265,13 @@ struct PrepJudgmentGradeView: View {
             }
         }
         if !grade.pointsMissed.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "What was missing")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "What was missing")
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(grade.pointsMissed.enumerated()), id: \.offset) { offset, miss in
                             if offset > 0 { PrepRowDivider() }
-                            BrainRow(title: point(miss.pointID),
+                            HXRow(title: point(miss.pointID),
                                      subtitle: miss.why.isEmpty ? nil : miss.why, subtitleLineLimit: 8,
                                      titleLineLimit: nil)
                                 .accessibilityElement(children: .ignore)
@@ -285,7 +285,7 @@ struct PrepJudgmentGradeView: View {
             PrepNoteCard {
                 HXSectionHeader(title: "What a strong answer says")
                 Text(inlineMarkdown(grade.strongAnswer))
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -307,16 +307,16 @@ struct PrepJudgmentLessonCards: View {
 
     var body: some View {
         if let repeatText = lesson.repeatText {
-            SectionCard { BrainRow(title: repeatText, titleLineLimit: nil) }
+            SectionCard { HXRow(title: repeatText, titleLineLimit: nil) }
         }
         if let repeats = lesson.repeats, !repeats.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Missed before")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Missed before")
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(repeats.enumerated()), id: \.offset) { offset, item in
                             if offset > 0 { PrepRowDivider() }
-                            BrainRow(title: PrepCopy.pointTitle(item.concept),
+                            HXRow(title: PrepCopy.pointTitle(item.concept),
                                      trailing: repeatLabel(item.misses),
                                      titleLineLimit: nil)
                         }
@@ -328,7 +328,7 @@ struct PrepJudgmentLessonCards: View {
             PrepNoteCard {
                 HXSectionHeader(title: "The idea")
                 Text(PrepJudgmentLessonCards.attributed(body: lesson.idea))
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -336,7 +336,7 @@ struct PrepJudgmentLessonCards: View {
             PrepCodeCard {
                 MarkdownRenderer(content: code)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, BrainStyle.xs)
+                    .padding(.vertical, HXSpace.xs)
             }
         }
         if let check = lesson.check {
@@ -361,9 +361,9 @@ struct PrepJudgmentLessonCards: View {
 
     private func checkCard(_ check: String) -> some View {
         SectionCard(title: "Check yourself") {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Text(PrepJudgmentLessonCards.attributed(body: check))
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .fixedSize(horizontal: false, vertical: true)
                 if checkDone {
                     PrepPrimaryButton(title: "Done") {
@@ -378,7 +378,7 @@ struct PrepJudgmentLessonCards: View {
                         .focused($checkFocused)
                         .submitLabel(.done)
                         .onSubmit { done() }
-                        .frame(minHeight: BrainStyle.minTapTarget, alignment: .topLeading)
+                        .frame(minHeight: HXSpace.rowCompact, alignment: .topLeading)
                     PrepPrimaryButton(title: "Done", enabled: !checkAnswer.isEmpty) { done() }
                 }
             }
@@ -390,16 +390,16 @@ struct PrepJudgmentLessonCards: View {
             VStack(spacing: 0) {
                 ForEach(Array(lesson.remember.enumerated()), id: \.offset) { offset, item in
                     if offset > 0 { PrepRowDivider() }
-                    HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
                         Text(verbatim: "•")
-                            .font(BrainStyle.rowTitle)
+                            .font(AppFont.body())
                             .foregroundStyle(Color.hxTextSecondary)
                         Text(verbatim: item)
-                            .brainText(.rowTitle)
+                            .hxText(.rowTitle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, BrainStyle.xs)
+                    .padding(.vertical, HXSpace.xs)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -427,7 +427,7 @@ struct PrepGapCallout: View {
     var body: some View {
         Label {
             Text(verbatim: text)
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(isKnownGap ? HermexPaper.prep.glow : Color.hxTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
@@ -435,8 +435,8 @@ struct PrepGapCallout: View {
                 .foregroundStyle(isKnownGap ? HermexPaper.prep.glow : Color.hxTextSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
         .glowSurface(HermexPaper.prep, cornerRadius: HXRadius.md)
         .accessibilityElement(children: .combine)
     }
@@ -450,8 +450,8 @@ struct PrepClozeView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Your answer")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Your answer")
             TextField(text: $text) { Text(verbatim: "Type the term") }
                 .font(AppFont.body())
                 .textInputAutocapitalization(.never)
@@ -460,9 +460,9 @@ struct PrepClozeView: View {
                 .focused($focused)
                 .onSubmit(onSubmit)
                 .disabled(isSubmitting)
-                .padding(.horizontal, BrainStyle.m)
-                .frame(minHeight: BrainStyle.minTapTarget)
-                .brainCardSurface()
+                .padding(.horizontal, HXSpace.md)
+                .frame(minHeight: HXSpace.rowCompact)
+                .hxClippedCard()
                 .accessibilityLabel(Text(verbatim: "Your answer"))
         }
         .onAppear { focused = true }
@@ -477,7 +477,7 @@ struct PrepFlagCardButton: View {
     @State private var confirming = false
 
     var body: some View {
-        VStack(spacing: BrainStyle.xs) {
+        VStack(spacing: HXSpace.xs) {
             Button {
                 confirming = true
             } label: {
@@ -486,9 +486,9 @@ struct PrepFlagCardButton: View {
                 } icon: {
                     Image(systemName: isFlagged ? "flag.fill" : "flag")
                 }
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(Color.hxTextSecondary)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.hxPress(.row))
@@ -567,7 +567,7 @@ private struct PrepGradingLabel: View {
     var body: some View {
         TimelineView(.periodic(from: startedAt, by: 1)) { context in
             let seconds = max(0, Int(context.date.timeIntervalSince(startedAt)))
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 Image(systemName: "sparkles")
                     .symbolEffect(.breathe, isActive: !reduceMotion)
                 Text(verbatim: "Grading")
@@ -589,7 +589,7 @@ struct PrepSubmitError: View {
 
     var body: some View {
         Text(verbatim: message)
-            .font(BrainStyle.meta)
+            .font(AppFont.caption())
             .foregroundStyle(Color.hxDanger)
             .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -600,13 +600,13 @@ struct PrepNoteCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
-        .brainCardSurface()
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
+        .hxClippedCard()
     }
 }
 
@@ -617,7 +617,7 @@ struct PrepLeadText: View {
 
     var body: some View {
         Text(Self.attributed(lead: lead, rest: rest))
-            .font(BrainStyle.rowTitle)
+            .font(AppFont.body())
             .foregroundStyle(Color.hxTextPrimary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -637,8 +637,8 @@ struct PrepCodeCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             content
         }
-        .padding(.horizontal, BrainStyle.m)
-        .padding(.vertical, BrainStyle.xs)
+        .padding(.horizontal, HXSpace.md)
+        .padding(.vertical, HXSpace.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.hxCodeBackground, in: BrainStyle.cardShape())
     }

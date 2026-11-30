@@ -133,20 +133,29 @@ extension HermexPaper {
 /// voice in sentence case, like the Brief opener's "Today · 8 cards". Never uppercase.
 struct HXSectionHeader: View {
     let title: String
+    /// How many things the section holds, beside the title.
+    var count: Int?
     var trailing: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
             Text(verbatim: title)
                 .font(AppFont.display(style: .subheadline, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
-            Spacer(minLength: 8)
-            if let trailing {
+            if let count {
+                Text(verbatim: "\(count)")
+                    .font(AppFont.footnote())
+                    .foregroundStyle(Color.hxTextSecondary)
+                    .monospacedDigit()
+            }
+            Spacer(minLength: HXSpace.sm)
+            if let trailing, !trailing.isEmpty {
                 Text(verbatim: trailing)
                     .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
         }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -158,6 +167,11 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background(Color.hxSurface, in: shape)
             .overlay(shape.strokeBorder(Color.hxSeparator, lineWidth: 0.5))
+    }
+
+    /// The neutral card clipped to its shape, for content that runs to the edge (a cover).
+    func hxClippedCard(cornerRadius radius: CGFloat = HXRadius.lg) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous)).hxCard(cornerRadius: radius)
     }
 }
 

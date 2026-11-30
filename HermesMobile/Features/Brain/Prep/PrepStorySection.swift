@@ -17,8 +17,8 @@ struct PrepStorySection: View {
     private static let shown = 3
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(
                 title: "Stories",
                 trailing: PrepCopy.storiesSubtitle(ready: list.readyCount, total: list.activeTotal))
             ForEach(list.candidates) { candidate in
@@ -38,15 +38,15 @@ struct PrepStorySection: View {
                             if !list.activeStories.isEmpty { PrepRowDivider() }
                             HStack {
                                 Text(verbatim: "Bench")
-                                    .font(BrainStyle.meta.weight(.semibold))
+                                    .font(AppFont.caption().weight(.semibold))
                                     .foregroundStyle(Color.hxTextSecondary)
-                                Spacer(minLength: BrainStyle.s)
+                                Spacer(minLength: HXSpace.sm)
                                 Text(verbatim: "\(list.benchStories.count)")
-                                    .font(BrainStyle.meta)
+                                    .font(AppFont.caption())
                                     .foregroundStyle(Color.hxTextSecondary)
                                     .monospacedDigit()
                             }
-                            .padding(.top, BrainStyle.s)
+                            .padding(.top, HXSpace.sm)
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isHeader)
                             rows(list.benchStories)
@@ -71,14 +71,14 @@ private extension PrepStorySection {
                 } label: {
                     HStack {
                         Text(verbatim: "Dismissed (\(list.dismissed.count))")
-                            .font(BrainStyle.meta.weight(.semibold))
+                            .font(AppFont.caption().weight(.semibold))
                             .foregroundStyle(Color.hxTextSecondary)
-                        Spacer(minLength: BrainStyle.s)
+                        Spacer(minLength: HXSpace.sm)
                         Image(systemName: showsDismissed ? "chevron.up" : "chevron.down")
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(Color.hxTextSecondary)
                     }
-                    .frame(minHeight: BrainStyle.minTapTarget)
+                    .frame(minHeight: HXSpace.rowCompact)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
@@ -133,32 +133,32 @@ struct PrepStoryCandidateCard: View {
 
     var body: some View {
         let paper = HermexPaper.prep
-        HXCard(.wash(paper), title: candidate.title, spacing: BrainStyle.s, kicker: {
+        HXCard(.wash(paper), title: candidate.title, spacing: HXSpace.sm, kicker: {
             HXChip(paper: paper, label: "That's a story") { EmptyView() }
         }, content: {
             if let prompt = candidate.forPrompt, !prompt.isEmpty {
                 Text(verbatim: "For: \(prompt)")
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let why = candidate.why, !why.isEmpty {
                 Text(verbatim: why)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(paper.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let message = failure ?? candidate.error, !message.isEmpty {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }, footer: {
             // Side by side when they fit; stacked at accessibility text sizes.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: BrainStyle.s) { buttons }
-                VStack(alignment: .leading, spacing: BrainStyle.s) { buttons }
+                HStack(spacing: HXSpace.sm) { buttons }
+                VStack(alignment: .leading, spacing: HXSpace.sm) { buttons }
             }
         })
         .accessibilityElement(children: .contain)
@@ -173,25 +173,25 @@ private struct PrepDismissedCandidateRow: View {
     let onAdd: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: BrainStyle.m) {
-                    BrainRow(title: candidate.title, subtitle: subtitle)
+                HStack(spacing: HXSpace.md) {
+                    HXRow(title: candidate.title, subtitle: subtitle)
                     button
                 }
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
-                    BrainRow(title: candidate.title, subtitle: subtitle)
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    HXRow(title: candidate.title, subtitle: subtitle)
                     button
                 }
             }
             if let failure, !failure.isEmpty {
                 Text(verbatim: failure)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, BrainStyle.xs)
+        .padding(.vertical, HXSpace.xs)
         .accessibilityElement(children: .contain)
     }
 
@@ -218,14 +218,14 @@ private struct PrepCandidateButton: View {
         let filled = prominent && enabled
         Button(action: action) {
             Text(verbatim: title)
-                .font(BrainStyle.rowSubtitle.weight(.semibold))
+                .font(AppFont.subheadline().weight(.semibold))
                 .foregroundStyle(filled ? paper.onGlow : enabled ? paper.glow : paper.secondaryInk)
                 .lineLimit(1)
-                .padding(.horizontal, BrainStyle.l)
-                .padding(.vertical, BrainStyle.s)
+                .padding(.horizontal, HXSpace.lg)
+                .padding(.vertical, HXSpace.sm)
                 .background(filled ? paper.glow : enabled ? paper.wash : paper.glow.opacity(0.15), in: Capsule())
                 .overlay { if enabled && !prominent { Capsule().strokeBorder(paper.edge, lineWidth: 0.5) } }
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Capsule())
         }
         .buttonStyle(.hxPress(.capsule))
@@ -239,19 +239,19 @@ private struct PrepStoryRow: View {
     let story: PrepStorySummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
-            BrainRow(
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
+            HXRow(
                 title: story.title,
                 subtitle: story.last.map { "Last told \(PrepCopy.daysAgo($0))" },
                 badge: story.ready ? "Ready" : nil,
                 badgePaper: .prep)
             // One line when it fits; stacked at accessibility text sizes.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: BrainStyle.m) { marks }
-                VStack(alignment: .leading, spacing: BrainStyle.xs) { marks }
+                HStack(spacing: HXSpace.md) { marks }
+                VStack(alignment: .leading, spacing: HXSpace.xs) { marks }
             }
         }
-        .padding(.vertical, BrainStyle.xs)
+        .padding(.vertical, HXSpace.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
@@ -271,12 +271,12 @@ private struct PrepStoryMark: View {
     let value: Bool?
 
     var body: some View {
-        HStack(spacing: BrainStyle.xs) {
+        HStack(spacing: HXSpace.xs) {
             Text(verbatim: kind.rawValue.capitalized)
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextSecondary)
             Text(verbatim: PrepCopy.storyMarkSymbol(value))
-                .font(BrainStyle.meta.weight(.semibold))
+                .font(AppFont.caption().weight(.semibold))
                 .foregroundStyle(value == true ? HermexPaper.prep.glow : Color.hxTextSecondary)
         }
         .accessibilityElement(children: .ignore)
@@ -333,7 +333,7 @@ struct PrepStoryPageView: View {
             }
         case .loaded(let page):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     header(page)
                     practice(page)
                     if !page.prompts.isEmpty { prompts(page) }
@@ -341,7 +341,7 @@ struct PrepStoryPageView: View {
                     if !page.sayItMD.isEmpty { telling(page) }
                     if !page.probes.isEmpty { probes(page) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -349,7 +349,7 @@ struct PrepStoryPageView: View {
     }
 
     private func header(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             Text(verbatim: page.title)
                 .font(AppFont.display(style: .title3, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
@@ -359,11 +359,11 @@ struct PrepStoryPageView: View {
                 HXChip(paper: .prep, symbol: "person.wave.2", label: page.status == "bench" ? "\(signal) · Bench" : signal)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: BrainStyle.m) { marks(page) }
-                VStack(alignment: .leading, spacing: BrainStyle.xs) { marks(page) }
+                HStack(spacing: HXSpace.md) { marks(page) }
+                VStack(alignment: .leading, spacing: HXSpace.xs) { marks(page) }
             }
             Text(verbatim: page.last.map { "Last told \(PrepCopy.daysAgo($0))" } ?? "Not told yet")
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextSecondary)
         }
     }
@@ -376,8 +376,8 @@ struct PrepStoryPageView: View {
     }
 
     private func practice(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Practice")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Practice")
             SectionCard {
                 VStack(spacing: 0) {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.story(page.id)))) {
@@ -409,7 +409,7 @@ struct PrepStoryPageView: View {
             }
             if let message = viewModel.mock.errorMessage {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -417,29 +417,29 @@ struct PrepStoryPageView: View {
     }
 
     private func actionRow(symbol: String, title: String, subtitle: String) -> some View {
-        BrainRow(leading: {
+        HXRow(leading: {
             Image(systemName: symbol)
                 .font(AppFont.body())
                 .foregroundStyle(HermexPaper.prep.glow)
                 .frame(width: 28)
                 .accessibilityHidden(true)
         }, title: title, subtitle: subtitle)
-        .padding(.vertical, BrainStyle.xs)
-        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+        .padding(.vertical, HXSpace.xs)
+        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
         .contentShape(Rectangle())
     }
 
     private func prompts(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Questions it answers")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Questions it answers")
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(page.prompts.enumerated()), id: \.offset) { offset, prompt in
                         if offset > 0 { PrepRowDivider() }
                         // The signal only when it says something the question doesn't already.
-                        BrainRow(title: prompt.text, subtitle: PrepCopy.promptSignal(prompt.signal, question: prompt.text),
+                        HXRow(title: prompt.text, subtitle: PrepCopy.promptSignal(prompt.signal, question: prompt.text),
                                  titleLineLimit: nil)
-                            .padding(.vertical, BrainStyle.xs)
+                            .padding(.vertical, HXSpace.xs)
                     }
                 }
             }
@@ -447,11 +447,11 @@ struct PrepStoryPageView: View {
     }
 
     private func beats(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "The beats")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "The beats")
             PrepRunCard {
                 ForEach(page.cues) { cue in
-                    HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                         Text(verbatim: cue.label)
                             .font(AppFont.body(weight: .semibold))
                             .foregroundStyle(HermexPaper.prep.glow)
@@ -468,26 +468,26 @@ struct PrepStoryPageView: View {
     }
 
     private func telling(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "The full telling")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "The full telling")
             PrepRunCard {
                 if showsTelling {
                     // A story script is built from his own story: saved words, so the serif.
                     Text(inlineMarkdown(page.sayItMD))
-                        .brainText(.quote)
+                        .hxText(.quote)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.opacity)
                 } else {
                     Text(verbatim: "Tell it out loud from the beats first, then compare.")
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(HermexPaper.prep.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsTelling = true }
                     } label: {
                         Text(verbatim: "Show the full telling")
-                            .font(BrainStyle.rowTitle)
-                            .frame(minHeight: BrainStyle.minTapTarget)
+                            .font(AppFont.body())
+                            .frame(minHeight: HXSpace.rowCompact)
                     }
                     .buttonStyle(.hxPress(.row))
                     .foregroundStyle(HermexPaper.prep.glow)
@@ -497,11 +497,11 @@ struct PrepStoryPageView: View {
     }
 
     private func probes(_ page: PrepStoryPage) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Follow-ups to expect")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Follow-ups to expect")
             PrepRunCard {
                 ForEach(Array(page.probes.enumerated()), id: \.offset) { index, probe in
-                    VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
                         Text(verbatim: probe.attack)
                             .font(AppFont.body(weight: .semibold))
                             .foregroundStyle(Color.hxTextPrimary)
@@ -514,7 +514,7 @@ struct PrepStoryPageView: View {
                                 } icon: {
                                     Image(systemName: "checkmark").foregroundStyle(HermexPaper.prep.glow)
                                 }
-                                .font(BrainStyle.rowTitle)
+                                .font(AppFont.body())
                                 .foregroundStyle(Color.hxTextPrimary)
                             }
                             .transition(.opacity)
@@ -523,8 +523,8 @@ struct PrepStoryPageView: View {
                                 withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { _ = openProbes.insert(index) }
                             } label: {
                                 Text(verbatim: "What a strong answer covers")
-                                    .font(BrainStyle.rowTitle)
-                                    .frame(minHeight: BrainStyle.minTapTarget)
+                                    .font(AppFont.body())
+                                    .frame(minHeight: HXSpace.rowCompact)
                             }
                             .buttonStyle(.hxPress(.row))
                             .foregroundStyle(HermexPaper.prep.glow)

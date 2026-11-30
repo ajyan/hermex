@@ -54,12 +54,12 @@ struct LiftProgressView: View {
             }
         case .loaded(let lift):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     workingWeight(lift)
                     if lift.form != nil { formRow(lift) }
                     sessions(lift)
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }

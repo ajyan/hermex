@@ -20,14 +20,14 @@ struct PrepMockSection: View {
 
     var body: some View {
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Practice out loud")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Practice out loud")
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.element.kind) { offset, row in
                             if offset > 0 { PrepRowDivider() }
                             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.mockLadder(row.kind)))) {
-                                BrainRow(
+                                HXRow(
                                     leading: { PrepMockIcon() },
                                     title: PrepMockCopy.rowTitle(row.kind, ladder: row.ladder),
                                     subtitle: row.kind == due ? "Due: no mock graded this week"
@@ -96,11 +96,11 @@ struct PrepMockBriefView: View {
             }
         case .loaded(let mocks):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     briefCard(mocks.ladder(kind))
                     recent(mocks.recent(for: kind), ladder: mocks.ladder(kind))
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -112,22 +112,22 @@ struct PrepMockBriefView: View {
         let chosen = viewModel.level(for: kind)
         let level = ladder?.levels.first { $0.level == chosen } ?? ladder?.current
         return HXCard(.wash(paper), title: level.map { "\($0.level) \u{00B7} \($0.title)" } ?? kind.title,
-                      titleStyle: .title3, spacing: BrainStyle.m, kicker: {
+                      titleStyle: .title3, spacing: HXSpace.md, kicker: {
             HXChip(paper: paper, symbol: "phone.fill", label: "Voice mock with the interviewer")
         }, content: {
             levelPicker
             if let minutes = level.flatMap({ PrepMockCopy.minutes($0.minutes) }) {
                 Text(verbatim: minutes)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(paper.glow)
             }
             Text(verbatim: PrepMockCopy.scored(kind))
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(Color.hxTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let message = viewModel.errorMessage {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -155,7 +155,7 @@ struct PrepMockBriefView: View {
                 Text(verbatim: "Level")
             }
             .pickerStyle(.menu)
-            .font(BrainStyle.rowSubtitle)
+            .font(AppFont.subheadline())
             .disabled(viewModel.isStarting)
         }
     }
@@ -163,14 +163,14 @@ struct PrepMockBriefView: View {
     @ViewBuilder
     private func recent(_ results: [PrepMockResult], ladder: PrepLadder?) -> some View {
         if !results.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Recent", count: results.count)
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Recent", count: results.count)
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(results.enumerated()), id: \.element.id) { offset, result in
                             if offset > 0 { PrepRowDivider() }
                             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.mockResult(result.mockID)))) {
-                                BrainRow(
+                                HXRow(
                                     title: "\(PrepMockCopy.name(result, in: ladder)) \u{00B7} \(PrepMockCopy.statusWord(result))",
                                     subtitle: result.ts.map { BrainStyle.displayDate($0) },
                                     trailing: result.score.map(PrepMockCopy.score))
@@ -251,7 +251,7 @@ struct PrepMockResultView: View {
             }
         case .loaded(let mocks):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     switch PrepMockCopy.display(viewModel.result(mockID: mockID)) {
                     case .grading:
                         statusCard(PrepMockCopy.grading, symbol: "hourglass", detail: "This updates when the grade lands.")
@@ -267,7 +267,7 @@ struct PrepMockResultView: View {
                         PrepMockGradedView(result: result, ladder: PrepMockKind(rawValue: result.kind).flatMap(mocks.ladder))
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -280,13 +280,13 @@ struct PrepMockResultView: View {
             statusTitle(PrepMockCopy.notSent, symbol: "exclamationmark.triangle")
             if let message = viewModel.errorMessage {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if unsent == nil {
                 Text(verbatim: PrepMockCopy.notSentNoRequest)
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(HermexPaper.prep.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -325,7 +325,7 @@ struct PrepMockResultView: View {
             statusTitle(title, symbol: symbol)
             if let detail {
                 Text(verbatim: detail)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.secondaryInk)
             }
         }
@@ -358,21 +358,21 @@ private struct PrepMockGradedView: View {
     var body: some View {
         let paper = HermexPaper.prep
         HXCard(.wash(paper), title: "\(PrepMockCopy.score(result.score ?? 0)) of 5", titleStyle: .title2,
-               spacing: BrainStyle.s, kicker: {
+               spacing: HXSpace.sm, kicker: {
             HXChip(paper: paper, symbol: "phone.fill", label: PrepMockCopy.name(result, in: ladder))
         }, content: {
             Text(verbatim: result.passed ? "Passed" : "Not yet: 4 out of 5 passes")
-                .font(BrainStyle.rowTitle.weight(.semibold))
+                .font(AppFont.body().weight(.semibold))
                 .foregroundStyle(Color.hxTextPrimary)
             if result.passed, let ladder, let next = PrepMockCopy.next(after: result.level, in: ladder) {
                 Text(verbatim: next)
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(paper.glow)
             }
         }, footer: { EmptyView() })
         if !dims.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Scored")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Scored")
                 SectionCard {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(dims.enumerated()), id: \.element.name) { offset, dim in
@@ -385,8 +385,8 @@ private struct PrepMockGradedView: View {
             }
         }
         if !points.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Points")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Points")
                 SectionCard {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(points.enumerated()), id: \.offset) { offset, point in
@@ -413,38 +413,38 @@ private struct PrepMockPointRow: View {
     private var why: String? { note?.why.flatMap { $0.isEmpty ? nil : $0 } }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
             Image(systemName: hit ? "checkmark.circle.fill" : "circle.dashed")
                 .foregroundStyle(hit ? Color.hxSuccess : Color.hxWarning)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: title)
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(Color.hxTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: BrainStyle.s)
+                    Spacer(minLength: HXSpace.sm)
                     if let trailing {
                         Text(verbatim: trailing)
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(Color.hxTextSecondary)
                             .monospacedDigit()
                     }
                 }
                 if let quote {
                     Text(verbatim: "\u{201C}\(quote)\u{201D}")
-                        .brainText(.quote)
+                        .hxText(.quote)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let why {
                     Text(verbatim: why)
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(Color.hxTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(.vertical, BrainStyle.s)
+        .padding(.vertical, HXSpace.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: ([hit ? "Hit" : "Missed", title, trailing, quote, why].compactMap { $0 })

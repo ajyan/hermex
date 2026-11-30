@@ -96,7 +96,7 @@ struct DeckCalendarView: View {
                     weekdayHeader
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                         ForEach(Array(DailyDeckJournal.grid(year: year, month: month).enumerated()), id: \.offset) { _, day in
-                            if let day { dayCell(day) } else { Color.clear.frame(height: BrainStyle.minTapTarget) }
+                            if let day { dayCell(day) } else { Color.clear.frame(height: HXSpace.rowCompact) }
                         }
                     }
                     legend

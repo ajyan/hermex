@@ -7,16 +7,16 @@ struct GoalConsistencySection: View {
     let tint: GoalTint
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Consistency")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Consistency")
             SectionCard {
-                VStack(alignment: .leading, spacing: BrainStyle.m) {
+                VStack(alignment: .leading, spacing: HXSpace.md) {
                     Text(verbatim: GoalDetailCopy.shownUpLine((calendar.shown, calendar.total)))
-                        .brainText(.rowTitle)
+                        .hxText(.rowTitle)
                         .monospacedDigit()
                     GoalCalendarGrid(calendar: calendar, tint: tint)
                 }
-                .padding(.vertical, BrainStyle.xs)
+                .padding(.vertical, HXSpace.xs)
             }
         }
     }

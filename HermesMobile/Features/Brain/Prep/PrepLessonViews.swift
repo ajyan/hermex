@@ -26,7 +26,7 @@ struct PrepLessonBody: View {
     let lesson: PrepLesson
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
             Text(verbatim: lesson.title)
                 .font(AppFont.display(style: .title3))
                 .foregroundStyle(Color.hxTextPrimary)
@@ -42,7 +42,7 @@ struct PrepLessonBody: View {
                     PrepLessonDiagramButton(diagram: diagram)
                 }
             } else {
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
                     PrepLessonLabel(title: "The idea")
                     MarkdownRenderer(content: lesson.ideaMD)
                 }
@@ -53,7 +53,7 @@ struct PrepLessonBody: View {
                 } icon: {
                     Image(systemName: "quote.opening")
                 }
-                .brainText(.meta)
+                .hxText(.meta)
                 .accessibilityLabel(Text(verbatim: "Source: \(line)"))
             }
         }
@@ -65,7 +65,7 @@ struct PrepCheckPrompt: View {
     let check: PrepCheck
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             PrepLessonLabel(title: "Quick check")
             Text(verbatim: check.prompt)
                 .font(AppFont.body(weight: .semibold))
@@ -107,7 +107,7 @@ struct PrepCheckResult: View {
                 }
                 if !result.feedback.isEmpty {
                     Text(verbatim: result.feedback)
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(Color.hxTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -127,7 +127,7 @@ struct PrepBossResultView: View {
 
     var body: some View {
         if let sitting = result.sitting {
-            VStack(spacing: BrainStyle.s) {
+            VStack(spacing: HXSpace.sm) {
                 Image(systemName: "crown")
                     .font(AppFont.display(style: .title2))
                     .foregroundStyle(prepRewardGold)
@@ -142,24 +142,24 @@ struct PrepBossResultView: View {
                         .monospacedDigit()
                 }
                 Text(verbatim: PrepCopy.unlockLine(sitting, testOut: isTestOut))
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .glowSurface(.prep, cornerRadius: HXRadius.xl)
         } else if result.isUngraded {
             PrepNoteCard {
                 Text(verbatim: "Saved — Atlas will grade this tonight.")
-                    .font(BrainStyle.rowTitle)
+                    .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
             }
         }
         if !hits.isEmpty || !misses.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: PrepCopy.keyPointsLine(hit: hits.count, total: hits.count + misses.count))
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: PrepCopy.keyPointsLine(hit: hits.count, total: hits.count + misses.count))
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array((hits.map { ($0, true) } + misses.map { ($0, false) }).enumerated()),
@@ -168,32 +168,32 @@ struct PrepBossResultView: View {
                             // A unit check scores the grader's own verdicts, so a miss here takes no "I had that".
                             PrepKeyPointRow(result: result, id: row.0, hit: row.1, canOverride: false,
                                             overrideMissed: { _ in })
-                                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         }
                     }
                 }
             }
         }
         if !result.strongAnswer.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Sample answer")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Sample answer")
                 Text(inlineMarkdown(result.strongAnswer))
-                    .brainText(.quote)
+                    .hxText(.quote)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-                    .padding(.vertical, BrainStyle.cardVerticalPadding)
+                    .padding(.horizontal, HXSpace.cardInset)
+                    .padding(.vertical, HXSpace.cardInset)
                     .hxCard()
             }
         }
         if !result.revisit.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "Where these are taught")
-                FlowRow(spacing: BrainStyle.s) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "Where these are taught")
+                FlowRow(spacing: HXSpace.sm) {
                     ForEach(result.revisit) { lesson in
                         NavigationLink(value: ShellPushDestination.brainRoute(.prep(.lesson(lesson.lessonID)))) {
                             HXChip(paper: .prep, symbol: "book", label: lesson.title) { EmptyView() }
-                                .frame(minHeight: BrainStyle.minTapTarget)
+                                .frame(minHeight: HXSpace.rowCompact)
                         }
                         .buttonStyle(.hxPress(.capsule))
                         .accessibilityLabel(Text(verbatim: "Revisit \(lesson.title)"))
@@ -216,10 +216,10 @@ struct PrepDayCompleteView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 if summary.welcomeBack {
                     Text(verbatim: "Welcome back. Picking up right where you left off.")
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(Color.hxTextSecondary)
                 }
                 hero
@@ -231,8 +231,8 @@ struct PrepDayCompleteView: View {
                     } icon: {
                         Image(systemName: Self.symbol(milestone)).foregroundStyle(prepRewardGold)
                     }
-                    .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
-                    .padding(.horizontal, BrainStyle.cardHorizontalPadding)
+                    .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
+                    .padding(.horizontal, HXSpace.cardInset)
                     .hxCard()
                 }
                 Label {
@@ -240,40 +240,40 @@ struct PrepDayCompleteView: View {
                 } icon: {
                     Image(systemName: "flame").foregroundStyle(prepRewardGold)
                 }
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(Color.hxTextPrimary)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
-                .padding(.horizontal, BrainStyle.cardHorizontalPadding)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
+                .padding(.horizontal, HXSpace.cardInset)
                 .hxCard()
                 if !summary.learned.isEmpty || summary.reviews > 0 {
-                    VStack(alignment: .leading, spacing: BrainStyle.s) {
-                        BrainSectionHeader(title: "Today")
+                    VStack(alignment: .leading, spacing: HXSpace.sm) {
+                        HXSectionHeader(title: "Today")
                         SectionCard {
                             VStack(spacing: 0) {
                                 ForEach(Array(summary.learned.enumerated()), id: \.offset) { offset, title in
                                     if offset > 0 { PrepRowDivider() }
                                     Label {
-                                        Text(verbatim: title).font(BrainStyle.rowTitle).foregroundStyle(Color.hxTextPrimary)
+                                        Text(verbatim: title).font(AppFont.body()).foregroundStyle(Color.hxTextPrimary)
                                     } icon: {
                                         Image(systemName: "book").foregroundStyle(HermexPaper.prep.glow)
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                    .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                                 }
                                 if summary.reviews > 0 || summary.missedChecks > 0 {
                                     if !summary.learned.isEmpty { PrepRowDivider() }
-                                    BrainRow(title: PrepCopy.reviewLine(reviews: summary.reviews, missed: summary.missedChecks))
+                                    HXRow(title: PrepCopy.reviewLine(reviews: summary.reviews, missed: summary.missedChecks))
                                 }
                             }
                         }
                     }
                 }
                 if let next = summary.nextUp {
-                    VStack(alignment: .leading, spacing: BrainStyle.s) {
-                        BrainSectionHeader(title: "Tomorrow")
-                        SectionCard { BrainRow(title: next) }
+                    VStack(alignment: .leading, spacing: HXSpace.sm) {
+                        HXSectionHeader(title: "Tomorrow")
+                        SectionCard { HXRow(title: next) }
                     }
                 }
-                VStack(spacing: BrainStyle.s) {
+                VStack(spacing: HXSpace.sm) {
                     PrepPrimaryButton(title: "Done", action: done)
                     if offersBonus && openBrainRoute.isAvailable {
                         // Replaces this finished run, so Done on the bonus lands back on Prep, not on this screen.
@@ -281,7 +281,7 @@ struct PrepDayCompleteView: View {
                             Text(verbatim: "One more round")
                                 .font(AppFont.body(weight: .semibold))
                                 .foregroundStyle(HermexPaper.prep.glow)
-                                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.hxPress(.row))
@@ -289,7 +289,7 @@ struct PrepDayCompleteView: View {
                     }
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         .hxSensoryFeedback(.success, trigger: closed)
@@ -302,7 +302,7 @@ struct PrepDayCompleteView: View {
     /// what became interview-ready today.
     private var hero: some View {
         PrepRunCard {
-            VStack(spacing: BrainStyle.s) {
+            VStack(spacing: HXSpace.sm) {
                 ZStack {
                     Circle().stroke(HermexPaper.prep.wash, lineWidth: ring * 0.09)
                     Circle()
@@ -314,7 +314,7 @@ struct PrepDayCompleteView: View {
                             .font(AppFont.display(style: .largeTitle))
                             .foregroundStyle(Color.hxTextPrimary)
                         Text(verbatim: "of \(summary.lessonTotal) ready")
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(HermexPaper.prep.glow)
                     }
                 }
@@ -327,7 +327,7 @@ struct PrepDayCompleteView: View {
                     .foregroundStyle(HermexPaper.prep.glow)
                 if !summary.readyGained.isEmpty {
                     Text(verbatim: summary.readyGained.joined(separator: " · "))
-                        .font(BrainStyle.rowSubtitle)
+                        .font(AppFont.subheadline())
                         .foregroundStyle(Color.hxTextPrimary)
                         .multilineTextAlignment(.center)
                 }
@@ -386,7 +386,7 @@ struct PrepLessonView: View {
             }
         case .loaded(let lesson):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     PrepLessonBody(lesson: lesson)
                     if lesson.hasRecall {
                         PrepPracticeLink(title: "Try it now", detail: "One question on this lesson, answered out loud",
@@ -401,7 +401,7 @@ struct PrepLessonView: View {
                                 }
                                 if let explain = lesson.check.explain {
                                     Text(verbatim: explain)
-                                        .font(BrainStyle.rowTitle)
+                                        .font(AppFont.body())
                                         .foregroundStyle(Color.hxTextSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -409,9 +409,9 @@ struct PrepLessonView: View {
                                 // Answer it in your head first; the answer waits a tap.
                                 Button { showsAnswer = true } label: {
                                     Text(verbatim: "Show the answer")
-                                        .font(BrainStyle.rowSubtitle)
+                                        .font(AppFont.subheadline())
                                         .foregroundStyle(HermexPaper.prep.glow)
-                                        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.hxPress(.row))
@@ -419,7 +419,7 @@ struct PrepLessonView: View {
                         }
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
         }

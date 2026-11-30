@@ -68,9 +68,9 @@ private struct BrainShelfPlaceholder: View {
     let kind: BrainShelfKind
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
             ForEach(0..<2, id: \.self) { _ in
-                HXCard(.glow(kind.paper), spacing: BrainStyle.s) {
+                HXCard(.glow(kind.paper), spacing: HXSpace.sm) {
                     HXPlaceholderLines(trailingInsets: [140], paper: kind.paper)
                 } content: {
                     HXPlaceholderLines(trailingInsets: [0, 0, 28, 120], paper: kind.paper)
@@ -80,7 +80,7 @@ private struct BrainShelfPlaceholder: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, BrainStyle.m)
+        .padding(.vertical, HXSpace.md)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
@@ -98,27 +98,27 @@ struct BrainShelfPage: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: BrainStyle.l) {
+            LazyVStack(alignment: .leading, spacing: HXSpace.lg) {
                 if cards.isEmpty {
                     ContentUnavailableView {
                         Label { Text(verbatim: kind.emptyTitle) } icon: { Image(systemName: kind.symbolName) }
                     } description: {
                         Text(verbatim: kind.emptyDescription)
                     }
-                    .padding(.top, BrainStyle.xl)
+                    .padding(.top, HXSpace.xl)
                 }
                 ForEach(cards) { card in
                     BrainShelfCard(card: card, paper: kind.paper, photo: card.photo.flatMap { p in photo.map { $0(p) } })
                 }
                 if isShowingCachedCopy {
                     Text(verbatim: "Offline, showing saved copy")
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, BrainStyle.s)
+                        .padding(.vertical, HXSpace.sm)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, BrainStyle.m)
+            .padding(.vertical, HXSpace.md)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
     }
@@ -134,7 +134,7 @@ struct BrainShelfCard: View {
     var photo: BrainPagePhoto?
 
     var body: some View {
-        HXCard(.glow(paper), title: card.title, spacing: BrainStyle.s) {
+        HXCard(.glow(paper), title: card.title, spacing: HXSpace.sm) {
             if !card.kicker.isEmpty {
                 Text(verbatim: card.kicker)
                     .font(AppFont.footnote(weight: .semibold))
@@ -155,16 +155,16 @@ struct BrainShelfCard: View {
             }
             if !card.text.isEmpty {
                 Text(verbatim: card.text)
-                    .brainText(.quote)
+                    .hxText(.quote)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, BrainStyle.xs)
+                    .padding(.top, HXSpace.xs)
             }
         } footer: {
             if let route = card.source {
                 NavigationLink(value: ShellPushDestination.brainRoute(route)) {
                     // A secondary button in the card's own paper, like "Open the diagram".
                     HXChip(paper: paper, symbol: card.sourceModule?.symbolName, label: card.sourceLabel)
-                        .frame(minHeight: BrainStyle.minTapTarget)
+                        .frame(minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.chatTactile(.capsule))
@@ -180,7 +180,7 @@ struct BrainShelfHomeSection: View {
     let rows: [BrainShelfLayout.HomeRow]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Your writing")
                 .padding(.horizontal, 4)
             BrainHomeCard {
@@ -188,14 +188,14 @@ struct BrainShelfHomeSection: View {
                     let destination = ShellPushDestination.brainRoute(.shelf(row.kind))
                     if row.id != rows.first?.id { BrainHomeDivider() }
                     NavigationLink(value: destination) {
-                        BrainRow(
+                        HXRow(
                             leading: { BrainModuleIcon(systemName: row.kind.symbolName, paper: row.kind.paper) },
                             title: row.kind.title,
                             subtitle: row.kind.subtitle,
                             trailing: row.count.flatMap { $0 > 0 ? "\($0)" : nil },
                             subtitleLineLimit: 1
                         )
-                        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
+                        .padding(.horizontal, HXSpace.cardInset)
                         .zoomSource(for: destination, cornerRadius: HXRadius.sm)
                     }
                     .buttonStyle(.chatTactile(.card))

@@ -142,7 +142,7 @@ One voice, three faces, all Dynamic Type through `AppFont`:
 
 No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size control (a round button, a media control) keeps a fixed point size, since a growing glyph would break the control.
 
-**Roles.** Use the role, not a size. Display is semibold everywhere; bold is not used.
+**Roles.** Use the role, not a size. Display is semibold everywhere; bold is not used. `.hxText(_:)` applies a role's font and color in one call (`HXTextRole`: `rowTitle`, `rowSubtitle`, `meta`, `sectionCaption`, `screenTitle`, `readerTitle`, `quote`).
 
 | Role | Font |
 |---|---|
@@ -161,10 +161,11 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Buttons** (`HXButtonStyle`, as `.buttonStyle(.hxPrimary)`, `.hxSecondary`, `.hxDestructive`; `.hxPrimary(.large)` for the one main action of a card or screen). Capsules, full width, 50 pt when large and 40 pt otherwise (the one control under 44 pt: a regular button always sits in a row or stack with at least 4 pt around it, so its touch target is 44). Primary fills with the object's `glow` and `onGlow` text on a paper, and with Nous blue on plain surfaces. Secondary sits on the wash and edge. One primary per surface. A quiet action (Undo, a link) is plain text in the tint.
 - **Press** (`HXPressStyle`, as `.buttonStyle(.hxPress(.row))`). Every other tappable thing: `.row` dims, `.card` and `.capsule` also give slightly, `.icon` gives more. New code does not use `.buttonStyle(.plain)` (the drift check flags it); a button that must not respond says why. `.chatTactile` and `.chatDecision` are Chat's older names for the same two styles.
 - **Choices** (`ChoiceButton`). A chosen capsule fills with the glow; the others sit on the wash and edge.
-- **Chips** (`HXChip`). The one chip.
+- **Chips** (`HXChip`). The one chip. A filter or tag that can be chosen is an `HXFilterChip`, which takes the control color when chosen.
+- **Rows** (`HXRow`). The one list row: a leading slot (a thumbnail, an avatar or an icon tile), a title, an optional subtitle, and a trailing note or chip. Settings rows sit 52 pt apart with every icon on the same 28 pt tile.
 - **Search** (`HXSearchField`). One field: `hxSurface`, `sm` corners, a magnifier, a clear button. No shadow. The Brain home's "Ask or find anything" is not a search field: it asks Atlas, so it is drawn as a composer.
 - **Header** (`.hxNavigationTitle(_:subtitle:)`). Every screen: a glass circle on the left (back, or the menu on a chat), a centered title in the display voice, at most two glass actions on the right.
-- **Section header** (`HXSectionHeader`). Sentence case, never uppercase, with an optional trailing note.
+- **Section header** (`HXSectionHeader`). Sentence case, never uppercase, with an optional count beside the title and an optional trailing note.
 - **Sheets.** Cancel leads and Done or Save trails. A sheet that writes has a Done; one that only shows has a close mark. The drag indicator is visible on any sheet that can be pulled down.
 - **Icons.** One symbol per job: close `xmark`, more `ellipsis`, forward `chevron.right`, done `checkmark`, warning `exclamationmark.triangle.fill`, retry `arrow.clockwise`, edit `pencil`, compose `square.and.pencil`, send `arrow.up`, mic `mic.fill`. Outline by default; fill only for a selected state or a status mark.
 

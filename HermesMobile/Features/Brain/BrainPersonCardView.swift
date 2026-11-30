@@ -27,16 +27,16 @@ struct BrainPersonCardView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
-            HStack(alignment: .center, spacing: BrainStyle.m) {
-                BrainMonogram(name: item.title, size: monogramSide, font: BrainStyle.readerTitle)
-                VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            HStack(alignment: .center, spacing: HXSpace.md) {
+                BrainMonogram(name: item.title, size: monogramSide, font: AppFont.display(style: .title))
+                VStack(alignment: .leading, spacing: HXSpace.xs) {
                     Text(verbatim: item.title)
-                        .brainText(.readerTitle)
+                        .hxText(.readerTitle)
                         .accessibilityAddTraits(.isHeader)
                     if !subtitle.isEmpty {
                         Text(verbatim: subtitle)
-                            .brainText(.rowSubtitle)
+                            .hxText(.rowSubtitle)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,24 +49,24 @@ struct BrainPersonCardView: View {
 
     private var factGrid: some View {
         let columns = Array(
-            repeating: GridItem(.flexible(), spacing: BrainStyle.m, alignment: .topLeading),
+            repeating: GridItem(.flexible(), spacing: HXSpace.md, alignment: .topLeading),
             count: BrainListLayout.columnCount(2, dynamicType: dynamicTypeSize)
         )
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: BrainStyle.m) {
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: HXSpace.md) {
             // Facts arrive in a fixed server order, so position is a stable id.
             ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
-                VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                VStack(alignment: .leading, spacing: HXSpace.xs) {
                     Text(verbatim: fact.label)
-                        .brainText(.meta)
+                        .hxText(.meta)
                     Text(verbatim: fact.value)
-                        .brainText(.rowTitle)
+                        .hxText(.rowTitle)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
-        .brainCardSurface()
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
+        .hxClippedCard()
     }
 }
