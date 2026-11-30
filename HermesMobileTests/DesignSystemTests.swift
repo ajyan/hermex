@@ -219,4 +219,31 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(title(hour: 21), "Good evening")
         XCTAssertEqual(title(hour: 2), "Good evening")
     }
+
+    // MARK: Review drawers (DESIGN.md § Screens, The deck)
+
+    func testALeadKeepsWholeSentencesWithinTheLimit() {
+        let text = "You wrote that the marathon could not be faked. I want to pause on that word. "
+            + "We spend so much time worrying about whether our efforts are real enough, or if we are just performing consistency."
+        let lead = ReviewText.lead(text, maxWords: 25)
+        XCTAssertEqual(lead, "You wrote that the marathon could not be faked. I want to pause on that word.")
+        XCTAssertTrue(ReviewText.hasMore(text, than: lead))
+    }
+
+    func testALeadNeverCutsALongFirstSentenceAndLeavesShortTextWhole() {
+        let long = "Showing up daily, whether for sleep, work, or relationships, matters more to you than sporadic bursts of effort in any one of them. Second."
+        XCTAssertTrue(ReviewText.lead(long, maxWords: 10).hasSuffix("any one of them."))
+        let short = "One line."
+        XCTAssertEqual(ReviewText.lead(short), short)
+        XCTAssertFalse(ReviewText.hasMore(short, than: ReviewText.lead(short)))
+        XCTAssertEqual(ReviewText.lead("  no full stop here  "), "no full stop here")
+        // A paragraph break is not "more": the lead is a slice of the text itself.
+        let twoParagraphs = "First thought.\n\nSecond thought."
+        XCTAssertEqual(ReviewText.lead(twoParagraphs), twoParagraphs)
+        XCTAssertFalse(ReviewText.hasMore(twoParagraphs, than: ReviewText.lead(twoParagraphs)))
+    }
+
+    func testOnlyTwoOfHisWordsShowBeforeShowMore() {
+        XCTAssertEqual(MonthSnippets.shownFirst, 2)
+    }
 }

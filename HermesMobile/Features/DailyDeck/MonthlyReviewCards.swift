@@ -202,6 +202,8 @@ struct MonthWeeksCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var stop: CGFloat = 40
     @State private var revealed = false
+    /// The weeks whose line is showing, by week number.
+    @State private var openWeeks: Set<Int> = []
 
     var body: some View {
         let weeks = card.month?.weeks ?? []
@@ -223,8 +225,34 @@ struct MonthWeeksCard: View {
 
     /// A week's stop: its number in a circle, joined to the next stop by a line that runs between the
     /// circles (never through them), then its title and what marked it.
+    @ViewBuilder
     private func row(_ week: DeckMonth.Week, isLast: Bool, index: Int) -> some View {
+        let stillOpen = week.open == true
+        let label = [("Week \(week.number)"), week.title, week.range, stillOpen ? "still open" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+        if week.line == nil {
+            rowBody(week, isLast: isLast, index: index)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: label))
+        } else {
+            // A week is its title and dates; what marked it opens on a tap.
+            Button {
+                withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+                    if openWeeks.contains(week.number) { openWeeks.remove(week.number) } else { openWeeks.insert(week.number) }
+                }
+            } label: {
+                rowBody(week, isLast: isLast, index: index)
+            }
+            .buttonStyle(.hxPress(.row))
+            .accessibilityLabel(Text(verbatim: [label, openWeeks.contains(week.number) ? week.line : nil]
+                .compactMap { $0 }.joined(separator: ". ")))
+            .accessibilityValue(Text(verbatim: openWeeks.contains(week.number) ? "Expanded" : "Collapsed"))
+        }
+    }
+
+    private func rowBody(_ week: DeckMonth.Week, isLast: Bool, index: Int) -> some View {
         let isOpen = week.open == true
+        let isShowing = openWeeks.contains(week.number)
         return HStack(alignment: .top, spacing: 14) {
             VStack(spacing: 0) {
             ZStack {
@@ -259,13 +287,14 @@ struct MonthWeeksCard: View {
                         .font(AppFont.footnote(weight: .medium))
                         .foregroundStyle(palette.secondaryInk)
                 }
-                if let line = week.line {
+                if let line = week.line, isShowing {
                     Text(verbatim: line)
                         .font(AppFont.subheadline())
                         .foregroundStyle(Color.hxTextPrimary)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 2)
+                        .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
                 }
                 if week.drafted == true {
                     Text(verbatim: "Atlas's title")
@@ -276,10 +305,16 @@ struct MonthWeeksCard: View {
             .padding(.top, 2)
             .padding(.bottom, isLast ? 0 : 18)
             Spacer(minLength: 0)
+            if week.line != nil {
+                Image(systemName: isShowing ? "chevron.up" : "chevron.down")
+                    .font(AppFont.caption(weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .padding(.top, HXSpace.md)
+                    .accessibilityHidden(true)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: "Week \(week.number), \(week.title)\(isOpen ? ", still open" : "")"))
+        .contentShape(Rectangle())
     }
 }
 
@@ -466,12 +501,7 @@ struct MonthInsightCard: View {
                 .padding(.trailing, clearance)
                 .accessibilityAddTraits(.isHeader)
             if let body = WeekLastIntentionCard.nonBlank(card.body) {
-                Text(verbatim: body)
-                    .font(AppFont.body())
-                    .foregroundStyle(Color.hxTextPrimary)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
+                ReviewGist(text: body, palette: palette).padding(.top, 12)
             }
             if let stat = month?.stat {
                 VStack(alignment: .leading, spacing: 2) {
@@ -501,13 +531,13 @@ struct MonthInsightCard: View {
                 MonthHighlights(tiles: tiles, palette: palette, revealed: revealed).padding(.top, 22)
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
-                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.5).padding(.top, 24)
+                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.5).padding(.top, HXSpace.md)
             }
             if let advisors = month?.advisors, !advisors.isEmpty {
-                MonthAdvisors(notes: advisors, palette: palette).padding(.top, 22)
+                MonthAdvisors(notes: advisors, palette: palette).padding(.top, HXSpace.md)
             }
             if let library = month?.library, !library.isEmpty {
-                MonthLibrary(quotes: library, palette: palette).padding(.top, 22)
+                MonthLibrary(quotes: library, palette: palette).padding(.top, HXSpace.md)
             }
             DeckFootnote(card: card, palette: palette)
         }

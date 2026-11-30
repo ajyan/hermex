@@ -880,6 +880,7 @@
 		C11A0C0DE0000000000F0B04 /* YearOfWeeksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A0C0DE0000000000F0F04 /* YearOfWeeksView.swift */; };
 		C11A0C0DE0000000000F0B05 /* WeeksModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A0C0DE0000000000F0F05 /* WeeksModelTests.swift */; };
 		E1738BAB8522C947D164304E /* WeeklyReviewParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */; };
+		D6A6086049A57844B5EAE2B3 /* ReviewDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CF068737B58B3309210BAC /* ReviewDrawer.swift */; };
 		D6F3E698A7FE41C8C2C90A72 /* DeckWritingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */; };
 		52EFB3BFAE23A2CBD2F6BD16 /* WeeklyReviewCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */; };
 		F058C6B9FC7434572B340945 /* WeeklyReviewCards+V3.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */; };
@@ -1870,6 +1871,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		C11A0C0DE0000000000F0F04 /* YearOfWeeksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearOfWeeksView.swift; sourceTree = "<group>"; };
 		C11A0C0DE0000000000F0F05 /* WeeksModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeksModelTests.swift; sourceTree = "<group>"; };
 		9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewParts.swift; sourceTree = "<group>"; };
+		D5CF068737B58B3309210BAC /* ReviewDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDrawer.swift; sourceTree = "<group>"; };
 		D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckWritingSheet.swift; sourceTree = "<group>"; };
 		42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewCards.swift; sourceTree = "<group>"; };
 		A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeeklyReviewCards+V3.swift"; sourceTree = "<group>"; };
@@ -3231,6 +3233,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D7000000000000000001A5 /* MonthlyReviewParts.swift */,
 				B0D7000000000000000001A1 /* MonthlyReviewModels.swift */,
 				9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */,
+				D5CF068737B58B3309210BAC /* ReviewDrawer.swift */,
 				D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */,
 				42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */,
 				A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */,
@@ -3602,6 +3605,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C11A0C0DE0000000000F0B5A /* WeekPageView+Moments.swift in Sources */,
 				C11A0C0DE0000000000F0B04 /* YearOfWeeksView.swift in Sources */,
 				E1738BAB8522C947D164304E /* WeeklyReviewParts.swift in Sources */,
+				D6A6086049A57844B5EAE2B3 /* ReviewDrawer.swift in Sources */,
 				D6F3E698A7FE41C8C2C90A72 /* DeckWritingSheet.swift in Sources */,
 				52EFB3BFAE23A2CBD2F6BD16 /* WeeklyReviewCards.swift in Sources */,
 				F058C6B9FC7434572B340945 /* WeeklyReviewCards+V3.swift in Sources */,

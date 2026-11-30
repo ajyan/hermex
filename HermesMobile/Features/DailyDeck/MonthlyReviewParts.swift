@@ -6,7 +6,8 @@ import SwiftUI
 // MARK: Shared pieces
 
 /// "In your words": the journal lines and answers behind a card, in the saved-words serif, each with
-/// its day and what it answered. They rise in one after another when the card is revealed.
+/// its day and what it answered. A drawer that starts open on the first two; the rest wait
+/// behind "Show n more".
 struct MonthSnippets: View {
     var title = "In your words"
     let snippets: [DeckMonth.Snippet]
@@ -15,40 +16,65 @@ struct MonthSnippets: View {
     var delay: Double = 0.2
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showsAll = false
+
+    /// How many show before "Show n more".
+    static let shownFirst = 2
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: title)
-                .font(AppFont.subheadline(weight: .semibold))
-                .foregroundStyle(palette.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 4)
-            ForEach(Array(snippets.enumerated()), id: \.offset) { index, snippet in
-                VStack(alignment: .leading, spacing: 5) {
-                    if index > 0 { WeekHairline(palette: palette).padding(.bottom, 10) }
-                    Text(verbatim: "\u{201C}\(snippet.text)\u{201D}")
-                        .font(AppFont.serif(style: .body))
-                        .foregroundStyle(Color.hxTextPrimary)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let line = Self.source(snippet) {
-                        Text(verbatim: line)
-                            .font(AppFont.caption(weight: .medium))
-                            .foregroundStyle(palette.secondaryInk)
+        let shown = showsAll ? snippets : Array(snippets.prefix(Self.shownFirst))
+        ReviewDrawer(title: title, note: "\(snippets.count)",
+                     spokenNote: snippets.count == 1 ? "1 entry" : "\(snippets.count) entries",
+                     palette: palette, startsOpen: true) {
+            ReviewDrawerMark(symbol: "quote.opening", palette: palette)
+        } peek: {
+            if let first = snippets.first {
+                Text(verbatim: "\u{201C}\(first.text)\u{201D}")
+                    .font(AppFont.serif(style: .subheadline))
+                    .foregroundStyle(Color.hxTextPrimary)
+                    .lineLimit(2)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { index, snippet in
+                    if index > 0 { WeekHairline(palette: palette) }
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
+                        Text(verbatim: "\u{201C}\(snippet.text)\u{201D}")
+                            .font(AppFont.serif(style: .body))
+                            .foregroundStyle(Color.hxTextPrimary)
+                            .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let line = Self.source(snippet) {
+                            // One line: the day, then the start of what it answered.
+                            Text(verbatim: line)
+                                .font(AppFont.caption(weight: .medium))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(.top, index > 0 ? 0 : 10)
-                .padding(.bottom, 10)
-                .accessibilityElement(children: .combine)
-                .opacity(revealed ? 1 : 0.35)
-                .offset(y: revealed ? 0 : 10)
-                .animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: min(delay, 0.25) + Double(index) * HXMotion.rowStagger), value: revealed)
+                if snippets.count > Self.shownFirst {
+                    Button {
+                        withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAll.toggle() }
+                    } label: {
+                        Text(verbatim: showsAll ? "Show fewer" : "Show \(snippets.count - Self.shownFirst) more")
+                            .font(AppFont.footnote(weight: .semibold))
+                            .foregroundStyle(palette.ink)
+                            .frame(minHeight: HXSpace.rowCompact)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.hxPress(.row))
+                }
             }
         }
+        .opacity(revealed ? 1 : 0.35)
+        .offset(y: revealed ? 0 : 10)
+        .animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: min(delay, 0.25)), value: revealed)
     }
 
-    /// "Oct 22 · asked: What is one thing…", or just the day.
+    /// "Oct 22 · on “What is one thing…”", or just the day.
     static func source(_ snippet: DeckMonth.Snippet) -> String? {
         let asked = snippet.asked.flatMap { WeekLastIntentionCard.nonBlank($0) }.map { "on \u{201C}\($0)\u{201D}" }
         let parts = [snippet.day, asked].compactMap { $0 }
@@ -56,40 +82,46 @@ struct MonthSnippets: View {
     }
 }
 
-/// "From your advisors": each advisor's read in a line, under their monogram and lens.
+/// "From your advisors": a drawer named for the first advisor, with their pull line as its taste;
+/// open, each advisor's read in full under their name.
 struct MonthAdvisors: View {
-    var title = "From your advisors"
+    /// What a lone advisor is to the card, beside their name.
+    var role = "advisor"
     let notes: [DeckMonth.AdvisorNote]
     let palette: DeckPalette
 
-    @ScaledMetric(relativeTo: .body) private var monogram: CGFloat = 32
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(verbatim: title)
-                .font(AppFont.subheadline(weight: .semibold))
-                .foregroundStyle(palette.ink)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(verbatim: Self.initials(note.name))
-                        .font(AppFont.caption(weight: .bold))
-                        .foregroundStyle(palette.ink)
-                        .frame(width: monogram, height: monogram)
-                        .background(palette.colors.wash, in: Circle())
-                        .accessibilityHidden(true)
+        let first = notes.first
+        ReviewDrawer(title: first?.name ?? "Your advisor",
+                     note: notes.count > 1 ? "+\(notes.count - 1) more" : role,
+                     palette: palette) {
+            ReviewDrawerMark(text: Self.initials(first?.name ?? ""), palette: palette)
+        } peek: {
+            if let first {
+                // Whole sentences, so the taste never stops mid-thought.
+                Text(verbatim: ReviewText.lead(first.text, maxWords: 20))
+                    .font(AppFont.subheadline())
+                    .foregroundStyle(Color.hxTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
+                ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
+                    if index > 0 { WeekHairline(palette: palette) }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: note.name)
-                            .font(AppFont.footnote(weight: .semibold))
-                            .foregroundStyle(Color.hxTextPrimary)
+                        if notes.count > 1 {
+                            Text(verbatim: note.name)
+                                .font(AppFont.footnote(weight: .semibold))
+                                .foregroundStyle(palette.ink)
+                        }
                         Text(verbatim: note.text)
                             .font(AppFont.subheadline())
                             .foregroundStyle(Color.hxTextPrimary)
                             .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -154,45 +186,47 @@ struct MonthHighlights: View {
 }
 
 /// "From your second brain": quotes and highlights he saved that speak to the card, each in the
-/// saved-words serif with where it's from.
+/// saved-words serif with where it's from. A drawer whose taste is the first quote.
 struct MonthLibrary: View {
     let quotes: [DeckMonth.LibraryQuote]
     let palette: DeckPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label {
-                Text(verbatim: "From your second brain")
-            } icon: {
-                Image(systemName: "books.vertical")
+        ReviewDrawer(title: "From your second brain", note: "\(quotes.count)",
+                     spokenNote: quotes.count == 1 ? "1 quote" : "\(quotes.count) quotes", palette: palette) {
+            ReviewDrawerMark(symbol: "books.vertical", palette: palette)
+        } peek: {
+            if let first = quotes.first {
+                Text(verbatim: "\u{201C}\(first.text)\u{201D}")
+                    .font(AppFont.serif(style: .subheadline).italic())
+                    .foregroundStyle(Color.hxTextPrimary)
+                    .lineLimit(2)
             }
-            .font(AppFont.subheadline(weight: .semibold))
-            .foregroundStyle(palette.ink)
-            .accessibilityAddTraits(.isHeader)
-            ForEach(Array(quotes.enumerated()), id: \.offset) { _, quote in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: "\u{201C}\(quote.text)\u{201D}")
-                        .font(AppFont.serif(style: .body).italic())
-                        .foregroundStyle(Color.hxTextPrimary)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let source = quote.source {
-                        Text(verbatim: source)
-                            .font(AppFont.caption(weight: .semibold))
-                            .foregroundStyle(palette.ink)
+        } content: {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
+                ForEach(Array(quotes.enumerated()), id: \.offset) { index, quote in
+                    if index > 0 { WeekHairline(palette: palette) }
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
+                        Text(verbatim: "\u{201C}\(quote.text)\u{201D}")
+                            .font(AppFont.serif(style: .body).italic())
+                            .foregroundStyle(Color.hxTextPrimary)
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let source = quote.source {
+                            Text(verbatim: source)
+                                .font(AppFont.caption(weight: .semibold))
+                                .foregroundStyle(palette.ink)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
-                .accessibilityElement(children: .combine)
             }
         }
     }
 }
 
-/// "What kept coming up": the month's themes from his entries, each a few words in the card's ink
-/// over a line on where it showed, rising in one after another.
+/// "What kept coming up": the month's themes from his entries as titles in the card's ink. A
+/// title opens to its line on where it showed; they rise in one after another.
 struct MonthThemes: View {
     var title = "What kept coming up"
     let themes: [DeckMonth.Theme]
@@ -201,35 +235,65 @@ struct MonthThemes: View {
     var delay: Double = 0.15
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The open themes, by title, so a refreshed deck keeps them.
+    @State private var open: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: title)
                 .font(AppFont.subheadline(weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, HXSpace.xs)
             ForEach(Array(themes.enumerated()), id: \.offset) { index, theme in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: theme.title)
-                        .font(AppFont.display(style: .title3, weight: .bold))
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let line = theme.line {
+                let isOpen = open.contains(theme.title)
+                VStack(alignment: .leading, spacing: 0) {
+                    if index > 0 { WeekHairline(palette: palette) }
+                    if theme.line == nil {
+                        themeTitle(theme.title)
+                            .frame(minHeight: HXSpace.rowCompact)
+                    } else {
+                        Button {
+                            withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+                                if isOpen { open.remove(theme.title) } else { open.insert(theme.title) }
+                            }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
+                                themeTitle(theme.title)
+                                Spacer(minLength: HXSpace.sm)
+                                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                                    .font(AppFont.caption(weight: .semibold))
+                                    .foregroundStyle(palette.ink)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: HXSpace.rowCompact)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.hxPress(.row))
+                        .accessibilityValue(Text(verbatim: isOpen ? "Expanded" : "Collapsed"))
+                    }
+                    if isOpen, let line = theme.line {
                         Text(verbatim: line)
                             .font(AppFont.subheadline())
                             .foregroundStyle(Color.hxTextPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, HXSpace.md)
+                            .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
                     }
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
-                .accessibilityElement(children: .combine)
                 .opacity(revealed ? 1 : 0.35)
                 .offset(y: revealed ? 0 : 10)
                 .animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: min(delay, 0.2) + Double(index) * HXMotion.rowStagger), value: revealed)
             }
         }
+    }
+
+    private func themeTitle(_ title: String) -> some View {
+        Text(verbatim: title)
+            .font(AppFont.display(style: .headline, weight: .semibold))
+            .foregroundStyle(palette.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -284,18 +348,17 @@ struct MonthValueCard: View {
                 MonthThemes(themes: themes, palette: palette, revealed: revealed).padding(.top, 20)
             }
             if let advisors = month?.advisors, !advisors.isEmpty {
-                MonthAdvisors(title: advisors.count == 1 ? "Your advisor's read" : "From your advisors",
-                              notes: advisors, palette: palette)
-                    .padding(.top, 22)
+                MonthAdvisors(notes: advisors, palette: palette)
+                    .padding(.top, HXSpace.md)
             }
             if let scores = month?.weekScores, scores.contains(where: { $0 != nil }) {
                 MonthWeekScores(scores: scores, palette: palette).padding(.top, 22)
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
-                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.7).padding(.top, 22)
+                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.7).padding(.top, HXSpace.md)
             }
             if let library = month?.library, !library.isEmpty {
-                MonthLibrary(quotes: library, palette: palette).padding(.top, 22)
+                MonthLibrary(quotes: library, palette: palette).padding(.top, HXSpace.md)
             }
             if month?.scored == true, month?.inputFirst != true { scoreRow.padding(.top, 24) }
         }
@@ -478,14 +541,14 @@ struct MonthSleepCard: View {
                 hrv(sleep, count: month?.daysInMonth ?? 31).padding(.top, 20)
                 MonthNumberTiles(tiles: sleep.tiles, palette: palette).padding(.top, 20)
                 if let coach = sleep.coach {
-                    MonthAdvisors(title: "Your sleep coach", notes: [coach], palette: palette).padding(.top, 22)
+                    MonthAdvisors(role: "sleep coach", notes: [coach], palette: palette).padding(.top, HXSpace.md)
                 }
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
-                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.2).padding(.top, 22)
+                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.2).padding(.top, HXSpace.md)
             }
             if let library = month?.library, !library.isEmpty {
-                MonthLibrary(quotes: library, palette: palette).padding(.top, 22)
+                MonthLibrary(quotes: library, palette: palette).padding(.top, HXSpace.md)
             }
         }
         .monthReveal(card, viewModel, $revealed)
@@ -708,7 +771,7 @@ struct MonthQuestionCard: View {
                     .padding(.bottom, 22)
             }
             if let advisors = month?.advisors, !advisors.isEmpty {
-                MonthAdvisors(notes: advisors, palette: palette).padding(.bottom, 22)
+                MonthAdvisors(notes: advisors, palette: palette).padding(.bottom, HXSpace.md)
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
                 if card.id == Self.threadID {
@@ -716,11 +779,11 @@ struct MonthQuestionCard: View {
                         .padding(.bottom, 22)
                 } else {
                     MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.9)
-                        .padding(.bottom, 18)
+                        .padding(.bottom, HXSpace.md)
                 }
             }
             if let library = month?.library, !library.isEmpty {
-                MonthLibrary(quotes: library, palette: palette).padding(.bottom, 22)
+                MonthLibrary(quotes: library, palette: palette).padding(.bottom, HXSpace.md)
             }
             if month?.inputFirst != true { answerBlock(answer) }
         }
