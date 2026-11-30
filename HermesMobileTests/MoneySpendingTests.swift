@@ -415,9 +415,19 @@ final class MoneySpendingTests: XCTestCase {
         let fixModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
         var placed = spending
         placed.unplaced = []
+        // The first merchant carries a suggestion, drawn as a hint; the second page is the one after
+        // placing it, with Back and the Undo note at the foot.
+        var suggested = spending
+        suggested.unplaced[0].suggest = .food
+        let placingModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
+        _ = await placingModel.place(spending.unplaced[0], in: .food)
+        var underWay = MoneyFixQueue(merchants: spending.unplaced)
+        underWay.placed(.food)
         let screens: [(String, AnyView, Bool)] = [
-            ("queue", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel)), false),
-            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel)), false),
+            ("queue", AnyView(MoneyFixQueueSheet(spending: suggested, hidden: !revealed, model: fixModel) {}), false),
+            ("queue-placed", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: placingModel,
+                                                        queue: underWay) {}), false),
+            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel) {}), false),
             ("fix-sheet", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "corner cafe" }),
                                                                         spending: spending),
                                                 hidden: !revealed, model: fixModel)), false),

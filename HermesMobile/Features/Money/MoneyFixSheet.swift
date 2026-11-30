@@ -27,9 +27,9 @@ final class MoneyFixModel {
         self.reload = reload
     }
 
-    /// Saves the fix, reloads Spending, then notes what moved (unless `notes` is off, as in the
-    /// queue, whose way back is Your fixes). False keeps the sheet open.
-    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String, notes: Bool = true) async -> Bool {
+    /// Saves the fix, reloads Spending, then notes what moved ("Moved N charges to …" with the
+    /// server's count, or the queue's own `noteText`). False keeps the sheet open.
+    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String, noteText: String? = nil) async -> Bool {
         guard !isWorking else { return false }
         isWorking = true
         defer { isWorking = false }
@@ -37,10 +37,8 @@ final class MoneyFixModel {
         do {
             let moved = try await client.fix(scope: scope, key: key, group: group, name: name)
             await reload()
-            if notes {
-                undoError = nil
-                note = (Self.movedText(moved, to: group), scope, key)
-            }
+            undoError = nil
+            note = (noteText ?? Self.movedText(moved, to: group), scope, key)
             return true
         } catch {
             fail(error)
@@ -65,9 +63,11 @@ final class MoneyFixModel {
         }
     }
 
-    /// Takes back the fix the note names. A failure keeps the note, with the reason.
-    func undo() async {
-        guard let note, !isWorking else { return }
+    /// Takes back the fix the note names; true once the server has. A failure keeps the note, with
+    /// the reason.
+    @discardableResult
+    func undo() async -> Bool {
+        guard let note, !isWorking else { return false }
         isWorking = true
         defer { isWorking = false }
         undoError = nil
@@ -75,6 +75,7 @@ final class MoneyFixModel {
             _ = try await client.remove(scope: note.scope, key: note.key)
             await reload()
             self.note = nil
+            return true
         } catch {
             if Self.isNotFound(error) {
                 unsupported = true
@@ -82,6 +83,7 @@ final class MoneyFixModel {
             } else {
                 undoError = error.localizedDescription
             }
+            return false
         }
     }
 
@@ -109,6 +111,17 @@ final class MoneyFixModel {
 
     static func movedText(_ moved: Int, to group: MoneyGroup) -> String {
         "Moved \(moved) \(moved == 1 ? "charge" : "charges") to \(group.name)"
+    }
+
+    /// Fix group's merchant action says it is a rule: "Always put Corner Cafe in Food & drink"
+    /// ("… here" until a group is picked).
+    static func alwaysTitle(_ name: String, in group: MoneyGroup?) -> String {
+        group.map { "Always put \(name) in \($0.name)" } ?? "Always put \(name) here"
+    }
+
+    /// Under it, how far the rule reaches: the charges in the file, and every one to come.
+    static func alwaysCaption(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "charge" : "charges") so far, and new ones"
     }
 
     // MARK: What the sheet offers
@@ -158,7 +171,8 @@ struct MoneyFixTarget: Identifiable {
 }
 
 /// Fix group, opened from a charge on Spending: the merchant and its bank text, the groups as
-/// choices (the one it's in left out), then "Move all N … charges" or "Just this one". A charge
+/// choices (the one it's in left out), then "Always put … in …" (a merchant fix, over how many
+/// charges it reaches, new ones included) or "Just this one". A charge
 /// already placed by a fix shows "Your fix" and Remove; under a merchant fix it can also move on
 /// its own. Amounts follow the screen's eye. A server without the route keeps the sheet open with
 /// the reason and no controls.
@@ -245,7 +259,7 @@ struct MoneyFixSheet: View {
         }
     }
 
-    /// Move all of the merchant's charges, or just this one. `chargeOnly` under a merchant fix, or
+    /// A rule for the merchant's charges, or just this one. `chargeOnly` under a merchant fix, or
     /// for a charge with no merchant key.
     private func actions(chargeOnly: Bool) -> some View {
         let count = MoneyFixModel.merchantCount(row, in: target.spending)
@@ -253,10 +267,18 @@ struct MoneyFixSheet: View {
             if model.isWorking {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 40)
             } else if !chargeOnly, let merchant = row.merchant, count > 0 {
-                Button { apply(.merchant, key: merchant) } label: {
-                    Text(verbatim: count > 1 ? "Move all \(count) \(row.name) charges" : "Move every \(row.name) charge")
+                VStack(spacing: 4) {
+                    Button { apply(.merchant, key: merchant) } label: {
+                        Text(verbatim: MoneyFixModel.alwaysTitle(row.name, in: picked))
+                    }
+                    .buttonStyle(.chatDecision(.primary))
+                    Text(verbatim: MoneyFixModel.alwaysCaption(count))
+                        .font(AppFont.caption())
+                        .foregroundStyle(.hxSecondary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.chatDecision(.primary))
+                .padding(.bottom, 4)
                 Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
                     .buttonStyle(.chatDecision(.secondary))
             } else {
@@ -335,16 +357,28 @@ struct MoneyFixErrorLine: View {
 }
 
 /// The groups as choices on a sheet's plain surface (Fix group, the Needs a group queue): Nous blue
-/// when picked, named, since six groups share one gray in the charts.
+/// when picked, named, since six groups share one gray in the charts. A suggestion (the queue's)
+/// leads with a sparkle and stays unpicked: it is a hint, and a tap saves.
 struct MoneyGroupPicker: View {
     let groups: [MoneyGroup]
     let picked: MoneyGroup?
+    var suggested: MoneyGroup?
     let pick: (MoneyGroup) -> Void
+
+    /// The choices in order, the suggestion first.
+    var ordered: [MoneyGroup] {
+        guard let suggested, groups.contains(suggested) else { return groups }
+        return [suggested] + groups.filter { $0 != suggested }
+    }
+
+    func isSelected(_ group: MoneyGroup) -> Bool { picked == group }
 
     var body: some View {
         FlowRow(spacing: 8) {
-            ForEach(groups) { group in
-                ChoiceButton(title: group.name, isSelected: picked == group, minHitHeight: 44) { pick(group) }
+            ForEach(ordered) { group in
+                ChoiceButton(title: group.name, isSelected: isSelected(group),
+                             symbol: group == suggested ? "sparkles" : nil, minHitHeight: 44) { pick(group) }
+                    .accessibilityValue(group == suggested ? Text(verbatim: "Suggested") : Text(verbatim: ""))
             }
         }
     }
@@ -356,6 +390,8 @@ struct MoneyGroupPicker: View {
 struct MoneyFixNote: View {
     let note: MoneyFixModel.Note
     let model: MoneyFixModel
+    /// After the server takes the fix back, with its key (the queue returns to that merchant).
+    var undone: (String) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -363,12 +399,17 @@ struct MoneyFixNote: View {
                 .font(AppFont.footnote())
                 .foregroundStyle(model.undoError == nil ? Color.hxTextPrimary : Color.hxDanger)
                 .lineLimit(2)
+                // Two lines at large text keep clear of the card's edge.
+                .padding(.vertical, 8)
             Spacer(minLength: 8)
             if model.isWorking {
                 ProgressView().frame(minWidth: 44, minHeight: 44)
             } else {
                 if !model.unsupported {  // a server without the route would only fail again
-                    Button { Task { await model.undo() } } label: {
+                    Button {
+                        let key = note.key
+                        Task { if await model.undo() { undone(key) } }
+                    } label: {
                         Text(verbatim: model.undoError == nil ? "Undo" : "Try again")
                             .font(AppFont.subheadline(weight: .semibold))
                             .frame(minWidth: 44, minHeight: 44)

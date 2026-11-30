@@ -307,7 +307,7 @@ struct MoneySpending: Decodable, Equatable {
         var description: String
         var count: Int
         var txns: [String]
-        /// The group the local model suggests; the queue pre-selects it, and nothing moves until a tap.
+        /// The group the local model suggests; the queue shows it first as a hint, and nothing moves until a tap.
         var suggest: MoneyGroup?
         var id: String { key }
 

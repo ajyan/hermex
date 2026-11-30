@@ -35,6 +35,8 @@ struct MoneySpendingView: View {
     @State private var fixing: MoneyFixTarget?
     @State private var showsQueue = false
     @State private var showsFixes = false
+    /// The queue's end asked for Your fixes: pushed once the sheet is down.
+    @State private var opensFixesAfterQueue = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0) {
@@ -88,9 +90,14 @@ struct MoneySpendingView: View {
         .sheet(item: $fixing) { target in
             MoneyFixSheet(target: target, hidden: hidden, model: fixModel)
         }
-        .sheet(isPresented: $showsQueue) {
+        .sheet(isPresented: $showsQueue, onDismiss: {
+            if opensFixesAfterQueue {
+                opensFixesAfterQueue = false
+                showsFixes = true
+            }
+        }) {
             if let spending = viewModel.spending {
-                MoneyFixQueueSheet(spending: spending, hidden: hidden, model: fixModel)
+                MoneyFixQueueSheet(spending: spending, hidden: hidden, model: fixModel) { opensFixesAfterQueue = true }
             }
         }
         .navigationDestination(isPresented: $showsFixes) {
