@@ -5,24 +5,34 @@ import SwiftUI
 struct MoneyFixQueue {
     let merchants: [MoneySpending.Unplaced]
     private(set) var index = 0
-    /// How many were passed over with Skip; they stay in Needs a group.
-    private(set) var skipped = 0
+    /// The group each merchant went to on this visit, by key: a page stepped back to shows it picked.
+    private(set) var placements: [String: MoneyGroup] = [:]
 
     init(merchants: [MoneySpending.Unplaced]) {
         self.merchants = merchants
     }
 
     var current: MoneySpending.Unplaced? { isDone ? nil : merchants[index] }
-    /// The model's suggestion for the current merchant, shown picked until he taps (a tap saves).
+    /// The model's guess for the current merchant: a hint drawn first with a sparkle, never picked,
+    /// since a tap saves a rule for every charge.
     var suggested: MoneyGroup? { current?.suggest }
+    /// The group the current merchant was placed in on this visit, the only group drawn picked.
+    var placement: MoneyGroup? { current.flatMap { placements[$0.key] } }
     var isDone: Bool { index >= merchants.count }
+    var canGoBack: Bool { index > 0 }
     var left: Int { max(merchants.count - index, 0) }
     /// "3 of 9", the header's subtitle.
     var position: String { "\(min(index + 1, merchants.count)) of \(merchants.count)" }
+    /// Passed over without a group; they stay in Needs a group.
+    var skipped: Int { merchants.prefix(index).filter { placements[$0.key] == nil }.count }
+
+    /// Whether this visit placed the merchant, so its Undo note belongs to the queue.
+    func contains(_ key: String) -> Bool { placements[key] != nil }
 
     /// The server took the pick: on to the next merchant.
-    mutating func placed() {
-        guard !isDone else { return }
+    mutating func placed(_ group: MoneyGroup) {
+        guard let current else { return }
+        placements[current.key] = group
         index += 1
     }
 
@@ -30,18 +40,47 @@ struct MoneyFixQueue {
     mutating func skip() {
         guard !isDone else { return }
         index += 1
-        skipped += 1
+    }
+
+    /// Back to the merchant before, without saving anything.
+    mutating func back() {
+        guard canGoBack else { return }
+        index -= 1
+    }
+
+    /// Undo took the merchant's fix back: it is unplaced again, and the queue returns to it.
+    mutating func undone(_ key: String) {
+        guard let at = merchants.firstIndex(where: { $0.key == key }) else { return }
+        placements[key] = nil
+        index = at
     }
 
     /// The end says "All placed" only when nothing was skipped.
     var endTitle: String { skipped == 0 ? "All placed" : "Done for now" }
-    var endDetail: String? { skipped == 0 ? nil : "\(skipped) skipped, still in Needs a group." }
+    var endDetail: String? {
+        if skipped > 0 { return "\(skipped) skipped, still in Needs a group." }
+        switch placements.count {
+        case 0: return nil
+        case 1: return "1 merchant placed. Its new charges follow."
+        case let placed: return "\(placed) merchants placed. Their new charges follow."
+        }
+    }
+
+    /// The end's pips: one per merchant, the placed ones first and filled, the skipped hollow.
+    var endPips: [Bool] {
+        Array(repeating: true, count: placements.count) + Array(repeating: false, count: skipped)
+    }
+
+    /// What VoiceOver hears for the end's pips.
+    var endSpoken: String {
+        skipped == 0 ? "\(placements.count) placed" : "\(placements.count) placed, \(skipped) skipped"
+    }
 
     // MARK: The row's words
 
-    /// One pip per merchant up to ten, then the rest as "+N".
-    static func pips(_ count: Int) -> (shown: Int, overflow: String?) {
-        (min(count, 10), count > 10 ? "+\(count - 10)" : nil)
+    /// One pip per merchant up to `limit` (ten), then the rest as "+N".
+    static func pips(_ count: Int, limit: Int = 10) -> (shown: Int, overflow: String?) {
+        (min(count, limit), count > limit ? "+\(count - limit)" : nil)
     }
 
     static func leftCaption(_ count: Int) -> String { "\(count) left" }
@@ -52,23 +91,21 @@ struct MoneyFixQueue {
 }
 
 extension MoneyFixModel {
-    /// Places every charge from an unplaced merchant (a merchant fix), with no Undo note: the queue
-    /// moves on, and Your fixes is the way back. False stays on that merchant with the error.
+    /// Places every charge from an unplaced merchant (a merchant fix), noted "Placed Harbor & Pine in
+    /// Food & drink" with Undo at the queue's foot. False stays on that merchant with the error.
     func place(_ merchant: MoneySpending.Unplaced, in group: MoneyGroup) async -> Bool {
-        await save(scope: .merchant, key: merchant.key, group: group, name: merchant.name, notes: false)
+        await save(scope: .merchant, key: merchant.key, group: group, name: merchant.name,
+                   noteText: "Placed \(merchant.name) in \(group.name)")
     }
 }
 
 /// Needs a group, at the top of "Where it went": a pip per merchant no rule placed, in Everything
-/// else's gray, and how many are left. Opens the queue.
+/// else's gray, and how many are left. Opens the queue. It sits on the caller's card, over Your fixes.
 struct MoneyFixQueueRow: View {
     let count: Int
     let open: () -> Void
-    /// The pip grows with the text, up to where ten still fit a phone's card.
-    @ScaledMetric(relativeTo: .caption) private var pip: CGFloat = 10
 
     var body: some View {
-        let pips = MoneyFixQueue.pips(count)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -83,19 +120,7 @@ struct MoneyFixQueueRow: View {
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(.hxSecondary)
                 }
-                let size = min(pip, 18)
-                HStack(spacing: 0) {
-                    ForEach(0..<pips.shown, id: \.self) { _ in
-                        DeckDot(state: "done", ink: HermexSeries.color(for: "other"), column: size + 4, size: size)
-                    }
-                    if let overflow = pips.overflow {
-                        Text(verbatim: overflow)
-                            .font(AppFont.caption())
-                            .foregroundStyle(.hxSecondary)
-                            .padding(.leading, 4)
-                    }
-                }
-                .padding(.leading, -2)
+                MoneyFixPips(filled: Array(repeating: true, count: count))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -103,19 +128,57 @@ struct MoneyFixQueueRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.chatTactile(.card))
-        .hxCard()
         .accessibilityLabel(Text(verbatim: MoneyFixQueue.spoken(count)))
         .accessibilityHint(Text(verbatim: "Places them one at a time"))
     }
 }
 
+/// A pip per merchant in Everything else's gray, ten then "+N": filled for one waiting (the Needs a
+/// group row) or placed (the queue's end), a hollow ring for one skipped. With `ink`, the pips and
+/// the "+N" wear that color instead, six then "+N" on Money's card (`worthALookPips`).
+struct MoneyFixPips: View {
+    let filled: [Bool]
+    var ink: Color?
+    var limit = 10
+    /// The pip grows with the text, up to where ten still fit a phone's card.
+    @ScaledMetric private var pip: CGFloat
+
+    init(filled: [Bool], ink: Color? = nil, limit: Int = 10, size: CGFloat = 10) {
+        self.filled = filled
+        self.ink = ink
+        self.limit = limit
+        _pip = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        let pips = MoneyFixQueue.pips(filled.count, limit: limit)
+        let size = min(pip, 18)
+        HStack(spacing: 0) {
+            ForEach(0..<pips.shown, id: \.self) { index in
+                DeckDot(state: filled[index] ? "done" : "missed", ink: ink ?? HermexSeries.color(for: "other"),
+                        column: size + 4, size: size)
+            }
+            if let overflow = pips.overflow {
+                Text(verbatim: overflow)
+                    .font(AppFont.caption())
+                    .foregroundStyle(ink.map { AnyShapeStyle($0) } ?? AnyShapeStyle(HXSecondaryStyle()))
+                    .padding(.leading, 4)
+            }
+        }
+        .padding(.leading, -2)
+    }
+}
+
 /// The Needs a group queue: one merchant a page, its bank text and charges, the groups as choices
-/// (Not spending among them), and Skip. A pick saves a fix for every charge from that merchant and
-/// moves on once the server answers; a failure stays on the merchant with the reason. Ends on
-/// "All placed" (or "Done for now" when some were skipped).
+/// (Not spending among them, the suggestion first as a hint), and Back and Skip in the thumb zone. A
+/// pick saves a fix for every charge from that merchant and moves on once the server answers, with
+/// "Placed … · Undo" at the foot until the next pick or close; a failure stays on the merchant with
+/// the reason. Ends on "All placed" (or "Done for now" when some were skipped), with Your fixes.
 struct MoneyFixQueueSheet: View {
     let hidden: Bool
     let model: MoneyFixModel
+    /// Closes the queue onto Your fixes (Spending pushes it once the sheet is down).
+    let openFixes: () -> Void
     /// Spending as it stood when the queue opened; the reloads behind it don't reach the pages.
     @State private var spending: MoneySpending
     @State private var queue: MoneyFixQueue
@@ -127,11 +190,14 @@ struct MoneyFixQueueSheet: View {
     /// The charges a page lists before "and N more".
     private static var shownCharges: Int { 3 }
 
-    init(spending: MoneySpending, hidden: Bool, model: MoneyFixModel) {
+    /// `queue` starts one already under way (review renders).
+    init(spending: MoneySpending, hidden: Bool, model: MoneyFixModel, queue: MoneyFixQueue? = nil,
+         openFixes: @escaping () -> Void) {
         self.hidden = hidden
         _spending = State(initialValue: spending)
         self.model = model
-        _queue = State(initialValue: MoneyFixQueue(merchants: spending.unplaced))
+        self.openFixes = openFixes
+        _queue = State(initialValue: queue ?? MoneyFixQueue(merchants: spending.unplaced))
     }
 
     var body: some View {
@@ -148,16 +214,28 @@ struct MoneyFixQueueSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color.hxCanvas.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) { foot }
             .hxNavigationTitle("Needs a group", subtitle: queue.isDone ? nil : queue.position)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Text(verbatim: "Close") }
-                        .disabled(model.isWorking)
+                // The end has one exit, Done at its foot.
+                if !queue.isDone {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Text(verbatim: "Close") }
+                            .disabled(model.isWorking)
+                    }
                 }
             }
         }
         .interactiveDismissDisabled(model.isWorking)
         .onAppear { model.clearError() }
+        // The Undo note lasts until the next pick or close; it never follows him back to Spending.
+        .onDisappear { if queueNote != nil { model.dismissNote() } }
+    }
+
+    /// The last placement's note, when this visit made it.
+    private var queueNote: MoneyFixModel.Note? {
+        guard let note = model.note, note.scope == .merchant, queue.contains(note.key) else { return nil }
+        return note
     }
 
     private func page(_ merchant: MoneySpending.Unplaced) -> some View {
@@ -166,24 +244,20 @@ struct MoneyFixQueueSheet: View {
             if !model.unsupported {
                 VStack(alignment: .leading, spacing: 8) {
                     HXSectionHeader(title: "Move to")
-                    MoneyGroupPicker(groups: MoneyGroup.allCases, picked: picked ?? queue.suggested) { pick($0, for: merchant) }
-                        .disabled(model.isWorking)
-                    if picked == nil, let suggested = queue.suggested {
-                        Text(verbatim: "Suggested: \(suggested.name)")
+                    if let suggested = queue.suggested {
+                        Label { Text(verbatim: "Suggested: \(suggested.name)") } icon: { Image(systemName: "sparkles") }
                             .font(AppFont.caption())
                             .foregroundStyle(.hxSecondary)
+                            // The chip's value already says it.
+                            .accessibilityHidden(true)
                     }
+                    MoneyGroupPicker(groups: MoneyGroup.allCases, picked: picked ?? queue.placement,
+                                     suggested: queue.suggested) { pick($0, for: merchant) }
+                        .disabled(model.isWorking)
                 }
             }
             if let error = model.error {
                 MoneyFixErrorLine(text: error)
-            }
-            if model.isWorking {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 40)
-            } else {
-                Button { step { queue.skip() } } label: { Text(verbatim: "Skip") }
-                    .buttonStyle(.chatDecision(.secondary))
-                    .accessibilityHint(Text(verbatim: "Leaves it in Needs a group"))
             }
         }
         // Each merchant's page is new content in place.
@@ -210,7 +284,8 @@ struct MoneyFixQueueSheet: View {
             if !charges.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(charges.prefix(Self.shownCharges)) { row in
-                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true)
+                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
+                                            showsGroup: false)
                     }
                     if charges.count > Self.shownCharges {
                         Text(verbatim: "and \(charges.count - Self.shownCharges) more")
@@ -228,30 +303,84 @@ struct MoneyFixQueueSheet: View {
     }
 
     private var end: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: queue.endTitle)
                 .font(AppFont.display(style: .title3, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
+            if !queue.endPips.isEmpty {
+                MoneyFixPips(filled: queue.endPips)
+                    .padding(.top, 4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: queue.endSpoken))
+            }
             if let detail = queue.endDetail {
                 Text(verbatim: detail)
                     .font(AppFont.subheadline())
                     .foregroundStyle(.hxSecondary)
             }
-            Text(verbatim: "To take one back, open Your fixes at the foot of Spending.")
-                .font(AppFont.subheadline())
-                .foregroundStyle(.hxSecondary)
-            Button { dismiss() } label: { Text(verbatim: "Done") }
-                .buttonStyle(.chatDecision(.primary))
-                .padding(.top, 8)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    // MARK: The foot
+
+    /// Pinned in the thumb zone: the last placement's Undo note, then Back and Skip on a page, or
+    /// Your fixes and Done at the end.
+    private var foot: some View {
+        VStack(spacing: 8) {
+            if let note = queueNote {
+                MoneyFixNote(note: note, model: model) { key in step { queue.undone(key) } }
+                    .transition(.opacity)
+            }
+            if queue.isDone {
+                endButtons
+            } else if model.isWorking {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                pageButtons
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(Color.hxCanvas)
+        .animation(HXMotion.panel(reduceMotion: reduceMotion), value: queueNote?.key)
+    }
+
+    private var pageButtons: some View {
+        HStack(spacing: 8) {
+            if queue.canGoBack {
+                Button { step { queue.back() } } label: { Text(verbatim: "Back").footTarget() }
+                    .buttonStyle(.chatDecision(.secondary))
+                    .accessibilityHint(Text(verbatim: "Returns to the merchant before, without saving"))
+            }
+            Button { step { queue.skip() } } label: { Text(verbatim: "Skip").footTarget() }
+                .buttonStyle(.chatDecision(.secondary))
+                .accessibilityHint(Text(verbatim: "Leaves it in Needs a group"))
+        }
+    }
+
+    private var endButtons: some View {
+        VStack(spacing: 8) {
+            if !queue.placements.isEmpty || !(spending.fixes ?? []).isEmpty {
+                Button {
+                    openFixes()
+                    dismiss()
+                } label: { Text(verbatim: "See your fixes").footTarget() }
+                    .buttonStyle(.chatDecision(.secondary))
+                    .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
+            }
+            Button { dismiss() } label: { Text(verbatim: "Done").footTarget() }
+                .buttonStyle(.chatDecision(.primary))
+        }
+        .disabled(model.isWorking)
     }
 
     private func pick(_ group: MoneyGroup, for merchant: MoneySpending.Unplaced) {
         picked = group
         Task {
             if await model.place(merchant, in: group) {
-                step { queue.placed() }
+                step { queue.placed(group) }
             } else {
                 picked = nil
             }
@@ -265,4 +394,9 @@ struct MoneyFixQueueSheet: View {
         }
         model.clearError()
     }
+}
+
+private extension View {
+    /// A foot button's label: with `.chatDecision`'s 9 pt padding above and below, a 44 pt target.
+    func footTarget() -> some View { frame(maxWidth: .infinity, minHeight: 26) }
 }

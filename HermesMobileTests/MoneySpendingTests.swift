@@ -134,6 +134,34 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.weekdayLabel(payday.next), "Fri, Oct 30")
     }
 
+    func testTheRestOfThirtyDaysSkipsTheBillsBeforePayday() throws {
+        let s = try fixture()
+        // Verizon comes out of a card before payday, so it isn't one of payday's bills.
+        XCTAssertEqual(MoneySpendingCopy.laterBills(s).map(\.name),
+                       ["Verizon Wireless", "Rent Property Mgmt", "Con Edison", "Netflix", "Spectrum Internet",
+                        "Spotify USA", "Cash Back Card"])
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: false), "Show 7 more bills")
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(1, showsAll: false), "Show 1 more bill")
+        XCTAssertEqual(MoneySpendingCopy.laterBillsToggle(7, showsAll: true), "Show fewer")
+        // The same bill name on the same day from another account is its own bill, never dropped.
+        let json = #"""
+        {"payday": {"next": "2026-10-30", "due": [{"day": "2026-10-25", "name": "Card Payment", "amount": 100, "account": "a"}]},
+         "due": [{"day": "2026-10-25", "name": "Card Payment", "amount": 100, "account": "a"},
+                 {"day": "2026-10-25", "name": "Card Payment", "amount": 40, "account": "b"}]}
+        """#
+        let twin = try MoneySpending.decode(Data(json.utf8))
+        XCTAssertEqual(MoneySpendingCopy.laterBills(twin).map(\.account), ["b"])
+        var noPayday = s
+        noPayday.payday = nil
+        XCTAssertEqual(MoneySpendingCopy.laterBills(noPayday), s.due, "Without a payday every bill is the rest")
+    }
+
+    func testFooterKeepsTheBankCheckWithoutReadOnly() throws {
+        let footer = MoneySpendingCopy.footer(try fixture())
+        XCTAssertFalse(footer.contains("Read-only"), footer)
+        XCTAssertTrue(footer.contains("check important figures with your bank"), footer)
+    }
+
     // MARK: Months and the year
 
     func testMonthsStepBackToWhereTheLogStarts() throws {
@@ -269,6 +297,37 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.worthALook(s, s.months[1]).map(\.title), s.months[1].stands.map(\.title))
     }
 
+    func testWorthALookRowOpensTheChargesBehindIt() throws {
+        let s = try fixture()
+        let october = MoneySpendingCopy.worthALook(s, s.months[0])
+        // Each row carries the charges behind it, a stand-out's and a flag's alike.
+        XCTAssertEqual(october[0].txns, s.months[0].stands[0].txns)
+        let conEd = try XCTUnwrap(october.first { $0.title == "Con Edison keeps going up" })
+        XCTAssertEqual(conEd.txns, try XCTUnwrap(s.flags.first { $0.title == conEd.title }).txns)
+        XCTAssertEqual(MoneySpendingCopy.worthCharges(october[0], in: s).map(\.name),
+                       ["Blink Fitness Annual", "Netflix", "Spotify USA"])
+        // A row with no charges behind it has nothing to open.
+        let kept = try XCTUnwrap(MoneySpendingCopy.worthALook(s, s.months[1]).first { $0.title.hasPrefix("You kept") })
+        XCTAssertTrue(MoneySpendingCopy.worthCharges(kept, in: s).isEmpty)
+
+        // A tap opens a row, a second closes it, and another row's tap moves the one open.
+        XCTAssertEqual(MoneySpendingCopy.worthOpen(tapping: "a", open: nil), "a")
+        XCTAssertNil(MoneySpendingCopy.worthOpen(tapping: "a", open: "a"))
+        XCTAssertEqual(MoneySpendingCopy.worthOpen(tapping: "b", open: "a"), "b")
+    }
+
+    func testChargeCaptionNamesItsAccountAndGroup() throws {
+        let s = try fixture()
+        let netflix = try XCTUnwrap(s.transactions.first { $0.name == "Netflix" })
+        let account = s.account(netflix.account)
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: account, showsGroup: true),
+                       "Cash Back Card ··7710 · Subscriptions")
+        // Under a group's own row the group would repeat its header.
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: account, showsGroup: false), "Cash Back Card ··7710")
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: nil, showsGroup: true), "Subscriptions")
+        XCTAssertNil(MoneySpendingCopy.chargeCaption(netflix, account: nil, showsGroup: false))
+    }
+
     func testTopThreeThenShowAll() throws {
         // October: three stand-outs and three flags; the biggest flag takes the third row.
         let s = try fixture()
@@ -314,9 +373,68 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.worthALookLabel(1), "1 thing worth a look")
     }
 
+    func testMoneyCardPipsCapAtSixWithOverflow() {
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(6).shown, 6)
+        XCTAssertNil(MoneySpendingCopy.worthALookPips(6).overflow)
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(9).shown, 6)
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(9).overflow, "+3")
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(2).shown, 2)
+    }
+
+    // MARK: Against the usual, at a glance
+
+    func testUsualMarkPointsTheWayWithTheGap() {
+        let over = MoneySpendingCopy.usualMark(675.70, usual: 517.70, hidden: false)
+        XCTAssertEqual(over.symbol, "arrow.up")
+        XCTAssertEqual(over.text, "$158")
+        XCTAssertEqual(over.spoken, "158 dollars more than usual")
+        let under = MoneySpendingCopy.usualMark(40, usual: 100, hidden: false)
+        XCTAssertEqual(under.symbol, "arrow.down")
+        XCTAssertEqual(under.text, "$60")
+        XCTAssertEqual(under.spoken, "60 dollars less than usual")
+        let about = MoneySpendingCopy.usualMark(100, usual: 98, hidden: false)
+        XCTAssertEqual(about.symbol, "equal")
+        XCTAssertEqual(about.text, "usual")
+        XCTAssertEqual(about.spoken, "About usual")
+        XCTAssertEqual(MoneySpendingCopy.usualMark(2_500, usual: 1_000, hidden: false).spoken, "1,500 dollars more than usual")
+    }
+
+    func testUsualMarkHidesTheGapButKeepsTheWay() {
+        let hidden = MoneySpendingCopy.usualMark(675.70, usual: 517.70, hidden: true)
+        XCTAssertEqual(hidden.symbol, "arrow.up")
+        XCTAssertEqual(hidden.text, MoneyFormat.mask)
+        XCTAssertEqual(hidden.spoken, "More than usual")
+        XCTAssertEqual(MoneySpendingCopy.usualMark(40, usual: 100, hidden: true).spoken, "Less than usual")
+    }
+
+    // MARK: Charts
+
+    func testPaceDomainFitsTheLinesWithRoomForTheLabel() throws {
+        let pace = MoneySpending.Pace(days: 31, actual: [2_000, 2_400, 3_000], usual: [2_100, 2_300, 2_500, 3_400])
+        let domain = MoneySpendingCopy.paceDomain(pace)
+        XCTAssertEqual(domain.lowerBound, 2_000 - 1_400 * 0.1, accuracy: 0.001, "Starts just under the lower line")
+        XCTAssertEqual(domain.upperBound, 3_400 + 1_400 * 0.25, accuracy: 0.001, "Headroom over the higher line")
+        // Every point of both lines, the usual's end and the latest day's dot, stays inside.
+        for value in pace.actual + (pace.usual ?? []) { XCTAssertTrue(domain.contains(value)) }
+        let fromZero = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [10, 400], usual: [20, 500]))
+        XCTAssertEqual(fromZero.lowerBound, 0, "Never below zero")
+        let flat = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [50, 50], usual: nil))
+        XCTAssertEqual(flat.lowerBound, 0)
+        XCTAssertGreaterThan(flat.upperBound, 50)
+        let empty = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [], usual: nil))
+        XCTAssertEqual(empty, 0...1)
+    }
+
+    func testWeekTicksAreAFewSpreadDates() {
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(12), [0, 4, 7, 11])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(4), [0, 1, 2, 3])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(2), [0, 1])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(0), [])
+    }
+
     func testSectionOrder() {
         XCTAssertEqual(MoneySpendingView.monthSections.map(\.rawValue),
-                       ["headline", "worth", "where", "payday", "due", "weeks", "interest", "log", "fixes", "ask"])
+                       ["headline", "worth", "where", "payday", "weeks", "log", "ask"])
     }
 
     func testHiddenFlagDetailsMaskEveryAmount() {
@@ -380,6 +498,29 @@ final class MoneySpendingTests: XCTestCase {
             }, size: CGSize(width: 402, height: 2700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("spending-foot-\(name).png"))
             }
+            // Worth a look with its first row open on the charges behind it.
+            let firstWorth = try XCTUnwrap(MoneySpendingCopy.worthALook(try XCTUnwrap(model.spending), try XCTUnwrap(model.spending?.months.first)).first)
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, openWorth: firstWorth.id)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 1400), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-worth-open-\(name).png"))
+            }
+            // Where it went with its first group open, to compare the open row's band with Worth a look's.
+            let firstGroup = try XCTUnwrap(model.spending?.months.first?.summary.categories.first)
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, picked: firstGroup.key)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 2700), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-where-open-\(name).png"))
+            }
+            // Before payday with the rest of the next 30 days shown.
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, showsAllBills: true)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 2700), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-bills-open-\(name).png"))
+            }
             for (suffix, span, index) in [("september", MoneySpendingView.Span.month, 1), ("year", .year, 0)] {
                 try await host({ appeared in
                     MoneySpendingView(viewModel: model, ask: { _ in }, span: span, monthIndex: index)
@@ -413,11 +554,29 @@ final class MoneySpendingTests: XCTestCase {
         if revealed { model.toggleReveal() }
         let spending = try XCTUnwrap(model.spending)
         let fixModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
-        var placed = spending
-        placed.unplaced = []
+        // The first merchant carries a suggestion, drawn as a hint; the second page is the one after
+        // placing it, with Back and the Undo note at the foot.
+        var suggested = spending
+        suggested.unplaced[0].suggest = .food
+        let placingModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
+        _ = await placingModel.place(spending.unplaced[0], in: .food)
+        var underWay = MoneyFixQueue(merchants: spending.unplaced)
+        underWay.placed(.food)
+        // The end after placing every merchant, and after skipping three.
+        var allPlaced = MoneyFixQueue(merchants: spending.unplaced)
+        var someSkipped = allPlaced
+        for index in spending.unplaced.indices {
+            allPlaced.placed(.food)
+            if index % 3 == 2 { someSkipped.skip() } else { someSkipped.placed(.food) }
+        }
         let screens: [(String, AnyView, Bool)] = [
-            ("queue", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel)), false),
-            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel)), false),
+            ("queue", AnyView(MoneyFixQueueSheet(spending: suggested, hidden: !revealed, model: fixModel) {}), false),
+            ("queue-placed", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: placingModel,
+                                                        queue: underWay) {}), false),
+            ("queue-end", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel,
+                                                     queue: allPlaced) {}), false),
+            ("queue-end-skipped", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel,
+                                                             queue: someSkipped) {}), false),
             ("fix-sheet", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "corner cafe" }),
                                                                         spending: spending),
                                                 hidden: !revealed, model: fixModel)), false),
@@ -426,7 +585,23 @@ final class MoneySpendingTests: XCTestCase {
                                                       hidden: !revealed, model: fixModel)), false),
             ("your-fixes", AnyView(MoneyYourFixesView(viewModel: model, model: fixModel)), true),
         ]
-        // The Your fixes row sits above Ask Atlas; the year is short enough to show it.
+        // Your fixes sits under Needs a group in Where it went, and on its own card above Ask Atlas on the year.
+        try await host({ appeared in
+            MoneySpendingView(viewModel: model, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 1800), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-with-fixes-\(name).png"))
+        }
+        // Fixes saved and nothing left to place: Your fixes on its own card under Where it went.
+        object["unplaced"] = []
+        let fixedClient = try MockMoneyClient.withFixtures()
+        fixedClient.files[MoneyPaths.spending] = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let fixedModel = try await loaded(fixedClient)
+        if revealed { fixedModel.toggleReveal() }
+        try await host({ appeared in
+            MoneySpendingView(viewModel: fixedModel, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 1800), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-fixes-only-\(name).png"))
+        }
         try await host({ appeared in
             MoneySpendingView(viewModel: model, ask: { _ in }, span: .year).dynamicTypeSize(typeSize).onAppear(perform: appeared)
         }, size: CGSize(width: 402, height: 2700), style: style) { window in
@@ -436,6 +611,25 @@ final class MoneySpendingTests: XCTestCase {
             try await host({ appeared in view.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
                            size: CGSize(width: 402, height: 874), style: style, inStack: inStack) { window in
                 try write(window, to: directory.appendingPathComponent("spending-\(screen)-\(name).png"))
+            }
+        }
+        // Fix group at the height it opens to: measured on a full window, then drawn at that height.
+        if let (_, sheet, _) = screens.first(where: { $0.0 == "fix-sheet" }) {
+            final class Fit { var height: CGFloat? }
+            let fit = Fit()
+            try await host({ appeared in
+                sheet.dynamicTypeSize(typeSize).onPreferenceChange(MoneyFixSheetFitKey.self) { height in
+                    guard let height else { return }
+                    // The latest fit wins; the first lets the render go on.
+                    let first = fit.height == nil
+                    fit.height = height
+                    if first { appeared() }
+                }
+            }, size: CGSize(width: 402, height: 874), style: style, inStack: false) { _ in }
+            let height = min(try XCTUnwrap(fit.height), 874)
+            try await host({ appeared in sheet.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
+                           size: CGSize(width: 402, height: height), style: style, inStack: false) { window in
+                try write(window, to: directory.appendingPathComponent("spending-fix-sheet-fitted-\(name).png"))
             }
         }
     }

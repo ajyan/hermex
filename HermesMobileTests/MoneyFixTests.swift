@@ -101,6 +101,14 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertTrue(MoneyFixModel.isFixable(try row(-42, "food")))
         XCTAssertTrue(MoneyFixModel.isFixable(try row(12.5, "food")), "a refund can still be fixed")
         XCTAssertTrue(MoneyFixModel.isFixable(try row(-20, "income")))
+
+        // A charge row's tap and its Change group… menu share one gate: a screen that offers fixes
+        // and a charge that isn't income.
+        var opened = 0
+        XCTAssertNil(MoneyTransactionRow.fixAction(nil, for: try row(-42, "food")), "no fixes on this server or file")
+        XCTAssertNil(MoneyTransactionRow.fixAction({ opened += 1 }, for: try row(2400, "income")))
+        MoneyTransactionRow.fixAction({ opened += 1 }, for: try row(-42, "food"))?()
+        XCTAssertEqual(opened, 1)
     }
 
     func testNotFoundHidesFixControls() async {
@@ -213,20 +221,26 @@ final class MoneyFixTests: XCTestCase {
         return try MoneySpending.decode(JSONSerialization.data(withJSONObject: object))
     }
 
-    func testQueuePreselectsSuggestion() throws {
+    func testQueueSuggestionIsAHintNotAPick() throws {
         let merchants = try spending(unplaced: 3, suggest: [0: "food", 1: "groceries"]).unplaced
         XCTAssertEqual(merchants[0].suggest, .food)
         XCTAssertNil(merchants[1].suggest, "a group the app doesn't know reads as no suggestion")
         XCTAssertNil(merchants[2].suggest)
 
         var queue = MoneyFixQueue(merchants: merchants)
-        XCTAssertEqual(queue.suggested, .food, "the first page opens with the suggestion picked")
+        XCTAssertEqual(queue.suggested, .food)
+        XCTAssertNil(queue.placement, "a suggestion is never drawn picked: one tap saves a rule")
+        let picker = MoneyGroupPicker(groups: MoneyGroup.allCases, picked: queue.placement, suggested: queue.suggested) { _ in }
+        XCTAssertFalse(picker.isSelected(.food))
+        XCTAssertEqual(picker.ordered.first, .food, "the suggestion leads the choices")
+        XCTAssertEqual(picker.ordered.count, MoneyGroup.allCases.count)
+        XCTAssertEqual(MoneyGroupPicker(groups: MoneyGroup.allCases, picked: nil) { _ in }.ordered, MoneyGroup.allCases)
         XCTAssertEqual(queue.index, 0, "and nothing is placed until a tap")
         XCTAssertEqual(queue.skipped, 0)
         queue.skip()
         XCTAssertNil(queue.suggested)
-        queue.placed()
-        queue.placed()
+        queue.placed(.food)
+        queue.placed(.food)
         XCTAssertNil(queue.suggested, "the end has none")
     }
 
@@ -238,14 +252,14 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(queue.left, 3)
         XCTAssertFalse(queue.isDone)
 
-        queue.placed()
+        queue.placed(.food)
         queue.skip()
         XCTAssertEqual(queue.index, 2)
         XCTAssertEqual(queue.current?.key, "merchant 2")
         XCTAssertEqual(queue.left, 1)
         XCTAssertEqual(queue.position, "3 of 3")
 
-        queue.placed()
+        queue.placed(.shopping)
         XCTAssertTrue(queue.isDone)
         XCTAssertNil(queue.current)
         XCTAssertEqual(queue.skipped, 1)
@@ -263,10 +277,35 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(queue.endTitle, "All placed")
 
         var placedAll = MoneyFixQueue(merchants: try spending(unplaced: 1).unplaced)
-        placedAll.placed()
+        placedAll.placed(.food)
         XCTAssertTrue(placedAll.isDone)
         XCTAssertEqual(placedAll.endTitle, "All placed")
-        XCTAssertNil(placedAll.endDetail)
+        XCTAssertEqual(placedAll.endDetail, "1 merchant placed. Its new charges follow.")
+        XCTAssertNil(queue.endDetail, "an empty queue says nothing more")
+        XCTAssertEqual(queue.endPips, [])
+    }
+
+    func testTheEndShowsPlacedAndSkippedAsPips() throws {
+        var queue = MoneyFixQueue(merchants: try spending(unplaced: 3).unplaced)
+        queue.skip()
+        queue.placed(.food)
+        queue.placed(.fun)
+        XCTAssertEqual(queue.endPips, [true, true, false], "placed first, filled; skipped after, hollow")
+        XCTAssertEqual(queue.endDetail, "1 skipped, still in Needs a group.")
+        XCTAssertEqual(queue.endSpoken, "2 placed, 1 skipped")
+
+        var all = MoneyFixQueue(merchants: try spending(unplaced: 2).unplaced)
+        all.placed(.food)
+        all.placed(.food)
+        XCTAssertEqual(all.endPips, [true, true])
+        XCTAssertEqual(all.endDetail, "2 merchants placed. Their new charges follow.")
+        XCTAssertEqual(all.endSpoken, "2 placed")
+    }
+
+    func testFixSheetFitsItsHeightToItsContent() {
+        XCTAssertNil(MoneyFixSheet.fittedHeight(content: 337, top: 0, bottom: 0, container: 0), "Nothing to fit before a real layout")
+        XCTAssertEqual(MoneyFixSheet.fittedHeight(content: 337, top: 116, bottom: 168.4, container: 589.6), 622,
+                       "The content plus the bar above and the pinned actions below, whatever the sheet's height now")
     }
 
     func testPipsCapAtTenWithOverflow() {
@@ -280,7 +319,7 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(MoneyFixQueue.spoken(1), "1 merchant needs a group")
     }
 
-    func testPlacingAMerchantSavesItsMerchantFixWithoutANote() async throws {
+    func testPlacingAMerchantSavesItsMerchantFixWithAnUndoNote() async throws {
         let merchant = try XCTUnwrap(try spending(unplaced: 1).unplaced.first)
         let model = makeModel()
         client.moved = 1
@@ -293,13 +332,75 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(client.fixes.first?.name, "Merchant 0")
         XCTAssertEqual(client.fixes.first?.group, .food)
         XCTAssertEqual(reloads, 1)
-        XCTAssertNil(model.note, "the queue has no Undo note; Your fixes is the way back")
+        XCTAssertEqual(model.note?.text, "Placed Merchant 0 in Food & drink")
+        XCTAssertEqual(model.note?.scope, .merchant)
+        XCTAssertEqual(model.note?.key, "merchant 0")
 
         client.fixError = URLError(.timedOut)
         let failed = await model.place(merchant, in: .notSpending)
         XCTAssertFalse(failed, "a failed save stays on that merchant")
         XCTAssertNotNil(model.error)
         XCTAssertEqual(reloads, 1)
+    }
+
+    func testUndoInTheQueueTakesTheFixBackAndReturnsToTheMerchant() async throws {
+        let merchants = try spending(unplaced: 3).unplaced
+        var queue = MoneyFixQueue(merchants: merchants)
+        let model = makeModel()
+        XCTAssertFalse(queue.contains("merchant 0"), "a note from before the queue isn't the queue's to undo")
+
+        _ = await model.place(merchants[0], in: .food)
+        queue.placed(.food)
+        XCTAssertEqual(queue.index, 1)
+        XCTAssertTrue(queue.contains("merchant 0"))
+        queue.skip()
+
+        let undone = await model.undo()
+        XCTAssertTrue(undone)
+        queue.undone("merchant 0")
+
+        XCTAssertEqual(client.removals.map(\.scope), [.merchant])
+        XCTAssertEqual(client.removals.map(\.key), ["merchant 0"])
+        XCTAssertNil(model.note)
+        XCTAssertEqual(queue.index, 0, "back on the merchant it took back")
+        XCTAssertNil(queue.placement, "unplaced again")
+        XCTAssertFalse(queue.contains("merchant 0"))
+        XCTAssertEqual(queue.skipped, 0)
+
+        client.removeError = URLError(.timedOut)
+        _ = await model.place(merchants[0], in: .food)
+        let failed = await model.undo()
+        XCTAssertFalse(failed, "a failed Undo leaves the queue where it is")
+    }
+
+    func testQueueBackStepsWithoutSaving() throws {
+        var queue = MoneyFixQueue(merchants: try spending(unplaced: 3).unplaced)
+        XCTAssertFalse(queue.canGoBack)
+        queue.back()
+        XCTAssertEqual(queue.index, 0, "nothing before the first")
+
+        queue.placed(.food)
+        queue.skip()
+        XCTAssertEqual(queue.skipped, 1)
+        XCTAssertTrue(queue.canGoBack)
+
+        queue.back()
+        XCTAssertEqual(queue.current?.key, "merchant 1")
+        XCTAssertEqual(queue.skipped, 0, "a merchant stepped back to isn't skipped yet")
+        XCTAssertNil(queue.placement)
+        queue.back()
+        XCTAssertEqual(queue.current?.key, "merchant 0")
+        XCTAssertEqual(queue.placement, .food, "a placed merchant shows the group it went to, saved")
+        XCTAssertEqual(queue.position, "1 of 3")
+        XCTAssertTrue(client.fixes.isEmpty, "Back saves nothing")
+        XCTAssertTrue(client.removals.isEmpty)
+    }
+
+    func testTheMerchantActionSaysItIsARule() {
+        XCTAssertEqual(MoneyFixModel.alwaysTitle("Corner Cafe", in: nil), "Always put Corner Cafe here")
+        XCTAssertEqual(MoneyFixModel.alwaysTitle("Corner Cafe", in: .food), "Always put Corner Cafe in Food & drink")
+        XCTAssertEqual(MoneyFixModel.alwaysCaption(16), "16 charges so far, and new ones")
+        XCTAssertEqual(MoneyFixModel.alwaysCaption(1), "1 charge so far, and new ones")
     }
 
     // MARK: Your fixes

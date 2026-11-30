@@ -307,7 +307,7 @@ struct MoneySpending: Decodable, Equatable {
         var description: String
         var count: Int
         var txns: [String]
-        /// The group the local model suggests; the queue pre-selects it, and nothing moves until a tap.
+        /// The group the local model suggests; the queue shows it first as a hint, and nothing moves until a tap.
         var suggest: MoneyGroup?
         var id: String { key }
 
@@ -482,6 +482,16 @@ enum MoneySpendingCopy {
         return account.map { "\(bills) in \($0)" } ?? bills
     }
 
+    /// The next 30 days' bills that Before payday doesn't already list, in the file's order (by day): what its Show all reveals.
+    static func laterBills(_ spending: MoneySpending) -> [MoneySpending.Due] {
+        let shown = Set((spending.payday?.due ?? []).map(\.id))
+        return spending.due.filter { !shown.contains($0.id) }
+    }
+
+    static func laterBillsToggle(_ count: Int, showsAll: Bool) -> String {
+        showsAll ? "Show fewer" : count == 1 ? "Show 1 more bill" : "Show \(count) more bills"
+    }
+
     static func weeksValue(_ weeks: [MoneySpending.Week], hidden: Bool) -> String {
         guard let last = weeks.last, let high = weeks.max(by: { $0.spent < $1.spent }) else { return "" }
         return "This week \(MoneyFormat.amount(last.spent, hidden: hidden)). Highest \(MoneyFormat.amount(high.spent, hidden: hidden)), week of \(MoneyPoint.label(day: high.start))."
@@ -494,6 +504,6 @@ enum MoneySpendingCopy {
 
     static func footer(_ spending: MoneySpending) -> String {
         let since = spending.historyStart.map { " History goes back to \(MoneyPoint.label(day: $0)) and grows each day." } ?? ""
-        return "Read-only, from the accounts SimpleFIN syncs each morning; pending charges aren't in yet.\(since) Atlas can get things wrong: ask which transactions are behind a number, and check important figures with your bank."
+        return "From the accounts SimpleFIN syncs each morning; pending charges aren't in yet.\(since) Atlas can get things wrong, so check important figures with your bank."
     }
 }
