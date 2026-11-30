@@ -10,6 +10,48 @@ final class MoneySpendingTests: XCTestCase {
         try MoneySpending.decode(MoneyModelsTests.fixture("spending.json"))
     }
 
+    // MARK: Category fixes
+
+    func testDecodesMerchantAndUnplaced() throws {
+        let s = try fixture()
+        XCTAssertTrue(s.canFix)
+        XCTAssertEqual(s.fixes, [])
+        XCTAssertEqual(s.unplaced.count, 9)
+        XCTAssertTrue(s.unplaced.allSatisfy { !$0.txns.isEmpty && $0.count == $0.txns.count })
+        XCTAssertTrue(s.transactions.contains { $0.merchant != nil && $0.description != nil })
+        let first = try XCTUnwrap(s.unplaced.first)
+        XCTAssertEqual(s.transactions(first.txns).count, first.txns.count)
+    }
+
+    func testOldFileHidesFixControls() throws {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: MoneyModelsTests.fixture("spending.json")) as? [String: Any])
+        object["fixes"] = nil
+        object["unplaced"] = nil
+        object["transactions"] = (object["transactions"] as? [[String: Any]])?.map { row in
+            var row = row
+            row["merchant"] = nil
+            return row
+        }
+        let s = try MoneySpending.decode(JSONSerialization.data(withJSONObject: object))
+        XCTAssertFalse(s.canFix)
+        XCTAssertTrue(s.unplaced.isEmpty)
+        XCTAssertNil(s.transactions.first?.merchant)
+        XCTAssertFalse(s.transactions.isEmpty)
+    }
+
+    func testFixEndpointPaths() throws {
+        XCTAssertEqual(Endpoint.moneyFix.path, "/api/money/fix")
+        XCTAssertEqual(Endpoint.moneyFixRemove.path, "/api/money/fix/remove")
+    }
+
+    func testMoneyGroupHasTwelveCases() {
+        XCTAssertEqual(MoneyGroup.allCases.count, 12)
+        XCTAssertEqual(MoneyGroup.notSpending.rawValue, "not_spending")
+        XCTAssertEqual(MoneyGroup.notSpending.name, "Not spending")
+        XCTAssertEqual(MoneyGroup.food.name, "Food & drink")
+        XCTAssertFalse(MoneyGroup.allCases.map(\.rawValue).contains("other"))
+    }
+
     // MARK: Decoding
 
     func testFixtureDecodesEverySection() throws {
@@ -131,11 +173,11 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.monthNote(october, historyStart: s.historyStart), "So far · Oct 1–20")
         XCTAssertEqual(MoneySpendingCopy.monthNote(september, historyStart: s.historyStart), "Full month")
         XCTAssertEqual(MoneySpendingCopy.monthNote(june, historyStart: s.historyStart), "From Jun 20")
-        XCTAssertEqual(MoneySpendingCopy.usualLine(october, historyStart: s.historyStart, hidden: false), "$311 more than usual by Oct 20")
+        XCTAssertEqual(MoneySpendingCopy.usualLine(october, historyStart: s.historyStart, hidden: false), "$316 more than usual by Oct 20")
         XCTAssertEqual(MoneySpendingCopy.usualLine(september, historyStart: s.historyStart, hidden: false), "$415 less than usual")
         XCTAssertEqual(MoneySpendingCopy.usualLine(june, historyStart: s.historyStart, hidden: false), "No usual yet: the log starts Jun 20")
         XCTAssertNil(MoneySpendingCopy.keptLine(october, hidden: false))
-        XCTAssertEqual(MoneySpendingCopy.keptLine(september, hidden: false), "Kept $1,921 of the $5,734 that came in")
+        XCTAssertEqual(MoneySpendingCopy.keptLine(september, hidden: false), "Kept $1,899 of the $5,734 that came in")
         XCTAssertEqual(MoneySpendingCopy.against(september), "against Jul–Aug")
         XCTAssertEqual(MoneySpendingCopy.against(s.months[2]), "against July")
         XCTAssertEqual(MoneySpendingCopy.paceCaption(september), "Dotted: your usual running total, Jul–Aug. September stayed under it all month.")
@@ -172,11 +214,11 @@ final class MoneySpendingTests: XCTestCase {
 
     func testTheYear() throws {
         let year = try XCTUnwrap(try fixture().year)
-        XCTAssertEqual(year.spent, 16708.25, accuracy: 0.01)
-        XCTAssertEqual(year.fullMonth ?? 0, 4090.16, accuracy: 0.01)
+        XCTAssertEqual(year.spent, 16796.25, accuracy: 0.01)
+        XCTAssertEqual(year.fullMonth ?? 0, 4112.16, accuracy: 0.01)
         XCTAssertEqual(year.months.map(\.partial), [true, false, false, false, true])
         XCTAssertEqual(year.best?.month, "2026-09")
-        XCTAssertEqual(year.toughest?.note, "Shopping $527, food & drink $1,064")
+        XCTAssertEqual(year.toughest?.note, "Shopping $527, food & drink $1,070")
         XCTAssertEqual(year.places.first?.name, "Trader Joe's")
         XCTAssertEqual(year.stands.count, 4)
         XCTAssertEqual(MoneySpendingCopy.yearSince(year), "From Jun 20, when your history starts. It fills in as the log grows.")
@@ -253,6 +295,50 @@ final class MoneySpendingTests: XCTestCase {
             }, size: CGSize(width: 402, height: 1700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("money-with-spending-\(name).png"))
             }
+            try await renderFixScreens(name, style: style, typeSize: typeSize, revealed: revealed, into: directory)
+        }
+    }
+
+    /// The fix screens over the same fixture: the Needs a group queue, Fix group (unfixed and under a
+    /// merchant fix), and Your fixes with three fixes written into the file.
+    private func renderFixScreens(_ name: String, style: UIUserInterfaceStyle, typeSize: DynamicTypeSize,
+                                  revealed: Bool, into directory: URL) async throws {
+        let client = try MockMoneyClient.withFixtures()
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: MoneyModelsTests.fixture("spending.json")) as? [String: Any])
+        object["fixes"] = [
+            ["scope": "merchant", "key": "trader joe's", "name": "Trader Joe's", "group": "food", "count": 18],
+            ["scope": "merchant", "key": "kawa shop nyc", "name": "Kawa Shop Nyc", "group": "food", "count": 2],
+            ["scope": "charge", "key": "fx-card:fx0255", "name": "Uber Trip", "group": "not_spending", "count": 1],
+        ]
+        client.files[MoneyPaths.spending] = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let model = try await loaded(client)
+        if revealed { model.toggleReveal() }
+        let spending = try XCTUnwrap(model.spending)
+        let fixModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
+        var placed = spending
+        placed.unplaced = []
+        let screens: [(String, AnyView, Bool)] = [
+            ("queue", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel)), false),
+            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel)), false),
+            ("fix-sheet", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "corner cafe" }),
+                                                                        spending: spending),
+                                                hidden: !revealed, model: fixModel)), false),
+            ("fix-sheet-fixed", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "trader joe's" }),
+                                                                              spending: spending),
+                                                      hidden: !revealed, model: fixModel)), false),
+            ("your-fixes", AnyView(MoneyYourFixesView(viewModel: model, model: fixModel)), true),
+        ]
+        // The Your fixes row sits above Ask Atlas; the year is short enough to show it.
+        try await host({ appeared in
+            MoneySpendingView(viewModel: model, ask: { _ in }, span: .year).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 2700), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-year-with-fixes-\(name).png"))
+        }
+        for (screen, view, inStack) in screens {
+            try await host({ appeared in view.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
+                           size: CGSize(width: 402, height: 874), style: style, inStack: inStack) { window in
+                try write(window, to: directory.appendingPathComponent("spending-\(screen)-\(name).png"))
+            }
         }
     }
 
@@ -285,16 +371,16 @@ final class MoneySpendingTests: XCTestCase {
         let s = try fixture()
         let week = try XCTUnwrap(s.week(starting: "2026-10-12"))
         XCTAssertEqual(MoneyWeekCopy.range(week), "Oct 12–18")
-        XCTAssertEqual(MoneyWeekCopy.lead(week, hidden: false), "$334 day to day, about $25 over a usual week.")
+        XCTAssertEqual(MoneyWeekCopy.lead(week, hidden: false), "$334 day to day, about $19 over a usual week.")
         XCTAssertEqual(MoneyWeekCopy.lead(week, hidden: true), "Over a usual week, day to day.")
         XCTAssertEqual(MoneyWeekCopy.bills(week, hidden: false), "Bills on top: $70 (Spectrum Internet).")
         XCTAssertEqual(MoneyWeekCopy.bills(week, hidden: true), "Bills on top: \(MoneyFormat.mask) (Spectrum Internet).")
         let month = try XCTUnwrap(week.month)
-        XCTAssertEqual(MoneyWeekCopy.monthMeta(month, hidden: false), "18 days in, on pace for about $1,371. A usual month is $1,339.")
+        XCTAssertEqual(MoneyWeekCopy.monthMeta(month, hidden: false), "18 days in, on pace for about $1,409. A usual month is $1,361.")
         XCTAssertEqual(MoneyWeekCopy.delta(month.pace ?? 0, usual: month.usual ?? 0, hidden: false), "About usual")
         XCTAssertEqual(MoneyWeekCopy.delta(244.5, usual: 309.1, hidden: false), "−$65 under")
         XCTAssertEqual(MoneyWeekCopy.delta(244.5, usual: 309.1, hidden: true), "Under")
-        XCTAssertEqual(MoneyWeekCopy.categoryMeta(week.categories[0], hidden: false), "Up 3 weeks in a row · usual $199")
+        XCTAssertEqual(MoneyWeekCopy.categoryMeta(week.categories[0], hidden: false), "Up 3 weeks in a row · usual $200")
         XCTAssertEqual(MoneyWeekCopy.categoryMeta(week.categories[1], hidden: true),
                        "Nothing for 2 weeks, after \(MoneyFormat.mask) · usual \(MoneyFormat.mask)")
         let bigger = MoneyWeekCopy.odd(week.odd[0])
@@ -406,14 +492,17 @@ final class MoneySpendingTests: XCTestCase {
     }
 
     private func host<Root: View>(_ root: (@escaping () -> Void) -> Root, size: CGSize = CGSize(width: 402, height: 874),
-                                  style: UIUserInterfaceStyle = .light,
+                                  style: UIUserInterfaceStyle = .light, inStack: Bool = true,
                                   _ body: (UIWindow) throws -> Void) async throws {
         let appeared = expectation(description: "Spending appeared")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: NavigationStack { root { appeared.fulfill() } })
+        // A sheet brings its own NavigationStack.
+        window.rootViewController = inStack
+            ? UIHostingController(rootView: AnyView(NavigationStack { root { appeared.fulfill() } }))
+            : UIHostingController(rootView: AnyView(root { appeared.fulfill() }))
         window.makeKeyAndVisible()
         defer {
             window.isHidden = true

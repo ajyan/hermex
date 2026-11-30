@@ -259,6 +259,9 @@ enum Endpoint {
     case mealsNights
     case mealsLog
     case mealsDish
+    /// POST a category fix (`/api/money/fix`) or take one back (`/api/money/fix/remove`).
+    case moneyFix
+    case moneyFixRemove
     /// Recipes (same fork module): GET the recipe book for the phone's local `day`, GET a dish's
     /// page (`?slug=`), POST `/api/meals/recipe` with his edits, POST a fix's Use this or Keep as
     /// is, POST a link to preview or save.
@@ -693,6 +696,10 @@ enum Endpoint {
             return "/api/body/activity"
         case .mealsHome:
             return "/api/meals/home"
+        case .moneyFix:
+            return "/api/money/fix"
+        case .moneyFixRemove:
+            return "/api/money/fix/remove"
         case .mealsDishes:
             return "/api/meals/dishes"
         case .mealsNights:

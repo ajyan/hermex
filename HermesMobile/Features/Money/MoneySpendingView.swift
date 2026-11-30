@@ -19,6 +19,11 @@ struct MoneySpendingView: View {
     @State private var monthIndex = 0
     @State private var picked: String?
     @State private var showsAllLog = false
+    @State private var fixModel: MoneyFixModel
+    /// The charge Fix group is open for, with Spending as it stood when it opened.
+    @State private var fixing: MoneyFixTarget?
+    @State private var showsQueue = false
+    @State private var showsFixes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0) {
@@ -26,24 +31,56 @@ struct MoneySpendingView: View {
         self.ask = ask
         _span = State(initialValue: span)
         _monthIndex = State(initialValue: monthIndex)
+        _fixModel = State(initialValue: MoneyFixModel(client: viewModel.fixClient, reload: { [viewModel] in
+            await viewModel.reloadSpending()
+        }))
     }
 
     var body: some View {
         ScrollView {
             if let spending = viewModel.spending {
                 VStack(alignment: .leading, spacing: 22) {
+                    if viewModel.spendingError != nil {
+                        Text(verbatim: "Couldn't refresh spending; showing the last read.")
+                            .font(AppFont.caption())
+                            .foregroundStyle(.hxSecondary)
+                    }
                     if spending.year != nil { spanPicker }
                     if span == .year, let year = spending.year {
                         MoneySpendingYearSections(year: year, hidden: hidden, ask: ask)
                     } else {
                         month(spending)
                     }
+                    if spending.canFix, !fixModel.unsupported, !(spending.fixes ?? []).isEmpty { yourFixes(spending.fixes ?? []) }
                     questions
                     footer(spending)
                 }
                 .padding(16)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
+        }
+        // Pinned over the foot, so it shows wherever the fixed row was.
+        .safeAreaInset(edge: .bottom) {
+            VStack {
+                if let note = fixModel.note {
+                    MoneyFixNote(note: note, model: fixModel)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
+                }
+            }
+            .animation(HXMotion.panel(reduceMotion: reduceMotion), value: fixModel.note?.key)
+        }
+        .sheet(item: $fixing) { target in
+            MoneyFixSheet(target: target, hidden: hidden, model: fixModel)
+        }
+        .sheet(isPresented: $showsQueue) {
+            if let spending = viewModel.spending {
+                MoneyFixQueueSheet(spending: spending, hidden: hidden, model: fixModel)
+            }
+        }
+        .navigationDestination(isPresented: $showsFixes) {
+            MoneyYourFixesView(viewModel: viewModel, model: fixModel)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle("Spending", subtitle: subtitle)
@@ -88,7 +125,9 @@ struct MoneySpendingView: View {
                 spending: spending, detail: detail, hidden: hidden,
                 older: index + 1 < months.count ? { step(to: index + 1) } : nil,
                 newer: index > 0 ? { step(to: index - 1) } : nil,
-                picked: $picked, showsAllLog: $showsAllLog, ask: ask
+                picked: $picked, showsAllLog: $showsAllLog, ask: ask,
+                fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
+                placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil
             ) {
                 if detail.current, let payday = spending.payday { beforePayday(payday, spending) }
             }
@@ -112,6 +151,30 @@ struct MoneySpendingView: View {
         if !spending.due.isEmpty { comingUp(spending) }
         if spending.weeks.count > 1 { weeks(spending.weeks) }
         if let interest = spending.interest, interest.total > 0 { interestSection(interest, spending) }
+    }
+
+    // MARK: Your fixes
+
+    /// The way to every fix saved, to take one back.
+    private func yourFixes(_ fixes: [MoneySpending.Fix]) -> some View {
+        Button { showsFixes = true } label: {
+            HStack(spacing: 8) {
+                Text(verbatim: "Your fixes")
+                    .font(AppFont.subheadline(weight: .medium))
+                    .foregroundStyle(Color.hxTextPrimary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(AppFont.caption(weight: .semibold))
+                    .foregroundStyle(.hxSecondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.chatTactile(.card))
+        .hxCard()
+        .accessibilityLabel(Text(verbatim: fixes.count == 1 ? "Your fixes, 1 fix" : "Your fixes, \(fixes.count) fixes"))
+        .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
     }
 
     // MARK: Questions

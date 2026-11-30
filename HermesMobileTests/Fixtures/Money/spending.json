@@ -5,10 +5,10 @@
   "month": {
     "start": "2026-10-01",
     "end": "2026-10-20",
-    "spent": 3424.11,
+    "spent": 3446.11,
     "income": 5692.3,
     "usual": {
-      "spent": 3113.48,
+      "spent": 3130.15,
       "months": 3
     },
     "categories": [
@@ -27,9 +27,9 @@
       {
         "key": "food",
         "name": "Food & drink",
-        "amount": 669.7,
-        "usual": 511.79,
-        "count": 16,
+        "amount": 675.7,
+        "usual": 517.79,
+        "count": 17,
         "txns": [
           "fx-cashback:fx0247",
           "fx-cashback:fx0236",
@@ -46,7 +46,8 @@
           "fx-card:fx0245",
           "fx-card:fx0241",
           "fx-card:fx0226",
-          "fx-card:fx0235"
+          "fx-card:fx0235",
+          "fx-card:fx0277"
         ]
       },
       {
@@ -94,6 +95,19 @@
         ]
       },
       {
+        "key": "other",
+        "name": "Other",
+        "amount": 16.0,
+        "usual": 10.67,
+        "count": 4,
+        "txns": [
+          "fx-cashback:fx0276",
+          "fx-cashback:fx0278",
+          "fx-cashback:fx0279",
+          "fx-cashback:fx0280"
+        ]
+      },
+      {
         "key": "fees",
         "name": "Fees & interest",
         "amount": 3.12,
@@ -130,7 +144,7 @@
       {
         "day": "2026-10-25",
         "name": "Sapphire Card",
-        "amount": 1242.67,
+        "amount": 1258.67,
         "account": "fx-checking",
         "group": "transfer",
         "every": 30,
@@ -170,7 +184,7 @@
         ]
       }
     ],
-    "left": 1641.91
+    "left": 1625.91
   },
   "due": [
     {
@@ -204,7 +218,7 @@
     {
       "day": "2026-10-25",
       "name": "Sapphire Card",
-      "amount": 1242.67,
+      "amount": 1258.67,
       "account": "fx-checking",
       "group": "transfer",
       "every": 30,
@@ -316,7 +330,7 @@
     {
       "day": "2026-11-18",
       "name": "Cash Back Card",
-      "amount": 432.09,
+      "amount": 448.09,
       "account": "fx-checking",
       "group": "transfer",
       "every": 30,
@@ -399,40 +413,40 @@
     {
       "month": "2026-07",
       "in": 5734.3,
-      "out": 3981.93,
+      "out": 4003.93,
       "partial": false
     },
     {
       "month": "2026-08",
       "in": 5734.3,
-      "out": 4475.12,
+      "out": 4497.12,
       "partial": false
     },
     {
       "month": "2026-09",
       "in": 5734.3,
-      "out": 3813.43,
+      "out": 3835.43,
       "partial": false
     },
     {
       "month": "2026-10",
       "in": 5692.3,
-      "out": 3424.11,
+      "out": 3446.11,
       "partial": true
     }
   ],
   "weeks": [
     {
       "start": "2026-08-03",
-      "spent": 325.98
+      "spent": 335.98
     },
     {
       "start": "2026-08-10",
-      "spent": 586.9
+      "spent": 590.9
     },
     {
       "start": "2026-08-17",
-      "spent": 907.67
+      "spent": 915.67
     },
     {
       "start": "2026-08-24",
@@ -440,23 +454,23 @@
     },
     {
       "start": "2026-08-31",
-      "spent": 2499.96
+      "spent": 2509.96
     },
     {
       "start": "2026-09-07",
-      "spent": 260.15
+      "spent": 264.15
     },
     {
       "start": "2026-09-14",
-      "spent": 207.47
+      "spent": 211.47
     },
     {
       "start": "2026-09-21",
-      "spent": 604.72
+      "spent": 608.72
     },
     {
       "start": "2026-09-28",
-      "spent": 2779.8
+      "spent": 2801.8
     },
     {
       "start": "2026-10-05",
@@ -530,10 +544,10 @@
       "month": "2026-10",
       "start": "2026-10-01",
       "end": "2026-10-20",
-      "spent": 3424.11,
+      "spent": 3446.11,
       "income": 5692.3,
       "usual": {
-        "spent": 3113.48,
+        "spent": 3130.15,
         "months": 3,
         "from": "2026-07",
         "to": "2026-09"
@@ -554,9 +568,9 @@
         {
           "key": "food",
           "name": "Food & drink",
-          "amount": 669.7,
-          "usual": 511.79,
-          "count": 16,
+          "amount": 675.7,
+          "usual": 517.79,
+          "count": 17,
           "txns": [
             "fx-cashback:fx0247",
             "fx-cashback:fx0236",
@@ -573,7 +587,8 @@
             "fx-card:fx0245",
             "fx-card:fx0241",
             "fx-card:fx0226",
-            "fx-card:fx0235"
+            "fx-card:fx0235",
+            "fx-card:fx0277"
           ]
         },
         {
@@ -621,6 +636,19 @@
           ]
         },
         {
+          "key": "other",
+          "name": "Other",
+          "amount": 16.0,
+          "usual": 10.67,
+          "count": 4,
+          "txns": [
+            "fx-cashback:fx0276",
+            "fx-cashback:fx0278",
+            "fx-cashback:fx0279",
+            "fx-cashback:fx0280"
+          ]
+        },
+        {
           "key": "fees",
           "name": "Fees & interest",
           "amount": 3.12,
@@ -636,59 +664,59 @@
       "pace": {
         "days": 31,
         "actual": [
-          2184.73,
-          2187.63,
-          2355.76,
-          2471.97,
-          2480.89,
-          2733.0,
-          2812.47,
-          2818.49,
-          2833.98,
-          2908.59,
-          2908.59,
-          2981.48,
-          2984.38,
-          3048.75,
-          3133.94,
-          3152.15,
-          3271.09,
-          3312.18,
-          3333.11,
-          3424.11
+          2188.73,
+          2201.63,
+          2373.76,
+          2493.97,
+          2502.89,
+          2755.0,
+          2834.47,
+          2840.49,
+          2855.98,
+          2930.59,
+          2930.59,
+          3003.48,
+          3006.38,
+          3070.75,
+          3155.94,
+          3174.15,
+          3293.09,
+          3334.18,
+          3355.11,
+          3446.11
         ],
         "usual": [
           2200.72,
-          2200.72,
-          2301.03,
-          2354.43,
-          2393.13,
-          2449.94,
-          2465.3,
-          2509.42,
-          2545.08,
-          2552.82,
-          2608.83,
-          2781.91,
-          2800.49,
-          2844.77,
-          2896.28,
-          2950.15,
-          2999.19,
-          3052.35,
-          3088.93,
-          3113.48,
-          3472.94,
-          3669.96,
-          3678.21,
-          3685.1,
-          3755.52,
-          3834.94,
-          3868.89,
-          3975.93,
-          4001.15,
-          4047.67,
-          4090.16
+          2202.05,
+          2304.36,
+          2359.77,
+          2399.8,
+          2457.94,
+          2473.3,
+          2517.42,
+          2556.42,
+          2564.15,
+          2621.5,
+          2797.91,
+          2817.82,
+          2858.77,
+          2910.28,
+          2965.49,
+          3017.52,
+          3072.01,
+          3108.59,
+          3130.15,
+          3490.94,
+          3689.3,
+          3698.88,
+          3705.76,
+          3776.19,
+          3855.61,
+          3889.56,
+          3996.6,
+          4023.15,
+          4069.67,
+          4112.16
         ]
       },
       "stands": [
@@ -766,14 +794,19 @@
         "fx-card:fx0227",
         "fx-card:fx0226",
         "fx-checking:fx0225",
+        "fx-cashback:fx0280",
         "fx-card:fx0224",
         "fx-checking:fx0223",
         "fx-checking:fx0222",
+        "fx-cashback:fx0279",
         "fx-cashback:fx0221",
         "fx-checking:fx0220",
         "fx-checking:fx0219",
+        "fx-cashback:fx0278",
+        "fx-card:fx0277",
         "fx-checking:fx0218",
         "fx-checking:fx0217",
+        "fx-cashback:fx0276",
         "fx-card:fx0216"
       ]
     },
@@ -781,10 +814,10 @@
       "month": "2026-09",
       "start": "2026-09-01",
       "end": "2026-09-30",
-      "spent": 3813.43,
+      "spent": 3835.43,
       "income": 5734.3,
       "usual": {
-        "spent": 4228.52,
+        "spent": 4250.52,
         "months": 2,
         "from": "2026-07",
         "to": "2026-08"
@@ -806,9 +839,9 @@
         {
           "key": "food",
           "name": "Food & drink",
-          "amount": 590.1,
-          "usual": 997.34,
-          "count": 14,
+          "amount": 596.1,
+          "usual": 1003.34,
+          "count": 15,
           "txns": [
             "fx-cashback:fx0192",
             "fx-cashback:fx0174",
@@ -823,7 +856,8 @@
             "fx-card:fx0182",
             "fx-card:fx0173",
             "fx-card:fx0177",
-            "fx-card:fx0190"
+            "fx-card:fx0190",
+            "fx-card:fx0272"
           ]
         },
         {
@@ -911,6 +945,19 @@
           "txns": [
             "fx-checking:fx0205"
           ]
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "amount": 16.0,
+          "usual": 16.0,
+          "count": 4,
+          "txns": [
+            "fx-cashback:fx0271",
+            "fx-cashback:fx0273",
+            "fx-cashback:fx0274",
+            "fx-cashback:fx0275"
+          ]
         }
       ],
       "current": false,
@@ -919,67 +966,67 @@
         "days": 30,
         "actual": [
           2175.24,
-          2175.24,
-          2273.09,
-          2275.99,
-          2342.31,
-          2433.26,
-          2436.16,
-          2475.07,
-          2519.32,
-          2519.32,
-          2522.22,
-          2680.64,
-          2693.41,
-          2765.94,
-          2786.55,
-          2789.45,
-          2789.45,
-          2813.15,
-          2897.98,
-          2900.88,
-          3293.15,
-          3381.05,
-          3381.05,
-          3383.95,
-          3383.95,
-          3502.7,
-          3505.6,
-          3718.55,
-          3718.55,
-          3813.43
+          2179.24,
+          2283.09,
+          2285.99,
+          2352.31,
+          2443.26,
+          2446.16,
+          2485.07,
+          2533.32,
+          2533.32,
+          2536.22,
+          2694.64,
+          2707.41,
+          2779.94,
+          2800.55,
+          2807.45,
+          2807.45,
+          2831.15,
+          2915.98,
+          2918.88,
+          3311.15,
+          3399.05,
+          3403.05,
+          3405.95,
+          3405.95,
+          3524.7,
+          3527.6,
+          3740.55,
+          3740.55,
+          3835.43
         ],
         "usual": [
           2213.46,
           2213.46,
           2314.99,
-          2393.65,
-          2418.54,
-          2458.28,
-          2479.88,
-          2526.59,
-          2557.97,
-          2569.56,
-          2652.14,
-          2832.55,
-          2854.03,
-          2884.19,
-          2951.14,
-          3030.51,
-          3104.06,
-          3171.94,
-          3184.4,
-          3219.78,
-          3562.84,
-          3814.42,
-          3826.8,
-          3835.67,
-          3941.3,
-          4001.06,
-          4050.54,
-          4104.62,
-          4142.45,
-          4164.78
+          2396.65,
+          2423.54,
+          2465.28,
+          2486.88,
+          2533.59,
+          2567.97,
+          2579.56,
+          2664.14,
+          2849.55,
+          2873.03,
+          2898.19,
+          2965.14,
+          3044.51,
+          3122.56,
+          3192.44,
+          3204.9,
+          3235.78,
+          3580.84,
+          3834.42,
+          3846.8,
+          3855.67,
+          3961.3,
+          4021.06,
+          4070.54,
+          4124.62,
+          4164.45,
+          4186.78
         ]
       },
       "stands": [
@@ -987,7 +1034,7 @@
           "kind": "shift",
           "group": "food",
           "title": "Food & drink down $407",
-          "detail": "Your lightest food & drink month in a while: $590, against about $997.",
+          "detail": "Your lightest food & drink month in a while: $596, against about $1,003.",
           "question": "Why was my food & drink spending down in September?",
           "txns": [
             "fx-cashback:fx0192",
@@ -1011,7 +1058,7 @@
           "kind": "kept",
           "group": null,
           "title": "You kept $662 more than in August",
-          "detail": "September: $5,734 in, $3,813 spent. August: $5,734 in, $4,475 spent.",
+          "detail": "September: $5,734 in, $3,835 spent. August: $5,734 in, $4,497 spent.",
           "question": "Why did I keep more in September than in August?",
           "txns": []
         }
@@ -1034,6 +1081,7 @@
         "fx-cashback:fx0204",
         "fx-card:fx0203",
         "fx-checking:fx0200",
+        "fx-cashback:fx0275",
         "fx-checking:fx0199",
         "fx-card:fx0198",
         "fx-checking:fx0197",
@@ -1048,6 +1096,7 @@
         "fx-checking:fx0187",
         "fx-cashback:fx0185",
         "fx-checking:fx0184",
+        "fx-cashback:fx0274",
         "fx-checking:fx0183",
         "fx-card:fx0182",
         "fx-checking:fx0181",
@@ -1060,6 +1109,7 @@
         "fx-cashback:fx0174",
         "fx-card:fx0173",
         "fx-checking:fx0172",
+        "fx-cashback:fx0273",
         "fx-cashback:fx0171",
         "fx-card:fx0170",
         "fx-checking:fx0169",
@@ -1073,6 +1123,8 @@
         "fx-checking:fx0161",
         "fx-checking:fx0160",
         "fx-checking:fx0159",
+        "fx-card:fx0272",
+        "fx-cashback:fx0271",
         "fx-checking:fx0158",
         "fx-card:fx0157"
       ]
@@ -1081,10 +1133,10 @@
       "month": "2026-08",
       "start": "2026-08-01",
       "end": "2026-08-31",
-      "spent": 4475.12,
+      "spent": 4497.12,
       "income": 5734.3,
       "usual": {
-        "spent": 3981.93,
+        "spent": 4003.93,
         "months": 1,
         "from": "2026-07",
         "to": "2026-07"
@@ -1095,20 +1147,22 @@
           "name": "Rent & utilities",
           "amount": 2398.09,
           "usual": 2393.39,
-          "count": 4,
+          "count": 6,
           "txns": [
             "fx-checking:fx0090",
             "fx-checking:fx0091",
             "fx-card:fx0132",
-            "fx-checking:fx0111"
+            "fx-checking:fx0111",
+            "fx-card:fx0267",
+            "fx-card:fx0268"
           ]
         },
         {
           "key": "food",
           "name": "Food & drink",
-          "amount": 1064.44,
-          "usual": 930.24,
-          "count": 22,
+          "amount": 1070.44,
+          "usual": 936.24,
+          "count": 23,
           "txns": [
             "fx-cashback:fx0088",
             "fx-cashback:fx0115",
@@ -1131,6 +1185,7 @@
             "fx-card:fx0124",
             "fx-card:fx0093",
             "fx-card:fx0136",
+            "fx-card:fx0264",
             "fx-card:fx0147"
           ]
         },
@@ -1221,6 +1276,19 @@
           "txns": [
             "fx-checking:fx0143"
           ]
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "amount": 16.0,
+          "usual": 16.0,
+          "count": 4,
+          "txns": [
+            "fx-cashback:fx0265",
+            "fx-cashback:fx0266",
+            "fx-cashback:fx0269",
+            "fx-cashback:fx0270"
+          ]
         }
       ],
       "current": false,
@@ -1231,34 +1299,34 @@
           2240.61,
           2240.61,
           2336.61,
-          2383.95,
-          2430.82,
-          2478.42,
-          2481.32,
-          2548.2,
-          2566.59,
-          2569.49,
-          2607.57,
-          2862.47,
-          2905.43,
-          2917.42,
-          2997.67,
-          3153.49,
-          3187.6,
-          3254.37,
-          3276.38,
-          3317.98,
-          3691.18,
-          4058.26,
-          4061.16,
-          4076.01,
-          4124.16,
-          4204.0,
-          4249.82,
-          4293.89,
-          4366.66,
-          4408.42,
-          4475.12
+          2389.95,
+          2440.82,
+          2488.42,
+          2491.32,
+          2558.2,
+          2576.59,
+          2579.49,
+          2621.57,
+          2886.47,
+          2929.43,
+          2931.42,
+          3011.67,
+          3167.49,
+          3201.6,
+          3272.37,
+          3294.38,
+          3335.98,
+          3713.18,
+          4080.26,
+          4083.16,
+          4098.01,
+          4146.16,
+          4226.0,
+          4271.82,
+          4315.89,
+          4388.66,
+          4430.42,
+          4497.12
         ],
         "usual": [
           2186.31,
@@ -1266,32 +1334,32 @@
           2293.38,
           2403.36,
           2406.26,
-          2438.15,
-          2478.43,
-          2504.98,
-          2549.34,
-          2569.64,
-          2696.7,
-          2802.63,
-          2802.63,
-          2850.96,
-          2904.62,
-          2907.52,
-          3020.52,
-          3089.52,
-          3092.42,
-          3121.59,
-          3434.49,
-          3570.58,
-          3592.43,
-          3595.33,
-          3758.45,
-          3798.12,
-          3851.26,
-          3915.35,
-          3918.25,
-          3921.15,
-          3981.93
+          2442.15,
+          2482.43,
+          2508.98,
+          2559.34,
+          2579.64,
+          2706.7,
+          2812.63,
+          2816.63,
+          2864.96,
+          2918.62,
+          2921.52,
+          3043.52,
+          3112.52,
+          3115.42,
+          3135.59,
+          3448.49,
+          3588.58,
+          3610.43,
+          3613.33,
+          3776.45,
+          3816.12,
+          3869.26,
+          3933.35,
+          3940.25,
+          3943.15,
+          4003.93
         ]
       },
       "stands": [
@@ -1327,7 +1395,7 @@
           "kind": "kept",
           "group": null,
           "title": "You kept $493 less than in July",
-          "detail": "August: $5,734 in, $4,475 spent. July: $5,734 in, $3,982 spent.",
+          "detail": "August: $5,734 in, $4,497 spent. July: $5,734 in, $4,004 spent.",
           "question": "Why did I keep less in August than in July?",
           "txns": []
         }
@@ -1363,11 +1431,13 @@
         "fx-card:fx0130",
         "fx-checking:fx0129",
         "fx-checking:fx0128",
+        "fx-cashback:fx0270",
         "fx-card:fx0127",
         "fx-checking:fx0126",
         "fx-card:fx0125",
         "fx-card:fx0124",
         "fx-checking:fx0122",
+        "fx-cashback:fx0269",
         "fx-card:fx0120",
         "fx-card:fx0119",
         "fx-cashback:fx0118",
@@ -1375,14 +1445,17 @@
         "fx-checking:fx0116",
         "fx-cashback:fx0115",
         "fx-cashback:fx0114",
+        "fx-card:fx0268",
         "fx-checking:fx0113",
         "fx-card:fx0112",
         "fx-checking:fx0111",
         "fx-checking:fx0110",
         "fx-cashback:fx0109",
+        "fx-card:fx0267",
         "fx-card:fx0108",
         "fx-card:fx0107",
         "fx-checking:fx0106",
+        "fx-cashback:fx0266",
         "fx-card:fx0105",
         "fx-checking:fx0104",
         "fx-checking:fx0103",
@@ -1392,8 +1465,10 @@
         "fx-checking:fx0099",
         "fx-checking:fx0098",
         "fx-card:fx0097",
+        "fx-cashback:fx0265",
         "fx-card:fx0096",
         "fx-checking:fx0095",
+        "fx-card:fx0264",
         "fx-card:fx0094",
         "fx-card:fx0093",
         "fx-checking:fx0092",
@@ -1407,7 +1482,7 @@
       "month": "2026-07",
       "start": "2026-07-01",
       "end": "2026-07-31",
-      "spent": 3981.93,
+      "spent": 4003.93,
       "income": 5734.3,
       "usual": null,
       "categories": [
@@ -1427,9 +1502,9 @@
         {
           "key": "food",
           "name": "Food & drink",
-          "amount": 930.24,
+          "amount": 936.24,
           "usual": null,
-          "count": 21,
+          "count": 22,
           "txns": [
             "fx-cashback:fx0071",
             "fx-cashback:fx0030",
@@ -1451,7 +1526,8 @@
             "fx-card:fx0074",
             "fx-card:fx0028",
             "fx-card:fx0041",
-            "fx-card:fx0055"
+            "fx-card:fx0055",
+            "fx-card:fx0258"
           ]
         },
         {
@@ -1469,11 +1545,13 @@
           "name": "Shopping",
           "amount": 142.14,
           "usual": null,
-          "count": 3,
+          "count": 5,
           "txns": [
             "fx-card:fx0054",
             "fx-cashback:fx0033",
-            "fx-cashback:fx0039"
+            "fx-cashback:fx0039",
+            "fx-card:fx0260",
+            "fx-card:fx0261"
           ]
         },
         {
@@ -1536,6 +1614,19 @@
           "txns": [
             "fx-checking:fx0075"
           ]
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "amount": 16.0,
+          "usual": null,
+          "count": 4,
+          "txns": [
+            "fx-cashback:fx0257",
+            "fx-cashback:fx0259",
+            "fx-cashback:fx0262",
+            "fx-cashback:fx0263"
+          ]
         }
       ],
       "current": false,
@@ -1548,32 +1639,32 @@
           2293.38,
           2403.36,
           2406.26,
-          2438.15,
-          2478.43,
-          2504.98,
-          2549.34,
-          2569.64,
-          2696.7,
-          2802.63,
-          2802.63,
-          2850.96,
-          2904.62,
-          2907.52,
-          3020.52,
-          3089.52,
-          3092.42,
-          3121.59,
-          3434.49,
-          3570.58,
-          3592.43,
-          3595.33,
-          3758.45,
-          3798.12,
-          3851.26,
-          3915.35,
-          3918.25,
-          3921.15,
-          3981.93
+          2442.15,
+          2482.43,
+          2508.98,
+          2559.34,
+          2579.64,
+          2706.7,
+          2812.63,
+          2816.63,
+          2864.96,
+          2918.62,
+          2921.52,
+          3043.52,
+          3112.52,
+          3115.42,
+          3135.59,
+          3448.49,
+          3588.58,
+          3610.43,
+          3613.33,
+          3776.45,
+          3816.12,
+          3869.26,
+          3933.35,
+          3940.25,
+          3943.15,
+          4003.93
         ],
         "usual": null
       },
@@ -1589,6 +1680,7 @@
         "fx-savings:fx0085",
         "fx-checking:fx0084",
         "fx-checking:fx0083",
+        "fx-cashback:fx0263",
         "fx-card:fx0080",
         "fx-card:fx0079",
         "fx-checking:fx0078",
@@ -1602,21 +1694,25 @@
         "fx-checking:fx0068",
         "fx-checking:fx0067",
         "fx-card:fx0066",
+        "fx-cashback:fx0262",
         "fx-card:fx0065",
         "fx-card:fx0064",
         "fx-checking:fx0063",
         "fx-checking:fx0062",
         "fx-checking:fx0061",
+        "fx-card:fx0261",
         "fx-card:fx0060",
         "fx-checking:fx0059",
         "fx-cashback:fx0057",
         "fx-card:fx0055",
+        "fx-card:fx0260",
         "fx-card:fx0054",
         "fx-card:fx0053",
         "fx-checking:fx0052",
         "fx-card:fx0051",
         "fx-cashback:fx0050",
         "fx-card:fx0049",
+        "fx-cashback:fx0259",
         "fx-checking:fx0048",
         "fx-checking:fx0047",
         "fx-card:fx0046",
@@ -1627,11 +1723,13 @@
         "fx-card:fx0041",
         "fx-cashback:fx0040",
         "fx-cashback:fx0039",
+        "fx-card:fx0258",
         "fx-checking:fx0038",
         "fx-card:fx0037",
         "fx-checking:fx0036",
         "fx-card:fx0035",
         "fx-checking:fx0034",
+        "fx-cashback:fx0257",
         "fx-cashback:fx0033",
         "fx-checking:fx0032",
         "fx-checking:fx0031",
@@ -1810,9 +1908,9 @@
   "year": {
     "year": 2026,
     "since": "2026-06-20",
-    "spent": 16708.25,
+    "spent": 16796.25,
     "income": 25783.35,
-    "full_month": 4090.16,
+    "full_month": 4112.16,
     "months": [
       {
         "month": "2026-06",
@@ -1823,25 +1921,25 @@
       {
         "month": "2026-07",
         "in": 5734.3,
-        "out": 3981.93,
+        "out": 4003.93,
         "partial": false
       },
       {
         "month": "2026-08",
         "in": 5734.3,
-        "out": 4475.12,
+        "out": 4497.12,
         "partial": false
       },
       {
         "month": "2026-09",
         "in": 5734.3,
-        "out": 3813.43,
+        "out": 3835.43,
         "partial": false
       },
       {
         "month": "2026-10",
         "in": 5692.3,
-        "out": 3424.11,
+        "out": 3446.11,
         "partial": true
       }
     ],
@@ -1862,14 +1960,14 @@
       {
         "key": "food",
         "name": "Food & drink",
-        "total": 3638.98,
-        "average": 861.59,
+        "total": 3662.98,
+        "average": 867.59,
         "months": [
           384.5,
-          930.24,
-          1064.44,
-          590.1,
-          669.7
+          936.24,
+          1070.44,
+          596.1,
+          675.7
         ]
       },
       {
@@ -1949,21 +2047,34 @@
           18.0,
           0.0
         ]
+      },
+      {
+        "key": "other",
+        "name": "Other",
+        "total": 64.0,
+        "average": 16.0,
+        "months": [
+          0.0,
+          16.0,
+          16.0,
+          16.0,
+          16.0
+        ]
       }
     ],
     "best": {
       "month": "2026-09",
-      "kept": 1920.87,
-      "spent": 3813.43,
+      "kept": 1898.87,
+      "spent": 3835.43,
       "income": 5734.3,
-      "note": "Food & drink fell to $590"
+      "note": "Food & drink fell to $596"
     },
     "toughest": {
       "month": "2026-08",
-      "kept": 1259.18,
-      "spent": 4475.12,
+      "kept": 1237.18,
+      "spent": 4497.12,
       "income": 5734.3,
-      "note": "Shopping $527, food & drink $1,064"
+      "note": "Shopping $527, food & drink $1,070"
     },
     "places": [
       {
@@ -1975,8 +2086,8 @@
       {
         "name": "Uniqlo USA",
         "group": "shopping",
-        "visits": 10,
-        "total": 949.52
+        "visits": 11,
+        "total": 958.52
       },
       {
         "name": "Corner Cafe",
@@ -1995,15 +2106,15 @@
       {
         "kind": "biggest",
         "group": "shopping",
-        "title": "August was your biggest month: $4,475",
-        "detail": "Shopping $527 and food & drink $1,064, both above your average.",
+        "title": "August was your biggest month: $4,497",
+        "detail": "Shopping $527 and food & drink $1,070, both above your average.",
         "question": "Why was August my biggest spending month this year?"
       },
       {
         "kind": "swing",
         "group": "food",
         "title": "Food & drink swings the most",
-        "detail": "From $590 in September to $1,064 in August.",
+        "detail": "From $596 in September to $1,070 in August.",
         "question": "Why does my food & drink spending swing so much month to month?"
       },
       {
@@ -2028,7 +2139,7 @@
       "end": "2026-10-25",
       "partial": true,
       "spent": 111.93,
-      "usual": 309.1,
+      "usual": 314.18,
       "headline": "A quiet week",
       "bills": {
         "spent": 0,
@@ -2038,27 +2149,27 @@
       "trend": [
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         },
         {
           "start": "2026-09-21",
-          "spent": 209.72,
+          "spent": 213.72,
           "partial": false
         },
         {
           "start": "2026-09-28",
-          "spent": 472.1,
+          "spent": 494.1,
           "partial": false
         },
         {
@@ -2079,24 +2190,24 @@
       ],
       "month": {
         "month": "2026-10",
-        "spent": 907.8,
+        "spent": 929.8,
         "days": 20,
         "length": 31,
-        "pace": 1407.09,
-        "usual": 1339.45
+        "pace": 1441.19,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 74.68,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
-            215.38,
+            221.38,
             131.41,
             182.27,
             100.75,
-            116.95,
+            122.95,
             192.15,
             310.01,
             74.68
@@ -2158,7 +2269,7 @@
       "end": "2026-10-18",
       "partial": false,
       "spent": 333.6,
-      "usual": 309.1,
+      "usual": 314.18,
       "headline": "Food carried the week",
       "bills": {
         "spent": 69.99,
@@ -2175,27 +2286,27 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         },
         {
           "start": "2026-09-21",
-          "spent": 209.72,
+          "spent": 213.72,
           "partial": false
         },
         {
           "start": "2026-09-28",
-          "spent": 472.1,
+          "spent": 494.1,
           "partial": false
         },
         {
@@ -2211,25 +2322,25 @@
       ],
       "month": {
         "month": "2026-10",
-        "spent": 795.87,
+        "spent": 817.87,
         "days": 18,
         "length": 31,
-        "pace": 1370.67,
-        "usual": 1339.45
+        "pace": 1408.55,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 310.01,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
             276.64,
-            215.38,
+            221.38,
             131.41,
             182.27,
             100.75,
-            116.95,
+            122.95,
             192.15,
             310.01
           ],
@@ -2303,7 +2414,7 @@
       "end": "2026-10-11",
       "partial": false,
       "spent": 244.5,
-      "usual": 309.1,
+      "usual": 314.18,
       "headline": "A quiet week, apart from Blink",
       "bills": {
         "spent": 3.12,
@@ -2315,7 +2426,7 @@
       "trend": [
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -2325,27 +2436,27 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         },
         {
           "start": "2026-09-21",
-          "spent": 209.72,
+          "spent": 213.72,
           "partial": false
         },
         {
           "start": "2026-09-28",
-          "spent": 472.1,
+          "spent": 494.1,
           "partial": false
         },
         {
@@ -2356,26 +2467,26 @@
       ],
       "month": {
         "month": "2026-10",
-        "spent": 462.27,
+        "spent": 484.27,
         "days": 11,
         "length": 31,
-        "pace": 1302.76,
-        "usual": 1339.45
+        "pace": 1364.76,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 192.15,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
             354.87,
             276.64,
-            215.38,
+            221.38,
             131.41,
             182.27,
             100.75,
-            116.95,
+            122.95,
             192.15
           ],
           "note": "About usual"
@@ -2458,8 +2569,8 @@
       "start": "2026-09-28",
       "end": "2026-10-04",
       "partial": false,
-      "spent": 472.1,
-      "usual": 309.1,
+      "spent": 494.1,
+      "usual": 314.18,
       "headline": "Shopping carried the week",
       "bills": {
         "spent": 2307.7,
@@ -2472,12 +2583,12 @@
       "trend": [
         {
           "start": "2026-08-10",
-          "spent": 516.91,
+          "spent": 520.91,
           "partial": false
         },
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -2487,37 +2598,37 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         },
         {
           "start": "2026-09-21",
-          "spent": 209.72,
+          "spent": 213.72,
           "partial": false
         },
         {
           "start": "2026-09-28",
-          "spent": 472.1,
+          "spent": 494.1,
           "partial": false
         }
       ],
       "month": {
         "month": "2026-10",
-        "spent": 217.77,
+        "spent": 239.77,
         "days": 4,
         "length": 31,
         "pace": null,
-        "usual": 1339.45
+        "usual": 1361.45
       },
       "categories": [
         {
@@ -2540,17 +2651,17 @@
         {
           "key": "food",
           "name": "Food & drink",
-          "spent": 116.95,
-          "usual": 198.83,
+          "spent": 122.95,
+          "usual": 200.21,
           "trend": [
             154.64,
             354.87,
             276.64,
-            215.38,
+            221.38,
             131.41,
             182.27,
             100.75,
-            116.95
+            122.95
           ],
           "note": "Below usual"
         },
@@ -2579,7 +2690,7 @@
           "title": "Uniqlo USA",
           "amount": 147.36,
           "day": "2026-09-28",
-          "detail": "Sep 28. Usually about $82 there.",
+          "detail": "Sep 28. Usually about $79 there.",
           "question": "Why was my Uniqlo USA charge on Sep 28 bigger than usual?",
           "txns": [
             "fx-card:fx0209"
@@ -2615,8 +2726,8 @@
       "start": "2026-09-21",
       "end": "2026-09-27",
       "partial": false,
-      "spent": 209.72,
-      "usual": 309.1,
+      "spent": 213.72,
+      "usual": 314.18,
       "headline": "A quiet week",
       "bills": {
         "spent": 395.0,
@@ -2629,17 +2740,17 @@
       "trend": [
         {
           "start": "2026-08-03",
-          "spent": 232.88,
+          "spent": 242.88,
           "partial": false
         },
         {
           "start": "2026-08-10",
-          "spent": 516.91,
+          "spent": 520.91,
           "partial": false
         },
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -2649,45 +2760,45 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         },
         {
           "start": "2026-09-21",
-          "spent": 209.72,
+          "spent": 213.72,
           "partial": false
         }
       ],
       "month": {
         "month": "2026-09",
-        "spent": 792.76,
+        "spent": 814.76,
         "days": 27,
         "length": 30,
-        "pace": 880.84,
-        "usual": 1339.45
+        "pace": 905.29,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 100.75,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
-            126.78,
+            132.78,
             154.64,
             354.87,
             276.64,
-            215.38,
+            221.38,
             131.41,
             182.27,
             100.75
@@ -2735,8 +2846,8 @@
       "start": "2026-09-14",
       "end": "2026-09-20",
       "partial": false,
-      "spent": 207.47,
-      "usual": 309.1,
+      "spent": 211.47,
+      "usual": 314.18,
       "headline": "A quiet week",
       "bills": {
         "spent": 0,
@@ -2746,22 +2857,22 @@
       "trend": [
         {
           "start": "2026-07-27",
-          "spent": 238.22,
+          "spent": 242.22,
           "partial": false
         },
         {
           "start": "2026-08-03",
-          "spent": 232.88,
+          "spent": 242.88,
           "partial": false
         },
         {
           "start": "2026-08-10",
-          "spent": 516.91,
+          "spent": 520.91,
           "partial": false
         },
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -2771,41 +2882,41 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         },
         {
           "start": "2026-09-14",
-          "spent": 207.47,
+          "spent": 211.47,
           "partial": false
         }
       ],
       "month": {
         "month": "2026-09",
-        "spent": 583.04,
+        "spent": 601.04,
         "days": 20,
         "length": 30,
-        "pace": 874.56,
-        "usual": 1339.45
+        "pace": 901.56,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 182.27,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
             223.72,
-            126.78,
+            132.78,
             154.64,
             354.87,
             276.64,
-            215.38,
+            221.38,
             131.41,
             182.27
           ],
@@ -2852,8 +2963,8 @@
       "start": "2026-09-07",
       "end": "2026-09-13",
       "partial": false,
-      "spent": 190.16,
-      "usual": 309.1,
+      "spent": 194.16,
+      "usual": 314.18,
       "headline": "A quiet week",
       "bills": {
         "spent": 69.99,
@@ -2865,27 +2976,27 @@
       "trend": [
         {
           "start": "2026-07-20",
-          "spent": 310.7,
+          "spent": 305.7,
           "partial": false
         },
         {
           "start": "2026-07-27",
-          "spent": 238.22,
+          "spent": 242.22,
           "partial": false
         },
         {
           "start": "2026-08-03",
-          "spent": 232.88,
+          "spent": 242.88,
           "partial": false
         },
         {
           "start": "2026-08-10",
-          "spent": 516.91,
+          "spent": 520.91,
           "partial": false
         },
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -2895,37 +3006,37 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         },
         {
           "start": "2026-09-07",
-          "spent": 190.16,
+          "spent": 194.16,
           "partial": false
         }
       ],
       "month": {
         "month": "2026-09",
-        "spent": 375.57,
+        "spent": 389.57,
         "days": 13,
         "length": 30,
-        "pace": 866.7,
-        "usual": 1339.45
+        "pace": 899.01,
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
           "spent": 131.41,
-          "usual": 198.83,
+          "usual": 200.21,
           "trend": [
             278.2,
             223.72,
-            126.78,
+            132.78,
             154.64,
             354.87,
             276.64,
-            215.38,
+            221.38,
             131.41
           ],
           "note": "Down 3 weeks in a row"
@@ -2971,8 +3082,8 @@
       "start": "2026-08-31",
       "end": "2026-09-06",
       "partial": false,
-      "spent": 252.11,
-      "usual": 309.1,
+      "spent": 262.11,
+      "usual": 314.18,
       "headline": "A quiet week",
       "bills": {
         "spent": 2247.85,
@@ -2985,32 +3096,32 @@
       "trend": [
         {
           "start": "2026-07-13",
-          "spent": 289.79,
+          "spent": 302.79,
           "partial": false
         },
         {
           "start": "2026-07-20",
-          "spent": 310.7,
+          "spent": 305.7,
           "partial": false
         },
         {
           "start": "2026-07-27",
-          "spent": 238.22,
+          "spent": 242.22,
           "partial": false
         },
         {
           "start": "2026-08-03",
-          "spent": 232.88,
+          "spent": 242.88,
           "partial": false
         },
         {
           "start": "2026-08-10",
-          "spent": 516.91,
+          "spent": 520.91,
           "partial": false
         },
         {
           "start": "2026-08-17",
-          "spent": 512.67,
+          "spent": 520.67,
           "partial": false
         },
         {
@@ -3020,33 +3131,33 @@
         },
         {
           "start": "2026-08-31",
-          "spent": 252.11,
+          "spent": 262.11,
           "partial": false
         }
       ],
       "month": {
         "month": "2026-09",
-        "spent": 185.41,
+        "spent": 195.41,
         "days": 6,
         "length": 30,
         "pace": null,
-        "usual": 1339.45
+        "usual": 1361.45
       },
       "categories": [
         {
           "key": "food",
           "name": "Food & drink",
-          "spent": 215.38,
-          "usual": 198.83,
+          "spent": 221.38,
+          "usual": 200.21,
           "trend": [
             151.38,
             278.2,
             223.72,
-            126.78,
+            132.78,
             154.64,
             354.87,
             276.64,
-            215.38
+            221.38
           ],
           "note": "About usual"
         },
@@ -3056,7 +3167,7 @@
           "spent": 0.0,
           "usual": 74.72,
           "trend": [
-            84.28,
+            93.28,
             0.0,
             0.0,
             44.7,
@@ -3121,7 +3232,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0255",
@@ -3130,7 +3242,8 @@
       "description": "UBER TRIP",
       "amount": -34.35,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-card:fx0254",
@@ -3139,7 +3252,8 @@
       "description": "SUSHI COUNTER",
       "amount": -53.75,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-card:fx0253",
@@ -3148,7 +3262,8 @@
       "description": "SUSHI COUNTER",
       "amount": -20.93,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0251",
@@ -3157,7 +3272,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0249",
@@ -3166,7 +3282,8 @@
       "description": "CORNER CAFE",
       "amount": -38.19,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0248",
@@ -3175,7 +3292,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0247",
@@ -3184,7 +3302,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -116.04,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0246",
@@ -3193,7 +3312,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-card:fx0245",
@@ -3202,7 +3322,8 @@
       "description": "CORNER CAFE",
       "amount": -18.21,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-card:fx0244",
@@ -3211,7 +3332,8 @@
       "description": "NOODLE BAR BROOKLYN",
       "amount": -42.8,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "noodle bar brooklyn"
     },
     {
       "id": "fx-card:fx0243",
@@ -3220,7 +3342,8 @@
       "description": "BAGEL BAKERY",
       "amount": -42.39,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-cashback:fx0242",
@@ -3229,7 +3352,8 @@
       "description": "SPOTIFY USA",
       "amount": -11.99,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "spotify usa"
     },
     {
       "id": "fx-card:fx0241",
@@ -3238,7 +3362,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -9.58,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-card:fx0240",
@@ -3247,7 +3372,8 @@
       "description": "NOODLE BAR BROOKLYN",
       "amount": -42.8,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "noodle bar brooklyn"
     },
     {
       "id": "fx-checking:fx0239",
@@ -3256,7 +3382,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0238",
@@ -3265,7 +3392,8 @@
       "description": "SPECTRUM INTERNET",
       "amount": -69.99,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "spectrum internet"
     },
     {
       "id": "fx-checking:fx0237",
@@ -3274,7 +3402,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0236",
@@ -3283,7 +3412,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -67.49,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0235",
@@ -3292,7 +3422,8 @@
       "description": "BAGEL BAKERY",
       "amount": -7.12,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-cashback:fx0234",
@@ -3301,7 +3432,8 @@
       "description": "NETFLIX.COM",
       "amount": -15.49,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "netflix"
     },
     {
       "id": "fx-checking:fx0233",
@@ -3310,7 +3442,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0232",
@@ -3319,7 +3452,8 @@
       "description": "FOREIGN TRANSACTION FEE",
       "amount": -3.12,
       "group": "fees",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "foreign transaction fee"
     },
     {
       "id": "fx-checking:fx0231",
@@ -3328,7 +3462,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0230",
@@ -3337,7 +3472,8 @@
       "description": "UBER TRIP",
       "amount": -31.06,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-card:fx0229",
@@ -3346,7 +3482,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -45.51,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-card:fx0228",
@@ -3355,7 +3492,8 @@
       "description": "CORNER CAFE",
       "amount": -63.11,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-card:fx0227",
@@ -3364,7 +3502,8 @@
       "description": "BLINK FITNESS ANNUAL MEMBERSHIP",
       "amount": -189.0,
       "group": "subscriptions",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "blink fitness annual"
     },
     {
       "id": "fx-card:fx0226",
@@ -3373,7 +3512,8 @@
       "description": "SUSHI COUNTER",
       "amount": -8.92,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0225",
@@ -3382,7 +3522,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0280",
+      "day": "2026-10-04",
+      "name": "Wholefds Mkt",
+      "description": "APLPAY WHOLEFDS MKT 10234",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "wholefds mkt"
     },
     {
       "id": "fx-card:fx0224",
@@ -3391,7 +3542,8 @@
       "description": "UNIQLO USA",
       "amount": -113.31,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-checking:fx0223",
@@ -3400,7 +3552,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0222",
@@ -3409,7 +3562,18 @@
       "description": "CON EDISON BILL PAY",
       "amount": -104.2,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "con edison"
+    },
+    {
+      "id": "fx-cashback:fx0279",
+      "day": "2026-10-03",
+      "name": "Paypal Quietlab",
+      "description": "PAYPAL *QUIETLAB",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "paypal quietlab"
     },
     {
       "id": "fx-cashback:fx0221",
@@ -3418,7 +3582,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -61.03,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0220",
@@ -3427,7 +3592,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0219",
@@ -3436,7 +3602,28 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
+    },
+    {
+      "id": "fx-cashback:fx0278",
+      "day": "2026-10-02",
+      "name": "Oddfellows",
+      "description": "ODDFELLOWS 22",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "oddfellows"
+    },
+    {
+      "id": "fx-card:fx0277",
+      "day": "2026-10-02",
+      "name": "Joes Pizza",
+      "description": "TST* JOES PIZZA 0042",
+      "amount": -6.0,
+      "group": "food",
+      "account": "fx-card",
+      "merchant": "joes pizza"
     },
     {
       "id": "fx-checking:fx0218",
@@ -3445,7 +3632,8 @@
       "description": "RENT PAYMENT PROPERTY MGMT",
       "amount": -2150.0,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "rent property mgmt"
     },
     {
       "id": "fx-checking:fx0217",
@@ -3454,7 +3642,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0276",
+      "day": "2026-10-01",
+      "name": "Harbor & Pine",
+      "description": "HARBOR & PINE",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "harbor & pine"
     },
     {
       "id": "fx-card:fx0216",
@@ -3463,7 +3662,8 @@
       "description": "BAGEL BAKERY",
       "amount": -31.83,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-savings:fx0215",
@@ -3472,7 +3672,8 @@
       "description": "INTEREST PAYMENT",
       "amount": 42.0,
       "group": "fees",
-      "account": "fx-savings"
+      "account": "fx-savings",
+      "merchant": "interest"
     },
     {
       "id": "fx-checking:fx0214",
@@ -3481,7 +3682,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0213",
@@ -3490,7 +3692,8 @@
       "description": "MONTHLY SERVICE FEE",
       "amount": -12.0,
       "group": "fees",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "monthly service fee"
     },
     {
       "id": "fx-cashback:fx0212",
@@ -3499,7 +3702,8 @@
       "description": "AMAZON MKTPL",
       "amount": -79.98,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
     },
     {
       "id": "fx-card:fx0209",
@@ -3508,7 +3712,8 @@
       "description": "UNIQLO USA",
       "amount": -147.36,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0208",
@@ -3517,7 +3722,8 @@
       "description": "PURCHASE INTEREST CHARGE",
       "amount": -41.5,
       "group": "fees",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "interest charge"
     },
     {
       "id": "fx-card:fx0207",
@@ -3526,7 +3732,8 @@
       "description": "BAGEL BAKERY",
       "amount": -24.09,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0206",
@@ -3535,7 +3742,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0205",
@@ -3544,7 +3752,8 @@
       "description": "LEMONADE INSURANCE",
       "amount": -18.0,
       "group": "health",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "lemonade insurance"
     },
     {
       "id": "fx-cashback:fx0204",
@@ -3553,7 +3762,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -70.82,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0203",
@@ -3562,7 +3772,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -29.93,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0200",
@@ -3571,7 +3782,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0275",
+      "day": "2026-09-23",
+      "name": "Luna Atelier",
+      "description": "LUNA ATELIER",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "luna atelier"
     },
     {
       "id": "fx-checking:fx0199",
@@ -3580,7 +3802,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0198",
@@ -3589,7 +3812,8 @@
       "description": "VERIZON WIRELESS",
       "amount": -85.0,
       "group": "home",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "verizon wireless"
     },
     {
       "id": "fx-checking:fx0197",
@@ -3598,7 +3822,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0196",
@@ -3607,7 +3832,8 @@
       "description": "DEPT EDUCATION STUDENT LN",
       "amount": -310.0,
       "group": "loans",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "dept education student"
     },
     {
       "id": "fx-card:fx0195",
@@ -3616,7 +3842,8 @@
       "description": "UNIQLO USA",
       "amount": -79.37,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-checking:fx0194",
@@ -3625,7 +3852,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0193",
@@ -3634,7 +3862,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0192",
@@ -3643,7 +3872,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -98.24,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-cashback:fx0191",
@@ -3652,7 +3882,8 @@
       "description": "AMAZON MKTPL REFUND",
       "amount": 24.99,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl refund"
     },
     {
       "id": "fx-card:fx0190",
@@ -3661,7 +3892,8 @@
       "description": "SUSHI COUNTER",
       "amount": -8.68,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0188",
@@ -3670,7 +3902,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0187",
@@ -3679,7 +3912,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-cashback:fx0185",
@@ -3688,7 +3922,8 @@
       "description": "AMAZON MKTPL",
       "amount": -20.8,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
     },
     {
       "id": "fx-checking:fx0184",
@@ -3697,7 +3932,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0274",
+      "day": "2026-09-16",
+      "name": "Costco Whse",
+      "description": "COSTCO WHSE #0215",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "costco whse"
     },
     {
       "id": "fx-checking:fx0183",
@@ -3706,7 +3952,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0182",
@@ -3715,7 +3962,8 @@
       "description": "BAGEL BAKERY",
       "amount": -17.71,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0181",
@@ -3724,7 +3972,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0180",
@@ -3733,7 +3982,8 @@
       "description": "SPOTIFY USA",
       "amount": -11.99,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "spotify usa"
     },
     {
       "id": "fx-card:fx0179",
@@ -3742,7 +3992,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -57.64,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0178",
@@ -3751,7 +4002,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0177",
@@ -3760,7 +4012,8 @@
       "description": "TACO SPOT",
       "amount": -9.87,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-checking:fx0176",
@@ -3769,7 +4022,8 @@
       "description": "SPECTRUM INTERNET",
       "amount": -69.99,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "spectrum internet"
     },
     {
       "id": "fx-checking:fx0175",
@@ -3778,7 +4032,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0174",
@@ -3787,7 +4042,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -71.35,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0173",
@@ -3796,7 +4052,8 @@
       "description": "SUSHI COUNTER",
       "amount": -14.18,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0172",
@@ -3805,7 +4062,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0273",
+      "day": "2026-09-09",
+      "name": "Midtown Supply Co",
+      "description": "MIDTOWN SUPPLY CO",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "midtown supply co"
     },
     {
       "id": "fx-cashback:fx0171",
@@ -3814,7 +4082,8 @@
       "description": "NETFLIX.COM",
       "amount": -15.49,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "netflix"
     },
     {
       "id": "fx-card:fx0170",
@@ -3823,7 +4092,8 @@
       "description": "UBER TRIP",
       "amount": -28.76,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-checking:fx0169",
@@ -3832,7 +4102,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0168",
@@ -3841,7 +4112,8 @@
       "description": "BAGEL BAKERY",
       "amount": -36.01,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0167",
@@ -3850,7 +4122,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0166",
@@ -3859,7 +4132,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0165",
@@ -3868,7 +4142,8 @@
       "description": "UBER TRIP",
       "amount": -25.13,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-card:fx0164",
@@ -3877,7 +4152,8 @@
       "description": "SUSHI COUNTER",
       "amount": -62.92,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0163",
@@ -3886,7 +4162,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0162",
@@ -3895,7 +4172,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -63.42,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0161",
@@ -3904,7 +4182,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0160",
@@ -3913,7 +4192,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-checking:fx0159",
@@ -3922,7 +4202,28 @@
       "description": "CON EDISON BILL PAY",
       "amount": -97.85,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "con edison"
+    },
+    {
+      "id": "fx-card:fx0272",
+      "day": "2026-09-03",
+      "name": "Blue Bottle Coffee",
+      "description": "SQ *BLUE BOTTLE COFFEE",
+      "amount": -6.0,
+      "group": "food",
+      "account": "fx-card",
+      "merchant": "blue bottle coffee"
+    },
+    {
+      "id": "fx-cashback:fx0271",
+      "day": "2026-09-02",
+      "name": "Kawa Shop Nyc",
+      "description": "KAWA SHOP NYC",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "kawa shop nyc"
     },
     {
       "id": "fx-checking:fx0158",
@@ -3931,7 +4232,8 @@
       "description": "RENT PAYMENT PROPERTY MGMT",
       "amount": -2150.0,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "rent property mgmt"
     },
     {
       "id": "fx-card:fx0157",
@@ -3940,7 +4242,8 @@
       "description": "CORNER CAFE",
       "amount": -25.24,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0156",
@@ -3949,7 +4252,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0155",
@@ -3958,7 +4262,8 @@
       "description": "BAGEL BAKERY",
       "amount": -63.8,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-savings:fx0154",
@@ -3967,7 +4272,8 @@
       "description": "INTEREST PAYMENT",
       "amount": 42.0,
       "group": "fees",
-      "account": "fx-savings"
+      "account": "fx-savings",
+      "merchant": "interest"
     },
     {
       "id": "fx-checking:fx0153",
@@ -3976,7 +4282,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0152",
@@ -3985,7 +4292,8 @@
       "description": "CORNER CAFE",
       "amount": -38.86,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-cashback:fx0151",
@@ -3994,7 +4302,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -72.77,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0148",
@@ -4003,7 +4312,8 @@
       "description": "PURCHASE INTEREST CHARGE",
       "amount": -38.12,
       "group": "fees",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "interest charge"
     },
     {
       "id": "fx-card:fx0147",
@@ -4012,7 +4322,8 @@
       "description": "CORNER CAFE",
       "amount": -5.95,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0146",
@@ -4021,7 +4332,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0145",
@@ -4030,7 +4342,8 @@
       "description": "TACO SPOT",
       "amount": -42.92,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-checking:fx0144",
@@ -4039,7 +4352,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0143",
@@ -4048,7 +4362,8 @@
       "description": "LEMONADE INSURANCE",
       "amount": -18.0,
       "group": "health",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "lemonade insurance"
     },
     {
       "id": "fx-card:fx0142",
@@ -4057,7 +4372,8 @@
       "description": "TACO SPOT",
       "amount": -58.94,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-checking:fx0140",
@@ -4066,7 +4382,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0138",
@@ -4075,7 +4392,8 @@
       "description": "CORNER CAFE",
       "amount": -45.25,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0137",
@@ -4084,7 +4402,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0136",
@@ -4093,7 +4412,8 @@
       "description": "SUSHI COUNTER",
       "amount": -11.95,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0135",
@@ -4102,7 +4422,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0134",
@@ -4111,7 +4432,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0133",
@@ -4120,7 +4442,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -70.22,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0132",
@@ -4129,7 +4452,8 @@
       "description": "VERIZON WIRELESS",
       "amount": -85.0,
       "group": "home",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "verizon wireless"
     },
     {
       "id": "fx-card:fx0131",
@@ -4138,7 +4462,8 @@
       "description": "UNIQLO USA",
       "amount": -146.2,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0130",
@@ -4147,7 +4472,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -62.76,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0129",
@@ -4156,7 +4482,8 @@
       "description": "DEPT EDUCATION STUDENT LN",
       "amount": -310.0,
       "group": "loans",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "dept education student"
     },
     {
       "id": "fx-checking:fx0128",
@@ -4165,7 +4492,18 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
+    },
+    {
+      "id": "fx-cashback:fx0270",
+      "day": "2026-08-21",
+      "name": "Paypal Quietlab",
+      "description": "PAYPAL *QUIETLAB",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "paypal quietlab"
     },
     {
       "id": "fx-card:fx0127",
@@ -4174,7 +4512,8 @@
       "description": "CORNER CAFE",
       "amount": -63.2,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0126",
@@ -4183,7 +4522,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0125",
@@ -4192,7 +4532,8 @@
       "description": "CORNER CAFE",
       "amount": -38.7,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-card:fx0124",
@@ -4201,7 +4542,8 @@
       "description": "SUSHI COUNTER",
       "amount": -22.01,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0122",
@@ -4210,7 +4552,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0269",
+      "day": "2026-08-18",
+      "name": "Amzn Mktp US",
+      "description": "AMZN Mktp US*2K4LM1",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "amzn mktp us"
     },
     {
       "id": "fx-card:fx0120",
@@ -4219,7 +4572,8 @@
       "description": "SUSHI COUNTER",
       "amount": -63.87,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-card:fx0119",
@@ -4228,7 +4582,8 @@
       "description": "CORNER CAFE",
       "amount": -34.11,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-cashback:fx0118",
@@ -4237,7 +4592,8 @@
       "description": "AMAZON MKTPL",
       "amount": -57.55,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
     },
     {
       "id": "fx-card:fx0117",
@@ -4246,7 +4602,8 @@
       "description": "UNIQLO USA",
       "amount": -98.27,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-checking:fx0116",
@@ -4255,7 +4612,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0115",
@@ -4264,7 +4622,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -77.35,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-cashback:fx0114",
@@ -4273,7 +4632,18 @@
       "description": "SPOTIFY USA",
       "amount": -11.99,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "spotify usa"
+    },
+    {
+      "id": "fx-card:fx0268",
+      "day": "2026-08-14",
+      "name": "Venmo Payback",
+      "description": "VENMO PAYMENT 1023 PAYBACK",
+      "amount": 10.0,
+      "group": "home",
+      "account": "fx-card",
+      "merchant": "venmo payback"
     },
     {
       "id": "fx-checking:fx0113",
@@ -4282,7 +4652,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0112",
@@ -4291,7 +4662,8 @@
       "description": "UNIQLO USA",
       "amount": -40.06,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-checking:fx0111",
@@ -4300,7 +4672,8 @@
       "description": "SPECTRUM INTERNET",
       "amount": -69.99,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "spectrum internet"
     },
     {
       "id": "fx-checking:fx0110",
@@ -4309,7 +4682,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0109",
@@ -4318,7 +4692,18 @@
       "description": "AMAZON MKTPL",
       "amount": -70.5,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
+    },
+    {
+      "id": "fx-card:fx0267",
+      "day": "2026-08-12",
+      "name": "Venmo Rent Share",
+      "description": "VENMO PAYMENT 1023 RENT SHARE",
+      "amount": -10.0,
+      "group": "home",
+      "account": "fx-card",
+      "merchant": "venmo rent share"
     },
     {
       "id": "fx-card:fx0108",
@@ -4327,7 +4712,8 @@
       "description": "UNIQLO USA",
       "amount": -69.4,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0107",
@@ -4336,7 +4722,8 @@
       "description": "CORNER CAFE",
       "amount": -42.11,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0106",
@@ -4345,7 +4732,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0266",
+      "day": "2026-08-11",
+      "name": "Oddfellows",
+      "description": "ODDFELLOWS 22",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "oddfellows"
     },
     {
       "id": "fx-card:fx0105",
@@ -4354,7 +4752,8 @@
       "description": "BAGEL BAKERY",
       "amount": -35.18,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0104",
@@ -4363,7 +4762,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0103",
@@ -4372,7 +4772,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0102",
@@ -4381,7 +4782,8 @@
       "description": "NETFLIX.COM",
       "amount": -15.49,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "netflix"
     },
     {
       "id": "fx-cashback:fx0101",
@@ -4390,7 +4792,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -66.88,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0100",
@@ -4399,7 +4802,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0099",
@@ -4408,7 +4812,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-checking:fx0098",
@@ -4417,7 +4822,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0097",
@@ -4426,7 +4832,18 @@
       "description": "UNIQLO USA",
       "amount": -44.7,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
+    },
+    {
+      "id": "fx-cashback:fx0265",
+      "day": "2026-08-05",
+      "name": "Harbor & Pine",
+      "description": "HARBOR & PINE",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "harbor & pine"
     },
     {
       "id": "fx-card:fx0096",
@@ -4435,7 +4852,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -46.87,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0095",
@@ -4444,7 +4862,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-card:fx0264",
+      "day": "2026-08-04",
+      "name": "Joes Pizza",
+      "description": "TST* JOES PIZZA 0042",
+      "amount": -6.0,
+      "group": "food",
+      "account": "fx-card",
+      "merchant": "joes pizza"
     },
     {
       "id": "fx-card:fx0094",
@@ -4453,7 +4882,8 @@
       "description": "UBER TRIP",
       "amount": -31.41,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-card:fx0093",
@@ -4462,7 +4892,8 @@
       "description": "TACO SPOT",
       "amount": -13.03,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-checking:fx0092",
@@ -4471,7 +4902,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0091",
@@ -4480,7 +4912,8 @@
       "description": "CON EDISON BILL PAY",
       "amount": -93.1,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "con edison"
     },
     {
       "id": "fx-checking:fx0090",
@@ -4489,7 +4922,8 @@
       "description": "RENT PAYMENT PROPERTY MGMT",
       "amount": -2150.0,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "rent property mgmt"
     },
     {
       "id": "fx-checking:fx0089",
@@ -4498,7 +4932,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0088",
@@ -4507,7 +4942,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -87.71,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0087",
@@ -4516,7 +4952,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0086",
@@ -4525,7 +4962,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -57.88,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-savings:fx0085",
@@ -4534,7 +4972,8 @@
       "description": "INTEREST PAYMENT",
       "amount": 42.0,
       "group": "fees",
-      "account": "fx-savings"
+      "account": "fx-savings",
+      "merchant": "interest"
     },
     {
       "id": "fx-checking:fx0084",
@@ -4543,7 +4982,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0083",
@@ -4552,7 +4992,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0263",
+      "day": "2026-07-29",
+      "name": "Luna Atelier",
+      "description": "LUNA ATELIER",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "luna atelier"
     },
     {
       "id": "fx-card:fx0080",
@@ -4561,7 +5012,8 @@
       "description": "PURCHASE INTEREST CHARGE",
       "amount": -36.2,
       "group": "fees",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "interest charge"
     },
     {
       "id": "fx-card:fx0079",
@@ -4570,7 +5022,8 @@
       "description": "BAGEL BAKERY",
       "amount": -27.89,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0078",
@@ -4579,7 +5032,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0077",
@@ -4588,7 +5042,8 @@
       "description": "CORNER CAFE",
       "amount": -50.24,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0076",
@@ -4597,7 +5052,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0075",
@@ -4606,7 +5062,8 @@
       "description": "LEMONADE INSURANCE",
       "amount": -18.0,
       "group": "health",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "lemonade insurance"
     },
     {
       "id": "fx-card:fx0074",
@@ -4615,7 +5072,8 @@
       "description": "BAGEL BAKERY",
       "amount": -18.77,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0072",
@@ -4624,7 +5082,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0071",
@@ -4633,7 +5092,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -109.56,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0070",
@@ -4642,7 +5102,8 @@
       "description": "SUSHI COUNTER",
       "amount": -50.66,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0068",
@@ -4651,7 +5112,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0067",
@@ -4660,7 +5122,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-card:fx0066",
@@ -4669,7 +5132,18 @@
       "description": "TACO SPOT",
       "amount": -21.85,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
+    },
+    {
+      "id": "fx-cashback:fx0262",
+      "day": "2026-07-22",
+      "name": "Wholefds Mkt",
+      "description": "APLPAY WHOLEFDS MKT 10234",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "wholefds mkt"
     },
     {
       "id": "fx-card:fx0065",
@@ -4678,7 +5152,8 @@
       "description": "VERIZON WIRELESS",
       "amount": -85.0,
       "group": "home",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "verizon wireless"
     },
     {
       "id": "fx-card:fx0064",
@@ -4687,7 +5162,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -51.09,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0063",
@@ -4696,7 +5172,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0062",
@@ -4705,7 +5182,8 @@
       "description": "DEPT EDUCATION STUDENT LN",
       "amount": -310.0,
       "group": "loans",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "dept education student"
     },
     {
       "id": "fx-checking:fx0061",
@@ -4714,7 +5192,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-card:fx0261",
+      "day": "2026-07-20",
+      "name": "Refund Uniqlo USA",
+      "description": "REFUND UNIQLO USA",
+      "amount": 9.0,
+      "group": "shopping",
+      "account": "fx-card",
+      "merchant": "refund uniqlo usa"
     },
     {
       "id": "fx-card:fx0060",
@@ -4723,7 +5212,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -26.27,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0059",
@@ -4732,7 +5222,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0057",
@@ -4741,7 +5232,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -61.74,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0055",
@@ -4750,7 +5242,18 @@
       "description": "BAGEL BAKERY",
       "amount": -7.26,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
+    },
+    {
+      "id": "fx-card:fx0260",
+      "day": "2026-07-17",
+      "name": "Uniqlo USA",
+      "description": "UNIQLO USA",
+      "amount": -9.0,
+      "group": "shopping",
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0054",
@@ -4759,7 +5262,8 @@
       "description": "UNIQLO USA",
       "amount": -84.28,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0053",
@@ -4768,7 +5272,8 @@
       "description": "SUSHI COUNTER",
       "amount": -28.72,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0052",
@@ -4777,7 +5282,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0051",
@@ -4786,7 +5292,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -53.66,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-cashback:fx0050",
@@ -4795,7 +5302,8 @@
       "description": "SPOTIFY USA",
       "amount": -11.99,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "spotify usa"
     },
     {
       "id": "fx-card:fx0049",
@@ -4804,7 +5312,18 @@
       "description": "UBER TRIP",
       "amount": -36.34,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
+    },
+    {
+      "id": "fx-cashback:fx0259",
+      "day": "2026-07-13",
+      "name": "Midtown Supply Co",
+      "description": "MIDTOWN SUPPLY CO",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "midtown supply co"
     },
     {
       "id": "fx-checking:fx0048",
@@ -4813,7 +5332,8 @@
       "description": "SPECTRUM INTERNET",
       "amount": -69.99,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "spectrum internet"
     },
     {
       "id": "fx-checking:fx0047",
@@ -4822,7 +5342,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0046",
@@ -4831,7 +5352,8 @@
       "description": "UBER TRIP",
       "amount": -33.04,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-cashback:fx0045",
@@ -4840,7 +5362,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -70.76,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0044",
@@ -4849,7 +5372,8 @@
       "description": "BAGEL BAKERY",
       "amount": -56.3,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "bagel bakery"
     },
     {
       "id": "fx-checking:fx0043",
@@ -4858,7 +5382,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0042",
@@ -4867,7 +5392,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-card:fx0041",
@@ -4876,7 +5402,8 @@
       "description": "SUSHI COUNTER",
       "amount": -17.4,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-cashback:fx0040",
@@ -4885,7 +5412,8 @@
       "description": "NETFLIX.COM",
       "amount": -15.49,
       "group": "subscriptions",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "netflix"
     },
     {
       "id": "fx-cashback:fx0039",
@@ -4894,7 +5422,18 @@
       "description": "AMAZON MKTPL",
       "amount": -28.87,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
+    },
+    {
+      "id": "fx-card:fx0258",
+      "day": "2026-07-09",
+      "name": "Blue Bottle Coffee",
+      "description": "SQ *BLUE BOTTLE COFFEE",
+      "amount": -6.0,
+      "group": "food",
+      "account": "fx-card",
+      "merchant": "blue bottle coffee"
     },
     {
       "id": "fx-checking:fx0038",
@@ -4903,7 +5442,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0037",
@@ -4912,7 +5452,8 @@
       "description": "CORNER CAFE",
       "amount": -23.65,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0036",
@@ -4921,7 +5462,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0035",
@@ -4930,7 +5472,8 @@
       "description": "CORNER CAFE",
       "amount": -37.38,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0034",
@@ -4939,7 +5482,18 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
+    },
+    {
+      "id": "fx-cashback:fx0257",
+      "day": "2026-07-06",
+      "name": "Kawa Shop Nyc",
+      "description": "KAWA SHOP NYC",
+      "amount": -4.0,
+      "group": "other",
+      "account": "fx-cashback",
+      "merchant": "kawa shop nyc"
     },
     {
       "id": "fx-cashback:fx0033",
@@ -4948,7 +5502,8 @@
       "description": "AMAZON MKTPL",
       "amount": -28.99,
       "group": "shopping",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "amazon mktpl"
     },
     {
       "id": "fx-checking:fx0032",
@@ -4957,7 +5512,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0031",
@@ -4966,7 +5522,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0030",
@@ -4975,7 +5532,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -107.08,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-checking:fx0029",
@@ -4984,7 +5542,8 @@
       "description": "CON EDISON BILL PAY",
       "amount": -88.4,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "con edison"
     },
     {
       "id": "fx-card:fx0028",
@@ -4993,7 +5552,8 @@
       "description": "SUSHI COUNTER",
       "amount": -18.67,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "sushi counter"
     },
     {
       "id": "fx-checking:fx0027",
@@ -5002,7 +5562,8 @@
       "description": "RENT PAYMENT PROPERTY MGMT",
       "amount": -2150.0,
       "group": "home",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "rent property mgmt"
     },
     {
       "id": "fx-checking:fx0026",
@@ -5011,7 +5572,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0025",
@@ -5020,7 +5582,8 @@
       "description": "TACO SPOT",
       "amount": -33.41,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-savings:fx0024",
@@ -5029,7 +5592,8 @@
       "description": "INTEREST PAYMENT",
       "amount": 42.0,
       "group": "fees",
-      "account": "fx-savings"
+      "account": "fx-savings",
+      "merchant": "interest"
     },
     {
       "id": "fx-checking:fx0023",
@@ -5038,7 +5602,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0022",
@@ -5047,7 +5612,8 @@
       "description": "PIZZA PLACE BKLYN",
       "amount": -53.13,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "pizza place bklyn"
     },
     {
       "id": "fx-checking:fx0021",
@@ -5056,7 +5622,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0019",
@@ -5065,7 +5632,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0017",
@@ -5074,7 +5642,8 @@
       "description": "PURCHASE INTEREST CHARGE",
       "amount": -33.75,
       "group": "fees",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "interest charge"
     },
     {
       "id": "fx-checking:fx0016",
@@ -5083,7 +5652,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0015",
@@ -5092,7 +5662,8 @@
       "description": "TRADER JOE'S #552",
       "amount": -102.71,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
     },
     {
       "id": "fx-card:fx0014",
@@ -5101,7 +5672,8 @@
       "description": "UBER TRIP",
       "amount": -32.64,
       "group": "transport",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uber trip"
     },
     {
       "id": "fx-card:fx0013",
@@ -5110,7 +5682,8 @@
       "description": "CORNER CAFE",
       "amount": -18.17,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0012",
@@ -5119,7 +5692,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0011",
@@ -5128,7 +5702,8 @@
       "description": "LEMONADE INSURANCE",
       "amount": -18.0,
       "group": "health",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "lemonade insurance"
     },
     {
       "id": "fx-checking:fx0010",
@@ -5137,7 +5712,8 @@
       "description": "ACME CORP PAYROLL",
       "amount": 2846.15,
       "group": "income",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "acme corp payroll"
     },
     {
       "id": "fx-card:fx0009",
@@ -5146,7 +5722,8 @@
       "description": "TACO SPOT",
       "amount": -49.37,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-card:fx0008",
@@ -5155,7 +5732,8 @@
       "description": "UNIQLO USA",
       "amount": -126.57,
       "group": "shopping",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "uniqlo usa"
     },
     {
       "id": "fx-card:fx0007",
@@ -5164,7 +5742,8 @@
       "description": "TACO SPOT",
       "amount": -11.06,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "taco spot"
     },
     {
       "id": "fx-checking:fx0006",
@@ -5173,7 +5752,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-checking:fx0005",
@@ -5182,7 +5762,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-card:fx0004",
@@ -5191,7 +5772,8 @@
       "description": "VERIZON WIRELESS",
       "amount": -85.0,
       "group": "home",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "verizon wireless"
     },
     {
       "id": "fx-checking:fx0003",
@@ -5200,7 +5782,8 @@
       "description": "DEPT EDUCATION STUDENT LN",
       "amount": -310.0,
       "group": "loans",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "dept education student"
     },
     {
       "id": "fx-card:fx0002",
@@ -5209,7 +5792,8 @@
       "description": "CORNER CAFE",
       "amount": -45.61,
       "group": "food",
-      "account": "fx-card"
+      "account": "fx-card",
+      "merchant": "corner cafe"
     },
     {
       "id": "fx-checking:fx0001",
@@ -5218,7 +5802,8 @@
       "description": "MTA*NYCT PAYGO",
       "amount": -2.9,
       "group": "transport",
-      "account": "fx-checking"
+      "account": "fx-checking",
+      "merchant": "mta nyct paygo"
     },
     {
       "id": "fx-cashback:fx0000",
@@ -5227,7 +5812,99 @@
       "description": "TRADER JOE'S #552",
       "amount": -104.45,
       "group": "food",
-      "account": "fx-cashback"
+      "account": "fx-cashback",
+      "merchant": "trader joe's"
+    }
+  ],
+  "fixes": [],
+  "unplaced": [
+    {
+      "key": "harbor & pine",
+      "name": "Harbor & Pine",
+      "description": "HARBOR & PINE",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0276",
+        "fx-cashback:fx0265"
+      ]
+    },
+    {
+      "key": "kawa shop nyc",
+      "name": "Kawa Shop Nyc",
+      "description": "KAWA SHOP NYC",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0271",
+        "fx-cashback:fx0257"
+      ]
+    },
+    {
+      "key": "luna atelier",
+      "name": "Luna Atelier",
+      "description": "LUNA ATELIER",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0275",
+        "fx-cashback:fx0263"
+      ]
+    },
+    {
+      "key": "midtown supply co",
+      "name": "Midtown Supply Co",
+      "description": "MIDTOWN SUPPLY CO",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0273",
+        "fx-cashback:fx0259"
+      ]
+    },
+    {
+      "key": "oddfellows",
+      "name": "Oddfellows",
+      "description": "ODDFELLOWS 22",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0278",
+        "fx-cashback:fx0266"
+      ]
+    },
+    {
+      "key": "paypal quietlab",
+      "name": "Paypal Quietlab",
+      "description": "PAYPAL *QUIETLAB",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0279",
+        "fx-cashback:fx0270"
+      ]
+    },
+    {
+      "key": "wholefds mkt",
+      "name": "Wholefds Mkt",
+      "description": "APLPAY WHOLEFDS MKT 10234",
+      "count": 2,
+      "txns": [
+        "fx-cashback:fx0280",
+        "fx-cashback:fx0262"
+      ]
+    },
+    {
+      "key": "amzn mktp us",
+      "name": "Amzn Mktp US",
+      "description": "AMZN Mktp US*2K4LM1",
+      "count": 1,
+      "txns": [
+        "fx-cashback:fx0269"
+      ]
+    },
+    {
+      "key": "costco whse",
+      "name": "Costco Whse",
+      "description": "COSTCO WHSE #0215",
+      "count": 1,
+      "txns": [
+        "fx-cashback:fx0274"
+      ]
     }
   ]
 }

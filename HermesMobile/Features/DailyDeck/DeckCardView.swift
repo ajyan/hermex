@@ -1819,6 +1819,8 @@ struct ChoiceButton: View {
     let isSelected: Bool
     /// A narrow chip for a row of numbers, so ten fit on one line.
     var compact = false
+    /// A taller hit area than the 36 pt capsule, for choices that sit on their own (44 pt).
+    var minHitHeight: CGFloat?
     let action: () -> Void
 
     @Environment(\.hxPaper) private var paper
@@ -1837,6 +1839,8 @@ struct ChoiceButton: View {
                 // card, whose fill is the same surface.
                 .overlay(Capsule().strokeBorder(isSelected ? Color.clear : (paper?.edge ?? Color.hxSeparator),
                                                 lineWidth: paper == nil ? 1 : 0.5))
+                .frame(minHeight: minHitHeight)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

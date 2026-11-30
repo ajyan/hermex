@@ -94,9 +94,14 @@
 		C0FFEE5000000000000000A7 /* MoneySpendingHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000A6 /* MoneySpendingHistory.swift */; };
 		C0FFEE5000000000000000AF /* MoneySpendingWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000AE /* MoneySpendingWeek.swift */; };
 		C0FFEE5000000000000000A9 /* MoneySpendingMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000A8 /* MoneySpendingMonth.swift */; };
+		C0FFEE5000000000000000F1 /* MoneyFixClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000F2 /* MoneyFixClient.swift */; };
+		C0FFEE5000000000000000F3 /* MoneyFixSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000F4 /* MoneyFixSheet.swift */; };
+		C0FFEE5000000000000001A1 /* MoneyFixQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000001A2 /* MoneyFixQueue.swift */; };
+		C0FFEE5000000000000001A3 /* MoneyYourFixes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000001A4 /* MoneyYourFixes.swift */; };
 		C0FFEE5000000000000000AB /* MoneySpendingYear.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000AA /* MoneySpendingYear.swift */; };
 		C0FFEE5000000000000000AD /* MoneySpendingCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000AC /* MoneySpendingCharts.swift */; };
 		C0FFEE5000000000000000A5 /* MoneySpendingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000A4 /* MoneySpendingTests.swift */; };
+		C0FFEE5000000000000000F5 /* MoneyFixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5000000000000000F6 /* MoneyFixTests.swift */; };
 		C0FFEE50000000000000000F /* MoneyModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE50000000000000000E /* MoneyModelsTests.swift */; };
 		C0FFEE500000000000000011 /* MoneyViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE500000000000000010 /* MoneyViewModelTests.swift */; };
 		C0FFEE500000000000000013 /* MoneyViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE500000000000000012 /* MoneyViewTests.swift */; };
@@ -1082,6 +1087,11 @@
 		C0FFEE5000000000000000A6 /* MoneySpendingHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingHistory.swift; sourceTree = "<group>"; };
 		C0FFEE5000000000000000AE /* MoneySpendingWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingWeek.swift; sourceTree = "<group>"; };
 		C0FFEE5000000000000000A8 /* MoneySpendingMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingMonth.swift; sourceTree = "<group>"; };
+		C0FFEE5000000000000000F2 /* MoneyFixClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFixClient.swift; sourceTree = "<group>"; };
+		C0FFEE5000000000000000F4 /* MoneyFixSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFixSheet.swift; sourceTree = "<group>"; };
+		C0FFEE5000000000000001A2 /* MoneyFixQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFixQueue.swift; sourceTree = "<group>"; };
+		C0FFEE5000000000000001A4 /* MoneyYourFixes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyYourFixes.swift; sourceTree = "<group>"; };
+		C0FFEE5000000000000000F6 /* MoneyFixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFixTests.swift; sourceTree = "<group>"; };
 		C0FFEE5000000000000000AA /* MoneySpendingYear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingYear.swift; sourceTree = "<group>"; };
 		C0FFEE5000000000000000AC /* MoneySpendingCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingCharts.swift; sourceTree = "<group>"; };
 		C0FFEE5000000000000000A4 /* MoneySpendingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneySpendingTests.swift; sourceTree = "<group>"; };
@@ -1988,6 +1998,10 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0FFEE5000000000000000A6 /* MoneySpendingHistory.swift */,
 				C0FFEE5000000000000000AE /* MoneySpendingWeek.swift */,
 				C0FFEE5000000000000000A8 /* MoneySpendingMonth.swift */,
+				C0FFEE5000000000000000F2 /* MoneyFixClient.swift */,
+				C0FFEE5000000000000000F4 /* MoneyFixSheet.swift */,
+				C0FFEE5000000000000001A2 /* MoneyFixQueue.swift */,
+				C0FFEE5000000000000001A4 /* MoneyYourFixes.swift */,
 				C0FFEE5000000000000000AA /* MoneySpendingYear.swift */,
 				C0FFEE5000000000000000AC /* MoneySpendingCharts.swift */,
 			);
@@ -2234,6 +2248,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0FFEE500000000000000010 /* MoneyViewModelTests.swift */,
 				C0FFEE500000000000000012 /* MoneyViewTests.swift */,
 				C0FFEE5000000000000000A4 /* MoneySpendingTests.swift */,
+				C0FFEE5000000000000000F6 /* MoneyFixTests.swift */,
 				3A997D807C262D12E5491E89 /* DailyDeckTests.swift */,
 				361866F0B4774CDC8D18B315 /* StoryVideoStoreTests.swift */,
 				82C4D1E4C3794E56AB908D80 /* DeckUsageTrackerTests.swift */,
@@ -3525,6 +3540,10 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0FFEE5000000000000000A7 /* MoneySpendingHistory.swift in Sources */,
 				C0FFEE5000000000000000AF /* MoneySpendingWeek.swift in Sources */,
 				C0FFEE5000000000000000A9 /* MoneySpendingMonth.swift in Sources */,
+				C0FFEE5000000000000000F1 /* MoneyFixClient.swift in Sources */,
+				C0FFEE5000000000000000F3 /* MoneyFixSheet.swift in Sources */,
+				C0FFEE5000000000000001A1 /* MoneyFixQueue.swift in Sources */,
+				C0FFEE5000000000000001A3 /* MoneyYourFixes.swift in Sources */,
 				C0FFEE5000000000000000AB /* MoneySpendingYear.swift in Sources */,
 				C0FFEE5000000000000000AD /* MoneySpendingCharts.swift in Sources */,
 				456FFBA86135A0D6C5707B5E /* DeckCalendarView.swift in Sources */,
@@ -4142,6 +4161,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0FFEE500000000000000011 /* MoneyViewModelTests.swift in Sources */,
 				C0FFEE500000000000000013 /* MoneyViewTests.swift in Sources */,
 				C0FFEE5000000000000000A5 /* MoneySpendingTests.swift in Sources */,
+				C0FFEE5000000000000000F5 /* MoneyFixTests.swift in Sources */,
 				2A8CB7ACCDBA9BBE34E57FDC /* DailyDeckTests.swift in Sources */,
 				4519A50BF0A64825A0A6A66E /* StoryVideoStoreTests.swift in Sources */,
 				9AC49A7A3C5145FBAF4EEF85 /* DeckUsageTrackerTests.swift in Sources */,

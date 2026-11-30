@@ -64,6 +64,8 @@ final class MoneyViewModel {
     let server: URL
     /// Reading the synthetic fixtures (Debug only), so a screenshot can never pass for real data.
     let isFixture: Bool
+    /// Saves and removes category fixes; on fixtures it saves nothing.
+    let fixClient: any MoneyFixClient
     private let client: any MoneyDataClient
     private let store: DailyDeckStore
     private let now: () -> Date
@@ -72,9 +74,10 @@ final class MoneyViewModel {
     @ObservationIgnored private var replacement: (lost: String, task: Task<String, Error>)?
 
     init(server: URL, client: any MoneyDataClient, store: DailyDeckStore = DailyDeckStore(),
-         now: @escaping () -> Date = Date.init, isFixture: Bool = false) {
+         now: @escaping () -> Date = Date.init, isFixture: Bool = false, fixClient: (any MoneyFixClient)? = nil) {
         self.server = server
         self.isFixture = isFixture
+        self.fixClient = fixClient ?? Self.defaultFixClient(server: server, isFixture: isFixture)
         self.client = client
         self.store = store
         self.now = now
@@ -94,7 +97,21 @@ final class MoneyViewModel {
             return
         }
         #endif
-        self.init(server: server, client: APIClientMoneyAdapter(apiClient: APIClient(baseURL: server)))
+        let apiClient = APIClient(baseURL: server)
+        self.init(server: server, client: APIClientMoneyAdapter(apiClient: apiClient),
+                  fixClient: APIClientMoneyFixAdapter(apiClient: apiClient))
+    }
+
+    /// Fixtures never reach a server, in any build.
+    private static func defaultFixClient(server: URL, isFixture: Bool) -> any MoneyFixClient {
+        if isFixture {
+            #if DEBUG
+            return FixtureMoneyFixClient()
+            #else
+            return UnavailableMoneyFixClient()
+            #endif
+        }
+        return APIClientMoneyFixAdapter(apiClient: APIClient(baseURL: server))
     }
 
     var isHidden: Bool { !isRevealed }
@@ -198,6 +215,22 @@ final class MoneyViewModel {
         }
     }
 
+    /// Re-reads only `spending.json`, after a fix the server has already rebuilt it for. A failed
+    /// read keeps the last spending and says why, like `load()`.
+    func reloadSpending() async {
+        guard let workspace = store.workspace(for: server) else { return }
+        do {
+            let sessionID = try await session(workspace: workspace)
+            guard let text = try await read(MoneyPaths.spending, sessionID: sessionID) else { return }
+            spending = try MoneySpending.decode(Data(text.utf8))
+            spendingError = nil
+        } catch is CancellationError {
+            // The screen went away; the next load reads it.
+        } catch {
+            spendingError = error.localizedDescription
+        }
+    }
+
     /// The Daily Brief's vault workspace, or the server's only one. With several and none chosen,
     /// asks which (`.needsWorkspace`) and returns nil.
     private func resolveWorkspace() async throws -> String? {
@@ -238,6 +271,17 @@ final class MoneyViewModel {
         } catch let error as APIError where error.isNotFound {
             return nil
         }
+    }
+}
+
+/// Answers as a server without the route would (404), which hides the fix controls.
+private struct UnavailableMoneyFixClient: MoneyFixClient {
+    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String) async throws -> Int {
+        throw APIError.http(statusCode: 404, body: nil)
+    }
+
+    func remove(scope: MoneyFixScope, key: String) async throws -> Bool {
+        throw APIError.http(statusCode: 404, body: nil)
     }
 }
 
