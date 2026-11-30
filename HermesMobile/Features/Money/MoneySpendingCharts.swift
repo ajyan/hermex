@@ -10,7 +10,6 @@ struct MoneyPaceChart: View {
 
     var body: some View {
         let last = pace.actual.last ?? 0
-        let top = max(pace.usual?.max() ?? 0, pace.actual.max() ?? 0, 1) * 1.12
         Chart {
             if let usual = pace.usual {
                 ForEach(Array(usual.enumerated()), id: \.offset) { day, value in
@@ -29,15 +28,19 @@ struct MoneyPaceChart: View {
                     .foregroundStyle(HermexPaper.money.glow)
                     .symbolSize(44)
                     .annotation(position: .top, alignment: pace.actual.count > pace.days * 4 / 5 ? .trailing : .center, spacing: 4) {
+                        // On the card's own fill, so the usual's dots pass behind the amount, not through it.
                         Text(verbatim: MoneyFormat.amount(last, hidden: hidden))
                             .font(AppFont.caption2(weight: .semibold))
                             .foregroundStyle(Color.hxTextPrimary)
                             .monospacedDigit()
+                            .padding(.horizontal, 3)
+                            .background(Color.hxSurface)
                     }
             }
         }
         .chartXScale(domain: 1...max(pace.days, 2))
-        .chartYScale(domain: 0...top)
+        // Fitted to the lines rather than from zero, so the gap to the usual reads.
+        .chartYScale(domain: MoneySpendingCopy.paceDomain(pace))
         .chartXAxis {
             AxisMarks(values: [1, pace.days]) { value in
                 AxisValueLabel(anchor: value.index == 0 ? .topLeading : .topTrailing) {
@@ -66,8 +69,27 @@ struct MoneyPaceChart: View {
     }
 }
 
+/// A group against its usual, read by shape rather than hue: an up or down arrow with the gap
+/// ("↑ $158"), or "= usual", all in secondary text. Money's gold sits too close to `hxWarning`, so
+/// over isn't tinted; the arrow carries the direction.
+struct MoneyUsualMark: View {
+    let mark: MoneySpendingCopy.UsualMark
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: mark.symbol)
+                .font(AppFont.caption2(weight: .bold))
+            Text(verbatim: mark.text)
+                .font(AppFont.caption())
+        }
+        .foregroundStyle(.hxSecondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: mark.spoken))
+    }
+}
+
 /// The share of a month's spending by category: slices in their fixed colors and order, the
-/// picked one full strength and the rest dimmed, its name and share in the middle.
+/// picked one full strength and the rest dimmed, its whole name and share in the middle.
 struct MoneyShareRing: View {
     let slices: [MoneySpendingCopy.Slice]
     let picked: String?
@@ -86,14 +108,21 @@ struct MoneyShareRing: View {
                 if let frame = proxy.plotFrame, let shown {
                     let rect = geometry[frame]
                     VStack(spacing: 2) {
-                        Text(verbatim: shown.name.components(separatedBy: " ").first ?? shown.name)
+                        // The whole name, over two lines and shrinking to fit the hole.
+                        Text(verbatim: shown.name)
                             .font(AppFont.caption(weight: .semibold))
                             .foregroundStyle(Color.hxTextSecondary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
                         Text(verbatim: MoneySpendingCopy.share(shown.amount, of: total))
                             .font(AppFont.display(style: .title3, weight: .semibold))
                             .foregroundStyle(Color.hxTextPrimary)
                             .monospacedDigit()
                     }
+                    .frame(maxWidth: rect.width * 0.52)
+                    // The ring is a fixed 136 pt, so its middle stops growing where the hole would overflow.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .position(x: rect.midX, y: rect.midY)
                 }
             }

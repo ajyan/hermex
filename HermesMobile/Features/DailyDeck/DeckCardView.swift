@@ -1816,6 +1816,9 @@ private struct AnswerBox: View {
 struct ChoiceButton: View {
     let title: String
     let isSelected: Bool
+    /// A small SF Symbol before the title, as a hint about the choice (the Spending queue's
+    /// suggested group wears a sparkle); VoiceOver skips it, so say the hint as a value.
+    var symbol: String?
     /// A narrow chip for a row of numbers, so ten fit on one line.
     var compact = false
     /// A taller hit area than the 36 pt capsule, for choices that sit on their own (44 pt).
@@ -1826,20 +1829,27 @@ struct ChoiceButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(verbatim: title)
-                .lineLimit(1)
-                .font(AppFont.subheadline(weight: .medium))
-                .monospacedDigit()
-                .padding(.horizontal, compact ? 4 : 12)
-                .frame(minWidth: compact ? 30 : nil, minHeight: 36)
-                .foregroundStyle(foreground)
-                .background(fill, in: Capsule())
-                // A hairline so the chip reads on its card: the paper's edge, or `hxSeparator` on a neutral
-                // card, whose fill is the same surface.
-                .overlay(Capsule().strokeBorder(isSelected ? Color.clear : (paper?.edge ?? Color.hxSeparator),
-                                                lineWidth: paper == nil ? 1 : 0.5))
-                .frame(minHeight: minHitHeight)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(AppFont.caption(weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                Text(verbatim: title)
+                    .lineLimit(1)
+            }
+            .font(AppFont.subheadline(weight: .medium))
+            .monospacedDigit()
+            .padding(.horizontal, compact ? 4 : 12)
+            .frame(minWidth: compact ? 30 : nil, minHeight: 36)
+            .foregroundStyle(foreground)
+            .background(fill, in: Capsule())
+            // A hairline so the chip reads on its card: the paper's edge, or `hxSeparator` on a neutral
+            // card, whose fill is the same surface.
+            .overlay(Capsule().strokeBorder(isSelected ? Color.clear : (paper?.edge ?? Color.hxSeparator),
+                                            lineWidth: paper == nil ? 1 : 0.5))
+            .frame(minHeight: minHitHeight)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.capsule))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

@@ -32,7 +32,34 @@ enum MoneyYourFixes {
     }
 }
 
-/// Your fixes, opened from the foot of Spending: every fix saved, a merchant's or one charge's, and
+/// The way to every fix saved, to take one back: under Needs a group in "Where it went" (one card
+/// with it), and on its own card on the year.
+struct MoneyYourFixesRow: View {
+    let count: Int
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Text(verbatim: "Your fixes")
+                    .font(AppFont.subheadline(weight: .medium))
+                    .foregroundStyle(Color.hxTextPrimary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(AppFont.caption(weight: .semibold))
+                    .foregroundStyle(.hxSecondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.hxPress(.card))
+        .accessibilityLabel(Text(verbatim: count == 1 ? "Your fixes, 1 fix" : "Your fixes, \(count) fixes"))
+        .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
+    }
+}
+
+/// Your fixes, opened from "Where it went" on Spending: every fix saved, a merchant's or one charge's, and
 /// the group it moved to. Swipe one away to put its charges back where the rules place them.
 struct MoneyYourFixesView: View {
     let viewModel: MoneyViewModel

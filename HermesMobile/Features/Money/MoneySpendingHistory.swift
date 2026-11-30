@@ -255,6 +255,8 @@ extension MoneySpendingCopy {
         var group: String?
         var symbol: String?
         let question: String
+        /// The charges behind it, which its row opens.
+        var txns: [String] = []
     }
 
     /// Worth a look: the stand-outs in their own order, then the flags by amount, biggest first, those
@@ -272,8 +274,27 @@ extension MoneySpendingCopy {
             default: a.offset < b.offset
             }
         }.map(\.element)
-        return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group, question: $0.question) }
-            + ordered.map { WorthALookItem(id: "flag|" + $0.id, isFlag: true, title: $0.title, detail: $0.detail, symbol: $0.symbol, question: $0.question) }
+        return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group,
+                                          question: $0.question, txns: $0.txns) }
+            + ordered.map { WorthALookItem(id: "flag|" + $0.id, isFlag: true, title: $0.title, detail: $0.detail, symbol: $0.symbol,
+                                           question: $0.question, txns: $0.txns) }
+    }
+
+    /// The charges a Worth a look row opens; none (the row then only asks Atlas) when the vault named none.
+    static func worthCharges(_ item: WorthALookItem, in spending: MoneySpending) -> [MoneySpending.Transaction] {
+        spending.transactions(item.txns)
+    }
+
+    /// The Worth a look row open after a tap on `id`: it, or none when it was the one open.
+    static func worthOpen(tapping id: String, open: String?) -> String? {
+        open == id ? nil : id
+    }
+
+    /// A charge row's second line: "Cash Back Card ··7710 · Subscriptions", the group left off under a
+    /// group's own row, where it would repeat the header.
+    static func chargeCaption(_ row: MoneySpending.Transaction, account: MoneySpending.Account?, showsGroup: Bool) -> String? {
+        let parts = [account?.label, showsGroup ? MoneyFixModel.groupName(row.group) : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Worth a look's rows before Show all: the first three, except that while there are flags the
@@ -295,6 +316,51 @@ extension MoneySpendingCopy {
 
     static func worthALookLabel(_ count: Int) -> String {
         count == 1 ? "1 thing worth a look" : "\(count) things worth a look"
+    }
+
+    /// Money's card draws Worth a look as a pip per item, six then "+N".
+    static let worthALookPipLimit = 6
+
+    static func worthALookPips(_ count: Int) -> (shown: Int, overflow: String?) {
+        MoneyFixQueue.pips(count, limit: worthALookPipLimit)
+    }
+
+    /// A group's month against its usual as a mark: which way it went and by how much.
+    struct UsualMark: Equatable {
+        /// `arrow.up`, `arrow.down`, or `equal` for about usual.
+        let symbol: String
+        /// The gap ("$158"), or "usual" beside the equal sign.
+        let text: String
+        /// What VoiceOver reads: "158 dollars more than usual".
+        let spoken: String
+    }
+
+    /// The same about-usual band as `MoneyFormat.versusUsual`, so the row and the headline agree.
+    static func usualMark(_ value: Double, usual: Double, hidden: Bool) -> UsualMark {
+        let gap = value - usual
+        guard abs(gap) >= max(5, usual * 0.05) else { return UsualMark(symbol: "equal", text: "usual", spoken: "About usual") }
+        let way = gap > 0 ? "more than usual" : "less than usual"
+        let dollars = Int(abs(gap).rounded()).formatted(.number.locale(Locale(identifier: "en_US")))
+        let spoken = hidden ? way.prefix(1).uppercased() + way.dropFirst() : "\(dollars) dollars \(way)"
+        return UsualMark(symbol: gap > 0 ? "arrow.up" : "arrow.down", text: MoneyFormat.amount(abs(gap), hidden: hidden),
+                         spoken: spoken)
+    }
+
+    /// The pace chart's y range: from just under the lower line to over the higher, with room for
+    /// the latest day's label, so the gap between the month and its usual reads. Never below zero.
+    static func paceDomain(_ pace: MoneySpending.Pace) -> ClosedRange<Double> {
+        let values = pace.actual + (pace.usual ?? [])
+        guard let low = values.min(), let high = values.max() else { return 0...1 }
+        let span = high - low
+        guard span > 0 else { return 0...max(high, 1) * 1.12 }
+        return max(0, low - span * 0.1)...(high + span * 0.25)
+    }
+
+    /// Week by week's dated ticks: every week up to four, else the first, two between and the last.
+    static func weekTicks(_ count: Int) -> [Int] {
+        guard count > 4 else { return Array(0..<count) }
+        let last = Double(count - 1)
+        return [0, Int((last / 3).rounded()), Int((last * 2 / 3).rounded()), count - 1]
     }
 
     /// A month's Worth a look. The flags cover the last 45 days, so only this month shows them.
