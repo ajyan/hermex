@@ -62,6 +62,8 @@ extension MoneyFixModel {
 struct MoneyFixQueueRow: View {
     let count: Int
     let open: () -> Void
+    /// The pip grows with the text, up to where ten still fit a phone's card.
+    @ScaledMetric(relativeTo: .caption) private var pip: CGFloat = 10
 
     var body: some View {
         let pips = MoneyFixQueue.pips(count)
@@ -79,9 +81,10 @@ struct MoneyFixQueueRow: View {
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(.hxSecondary)
                 }
+                let size = min(pip, 18)
                 HStack(spacing: 0) {
                     ForEach(0..<pips.shown, id: \.self) { _ in
-                        DeckDot(state: "done", ink: HermexSeries.color(for: "other"), column: 14, size: 10)
+                        DeckDot(state: "done", ink: HermexSeries.color(for: "other"), column: size + 4, size: size)
                     }
                     if let overflow = pips.overflow {
                         Text(verbatim: overflow)
@@ -166,9 +169,7 @@ struct MoneyFixQueueSheet: View {
                 }
             }
             if let error = model.error {
-                Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                    .font(AppFont.footnote())
-                    .foregroundStyle(Color.hxDanger)
+                MoneyFixErrorLine(text: error)
             }
             if model.isWorking {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 40)

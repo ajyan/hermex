@@ -14,12 +14,6 @@ enum MoneyYourFixes {
         return fix.count == 1 ? "1 charge" : "\(fix.count) charges"
     }
 
-    /// "Trader Joe's → Food & drink · 6 charges", "Uber Trip → Not spending · just this charge".
-    static func line(_ fix: MoneySpending.Fix) -> String {
-        let detail = detail(fix)
-        return title(fix) + " · " + (fix.scope == MoneyFixScope.charge.rawValue ? detail.lowercased() : detail)
-    }
-
     /// VoiceOver's reading, without the arrow: "Trader Joe's, moved to Food & drink, 6 charges".
     static func spoken(_ fix: MoneySpending.Fix) -> String {
         "\(fix.name), moved to \(MoneyFixModel.groupName(fix.group)), \(detail(fix))"
@@ -45,9 +39,7 @@ struct MoneyYourFixesView: View {
         List {
             if let error = model.error {
                 Section {
-                    Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                        .font(AppFont.footnote())
-                        .foregroundStyle(Color.hxDanger)
+                    MoneyFixErrorLine(text: error)
                         .listRowBackground(Color.hxSurface)
                 }
             }
@@ -60,6 +52,7 @@ struct MoneyYourFixesView: View {
                 }
                 ForEach(fixes) { fix in
                     row(fix)
+                        .listRowSeparatorTint(Color.hxSeparator)
                 }
                 .onDelete { offsets in
                     Task { _ = await MoneyYourFixes.remove(at: offsets, of: fixes, with: model) }

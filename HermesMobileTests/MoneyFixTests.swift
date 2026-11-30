@@ -267,8 +267,10 @@ final class MoneyFixTests: XCTestCase {
             ["scope": "merchant", "key": "trader joe's", "name": "Trader Joe's", "group": "food", "count": 6],
             ["scope": "charge", "key": "fx-card:fx0255", "name": "Uber Trip", "group": "not_spending", "count": 1],
         ]).fixes)
-        XCTAssertEqual(MoneyYourFixes.line(fixes[0]), "Trader Joe's → Food & drink · 6 charges")
-        XCTAssertEqual(MoneyYourFixes.line(fixes[1]), "Uber Trip → Not spending · just this charge")
+        XCTAssertEqual(MoneyYourFixes.title(fixes[0]), "Trader Joe's → Food & drink")
+        XCTAssertEqual(MoneyYourFixes.detail(fixes[0]), "6 charges")
+        XCTAssertEqual(MoneyYourFixes.title(fixes[1]), "Uber Trip → Not spending")
+        XCTAssertEqual(MoneyYourFixes.detail(fixes[1]), "Just this charge")
         let model = makeModel()
 
         let removed = await MoneyYourFixes.remove(at: IndexSet(integer: 1), of: fixes, with: model)

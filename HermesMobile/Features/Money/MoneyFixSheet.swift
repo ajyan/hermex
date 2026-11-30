@@ -180,9 +180,7 @@ struct MoneyFixSheet: View {
                         }
                     }
                     if let error = model.error {
-                        Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                            .font(AppFont.footnote())
-                            .foregroundStyle(Color.hxDanger)
+                        MoneyFixErrorLine(text: error)
                     }
                 }
                 .padding(16)
@@ -313,6 +311,17 @@ struct MoneyFixSheet: View {
         Task {
             if await model.remove(scope: scope, key: fix.key) { dismiss() }
         }
+    }
+}
+
+/// Why a save or remove failed, inline where it was tried: Fix group, the queue, Your fixes.
+struct MoneyFixErrorLine: View {
+    let text: String
+
+    var body: some View {
+        Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+            .font(AppFont.footnote())
+            .foregroundStyle(Color.hxDanger)
     }
 }
 

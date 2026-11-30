@@ -51,7 +51,7 @@ struct MoneySpendingView: View {
                     } else {
                         month(spending)
                     }
-                    if spending.canFix, !(spending.fixes ?? []).isEmpty { yourFixes(spending.fixes ?? []) }
+                    if spending.canFix, !fixModel.unsupported, !(spending.fixes ?? []).isEmpty { yourFixes(spending.fixes ?? []) }
                     questions
                     footer(spending)
                 }
@@ -163,10 +163,6 @@ struct MoneySpendingView: View {
                     .font(AppFont.subheadline(weight: .medium))
                     .foregroundStyle(Color.hxTextPrimary)
                 Spacer(minLength: 8)
-                Text(verbatim: "\(fixes.count)")
-                    .font(AppFont.caption())
-                    .foregroundStyle(.hxSecondary)
-                    .monospacedDigit()
                 Image(systemName: "chevron.right")
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(.hxSecondary)
