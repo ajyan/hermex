@@ -413,8 +413,6 @@ final class MoneySpendingTests: XCTestCase {
         if revealed { model.toggleReveal() }
         let spending = try XCTUnwrap(model.spending)
         let fixModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
-        var placed = spending
-        placed.unplaced = []
         // The first merchant carries a suggestion, drawn as a hint; the second page is the one after
         // placing it, with Back and the Undo note at the foot.
         var suggested = spending
@@ -423,11 +421,21 @@ final class MoneySpendingTests: XCTestCase {
         _ = await placingModel.place(spending.unplaced[0], in: .food)
         var underWay = MoneyFixQueue(merchants: spending.unplaced)
         underWay.placed(.food)
+        // The end after placing every merchant, and after skipping three.
+        var allPlaced = MoneyFixQueue(merchants: spending.unplaced)
+        var someSkipped = allPlaced
+        for index in spending.unplaced.indices {
+            allPlaced.placed(.food)
+            if index % 3 == 2 { someSkipped.skip() } else { someSkipped.placed(.food) }
+        }
         let screens: [(String, AnyView, Bool)] = [
             ("queue", AnyView(MoneyFixQueueSheet(spending: suggested, hidden: !revealed, model: fixModel) {}), false),
             ("queue-placed", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: placingModel,
                                                         queue: underWay) {}), false),
-            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel) {}), false),
+            ("queue-end", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel,
+                                                     queue: allPlaced) {}), false),
+            ("queue-end-skipped", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel,
+                                                             queue: someSkipped) {}), false),
             ("fix-sheet", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "corner cafe" }),
                                                                         spending: spending),
                                                 hidden: !revealed, model: fixModel)), false),

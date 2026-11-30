@@ -272,7 +272,26 @@ final class MoneyFixTests: XCTestCase {
         placedAll.placed(.food)
         XCTAssertTrue(placedAll.isDone)
         XCTAssertEqual(placedAll.endTitle, "All placed")
-        XCTAssertNil(placedAll.endDetail)
+        XCTAssertEqual(placedAll.endDetail, "1 merchant placed. Its new charges follow.")
+        XCTAssertNil(queue.endDetail, "an empty queue says nothing more")
+        XCTAssertEqual(queue.endPips, [])
+    }
+
+    func testTheEndShowsPlacedAndSkippedAsPips() throws {
+        var queue = MoneyFixQueue(merchants: try spending(unplaced: 3).unplaced)
+        queue.skip()
+        queue.placed(.food)
+        queue.placed(.fun)
+        XCTAssertEqual(queue.endPips, [true, true, false], "placed first, filled; skipped after, hollow")
+        XCTAssertEqual(queue.endDetail, "1 skipped, still in Needs a group.")
+        XCTAssertEqual(queue.endSpoken, "2 placed, 1 skipped")
+
+        var all = MoneyFixQueue(merchants: try spending(unplaced: 2).unplaced)
+        all.placed(.food)
+        all.placed(.food)
+        XCTAssertEqual(all.endPips, [true, true])
+        XCTAssertEqual(all.endDetail, "2 merchants placed. Their new charges follow.")
+        XCTAssertEqual(all.endSpoken, "2 placed")
     }
 
     func testPipsCapAtTenWithOverflow() {

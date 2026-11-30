@@ -57,7 +57,24 @@ struct MoneyFixQueue {
 
     /// The end says "All placed" only when nothing was skipped.
     var endTitle: String { skipped == 0 ? "All placed" : "Done for now" }
-    var endDetail: String? { skipped == 0 ? nil : "\(skipped) skipped, still in Needs a group." }
+    var endDetail: String? {
+        if skipped > 0 { return "\(skipped) skipped, still in Needs a group." }
+        switch placements.count {
+        case 0: return nil
+        case 1: return "1 merchant placed. Its new charges follow."
+        case let placed: return "\(placed) merchants placed. Their new charges follow."
+        }
+    }
+
+    /// The end's pips: one per merchant, the placed ones first and filled, the skipped hollow.
+    var endPips: [Bool] {
+        Array(repeating: true, count: placements.count) + Array(repeating: false, count: skipped)
+    }
+
+    /// What VoiceOver hears for the end's pips.
+    var endSpoken: String {
+        skipped == 0 ? "\(placements.count) placed" : "\(placements.count) placed, \(skipped) skipped"
+    }
 
     // MARK: The row's words
 
@@ -87,11 +104,8 @@ extension MoneyFixModel {
 struct MoneyFixQueueRow: View {
     let count: Int
     let open: () -> Void
-    /// The pip grows with the text, up to where ten still fit a phone's card.
-    @ScaledMetric(relativeTo: .caption) private var pip: CGFloat = 10
 
     var body: some View {
-        let pips = MoneyFixQueue.pips(count)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -106,19 +120,7 @@ struct MoneyFixQueueRow: View {
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(.hxSecondary)
                 }
-                let size = min(pip, 18)
-                HStack(spacing: 0) {
-                    ForEach(0..<pips.shown, id: \.self) { _ in
-                        DeckDot(state: "done", ink: HermexSeries.color(for: "other"), column: size + 4, size: size)
-                    }
-                    if let overflow = pips.overflow {
-                        Text(verbatim: overflow)
-                            .font(AppFont.caption())
-                            .foregroundStyle(.hxSecondary)
-                            .padding(.leading, 4)
-                    }
-                }
-                .padding(.leading, -2)
+                MoneyFixPips(filled: Array(repeating: true, count: count))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -129,6 +131,32 @@ struct MoneyFixQueueRow: View {
         .hxCard()
         .accessibilityLabel(Text(verbatim: MoneyFixQueue.spoken(count)))
         .accessibilityHint(Text(verbatim: "Places them one at a time"))
+    }
+}
+
+/// A pip per merchant in Everything else's gray, ten then "+N": filled for one waiting (the Needs a
+/// group row) or placed (the queue's end), a hollow ring for one skipped.
+struct MoneyFixPips: View {
+    let filled: [Bool]
+    /// The pip grows with the text, up to where ten still fit a phone's card.
+    @ScaledMetric(relativeTo: .caption) private var pip: CGFloat = 10
+
+    var body: some View {
+        let pips = MoneyFixQueue.pips(filled.count)
+        let size = min(pip, 18)
+        HStack(spacing: 0) {
+            ForEach(0..<pips.shown, id: \.self) { index in
+                DeckDot(state: filled[index] ? "done" : "missed", ink: HermexSeries.color(for: "other"),
+                        column: size + 4, size: size)
+            }
+            if let overflow = pips.overflow {
+                Text(verbatim: overflow)
+                    .font(AppFont.caption())
+                    .foregroundStyle(.hxSecondary)
+                    .padding(.leading, 4)
+            }
+        }
+        .padding(.leading, -2)
     }
 }
 
@@ -211,6 +239,8 @@ struct MoneyFixQueueSheet: View {
                         Label { Text(verbatim: "Suggested: \(suggested.name)") } icon: { Image(systemName: "sparkles") }
                             .font(AppFont.caption())
                             .foregroundStyle(.hxSecondary)
+                            // The chip's value already says it.
+                            .accessibilityHidden(true)
                     }
                     MoneyGroupPicker(groups: MoneyGroup.allCases, picked: picked ?? queue.placement,
                                      suggested: queue.suggested) { pick($0, for: merchant) }
@@ -267,6 +297,12 @@ struct MoneyFixQueueSheet: View {
             Text(verbatim: queue.endTitle)
                 .font(AppFont.display(style: .title3, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
+            if !queue.endPips.isEmpty {
+                MoneyFixPips(filled: queue.endPips)
+                    .padding(.top, 4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: queue.endSpoken))
+            }
             if let detail = queue.endDetail {
                 Text(verbatim: detail)
                     .font(AppFont.subheadline())
@@ -304,15 +340,14 @@ struct MoneyFixQueueSheet: View {
     private var pageButtons: some View {
         HStack(spacing: 8) {
             if queue.canGoBack {
-                Button { step { queue.back() } } label: { Text(verbatim: "Back") }
+                Button { step { queue.back() } } label: { Text(verbatim: "Back").footTarget() }
                     .buttonStyle(.chatDecision(.secondary))
                     .accessibilityHint(Text(verbatim: "Returns to the merchant before, without saving"))
             }
-            Button { step { queue.skip() } } label: { Text(verbatim: "Skip") }
+            Button { step { queue.skip() } } label: { Text(verbatim: "Skip").footTarget() }
                 .buttonStyle(.chatDecision(.secondary))
                 .accessibilityHint(Text(verbatim: "Leaves it in Needs a group"))
         }
-        .frame(minHeight: 44)
     }
 
     private var endButtons: some View {
@@ -321,11 +356,11 @@ struct MoneyFixQueueSheet: View {
                 Button {
                     openFixes()
                     dismiss()
-                } label: { Text(verbatim: "See your fixes") }
+                } label: { Text(verbatim: "See your fixes").footTarget() }
                     .buttonStyle(.chatDecision(.secondary))
                     .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
             }
-            Button { dismiss() } label: { Text(verbatim: "Done") }
+            Button { dismiss() } label: { Text(verbatim: "Done").footTarget() }
                 .buttonStyle(.chatDecision(.primary))
         }
         .disabled(model.isWorking)
@@ -349,4 +384,9 @@ struct MoneyFixQueueSheet: View {
         }
         model.clearError()
     }
+}
+
+private extension View {
+    /// A foot button's label: with `.chatDecision`'s 9 pt padding above and below, a 44 pt target.
+    func footTarget() -> some View { frame(maxWidth: .infinity, minHeight: 26) }
 }

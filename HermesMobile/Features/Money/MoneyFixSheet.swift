@@ -272,6 +272,7 @@ struct MoneyFixSheet: View {
                         Text(verbatim: MoneyFixModel.alwaysTitle(row.name, in: picked))
                     }
                     .buttonStyle(.chatDecision(.primary))
+                    .accessibilityHint(Text(verbatim: MoneyFixModel.alwaysCaption(count)))
                     Text(verbatim: MoneyFixModel.alwaysCaption(count))
                         .font(AppFont.caption())
                         .foregroundStyle(.hxSecondary)
