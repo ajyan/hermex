@@ -267,7 +267,14 @@ struct MoneyView: View {
                 }
                 let worth = MoneySpendingCopy.worthALookCount(spending)
                 if worth > 0 {
-                    HXChip(paper: .money, symbol: "exclamationmark.circle", label: MoneySpendingCopy.worthALookLabel(worth))
+                    // A pip per item in Money's glow, six then "+N"; the count stays in the spoken label.
+                    HXChip(paper: .money, symbol: "sparkle.magnifyingglass", label: "Worth a look") {
+                        MoneyFixPips(filled: Array(repeating: true, count: worth), ink: HermexPaper.money.glow,
+                                     limit: MoneySpendingCopy.worthALookPipLimit, size: 7)
+                            .padding(.leading, 2)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: MoneySpendingCopy.worthALookLabel(worth)))
                 }
             }
             .padding(16)

@@ -183,6 +183,8 @@ struct MoneyFixSheet: View {
     @State private var picked: MoneyGroup?
     /// "Just this one…" under a merchant fix: the picker with only the charge-scope action.
     @State private var movingAlone = false
+    /// Opens at half height; the groups and the pinned actions fit it, and a drag shows the rest.
+    @State private var detent = PresentationDetent.medium
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -199,7 +201,6 @@ struct MoneyFixSheet: View {
                             yourFix(fix)
                         } else {
                             groups
-                            actions(chargeOnly: fix != nil)
                         }
                     }
                     if let error = model.error {
@@ -207,6 +208,15 @@ struct MoneyFixSheet: View {
                     }
                 }
                 .padding(16)
+            }
+            // Pinned at the foot, so the half-height sheet keeps them in reach while the groups scroll.
+            .safeAreaInset(edge: .bottom) {
+                if !model.unsupported, fix == nil || movingAlone {
+                    actions(chargeOnly: fix != nil)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color.hxCanvas)
+                }
             }
             .background(Color.hxCanvas.ignoresSafeArea())
             .hxNavigationTitle("Fix group")
@@ -217,7 +227,7 @@ struct MoneyFixSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .interactiveDismissDisabled(model.isWorking)
         .onAppear { model.clearError() }
     }

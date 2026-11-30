@@ -373,6 +373,65 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.worthALookLabel(1), "1 thing worth a look")
     }
 
+    func testMoneyCardPipsCapAtSixWithOverflow() {
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(6).shown, 6)
+        XCTAssertNil(MoneySpendingCopy.worthALookPips(6).overflow)
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(9).shown, 6)
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(9).overflow, "+3")
+        XCTAssertEqual(MoneySpendingCopy.worthALookPips(2).shown, 2)
+    }
+
+    // MARK: Against the usual, at a glance
+
+    func testUsualMarkPointsTheWayWithTheGap() {
+        let over = MoneySpendingCopy.usualMark(675.70, usual: 517.70, hidden: false)
+        XCTAssertEqual(over.symbol, "arrow.up")
+        XCTAssertEqual(over.text, "$158")
+        XCTAssertEqual(over.spoken, "158 dollars more than usual")
+        let under = MoneySpendingCopy.usualMark(40, usual: 100, hidden: false)
+        XCTAssertEqual(under.symbol, "arrow.down")
+        XCTAssertEqual(under.text, "$60")
+        XCTAssertEqual(under.spoken, "60 dollars less than usual")
+        let about = MoneySpendingCopy.usualMark(100, usual: 98, hidden: false)
+        XCTAssertEqual(about.symbol, "equal")
+        XCTAssertEqual(about.text, "usual")
+        XCTAssertEqual(about.spoken, "About usual")
+        XCTAssertEqual(MoneySpendingCopy.usualMark(2_500, usual: 1_000, hidden: false).spoken, "1,500 dollars more than usual")
+    }
+
+    func testUsualMarkHidesTheGapButKeepsTheWay() {
+        let hidden = MoneySpendingCopy.usualMark(675.70, usual: 517.70, hidden: true)
+        XCTAssertEqual(hidden.symbol, "arrow.up")
+        XCTAssertEqual(hidden.text, MoneyFormat.mask)
+        XCTAssertEqual(hidden.spoken, "More than usual")
+        XCTAssertEqual(MoneySpendingCopy.usualMark(40, usual: 100, hidden: true).spoken, "Less than usual")
+    }
+
+    // MARK: Charts
+
+    func testPaceDomainFitsTheLinesWithRoomForTheLabel() throws {
+        let pace = MoneySpending.Pace(days: 31, actual: [2_000, 2_400, 3_000], usual: [2_100, 2_300, 2_500, 3_400])
+        let domain = MoneySpendingCopy.paceDomain(pace)
+        XCTAssertEqual(domain.lowerBound, 2_000 - 1_400 * 0.1, accuracy: 0.001, "Starts just under the lower line")
+        XCTAssertEqual(domain.upperBound, 3_400 + 1_400 * 0.25, accuracy: 0.001, "Headroom over the higher line")
+        // Every point of both lines, the usual's end and the latest day's dot, stays inside.
+        for value in pace.actual + (pace.usual ?? []) { XCTAssertTrue(domain.contains(value)) }
+        let fromZero = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [10, 400], usual: [20, 500]))
+        XCTAssertEqual(fromZero.lowerBound, 0, "Never below zero")
+        let flat = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [50, 50], usual: nil))
+        XCTAssertEqual(flat.lowerBound, 0)
+        XCTAssertGreaterThan(flat.upperBound, 50)
+        let empty = MoneySpendingCopy.paceDomain(MoneySpending.Pace(days: 30, actual: [], usual: nil))
+        XCTAssertEqual(empty, 0...1)
+    }
+
+    func testWeekTicksAreAFewSpreadDates() {
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(12), [0, 4, 7, 11])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(4), [0, 1, 2, 3])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(2), [0, 1])
+        XCTAssertEqual(MoneySpendingCopy.weekTicks(0), [])
+    }
+
     func testSectionOrder() {
         XCTAssertEqual(MoneySpendingView.monthSections.map(\.rawValue),
                        ["headline", "worth", "where", "payday", "weeks", "log", "ask"])
@@ -552,6 +611,13 @@ final class MoneySpendingTests: XCTestCase {
             try await host({ appeared in view.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
                            size: CGSize(width: 402, height: 874), style: style, inStack: inStack) { window in
                 try write(window, to: directory.appendingPathComponent("spending-\(screen)-\(name).png"))
+            }
+        }
+        // Fix group at its opening half height: the actions pinned at the foot, the groups scrolling.
+        if let (_, sheet, _) = screens.first(where: { $0.0 == "fix-sheet" }) {
+            try await host({ appeared in sheet.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
+                           size: CGSize(width: 402, height: 440), style: style, inStack: false) { window in
+                try write(window, to: directory.appendingPathComponent("spending-fix-sheet-medium-\(name).png"))
             }
         }
     }

@@ -221,14 +221,18 @@ struct MoneySpendingView: View {
     private var questions: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Ask Atlas")
+            // Runs to the screen's edges with the gutter as a content margin, and settles on a whole
+            // chip, so a scrolled row never stops on half a question.
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(MoneyQuestions.all, id: \.self) { question in
                         MoneyAskChip(question: question) { ask(question) }
                     }
                 }
-                .padding(.horizontal, 16)
+                .scrollTargetLayout()
             }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
             .scrollIndicators(.hidden)
             .padding(.horizontal, -16)
         }
@@ -360,34 +364,50 @@ struct MoneySpendingView: View {
 
     // MARK: Weeks
 
+    /// The weeks as one line on a neutral card, like the pace chart: dated at a few weeks along the
+    /// bottom, the average dotted, and the caption under it.
     private func weeks(_ weeks: [MoneySpending.Week]) -> some View {
         let average = weeks.map(\.spent).reduce(0, +) / Double(weeks.count)
+        let starts = weeks.map { MoneyPoint.dayFormatter.date(from: $0.start) ?? .distantPast }
+        let ticks = MoneySpendingCopy.weekTicks(weeks.count)
         return VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Week by week", trailing: "\(weeks.count) weeks")
-            Chart {
-                RuleMark(y: .value("Average", average))
-                    .foregroundStyle(Color.hxTextSecondary.opacity(0.5))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 4]))
-                ForEach(weeks) { week in
-                    LineMark(x: .value("Week", MoneyPoint.dayFormatter.date(from: week.start) ?? .distantPast),
-                             y: .value("Spent", week.spent))
-                        .foregroundStyle(HermexPaper.money.glow)
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    PointMark(x: .value("Week", MoneyPoint.dayFormatter.date(from: week.start) ?? .distantPast),
-                              y: .value("Spent", week.spent))
-                        .foregroundStyle(HermexPaper.money.glow)
-                        .symbolSize(18)
+            VStack(alignment: .leading, spacing: 6) {
+                Chart {
+                    RuleMark(y: .value("Average", average))
+                        .foregroundStyle(Color.hxTextSecondary.opacity(0.5))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 4]))
+                    ForEach(Array(weeks.enumerated()), id: \.element.id) { index, week in
+                        LineMark(x: .value("Week", starts[index]), y: .value("Spent", week.spent))
+                            .foregroundStyle(HermexPaper.money.glow)
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        PointMark(x: .value("Week", starts[index]), y: .value("Spent", week.spent))
+                            .foregroundStyle(HermexPaper.money.glow)
+                            .symbolSize(18)
+                    }
                 }
+                .chartXAxis {
+                    // The ends anchor inward so their dates stay inside the card.
+                    AxisMarks(values: ticks.map { starts[$0] }) { value in
+                        AxisValueLabel(anchor: value.index == 0 ? .topLeading
+                                       : value.index == ticks.count - 1 ? .topTrailing : .top) {
+                            Text(verbatim: value.as(Date.self).map { MoneyPoint.label($0) } ?? "")
+                                .font(AppFont.caption2())
+                                .foregroundStyle(.hxSecondary)
+                        }
+                    }
+                }
+                .chartYAxis(.hidden)
+                .frame(height: 112)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "Spending by week"))
+                .accessibilityValue(Text(verbatim: MoneySpendingCopy.weeksValue(weeks, hidden: hidden)))
+                Text(verbatim: "Dotted line: \(MoneyFormat.amount(average, hidden: hidden)) a week on average. Rent weeks run high.")
+                    .font(AppFont.caption())
+                    .foregroundStyle(.hxSecondary)
             }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 96)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "Spending by week"))
-            .accessibilityValue(Text(verbatim: MoneySpendingCopy.weeksValue(weeks, hidden: hidden)))
-            Text(verbatim: "Dotted line: \(MoneyFormat.amount(average, hidden: hidden)) a week on average. Rent weeks run high.")
-                .font(AppFont.caption())
-                .foregroundStyle(Color.hxTextSecondary)
+            .padding(12)
+            .hxCard()
         }
     }
 

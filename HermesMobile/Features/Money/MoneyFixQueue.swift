@@ -78,9 +78,9 @@ struct MoneyFixQueue {
 
     // MARK: The row's words
 
-    /// One pip per merchant up to ten, then the rest as "+N".
-    static func pips(_ count: Int) -> (shown: Int, overflow: String?) {
-        (min(count, 10), count > 10 ? "+\(count - 10)" : nil)
+    /// One pip per merchant up to `limit` (ten), then the rest as "+N".
+    static func pips(_ count: Int, limit: Int = 10) -> (shown: Int, overflow: String?) {
+        (min(count, limit), count > limit ? "+\(count - limit)" : nil)
     }
 
     static func leftCaption(_ count: Int) -> String { "\(count) left" }
@@ -134,24 +134,34 @@ struct MoneyFixQueueRow: View {
 }
 
 /// A pip per merchant in Everything else's gray, ten then "+N": filled for one waiting (the Needs a
-/// group row) or placed (the queue's end), a hollow ring for one skipped.
+/// group row) or placed (the queue's end), a hollow ring for one skipped. With `ink`, the pips and
+/// the "+N" wear that color instead, six then "+N" on Money's card (`worthALookPips`).
 struct MoneyFixPips: View {
     let filled: [Bool]
+    var ink: Color?
+    var limit = 10
     /// The pip grows with the text, up to where ten still fit a phone's card.
-    @ScaledMetric(relativeTo: .caption) private var pip: CGFloat = 10
+    @ScaledMetric private var pip: CGFloat
+
+    init(filled: [Bool], ink: Color? = nil, limit: Int = 10, size: CGFloat = 10) {
+        self.filled = filled
+        self.ink = ink
+        self.limit = limit
+        _pip = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
 
     var body: some View {
-        let pips = MoneyFixQueue.pips(filled.count)
+        let pips = MoneyFixQueue.pips(filled.count, limit: limit)
         let size = min(pip, 18)
         HStack(spacing: 0) {
             ForEach(0..<pips.shown, id: \.self) { index in
-                DeckDot(state: filled[index] ? "done" : "missed", ink: HermexSeries.color(for: "other"),
+                DeckDot(state: filled[index] ? "done" : "missed", ink: ink ?? HermexSeries.color(for: "other"),
                         column: size + 4, size: size)
             }
             if let overflow = pips.overflow {
                 Text(verbatim: overflow)
                     .font(AppFont.caption())
-                    .foregroundStyle(.hxSecondary)
+                    .foregroundStyle(ink.map { AnyShapeStyle($0) } ?? AnyShapeStyle(HXSecondaryStyle()))
                     .padding(.leading, 4)
             }
         }

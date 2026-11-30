@@ -215,12 +215,12 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             } label: {
                 HStack(spacing: 10) {
                     MoneySeriesDot(group: category.key)
+                    // The share, since the ring names only one slice at a time; the count lives in the expansion.
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: category.name)
                             .font(AppFont.subheadline(weight: .medium))
                             .foregroundStyle(Color.hxTextPrimary)
-                        Text(verbatim: (category.count == 1 ? "1 transaction" : "\(category.count) transactions")
-                             + " · " + MoneySpendingCopy.share(category.amount, of: detail.summary.spent))
+                        Text(verbatim: MoneySpendingCopy.share(category.amount, of: detail.summary.spent))
                             .font(AppFont.caption())
                             .foregroundStyle(Color.hxTextSecondary)
                     }
@@ -230,9 +230,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                             .font(AppFont.subheadline())
                             .foregroundStyle(Color.hxTextPrimary)
                         if let usual = category.usual {
-                            Text(verbatim: MoneyFormat.versusUsual(category.amount, usual: usual, hidden: hidden))
-                                .font(AppFont.caption())
-                                .foregroundStyle(category.amount > usual * 1.05 + 5 ? Color.hxWarning : Color.hxTextSecondary)
+                            MoneyUsualMark(mark: MoneySpendingCopy.usualMark(category.amount, usual: usual, hidden: hidden))
                         }
                     }
                     .monospacedDigit()
@@ -466,8 +464,8 @@ struct MoneyAskRow: View {
     }
 }
 
-/// One transaction: its category dot, name, account and group, and the amount (money in as "+$…"
-/// in green). With `fix`, a tap or the context menu's Change group… opens Fix group, except on
+/// One transaction: its category dot, name, account and group, and the amount (money in as "+$…",
+/// in semibold primary text). With `fix`, a tap or the context menu's Change group… opens Fix group, except on
 /// income, which is never fixed.
 struct MoneyTransactionRow: View {
     let row: MoneySpending.Transaction
@@ -521,13 +519,15 @@ struct MoneyTransactionRow: View {
                 }
             }
             Spacer(minLength: 6)
+            // Money in reads by its "+", in primary text: `hxSuccess` sat too close to Food & drink's dot.
             Text(verbatim: MoneySpendingCopy.signedCents(row.amount, hidden: hidden))
-                .font(AppFont.footnote())
-                .foregroundStyle(row.amount > 0 ? Color.hxSuccess : Color.hxTextPrimary)
+                .font(AppFont.footnote(weight: row.amount > 0 ? .semibold : .regular))
+                .foregroundStyle(Color.hxTextPrimary)
                 .monospacedDigit()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
 }
