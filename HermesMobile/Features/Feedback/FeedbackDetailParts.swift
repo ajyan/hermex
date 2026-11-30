@@ -302,7 +302,7 @@ struct FeedbackQuestionsCard: View {
                                         style: StrokeStyle(lineWidth: 0.5, dash: dashed ? [4, 3] : [])))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: [title, note].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
@@ -414,7 +414,7 @@ struct FeedbackSlicesCard: View {
                         ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
                             if index > 0 { divider }
                             Button { open(slice.id) } label: { builtRow(index + 1, slice) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hxPress(.row))
                                 .accessibilityHint(Text(verbatim: "Opens this slice."))
                         }
                     }

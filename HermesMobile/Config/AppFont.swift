@@ -9,6 +9,10 @@ enum AppFont {
         system(.subheadline, weight: weight)
     }
 
+    static func callout(weight: Font.Weight? = nil) -> Font {
+        system(.callout, weight: weight)
+    }
+
     static func footnote(weight: Font.Weight? = nil) -> Font {
         system(.footnote, weight: weight)
     }

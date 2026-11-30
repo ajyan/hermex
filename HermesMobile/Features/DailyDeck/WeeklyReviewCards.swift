@@ -60,7 +60,7 @@ struct WeekCoverCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .padding(.top, 18)
             .accessibilityLabel(Text(verbatim: "Title: \(title)"))
             .accessibilityHint(Text(verbatim: "Changes the week's title"))
@@ -112,7 +112,7 @@ struct WeekCoverCard: View {
                     }
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isBusyWithPhoto)
             .accessibilityLabel(Text(verbatim: "Photo of the week"))
             .accessibilityValue(Text(verbatim: isBusyWithPhoto ? "Uploading" : hasPhoto ? "Added" : "None yet"))
@@ -196,7 +196,7 @@ struct WeekCoverCard: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
             if canRemove {
                 Button { change { viewModel.removeMoment(moment.id, for: card) } } label: {
@@ -206,7 +206,7 @@ struct WeekCoverCard: View {
                         .frame(minWidth: 28, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
         .padding(.vertical, 4)
@@ -265,7 +265,7 @@ struct WeekCoverCard: View {
             .glowSurface(palette.colors, cornerRadius: HXRadius.md, opaque: true)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: noteIsOpen ? "A note from \(week): \(note.text)" : "A sealed note from \(week)"))
         .accessibilityHint(Text(verbatim: noteIsOpen ? "Closes the note" : "Opens the note"))
     }

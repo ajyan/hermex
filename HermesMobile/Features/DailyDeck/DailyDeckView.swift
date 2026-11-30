@@ -222,11 +222,22 @@ struct DailyDeckView: View {
         }
     }
 
-    /// Where you are in the deck is the header's "3 of 10", as on the Brain review; the stack itself
+    /// Where you are in the deck is the header's "3 of 10" and the pips under it; the stack itself
     /// gives VoiceOver Next and Previous Card.
     private var deck: some View {
-        DeckStackView(viewModel: viewModel, feedbackCard: $feedbackCard, file: file)
-            .padding(.top, 8)
+        VStack(spacing: HXSpace.xs) {
+            if viewModel.visiblePages.count > 1 {
+                DeckProgressPips(
+                    pips: viewModel.progressPips,
+                    index: viewModel.index,
+                    ink: viewModel.currentPage.map { DeckPalette.of($0, inV2Weekly: viewModel.isSealedWeekly).ink }
+                        ?? Color.hxTextPrimary
+                )
+                .padding(.horizontal, HXSpace.gutter)
+            }
+            DeckStackView(viewModel: viewModel, feedbackCard: $feedbackCard, file: file)
+        }
+        .padding(.top, HXSpace.xs)
     }
 
     /// "Oct 9 · 3 of 10 · Filed": which day (when it isn't today), where you are, and whether

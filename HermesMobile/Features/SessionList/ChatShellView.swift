@@ -79,7 +79,7 @@ struct ChatShellView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: SessionListViewModel
-    @State private var navigation = ShellNavigationState()
+    @State private var navigation: ShellNavigationState
     @State private var coveredChat = CoveredChatStream()
     /// Lets chat replies open Brain pages (`brain://` links) on this stack.
     @State private var brainRouteOpener = OpenBrainRouteAction()
@@ -98,7 +98,7 @@ struct ChatShellView: View {
     /// Today's Daily Ask, one per server: the Prep gate and the Brain tile read it.
     @State private var dailyAsk: DailyAskModel
     /// The drawer is built on first open and kept alive, so it keeps its scroll position.
-    @State private var hasOpenedDrawer = false
+    @State private var hasOpenedDrawer: Bool
     /// False while ChatView pushes its own screens (Files, forks), which the typed path cannot see.
     @State private var isRootVisible = true
     @State private var sessionPendingRename: SessionSummary?
@@ -163,6 +163,16 @@ struct ChatShellView: View {
         _requestedScreen = requestedScreen
         _pendingBotDestination = pendingBotDestination
         _pendingWebuiPush = pendingWebuiPush
+        // The app opens on the drawer, which is home (DESIGN.md § Screens), unless something asked
+        // for a chat, a screen or a session (an intent, a widget, a notification, a share). It is
+        // open from the first frame, so the new chat under it never takes the keyboard.
+        let opensOnHome = requestedNewChat.wrappedValue == nil && requestedScreen.wrappedValue == nil
+            && pendingBotDestination.wrappedValue == nil && pendingDeepLinkedSessionID.wrappedValue == nil
+            && pendingSharedImport.wrappedValue == nil && pendingWebuiPush.wrappedValue == nil
+        var navigation = ShellNavigationState()
+        navigation.isDrawerOpen = opensOnHome
+        _navigation = State(initialValue: navigation)
+        _hasOpenedDrawer = State(initialValue: opensOnHome)
         _viewModel = State(initialValue: SessionListViewModel(server: server))
         _drawerNotes = State(initialValue: DrawerNotesModel(loader: APIClientDrawerNotesLoader(server: server)))
         _drawerStatus = State(initialValue: AtlasStatusDrawerModel(
@@ -541,7 +551,17 @@ struct ChatShellView: View {
         }
         .environment(\.shellZoomNamespace, zoomNamespace)
         .environment(\.coveredChatStream, coveredChat)
-        .onChange(of: navigation.path) { coveredChat.isCovered = !navigation.path.isEmpty }
+        .environment(\.shellHomeIsOpen, navigation.coversChat)
+        .onChange(of: navigation.path) {
+            coveredChat.isCovered = !navigation.path.isEmpty
+            // Back out of a screen the drawer opened lands on the drawer, which is home.
+            // The drawer opens before the flag clears, so the chat is never uncovered in between
+            // (it would take the keyboard).
+            if navigation.path.isEmpty, navigation.returnsToDrawer {
+                setDrawerOpen(true)
+                navigation.clearDrawerReturn()
+            }
+        }
         // A new root rebuilds the stack, so a chat kept live under a pushed screen is gone.
         .onChange(of: navigation.rootRevision) {
             coveredChat.suspendHeld()
@@ -960,7 +980,7 @@ struct ChatShellView: View {
             serverName: authManager.activeServer?.displayName ?? server.host() ?? server.absoluteString,
             canCreateNewChat: !viewModel.isViewingCachedData && !navigation.isCreatingNewChat,
             onNewChat: openNewChat,
-            onOpen: { navigation.push($0) },
+            onOpen: { navigation.pushFromDrawer($0) },
             onReviewArchiveCandidates: { isPresentingArchiveReview = true },
             refresh: { await refreshSessionsAndActiveProfile() }
         ) {

@@ -78,7 +78,7 @@ struct PrepGateOffer: View {
                              title: Self.title(prep), subtitle: Self.subtitle(done: done, of: prep.steps.count),
                              trailing: "›")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
     }

@@ -62,7 +62,7 @@ struct PrepTutorDialogueView: View {
                             .foregroundStyle(HermexPaper.prep.glow)
                             .frame(minHeight: BrainStyle.minTapTarget)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }
@@ -158,7 +158,7 @@ struct PrepTutorReplyBar: View {
                     .foregroundStyle(HermexPaper.prep.glow)
                     .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isBusy && !canReply)
             .accessibilityHint(Text(verbatim: "Ends the follow-ups and shows the result"))
             .confirmationDialog(Text(verbatim: "Drop your reply and show the answer?"), isPresented: $confirmingShowMe,

@@ -96,7 +96,7 @@ struct DeckSearchCard: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(!openBrainRoute.isAvailable)
         .accessibilityHint(Text(verbatim: "Opens the one-pager"))
     }

@@ -133,7 +133,7 @@ struct BodyPainStepper: View {
                 .background(paper.wash, in: Circle())
                 .overlay(Circle().strokeBorder(paper.edge, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: label))
     }
 }

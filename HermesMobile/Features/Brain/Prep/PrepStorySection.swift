@@ -81,7 +81,7 @@ private extension PrepStorySection {
                     .frame(minHeight: BrainStyle.minTapTarget)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Dismissed stories, \(list.dismissed.count)"))
                 .accessibilityValue(Text(verbatim: showsDismissed ? "Shown" : "Hidden"))
                 if showsDismissed {
@@ -228,7 +228,7 @@ private struct PrepCandidateButton: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(!enabled)
         .accessibilityLabel(Text(verbatim: accessibility))
     }
@@ -394,7 +394,7 @@ struct PrepStoryPageView: View {
                                       title: viewModel.mock.isStarting ? "Starting the call…" : "Mock interview",
                                       subtitle: "A voice interviewer asks for this story and presses on it")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .disabled(viewModel.mock.isStarting)
                     }
                     PrepRowDivider()
@@ -489,7 +489,7 @@ struct PrepStoryPageView: View {
                             .font(BrainStyle.rowTitle)
                             .frame(minHeight: BrainStyle.minTapTarget)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .foregroundStyle(HermexPaper.prep.glow)
                 }
             }
@@ -526,7 +526,7 @@ struct PrepStoryPageView: View {
                                     .font(BrainStyle.rowTitle)
                                     .frame(minHeight: BrainStyle.minTapTarget)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .foregroundStyle(HermexPaper.prep.glow)
                         }
                     }

@@ -361,13 +361,17 @@ extension View {
 
     /// A Done button above the keyboard for every text field on the screen. Apply it once per
     /// navigation destination: a multi-line field's Return adds a line, so this is its way out.
+    /// A sheet with its own Done (the writing sheet) hides this one while it is up
+    /// (`hxOwnsKeyboardDone()`), so the keyboard never shows two.
     func hxKeyboardDoneButton() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button { HXKeyboard.dismiss() } label: { Text(verbatim: "Done") }
-            }
-        }
+        modifier(HXKeyboardDoneButton())
+    }
+
+    /// Marks a sheet that carries its own Done beside the keyboard, so the screen under it
+    /// drops its keyboard Done while the sheet is up.
+    func hxOwnsKeyboardDone() -> some View {
+        onAppear { HXKeyboardDoneGate.shared.owners += 1 }
+            .onDisappear { HXKeyboardDoneGate.shared.owners = max(0, HXKeyboardDoneGate.shared.owners - 1) }
     }
 
     /// Keeps an editor sheet from losing work. With unsaved changes a swipe down
@@ -388,6 +392,28 @@ extension View {
 
 /// Saved notes and course text carry *emphasis* and **bold**; show it rather than the asterisks.
 /// Line breaks are kept; text that doesn't parse shows as written.
+/// How many sheets with their own Done are up (`hxOwnsKeyboardDone()`).
+@MainActor
+@Observable
+final class HXKeyboardDoneGate {
+    static let shared = HXKeyboardDoneGate()
+    var owners = 0
+}
+
+private struct HXKeyboardDoneButton: ViewModifier {
+    func body(content: Content) -> some View {
+        let isHidden = HXKeyboardDoneGate.shared.owners > 0
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if !isHidden {
+                    Spacer()
+                    Button { HXKeyboard.dismiss() } label: { Text(verbatim: "Done") }
+                }
+            }
+        }
+    }
+}
+
 func inlineMarkdown(_ text: String) -> AttributedString {
     (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
         ?? AttributedString(text)

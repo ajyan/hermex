@@ -43,6 +43,7 @@ struct PendingNewChatView: View {
     @State private var didRequestComposerFocus = false
     @State private var creationErrorMessage: String?
     @FocusState private var composerIsFocused: Bool
+    @Environment(\.shellHomeIsOpen) private var homeIsOpen
 
     init(
         initialDraft: String = "",
@@ -121,6 +122,9 @@ struct PendingNewChatView: View {
         .task {
             await prepareNewChat()
         }
+        .onChange(of: homeIsOpen) { _, isOpen in
+            if !isOpen { requestPendingComposerFocus() }
+        }
         .onChange(of: scenePhase) {
             if scenePhase != .active {
                 flushDraftsBestEffort()
@@ -139,11 +143,7 @@ struct PendingNewChatView: View {
             Color.hxCanvas
                 .ignoresSafeArea()
 
-            ContentUnavailableView {
-                Image(systemName: "bubble.left.and.bubble.right")
-            } description: {
-                Text("Send a message to start the conversation.")
-            }
+            ChatGreeting()
             .contentShape(Rectangle())
             .onTapGesture {
                 composerIsFocused = false
@@ -344,7 +344,8 @@ struct PendingNewChatView: View {
 
     private func requestPendingComposerFocus() {
         // A new chat opened for a call goes straight to the call screen.
-        guard !startsCall, !didRequestComposerFocus else { return }
+        // Under the open drawer the keyboard stays down; closing it asks again.
+        guard !startsCall, !didRequestComposerFocus, !homeIsOpen else { return }
         didRequestComposerFocus = true
 
         Task { @MainActor in

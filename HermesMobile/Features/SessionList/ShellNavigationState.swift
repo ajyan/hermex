@@ -127,12 +127,34 @@ struct ShellNavigationState: Equatable {
         guard !returnPath.isEmpty else { return }
         path = returnPath
         returnPath = []
+        returnsToDrawer = false
         isDrawerOpen = false
     }
 
     mutating func push(_ destination: ShellPushDestination) {
+        if path.isEmpty { returnsToDrawer = false }
         path.append(destination)
         isDrawerOpen = false
+    }
+
+    /// The screens on the path were opened from the drawer, which is home (DESIGN.md § Screens),
+    /// so backing all the way out of them returns there, not to the chat under it.
+    private(set) var returnsToDrawer = false
+
+    /// Something is over the chat (the drawer, a pushed screen, or the drawer about to return),
+    /// so the chat must not raise the keyboard.
+    var coversChat: Bool { isDrawerOpen || !path.isEmpty || returnsToDrawer }
+
+    /// A drawer row opening its screen.
+    mutating func pushFromDrawer(_ destination: ShellPushDestination) {
+        let wasAtRoot = path.isEmpty
+        push(destination)
+        if wasAtRoot { returnsToDrawer = true }
+    }
+
+    /// Call once the drawer has reopened after the path emptied.
+    mutating func clearDrawerReturn() {
+        returnsToDrawer = false
     }
 
     /// Swaps the top pushed screen for `destination` (or pushes it onto an empty path).
@@ -156,6 +178,7 @@ struct ShellNavigationState: Equatable {
     /// Replaces whatever is pushed with `destination` alone.
     mutating func showOnly(_ destination: ShellPushDestination) {
         path = [destination]
+        returnsToDrawer = false
         isDrawerOpen = false
     }
 
@@ -216,6 +239,7 @@ struct ShellNavigationState: Equatable {
         newChatHasStarted = false
         root = newRoot
         path = []
+        returnsToDrawer = false
         isDrawerOpen = false
     }
 
@@ -252,6 +276,12 @@ extension ShellNavigationState {
     /// The chat's way back to the screens it was opened over, named for the screen on top of them
     /// ("Back to the Brief"); nil when there are none.
     var returnTitle: String? { returnPath.last.map { "Back to \($0.moduleName)" } }
+}
+
+extension EnvironmentValues {
+    /// The drawer (home) or a pushed screen is over the chat (`ShellNavigationState.coversChat`),
+    /// so the chat must not raise the keyboard under it.
+    @Entry var shellHomeIsOpen = false
 }
 
 /// Keeps the shell's chat streaming while a screen is pushed over it, so a reply

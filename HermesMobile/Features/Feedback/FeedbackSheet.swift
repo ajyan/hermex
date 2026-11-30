@@ -128,7 +128,7 @@ struct FeedbackSheet: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .disabled(viewModel.isSending)
                 .accessibilityLabel(Text(verbatim: "Remove screenshot"))
             }
@@ -147,7 +147,7 @@ struct FeedbackSheet: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(viewModel.isSending)
         .accessibilityLabel(Text(verbatim: "Close"))
     }
@@ -175,7 +175,7 @@ struct FeedbackSheet: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(!viewModel.canSend)
         .accessibilityLabel(Text(verbatim: "Send"))
     }

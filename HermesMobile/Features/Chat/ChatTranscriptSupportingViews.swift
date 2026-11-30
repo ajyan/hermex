@@ -941,42 +941,29 @@ final class ChatVerticalScrollAxisGuardView: UIView {
     }
 }
 
-/// Transcript tail row for the active run: three static dots and a
+/// Transcript tail row for the active run: Atlas's working mark (`HXWorkingMark`) and a
 /// "Working for" counter that ticks once a second from the run's start date.
-/// The `TimelineView` scopes each tick to this row, so message rows above it
-/// are not re-evaluated.
+/// The `TimelineView` scopes each tick to the counter, so the mark and the message rows
+/// above it are not re-evaluated.
 struct ChatWorkingRowView: View {
     let startedAt: Date
 
     var body: some View {
-        TimelineView(.periodic(from: startedAt, by: 1)) { context in
-            HStack(spacing: 8) {
-                dots
-
+        HStack(spacing: HXSpace.sm) {
+            HXWorkingMark()
+            TimelineView(.periodic(from: startedAt, by: 1)) { context in
                 Text("Working for \(ChatWorkingElapsedFormatter.label(startedAt: startedAt, now: context.date))")
-                    .font(.caption.weight(.medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                String(
-                    localized: "Atlas has been working for \(ChatWorkingElapsedFormatter.spokenLabel(startedAt: startedAt, now: context.date))"
-                )
-            )
-        }
-        .padding(.leading, 4)
-        .padding(.vertical, 6)
-    }
-
-    private var dots: some View {
-        HStack(spacing: 4) {
-            ForEach([1.0, 0.8, 0.6], id: \.self) { opacity in
-                Circle()
-                    .fill(.secondary)
-                    .opacity(opacity)
-                    .frame(width: 4, height: 4)
+                    .font(AppFont.footnote(weight: .medium).monospacedDigit())
+                    .foregroundStyle(.hxSecondary)
+                    .accessibilityLabel(
+                        String(
+                            localized: "Atlas has been working for \(ChatWorkingElapsedFormatter.spokenLabel(startedAt: startedAt, now: context.date))"
+                        )
+                    )
             }
         }
+        .padding(.vertical, HXSpace.sm)
+        .transition(.opacity)
     }
 }
 

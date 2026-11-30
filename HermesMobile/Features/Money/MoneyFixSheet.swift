@@ -384,7 +384,7 @@ struct MoneyFixNote: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Dismiss"))
             }
         }

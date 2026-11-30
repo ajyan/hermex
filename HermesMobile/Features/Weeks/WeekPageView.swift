@@ -232,7 +232,7 @@ struct WeekPageView: View {
                         .accessibilityHint(Text(verbatim: "Touch and hold to replace or remove it"))
                 } else {
                     Button { showsPhotoPicker = true } label: { photoPlaceholder.frame(height: 110) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .accessibilityLabel(Text(verbatim: "Add a photo of the week"))
                 }
             }

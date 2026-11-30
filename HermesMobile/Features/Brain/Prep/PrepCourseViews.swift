@@ -249,7 +249,7 @@ struct PrepUnitPath: View {
                         .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
     }
@@ -308,7 +308,7 @@ private struct PrepFoldedUnitRow: View {
             .frame(minHeight: BrainStyle.minTapTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityHint(Text(verbatim: "Shows the unit's lessons"))
     }
 }

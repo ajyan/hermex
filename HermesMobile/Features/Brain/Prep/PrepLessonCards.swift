@@ -171,7 +171,7 @@ struct PrepLessonCardsView: View {
                         .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(Text(verbatim: recalled.contains(index) ? "Hides it again" : "Shows the answer"))
                 }
@@ -288,7 +288,7 @@ struct PrepLessonDiagramButton: View {
     var body: some View {
         if loader.client != nil {
             Button { isOpen = true } label: { OpenDiagramLabel(paper: .prep) }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: "Open the diagram: \(diagram.title)"))
             .accessibilityHint(Text(verbatim: "Opens an interactive diagram"))
             .sheet(isPresented: $isOpen) {

@@ -334,7 +334,7 @@ struct DeckStoryCard: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityValue(Text(verbatim: showsTranscript ? "Open" : "Folded"))
             if showsTranscript {
                 Text(verbatim: transcript)
@@ -392,7 +392,7 @@ private struct StoryRatingRow: View {
                             .frame(width: 32, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityLabel(Text(verbatim: "\(label) \(score) of 5"))
                     .accessibilityAddTraits(score == value ? .isSelected : [])
                 }

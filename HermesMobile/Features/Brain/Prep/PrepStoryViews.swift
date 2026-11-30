@@ -42,7 +42,7 @@ struct PrepStoryMicButton: View {
                 .overlay(Capsule().strokeBorder(prominent ? Color.clear : HermexPaper.prep.edge, lineWidth: 0.5))
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isSubmitting || dictation.isTidying || dictation.phase == .finishing)
             .accessibilityLabel(Text(verbatim: dictation.isTidying ? "Tidying your words"
                 : isListening ? "Stop dictation" : "Tap to talk"))
@@ -175,7 +175,7 @@ struct PrepStoryTellCard: View {
                             .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityHint(Text(verbatim: "Shows each beat's cue. Counts as a hint."))
                 }
             } else if !cues.isEmpty {
@@ -216,7 +216,7 @@ struct PrepStoryTellCard: View {
                         .foregroundStyle(HermexPaper.prep.glow)
                         .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
     }

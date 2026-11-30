@@ -225,7 +225,7 @@ struct GoalAddOneButton: View {
                 .frame(width: column, height: hitHeight)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(isPending)
         .accessibilityLabel(Text(verbatim: label))
     }

@@ -84,7 +84,7 @@ struct BrainTrail: View {
                 Text(verbatim: "Brain")
                     .foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             // A taller hit area than the line draws, so the trail stays compact.
             .contentShape(.interaction, Rectangle().inset(by: -11))
             .disabled(openBrainRoute.homeHandler == nil)
@@ -101,7 +101,7 @@ struct BrainTrail: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                         .truncationMode(.tail)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .contentShape(.interaction, Rectangle().inset(by: -11))
                 .accessibilityLabel(Text(verbatim: "Hub: \(hub.title.isEmpty ? hub.id : hub.title)"))
             }
@@ -207,7 +207,7 @@ struct BrainMentionSection: View {
                             .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
             .padding(.horizontal, BrainStyle.cardHorizontalPadding)
@@ -297,7 +297,7 @@ struct BrainHubPager: View {
                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(!stepFailed && (onShowPages == nil || hub.pages.isEmpty))
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(verbatim: stepFailed ? "Tries the page again" : "Lists the pages in this hub"))
@@ -323,7 +323,7 @@ struct BrainHubPager: View {
             .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(ref == nil ? Color.hxTextSecondary.opacity(0.4) : Color.accentColor)
         .disabled(ref == nil)
         .accessibilityLabel(Text(verbatim: ref.map { "\(label): \($0.title)" } ?? label))
@@ -361,7 +361,7 @@ struct BrainHubPagesSheet: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .listRowBackground(Color.hxSurface)
                     .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 }

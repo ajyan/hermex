@@ -190,7 +190,7 @@ private struct BrainAboutSection: View {
                         .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: expanded ? "Show less in \(section.title)" : "Show \(hidden) more in \(section.title)"))
             }
         }
@@ -266,7 +266,7 @@ struct BrainPersonTimeline: View {
                             .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .foregroundStyle(Color.accentColor)
                 }
             }
@@ -567,20 +567,20 @@ struct BrainPersonActionBar: View {
                         .foregroundStyle(Color.hxOnAccent)
                         .background(Color.accentColor, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityHint(Text(verbatim: "Opens Messages; the catch-up is logged once it sends"))
             }
             Button(action: onLog) {
                 label("Log", symbol: "square.and.pencil", compact: compact).foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: "Log a catch-up"))
             if canAsk {
                 Button(action: onAsk) {
                     label("Ask Atlas", symbol: "bubble.left.and.text.bubble.right", compact: compact)
                         .foregroundStyle(Color.accentColor)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Ask Atlas"))
                 .accessibilityHint(Text(verbatim: "Starts a new chat about \(firstName)"))
             }

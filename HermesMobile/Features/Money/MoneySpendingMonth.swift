@@ -73,7 +73,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(action == nil ? Color.hxTextSecondary.opacity(0.4) : Color.accentColor)
         .disabled(action == nil)
         .accessibilityLabel(Text(verbatim: label))

@@ -178,7 +178,7 @@ private struct GoalItemOffer: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 

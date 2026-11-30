@@ -195,7 +195,7 @@ struct PrepBossResultView: View {
                             HXChip(paper: .prep, symbol: "book", label: lesson.title) { EmptyView() }
                                 .frame(minHeight: BrainStyle.minTapTarget)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .accessibilityLabel(Text(verbatim: "Revisit \(lesson.title)"))
                     }
                 }
@@ -284,7 +284,7 @@ struct PrepDayCompleteView: View {
                                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .accessibilityHint(Text(verbatim: "Up to five more recalls"))
                     }
                 }
@@ -414,7 +414,7 @@ struct PrepLessonView: View {
                                         .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                                         .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hxPress(.row))
                             }
                         }
                     }

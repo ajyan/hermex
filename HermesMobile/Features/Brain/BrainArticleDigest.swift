@@ -316,7 +316,7 @@ struct BrainArticleDigestView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(!canExpand)
             .accessibilityValue(Text(verbatim: canExpand ? (isExpanded ? "Expanded" : "Collapsed") : ""))
             .accessibilityHint(Text(verbatim: canExpand ? "Shows or hides the explanation" : ""))

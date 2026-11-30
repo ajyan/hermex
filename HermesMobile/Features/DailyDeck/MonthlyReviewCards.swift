@@ -101,7 +101,7 @@ struct MonthCoverCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .padding(.top, 18)
             .accessibilityLabel(Text(verbatim: "Title: \(title)"))
             .accessibilityHint(Text(verbatim: "Changes the month's title"))
@@ -648,7 +648,7 @@ struct MonthDayRows: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: "\(day.day), \(day.line)"))
         .accessibilityValue(Text(verbatim: starred ? "Starred" : "Not starred"))
         .accessibilityHint(Text(verbatim: starred ? "Removes the star" : "Stars this moment"))
@@ -746,7 +746,7 @@ struct MonthLetterFromPast: View {
             .glowSurface(palette.colors, cornerRadius: HXRadius.md, opaque: true)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: isOpen ? "A letter from a year ago: \(note.text)" : "A sealed letter from a year ago"))
         .accessibilityHint(Text(verbatim: isOpen ? "Closes the letter" : "Opens the letter"))
     }

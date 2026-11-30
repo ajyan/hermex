@@ -497,7 +497,7 @@ struct WorkoutSetRow: View, Equatable {
                 .animation(HXMotion.pop(reduceMotion: reduceMotion), value: row.done)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .hxSensoryFeedback(.success, trigger: row.done) { old, new in !old && new }
         .accessibilityLabel(Text(verbatim: row.done ? "\(setName) done" : "Mark \(setName.lowercased()) done"))
     }

@@ -399,7 +399,7 @@ struct BrainModuleListView: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Color.hxTextSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel("Clear search")
             }
         }
@@ -699,7 +699,7 @@ struct BrainTagChipBar: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 

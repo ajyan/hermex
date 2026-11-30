@@ -114,7 +114,7 @@ struct PrepChoiceView: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isSubmitting)
             .accessibilityLabel(Text(verbatim: option.title))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -491,7 +491,7 @@ struct PrepFlagCardButton: View {
                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isFlagged)
             .confirmationDialog(Text(verbatim: "Flag this card?"), isPresented: $confirming, titleVisibility: .visible) {
                 Button(role: .destructive, action: flag) { Text(verbatim: "Flag and retire") }
@@ -536,7 +536,7 @@ struct PrepPrimaryButton: View {
             .background(isActive ? paper.glow : paper.glow.opacity(0.15), in: Capsule())
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(!enabled && !isGrading)
         .allowsHitTesting(!isGrading)
     }

@@ -525,7 +525,7 @@ struct BrainReaderContent: View {
                         Button { showsDiagram = true } label: {
                             OpenDiagramLabel(paper: page.item.module.paper, isMap: diagram.isMap)
                         }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .accessibilityLabel(Text(verbatim: diagram.isMap ? "Open the map"
                                                      : "Open the diagram: \(diagram.title ?? page.item.title)"))
                             .accessibilityHint(Text(verbatim: diagram.isMap ? "Opens the piece's parts and argument, step by step"
@@ -638,7 +638,7 @@ struct BrainReaderContent: View {
                     .font(BrainStyle.Role.meta.font)
                     .foregroundStyle(Color.accentColor)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .contentShape(.interaction, Rectangle().inset(by: -11))
                 .accessibilityHint(Text(verbatim: "Jumps to the hub's pages"))
             } else if !meta.isEmpty {
@@ -662,7 +662,7 @@ struct BrainReaderContent: View {
                             .font(BrainStyle.Role.meta.font)
                             .foregroundStyle(Color.accentColor)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .contentShape(.interaction, Rectangle().inset(by: -8))
                     .accessibilityLabel(Text(verbatim: "Tag \(tag)"))
                     .accessibilityHint(Text(verbatim: "Shows the \(page.item.module.defaultTitle) list filtered to it"))
@@ -774,7 +774,7 @@ struct BrainReaderContent: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: label))
     }
 }
@@ -817,7 +817,7 @@ struct BrainReaderRefSection: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
                 if let showAllTitle {
                     separator
@@ -828,7 +828,7 @@ struct BrainReaderRefSection: View {
                             .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
             .padding(.horizontal, BrainStyle.cardHorizontalPadding)

@@ -149,11 +149,7 @@ struct ChatTranscriptView: View {
                 }
             }
         } else if messages.isEmpty {
-            ContentUnavailableView {
-                Image(systemName: "bubble.left.and.bubble.right")
-            } description: {
-                Text("Send a message to start the conversation.")
-            }
+            ChatGreeting()
             .contentShape(Rectangle())
             .onTapGesture {
                 onDismissKeyboard()

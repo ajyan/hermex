@@ -43,14 +43,15 @@ struct ChatComposerActionAppearance {
         if isStop { return Color.hxDanger.opacity(colorScheme == .dark ? 0.22 : 0.14) }
         if usesTheme { return HeaderLogoColor.color(for: themeHex) }
         if isDisabled { return colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12) }
-        return colorScheme == .dark ? .white : .black
+        // Send is the app's main control, so it wears the control color (DESIGN.md principle 5).
+        return .accentColor
     }
 
     var foreground: Color {
         if isStop { return .hxDanger }
         if usesTheme { return HeaderLogoColor.prefersDarkForeground(for: themeHex) ? .black : .white }
         if isDisabled { return Color.hxTextSecondary }
-        return colorScheme == .dark ? .black : .white
+        return .hxOnAccent
     }
 }
 

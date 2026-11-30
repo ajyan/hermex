@@ -72,7 +72,7 @@ struct MealsRecipeEditor: View {
                                 BrainTagChip(tag: season.capitalized, selected: seasons.contains(season))
                                     .frame(minHeight: 44)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                         }
                     }
                     TextField(text: $occasions) { Text(verbatim: "Occasions, like New Year's Eve") }

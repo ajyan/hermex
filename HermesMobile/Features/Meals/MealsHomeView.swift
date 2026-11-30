@@ -474,7 +474,7 @@ private struct MealsDayRow: View {
                     .font(AppFont.title3())
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .foregroundStyle(Color.accentColor)
             .accessibilityLabel(Text(verbatim: "Plan \(MealsCopy.weekdayName(day.day))"))
         }

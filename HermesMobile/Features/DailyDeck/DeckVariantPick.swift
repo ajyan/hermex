@@ -50,7 +50,7 @@ struct DeckVariantPick: View {
                         .strokeBorder(isPicked ? palette.ink : palette.edge, lineWidth: isPicked ? 2 : 0.5)
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: "Version \(id == "a" ? 1 : 2): \(preview)"))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }

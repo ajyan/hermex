@@ -271,7 +271,8 @@ struct ChatView: View {
     @Environment(\.coveredChatStream) private var coveredChatStream
     @AppStorage(AppHaptics.isEnabledKey) private var isHapticsEnabled = true
     @AppStorage(AppHaptics.streamingPulseIsEnabledKey) private var isStreamingPulseEnabled = false
-    @AppStorage(SessionChatPreferences.dismissKeyboardKey) private var dismissKeyboardAfterSend = false
+    @Environment(\.shellHomeIsOpen) private var homeIsOpen
+    @AppStorage(SessionChatPreferences.dismissKeyboardKey) private var dismissKeyboardAfterSend = SessionChatPreferences.dismissKeyboardDefault
     @AppStorage(SessionChatPreferences.completionPositionKey) private var completionPositionRawValue = SessionChatPreferences.CompletionPosition.latest.rawValue
     @AppStorage(StreamingSendBehavior.storageKey) private var streamingSendBehaviorRawValue = StreamingSendBehavior.steer.rawValue
     @AppStorage(ResponseCompletionNotifications.isEnabledKey) private var isResponseCompletionNotificationsEnabled = false
@@ -900,6 +901,9 @@ struct ChatView: View {
                 if !isUploading {
                     applyInitialComposerFocusPolicyIfNeeded()
                 }
+            }
+            .onChange(of: homeIsOpen) { _, isOpen in
+                if !isOpen { applyInitialComposerFocusPolicyIfNeeded() }
             }
             .onChange(of: viewModel.uploadAttachmentErrorMessage) { _, newValue in
                 if newValue == nil {
@@ -3423,6 +3427,7 @@ struct ChatView: View {
     /// Never while a call is up or about to open: the keyboard would sit over the call screen.
     private var canFocusComposer: Bool {
         !isVoiceCallPresented
+            && !homeIsOpen
             && !(startsCall && !didAutoStartCall)
             && !viewModel.isViewingCachedData
             && !viewModel.isUploadingAttachment

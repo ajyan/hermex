@@ -25,6 +25,9 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     @State private var dragX: CGFloat = 0
     /// Locks a drag to the axis it started on, so vertical scrolling never pages.
     @State private var dragAxis: Axis?
+    /// True from the moment a drag turns horizontal until just after the finger lifts, so a swipe
+    /// that began on a button turns the card without also pressing the button.
+    @State private var isSwiping = false
     /// The card a finger over the fanned deck points at; nil while the deck is stacked.
     @State private var fanPick: Int?
     /// Fans the deck if the touch is still held, unmoved, when it fires.
@@ -129,7 +132,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
         .rotationEffect(.degrees(Double(layer.x / width) * 12), anchor: .bottom)
         .opacity(dropping ? 0 : 1)
         .zIndex(fan?.zIndex ?? -Double(layer.depth))
-        .allowsHitTesting(isTop)
+        .allowsHitTesting(isTop && !isSwiping)
         .accessibilityHidden(!isTop)
         .transition(.opacity)
     }
@@ -145,11 +148,17 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                     dragAxis = fanPick == nil && abs(value.translation.width) > abs(value.translation.height)
                         ? .horizontal : .vertical
                 }
-                guard dragAxis == .horizontal, !reduceMotion else { return }
+                guard dragAxis == .horizontal else { return }
+                if !isSwiping { isSwiping = true }
+                guard !reduceMotion else { return }
                 dragX = resisted(value.translation.width)
             }
             .onEnded { value in
-                defer { dragAxis = nil }
+                defer {
+                    dragAxis = nil
+                    // After this touch's own button release has been dropped.
+                    if isSwiping { Task { @MainActor in isSwiping = false } }
+                }
                 guard dragAxis == .horizontal, droppingID == nil else { return }
                 let moved = value.translation.width, flung = value.predictedEndTranslation.width
                 if moved < -width * 0.3 || flung < -width * 0.6 {

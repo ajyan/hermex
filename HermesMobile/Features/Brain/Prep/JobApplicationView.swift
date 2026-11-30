@@ -148,7 +148,7 @@ struct JobApplicationView: View {
                                      subtitle: [JobCopy.day(interview.on), interview.time].compactMap { $0 }.joined(separator: " · "),
                                      trailing: "Change")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     }
                     if !app.interviews.isEmpty { PrepRowDivider() }
                     Button { booking = JobInterviewDraft(appID: app.row.id, interview: nil) } label: {
@@ -157,7 +157,7 @@ struct JobApplicationView: View {
                             .foregroundStyle(HermexPaper.prep.glow)
                             .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }
@@ -178,7 +178,7 @@ struct JobApplicationView: View {
                             BrainRow(leading: { Image(systemName: "doc.text").foregroundStyle(HermexPaper.prep.glow) },
                                      title: "Read the one-pager", subtitle: app.onepager?.forLabel, trailing: "›")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     } else {
                         BrainRow(leading: { Image(systemName: "doc.text").foregroundStyle(Color.hxTextSecondary) },
                                  title: "No one-pager yet", subtitle: "Ask Atlas to write one from the posting and your stories.")
@@ -189,7 +189,7 @@ struct JobApplicationView: View {
                             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.storyPage(story.id)))) {
                                 stepRow(done: story.told, title: "Tell \(story.name)", subtitle: story.title, trailing: "›")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .accessibilityValue(Text(verbatim: story.told ? "Told" : "Not told yet"))
                         }
                     }
@@ -217,14 +217,14 @@ struct JobApplicationView: View {
             } label: {
                 stepRow(done: step.done, title: step.title, subtitle: step.subtitle, trailing: mock.isStarting ? "Starting…" : "Call")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(mock.isStarting || !openMockCall.isAvailable)
             .accessibilityValue(Text(verbatim: step.done ? "Done" : "Not done yet"))
         } else if let route = Self.route(step) {
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(route))) {
                 stepRow(done: step.done, title: step.title, subtitle: step.subtitle, trailing: "›")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityValue(Text(verbatim: step.done ? "Done" : "Not done yet"))
         }
     }
@@ -266,7 +266,7 @@ struct JobApplicationView: View {
                                      subtitle: [other.comp, other.note].compactMap { $0 }.joined(separator: " · "),
                                      trailing: other.url == nil ? nil : "Posting")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .disabled(other.url == nil)
                     }
                 }
@@ -517,7 +517,7 @@ struct JobOnePagerView: View {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.storyPage(story.id)))) {
                         HXChip(paper: .prep, symbol: "quote.bubble", label: story.name)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityHint(Text(verbatim: "Opens the story"))
                 }
             }
@@ -532,7 +532,7 @@ struct JobOnePagerView: View {
                     Button { openURL(url) } label: {
                         Text(verbatim: source.title).font(BrainStyle.meta).foregroundStyle(HermexPaper.prep.glow)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }

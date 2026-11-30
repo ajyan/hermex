@@ -444,7 +444,7 @@ struct PrepShowAllButton: View {
                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 

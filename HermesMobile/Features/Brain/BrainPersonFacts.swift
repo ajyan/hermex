@@ -296,7 +296,7 @@ struct BrainPersonEditFactsButton: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityHint(Text(verbatim: "Relationship, birthday and family, as Atlas reads them"))
     }
 }
@@ -327,7 +327,7 @@ struct BrainPersonFactsUndoBar: View {
                         .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityHint(Text(verbatim: "Puts back the facts as they were"))
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
@@ -336,7 +336,7 @@ struct BrainPersonFactsUndoBar: View {
                         .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Dismiss"))
             }
         }

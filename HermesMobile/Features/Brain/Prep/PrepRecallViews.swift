@@ -53,7 +53,7 @@ struct PrepRecallCard: View {
                 .foregroundStyle(HermexPaper.prep.secondaryInk)
                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(isSubmitting)
         if let reread {
             Button(action: reread) {
@@ -62,7 +62,7 @@ struct PrepRecallCard: View {
                     .foregroundStyle(HermexPaper.prep.glow)
                     .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isSubmitting)
             .accessibilityHint(Text(verbatim: "Back to the lesson's cards. Counts as a hint."))
         }
@@ -143,7 +143,7 @@ struct PrepRecallResultView: View {
                     .padding(.horizontal, BrainStyle.cardHorizontalPadding)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .hxCard()
                 .accessibilityAddTraits(showsWorked ? .isSelected : [])
                 .accessibilityHint(Text(verbatim: showsWorked ? "Hides the worked answer" : "Shows a worked answer"))
@@ -171,7 +171,7 @@ struct PrepRecallResultView: View {
                 .foregroundStyle(HermexPaper.prep.glow)
                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityHint(Text(verbatim: "Starts a chat with Atlas about this question. It doesn't change your score."))
         }
     }
@@ -247,7 +247,7 @@ struct PrepKeyPointRow: View {
                                     .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .disabled(overridingPoint != nil)
                             .accessibilityLabel(Text(verbatim: "Undo I had that: \(text)"))
                         }
@@ -260,7 +260,7 @@ struct PrepKeyPointRow: View {
                             .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .disabled(overridingPoint != nil)
                     .accessibilityLabel(Text(verbatim: "I had that: \(text)"))
                 }

@@ -94,7 +94,7 @@ struct DeckChangesCard: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .disabled(viewModel.undoingChangeID != nil)
                         .opacity(viewModel.undoingChangeID != nil ? 0.5 : 1)
                         .accessibilityLabel(Text(verbatim: row.change.isEmpty ? "Undo this fix" : "Undo \(row.change)"))

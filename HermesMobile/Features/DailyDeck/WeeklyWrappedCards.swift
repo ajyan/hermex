@@ -170,7 +170,7 @@ struct WeekPlanCard: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(accepted ? palette.colors.wash : palette.ink, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .padding(.top, 18)
             .accessibilityHint(Text(verbatim: accepted ? "Undoes accepting the intention" : "Sets this as next week's intention"))
             Text(verbatim: "It shows on your morning This week line all week. Tap a line to make it yours.")
@@ -243,7 +243,7 @@ struct WeekLetterCard: View {
                     .padding(.top, 20)
             }
             Button { isWriting = true } label: { envelope(letter) }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .padding(.top, 22)
                 .accessibilityLabel(Text(verbatim: letter == nil ? "Write the letter" : "Your sealed letter"))
                 .accessibilityHint(Text(verbatim: letter == nil ? "Opens a letter to next year" : "Opens it to change it"))

@@ -395,7 +395,7 @@ struct BrainAskRow: View {
                 titleLineLimit: 2
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
     }
 }

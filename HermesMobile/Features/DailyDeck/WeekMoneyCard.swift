@@ -41,7 +41,7 @@ struct WeekMoneyCard: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .padding(.vertical, -12)
                     .padding(.trailing, -10)
                     .accessibilityLabel(Text(verbatim: revealed ? "Hide amounts" : "Show amounts"))

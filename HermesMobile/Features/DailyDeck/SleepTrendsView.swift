@@ -54,7 +54,7 @@ struct SleepTrendSection: View {
                         .background(isOn ? Color.accentColor : Color.hxCanvas, in: Capsule())
                         .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.hxSeparator, lineWidth: 0.5))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -216,7 +216,7 @@ struct SleepNightsTable: View {
                     Button { showNight(night.date) } label: {
                         row(cells: cells(night), isHeader: false, isSelected: night.date == viewModel.night?.date)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityLabel(Text(verbatim: spoken(night)))
                     .accessibilityHint(Text(verbatim: "Shows this night at the top"))
                 }

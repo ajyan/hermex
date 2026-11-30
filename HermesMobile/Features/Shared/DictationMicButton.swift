@@ -9,6 +9,10 @@ struct DictationMicButton: View {
     var isSubmitting = false
     /// A box whose Done waits for the tidy (`DictationModel.finish()`) passes its own; else the mic keeps one.
     var model: DictationModel?
+    /// The writing sheet's mic: a filled circle in the tint with `onTint` for its symbol, the
+    /// largest control on the sheet. Nil draws the small corner mic.
+    var prominentOnTint: Color?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ownModel = DictationModel()
     @State private var shownError: String?
     @Environment(\.dictationServer) private var server
@@ -16,26 +20,50 @@ struct DictationMicButton: View {
     var body: some View {
         let dictation = model ?? ownModel
         HStack(spacing: 4) {
-            if dictation.canUndoTidy {
+            if dictation.canUndoTidy, prominentOnTint == nil {
                 DictationOriginalButton(dictation: dictation)
             }
             Button {
                 dictation.server = server
                 dictation.toggle($text)
             } label: {
-                Group {
-                    if dictation.isTidying || dictation.isStarting || dictation.phase == .finishing {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: dictation.isListening ? "stop.circle.fill" : "mic.fill")
-                            .font(AppFont.body(weight: .semibold))
+                if let prominentOnTint {
+                    Group {
+                        if dictation.isTidying || dictation.isStarting || dictation.phase == .finishing {
+                            ProgressView().controlSize(.regular).tint(prominentOnTint)
+                        } else {
+                            Image(systemName: dictation.isListening ? "stop.fill" : "mic.fill")
+                                .font(AppFont.title3(weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
+                        }
                     }
+                    .foregroundStyle(prominentOnTint)
+                    .frame(width: DictationMicButton.prominentSize, height: DictationMicButton.prominentSize)
+                    .background(.tint, in: Circle())
+                    // Listening: a ring in the tint around the mic, so the state reads at a glance.
+                    .overlay {
+                        Circle().strokeBorder(.tint.opacity(0.35), lineWidth: 3)
+                            .padding(-6)
+                            .opacity(dictation.isListening ? 1 : 0)
+                            .scaleEffect(dictation.isListening ? 1 : 0.86)
+                    }
+                    .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: dictation.isListening)
+                    .contentShape(Circle())
+                } else {
+                    Group {
+                        if dictation.isTidying || dictation.isStarting || dictation.phase == .finishing {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: dictation.isListening ? "stop.circle.fill" : "mic.fill")
+                                .font(AppFont.body(weight: .semibold))
+                        }
+                    }
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(.tint)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(prominentOnTint == nil ? .icon : .capsule))
             .disabled(isSubmitting || dictation.isTidying || dictation.phase == .finishing)
             .accessibilityLabel(Text(verbatim: DictationCopy.micLabel(dictation)))
             .accessibilityHint(Text(verbatim: dictation.isListening ? "" : DictationCopy.micHint))
@@ -50,6 +78,11 @@ struct DictationMicButton: View {
             Text(verbatim: shownError ?? "")
         }
     }
+}
+
+extension DictationMicButton {
+    /// The prominent mic's diameter.
+    static let prominentSize: CGFloat = 60
 }
 
 /// "Original": puts back the words as heard, replacing the tidied version.
@@ -72,7 +105,7 @@ struct DictationOriginalButton: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.capsule))
         .accessibilityLabel(Text(verbatim: "Put back what you said"))
         .accessibilityHint(Text(verbatim: "Replaces the tidied text with your words as heard"))
     }

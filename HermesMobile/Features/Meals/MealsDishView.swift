@@ -169,7 +169,7 @@ struct MealsDishView: View {
                 .background(paper.wash, in: Capsule())
                 .overlay(Capsule().strokeBorder(paper.edge, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(disabled)
         .accessibilityLabel(Text(verbatim: label))
     }

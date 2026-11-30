@@ -28,8 +28,21 @@ struct ChatDrawerView<ServerMenu: View>: View {
     let refresh: () async -> Void
     @ViewBuilder let serverMenu: () -> ServerMenu
 
-    @ScaledMetric(relativeTo: .title2) private var composeButtonSize: CGFloat = 56
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The rows name their workspace only when the list holds more than one: a name every row
+    /// repeats says nothing.
+    private var spansWorkspaces: Bool {
+        var seen: String?
+        for session in sessions {
+            guard let workspace = session.workspace?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !workspace.isEmpty else { continue }
+            if let seen, seen != workspace { return true }
+            seen = workspace
+        }
+        return false
+    }
 
     var body: some View {
         let sections = DrawerSessionSections(sessions, isSearching: isSearching)
@@ -78,7 +91,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
                     emptyDescription: isSearching ? String(localized: "Try another search.") : nil,
                     isSearchActive: isSearching,
                     showsMessageCount: showsMessageCount,
-                    showsWorkspace: showsWorkspace,
+                    showsWorkspace: showsWorkspace && spansWorkspaces,
                     selectedSessionID: selectedSessionID,
                     actions: actions,
                     suppressEmptyState: showsFilterEmptyState || !sections.pinned.isEmpty,
@@ -92,13 +105,10 @@ struct ChatDrawerView<ServerMenu: View>: View {
             .environment(\.defaultMinListRowHeight, 0)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            // Room below the last row so the compose button never hides it.
-            .contentMargins(.bottom, composeButtonSize + 32, for: .scrollContent)
-            .overlay(alignment: .bottomTrailing) {
-                if !isSearching { composeButton }
-            }
+            .contentMargins(.bottom, HXSpace.lg, for: .scrollContent)
 
             VStack(spacing: 0) {
+                if !isSearching { askBar }
                 if let status {
                     AtlasStatusDrawerBar(note: status) { onOpen(.status) }
                         .transition(HXMotion.bottomOverlayTransition(reduceMotion: reduceMotion))
@@ -145,27 +155,103 @@ struct ChatDrawerView<ServerMenu: View>: View {
 
     /// The second brain's sections, in `DrawerSection` order. The operator screens
     /// (Projects, Tasks, Kanban, Feedback) live in Settings' Tools card.
+    /// Two tiles to a row, so the whole day fits above the chats; one row each at the largest text sizes.
+    @ViewBuilder
     private var navigationRows: some View {
-        ForEach(DrawerSection.allCases, id: \.self) { section in
-            drawerRow(section, note: notes[section]) { onOpen(section.destination) }
+        if dynamicTypeSize.isAccessibilitySize {
+            ForEach(DrawerSection.allCases, id: \.self) { section in
+                drawerRow(section, note: notes[section]) { onOpen(section.destination) }
+            }
+        } else {
+            let sections = DrawerSection.allCases
+            Grid(horizontalSpacing: HXSpace.sm, verticalSpacing: HXSpace.sm) {
+                ForEach(Array(stride(from: 0, to: sections.count, by: 2)), id: \.self) { start in
+                    GridRow {
+                        drawerTile(sections[start])
+                        if start + 1 < sections.count {
+                            drawerTile(sections[start + 1])
+                        } else {
+                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, HXSpace.sm)
+            .padding(.bottom, HXSpace.xs)
+            .sessionsScreenListRow()
         }
     }
 
-    /// Floating bottom-right New Chat, where messaging apps put compose.
-    private var composeButton: some View {
-        Button(action: onNewChat) {
-            Image(systemName: "square.and.pencil")
-                .font(.title2.weight(.medium))
-                .frame(width: composeButtonSize, height: composeButtonSize)
-                .contentShape(Circle())
+    /// A section as a tile: its icon in its paper's glow on a wash, its name, and under it the
+    /// one fact that matters today when it has one.
+    private func drawerTile(_ section: DrawerSection) -> some View {
+        let note = notes[section]
+        return Button { onOpen(section.destination) } label: {
+            HStack(spacing: HXSpace.sm) {
+                Image(systemName: section.systemImage)
+                    .font(AppFont.subheadline())
+                    .foregroundStyle(section.paper.glow)
+                    .frame(width: 30, height: 30)
+                    .background(section.paper.wash, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(section.title)
+                        .font(AppFont.subheadline(weight: .semibold))
+                        .foregroundStyle(Color.hxTextPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                    if let note {
+                        Text(note)
+                            .font(AppFont.caption())
+                            .foregroundStyle(.hxSecondary)
+                            .lineLimit(1)
+                            .transition(.opacity)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, HXSpace.sm)
+            .frame(maxWidth: .infinity, minHeight: HXSpace.row, alignment: .leading)
+            .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            // Notes land as their reads return, often with the drawer already open.
+            .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: note)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .adaptiveGlass(isInteractive: true, in: Circle())
+        .buttonStyle(.hxPress(.card))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Ask Atlas: starts a chat. A full-width bar above Status, at the thumb, so it never
+    /// covers a row (DESIGN.md § Screens, Home).
+    private var askBar: some View {
+        Button(action: onNewChat) {
+            // Drawn like the chat's composer at rest, so it reads as the place to type.
+            HStack(spacing: HXSpace.sm) {
+                Text(verbatim: "Ask Atlas")
+                    .font(AppFont.body())
+                    .foregroundStyle(.hxSecondary)
+                Spacer(minLength: 0)
+                Image(systemName: "square.and.pencil")
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(Color.hxOnAccent)
+                    .frame(width: 38, height: 38)
+                    .background(.tint, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, HXSpace.lg)
+            .padding(.trailing, 6)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(Color.hxSurface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.hxSeparator, lineWidth: 0.5))
+            .hxShadow(.float)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.hxPress(.capsule))
         .disabled(!canCreateNewChat)
         .accessibilityLabel(String(localized: "New Chat"))
-        .padding(.trailing, 16)
-        .padding(.bottom, 16)
+        .padding(.horizontal, HXSpace.md)
+        .padding(.top, HXSpace.sm)
+        .padding(.bottom, HXSpace.sm)
     }
 
     /// A section row: its icon in its paper's glow on a faint wash tile, its name, and a
@@ -203,7 +289,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
             // Notes land as their reads return, often with the drawer already open.
             .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: note)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .padding(.horizontal, 20)
         .sessionsScreenListRow()
     }
@@ -229,7 +315,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
             .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .padding(.horizontal, 8)
     }
 
@@ -249,7 +335,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
                 viewModel: viewModel,
                 session: session,
                 showsMessageCount: showsMessageCount,
-                showsWorkspace: showsWorkspace,
+                showsWorkspace: showsWorkspace && spansWorkspaces,
                 selectedSessionID: selectedSessionID,
                 actions: actions
             )

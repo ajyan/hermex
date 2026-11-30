@@ -348,7 +348,7 @@ struct DeckPartsList: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityValue(Text(verbatim: isOpen ? "Open" : "Closed"))
                 .accessibilityHint(Text(verbatim: isOpen ? "Hides this part" : "Shows this part"))
                 if isOpen {

@@ -520,7 +520,7 @@ struct PrepRunView: View {
                             .font(BrainStyle.rowTitle)
                             .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .foregroundStyle(HermexPaper.prep.glow)
                 }
             }

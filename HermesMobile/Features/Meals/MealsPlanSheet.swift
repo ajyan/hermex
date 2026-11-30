@@ -564,7 +564,7 @@ private struct MealsPlanFillStep: View {
                         .foregroundStyle(Color.hxTextPrimary)
                         .multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 Spacer(minLength: 4)
                 if let serves = MealsCopy.serves(night.servings) { HXChip(paper: paper, label: serves) }
                 menu(night, day: day)

@@ -47,7 +47,7 @@ struct PrepPipelineSection: View {
                                 .foregroundStyle(HermexPaper.prep.glow)
                                 .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     }
                 }
                 if !pipeline.closed.isEmpty {

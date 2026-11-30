@@ -197,7 +197,7 @@ private struct DailyAskForm: View {
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: [role.company, role.title, role.location, role.bandLabel]
                 .compactMap { $0 }.joined(separator: ", ")))
             .accessibilityHint(Text(verbatim: isOpen ? "Hides the draft" : "Shows the draft and actions"))
@@ -273,7 +273,7 @@ private struct DailyAskForm: View {
                 Button { UIPasteboard.general.string = text } label: {
                     Label { Text(verbatim: "Copy") } icon: { Image(systemName: "doc.on.doc") }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Copy \(heading.lowercased())"))
             }
             .font(AppFont.caption(weight: .semibold))

@@ -106,7 +106,7 @@ struct MealsBookView: View {
                 Button { viewModel.query = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hxTextSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Clear search"))
             }
         }

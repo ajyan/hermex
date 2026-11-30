@@ -272,7 +272,7 @@ struct BrainJournalMonthView: View {
             NavigationLink(value: ShellPushDestination.brainRoute(.page(item.module, item.id))) {
                 JournalDayCell(day: day, hasEntry: true, isToday: key == todayKey)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: "\(BrainJournalCalendarLayout.spokenDate(key)), journal entry"))
         } else {
             JournalDayCell(day: day, hasEntry: false, isToday: key == todayKey)
