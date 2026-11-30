@@ -1,39 +1,48 @@
 import SwiftUI
 
-/// One month of Spending, stepped through with the arrows: the total against the usual, the running
-/// total against the usual pace, the share ring, what stood out, the biggest one-off charges, where
-/// it went (a row picks its slice and opens its transactions) and every transaction by day.
-/// `beforeLog` holds this month's own sections, such as Before payday.
-struct MoneySpendingMonthSections<BeforeLog: View>: View {
+/// One month of Spending, stepped through with the arrows, in `MoneySpendingView.monthSections`
+/// order: the total against the usual and its running pace, Worth a look (what stood out and, this
+/// month, what looks off), where it went (the share ring over the groups; a row picks its slice and
+/// opens its transactions) and every transaction by day. `rest` draws the sections the screen owns,
+/// such as Before payday, in their place.
+struct MoneySpendingMonthSections<Rest: View>: View {
     let spending: MoneySpending
     let detail: MoneySpending.MonthDetail
     let hidden: Bool
     let older: (() -> Void)?
     let newer: (() -> Void)?
     @Binding var picked: String?
+    @Binding var showsAllWorth: Bool
     @Binding var showsAllLog: Bool
     let ask: (String) -> Void
     /// Opens Fix group for a charge; nil when this server or file can't take fixes.
     var fix: ((MoneySpending.Transaction) -> Void)?
     /// Opens the Needs a group queue; nil when nothing is unplaced or fixes can't be saved.
     var placeUnplaced: (() -> Void)?
-    @ViewBuilder let beforeLog: () -> BeforeLog
+    @ViewBuilder let rest: (MoneySpendingSection) -> Rest
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var logPreview: Int { 12 }
 
     var body: some View {
-        let slices = MoneySpendingCopy.slices(detail.summary.categories)
+        let worth = MoneySpendingCopy.worthALook(spending, detail)
         VStack(alignment: .leading, spacing: 22) {
-            switcher
-            headline
-            if let pace = detail.pace, !pace.actual.isEmpty { paceCard(pace) }
-            if !slices.isEmpty { ringCard(slices) }
-            if !detail.stands.isEmpty { stands }
-            if !detail.biggest.isEmpty { biggest }
-            if !detail.summary.categories.isEmpty { categories }
-            beforeLog()
-            if !detail.txns.isEmpty { log }
+            ForEach(MoneySpendingView.monthSections) { section in
+                switch section {
+                case .headline:
+                    switcher
+                    headline
+                    if let pace = detail.pace, !pace.actual.isEmpty { paceCard(pace) }
+                case .worth:
+                    if !worth.isEmpty { worthALook(worth) }
+                case .whereItWent:
+                    if !detail.summary.categories.isEmpty { categories }
+                case .log:
+                    if !detail.txns.isEmpty { log }
+                default:
+                    rest(section)
+                }
+            }
         }
     }
 
@@ -103,83 +112,55 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
         .hxCard()
     }
 
-    private func ringCard(_ slices: [MoneySpendingCopy.Slice]) -> some View {
-        let total = slices.map(\.amount).reduce(0, +)
-        return HStack(spacing: 16) {
-            MoneyShareRing(slices: slices, picked: picked.map { HermexSeries.key(for: $0) })
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(MoneySpendingCopy.legend(slices)) { slice in
-                    HStack(spacing: 8) {
-                        MoneySeriesDot(group: slice.key)
-                        Text(verbatim: slice.name)
-                            .foregroundStyle(Color.hxTextPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(verbatim: MoneySpendingCopy.share(slice.amount, of: total))
-                            .foregroundStyle(Color.hxTextSecondary)
-                            .monospacedDigit()
+    // MARK: Worth a look
+
+    /// What stood out, then what looks off: three rows (the biggest flag among them), then Show all.
+    /// Each row asks Atlas.
+    private func worthALook(_ items: [MoneySpendingCopy.WorthALookItem]) -> some View {
+        let preview = MoneySpendingCopy.worthVisible(items, showsAll: showsAllWorth)
+        return VStack(alignment: .leading, spacing: 8) {
+            // Show all names the count, so the header doesn't repeat it.
+            HXSectionHeader(title: "Worth a look", trailing: preview.toggle == nil ? "\(items.count)" : nil)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(preview.shown.enumerated()), id: \.element.id) { offset, item in
+                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                    MoneyAskRow(title: item.title, detail: item.detail, group: item.group, symbol: item.symbol, hidden: hidden) {
+                        ask(item.question)
                     }
-                    .font(AppFont.footnote())
+                }
+                if let toggle = preview.toggle {
+                    HXRowDivider().padding(.leading, 12)
+                    MoneyShowAllButton(title: toggle, showsAll: $showsAllWorth)
                 }
             }
-            .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hxCard()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .hxCard()
-    }
-
-    // MARK: What stood out
-
-    private var stands: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "What stands out")
-            MoneyRowsCard(detail.stands) { stand in
-                MoneyAskRow(title: stand.title, detail: stand.detail, group: stand.group, hidden: hidden) { ask(stand.question) }
-            }
-        }
-    }
-
-    private var biggest: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Biggest one-off charges", trailing: "not rent or bills")
-            MoneyRowsCard(spending.transactions(detail.biggest)) { row in
-                HStack(spacing: 10) {
-                    MoneySeriesDot(group: row.group)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: row.name).font(AppFont.subheadline()).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
-                        Text(verbatim: MoneyPoint.label(day: row.day) + (groupName(row.group).map { " · " + $0 } ?? ""))
-                            .font(AppFont.caption())
-                            .foregroundStyle(Color.hxTextSecondary)
-                    }
-                    Spacer(minLength: 6)
-                    Text(verbatim: MoneyFormat.cents(-row.amount, hidden: hidden))
-                        .font(AppFont.subheadline())
-                        .foregroundStyle(Color.hxTextPrimary)
-                        .monospacedDigit()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func groupName(_ group: String?) -> String? {
-        detail.summary.categories.first { $0.key == group }?.name
     }
 
     // MARK: Where it went
 
+    /// The share ring heads the groups' card without a legend: each row below carries its name and share.
     private var categories: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let slices = MoneySpendingCopy.slices(detail.summary.categories)
+        return VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Where it went", trailing: MoneySpendingCopy.against(detail))
             if let placeUnplaced, !spending.unplaced.isEmpty {
                 MoneyFixQueueRow(count: spending.unplaced.count, open: placeUnplaced)
             }
-            MoneyRowsCard(detail.summary.categories) { category in
-                categoryRow(category)
+            VStack(spacing: 0) {
+                if !slices.isEmpty {
+                    MoneyShareRing(slices: slices, picked: picked.map { HermexSeries.key(for: $0) })
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                    HXRowDivider()
+                }
+                ForEach(Array(detail.summary.categories.enumerated()), id: \.element.id) { offset, category in
+                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                    categoryRow(category)
+                }
             }
+            .hxCard()
         }
     }
 
@@ -238,11 +219,11 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
 
     private var log: some View {
         let rows = spending.transactions(detail.txns)
-        let shown = showsAllLog ? rows : Array(rows.prefix(Self.logPreview))
+        let preview = MoneySpendingCopy.preview(rows, limit: Self.logPreview, showsAll: showsAllLog)
         return VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Every transaction", trailing: MoneySpendingCopy.logCount(detail, count: rows.count))
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(MoneySpendingCopy.byDay(shown)) { group in
+                ForEach(MoneySpendingCopy.byDay(preview.shown)) { group in
                     Text(verbatim: MoneySpendingCopy.weekdayLabel(group.day))
                         .font(AppFont.caption(weight: .medium))
                         .foregroundStyle(Color.hxTextSecondary)
@@ -255,13 +236,8 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
                                             fix: fix.map { fix in { fix(row) } })
                     }
                 }
-                if rows.count > shown.count || showsAllLog && rows.count > Self.logPreview {
-                    Button(showsAllLog ? "Show fewer" : "Show all \(rows.count)") {
-                        withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAllLog.toggle() }
-                    }
-                    .font(AppFont.subheadline(weight: .medium))
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
+                if let toggle = preview.toggle {
+                    MoneyShowAllButton(title: toggle, showsAll: $showsAllLog)
                 }
             }
             .padding(.vertical, 4)
@@ -272,6 +248,22 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
 }
 
 // MARK: - Shared rows
+
+/// Show all N / Show fewer at the foot of a card that holds back some of its rows.
+struct MoneyShowAllButton: View {
+    let title: String
+    @Binding var showsAll: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(title) {
+            withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAll.toggle() }
+        }
+        .font(AppFont.subheadline(weight: .medium))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+    }
+}
 
 /// A category's fixed color as a 10 pt dot.
 struct MoneySeriesDot: View {
@@ -298,7 +290,7 @@ struct MoneyRowsCard<Item: Identifiable, Row: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
-                if offset > 0 { Divider().overlay(Color.hxSeparator).padding(.leading, 12) }
+                if offset > 0 { HXRowDivider().padding(.leading, 12) }
                 row(item)
             }
         }

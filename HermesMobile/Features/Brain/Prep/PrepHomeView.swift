@@ -175,14 +175,7 @@ struct PrepRunButton: View {
 // MARK: - Shared Prep pieces
 
 /// The hairline between rows inside a `SectionCard`.
-struct PrepRowDivider: View {
-    var body: some View {
-        Rectangle()
-            .fill(Color.hxSeparator)
-            .frame(height: 0.5)
-            .accessibilityHidden(true)
-    }
-}
+typealias PrepRowDivider = HXRowDivider
 
 /// The "no Prep here" state: a stock server answers the tutor API with 404.
 struct PrepUnavailableView: View {

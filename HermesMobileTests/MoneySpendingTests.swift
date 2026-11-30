@@ -147,13 +147,10 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(october.pace?.actual.count, 20)
         XCTAssertEqual(october.pace?.actual.last ?? 0, october.summary.spent, accuracy: 0.01)
         XCTAssertEqual(october.stands.map(\.title), ["Subscriptions up $189", "Food & drink up $158", "Noodle Bar Brooklyn charged twice"])
-        XCTAssertEqual(MoneySpendingCopy.untold(s.flags, october).map(\.kind), [.fee, .fee, .creep],
-                       "The duplicate and the renewal are already told above")
         XCTAssertEqual(september.summary.usual?.from, "2026-07")
         XCTAssertFalse(september.partial)
         for month in s.months {
             XCTAssertEqual(s.transactions(month.txns).count, month.txns.count, month.month)
-            XCTAssertEqual(s.transactions(month.biggest).count, month.biggest.count, month.month)
         }
     }
 
@@ -192,10 +189,6 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(slices.map(\.key), HermexSeries.order.filter { key in slices.contains { $0.key == key } })
         XCTAssertEqual(slices.map(\.amount).reduce(0, +), s.months[1].summary.spent, accuracy: 0.02)
         XCTAssertEqual(slices.last?.name, "Everything else", "Loans and fees fold into the gray slice")
-        let legend = MoneySpendingCopy.legend(slices)
-        XCTAssertLessThanOrEqual(legend.count, 5)
-        XCTAssertEqual(legend.first?.key, "home")
-        XCTAssertEqual(legend.last?.key, "rest")
         XCTAssertEqual(HermexSeries.key(for: "loans"), "rest")
         XCTAssertEqual(HermexSeries.key(for: nil), "rest")
         XCTAssertEqual(MoneySpendingCopy.share(0.4, of: 100), "<1%")
@@ -226,6 +219,104 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.sparkSpan(year.months), "Jul → Oct")
         let subscriptions = try XCTUnwrap(year.categories.first { $0.key == "subscriptions" })
         XCTAssertEqual(MoneySpendingCopy.sparkline(subscriptions, year.months), [27.48, 27.48, 27.48, 216.48])
+    }
+
+    // MARK: Worth a look
+
+    private func stand(_ title: String, txns: [String]) throws -> MoneySpending.Stand {
+        try JSONDecoder().decode(MoneySpending.Stand.self, from: JSONSerialization.data(withJSONObject: [
+            "kind": "up", "group": "food", "title": title, "detail": "why", "question": title + "?", "txns": txns,
+        ]))
+    }
+
+    private func flag(_ title: String, amount: Double?, txns: [String]) throws -> MoneySpending.Flag {
+        var object: [String: Any] = ["kind": "fee", "title": title, "day": "2026-10-10", "txns": txns]
+        object["amount"] = amount
+        return try JSONDecoder().decode(MoneySpending.Flag.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testWorthALookMergesAndOrders() throws {
+        let stands = [try stand("Food up", txns: ["a"]), try stand("Shopping up", txns: ["b"])]
+        let flags = [try flag("Small fee", amount: 3, txns: ["c"]), try flag("No amount", amount: nil, txns: ["d"]),
+                     try flag("Big charge", amount: 189, txns: ["e"])]
+        let items = MoneySpendingCopy.worthALook(stands: stands, flags: flags)
+        XCTAssertEqual(items.map(\.title), ["Food up", "Shopping up", "Big charge", "Small fee", "No amount"])
+        XCTAssertEqual(items.first?.group, "food")
+        XCTAssertNil(items.first?.symbol, "A stand-out wears its group's dot")
+        XCTAssertEqual(items[2].symbol, flags[2].symbol)
+        XCTAssertEqual(items[2].question, flags[2].question)
+        XCTAssertEqual(Set(items.map(\.id)).count, items.count)
+    }
+
+    func testWorthALookDropsDuplicateFlag() throws {
+        let stands = [try stand("Food up", txns: ["a", "b"]), try stand("Noodle Bar charged twice", txns: ["c"])]
+        let flags = [
+            try flag("Inside one stand", amount: 50, txns: ["a", "b"]),
+            try flag("Across two stands", amount: 40, txns: ["b", "c"]),
+            try flag("No charges", amount: 30, txns: []),
+            try flag("Noodle Bar charged twice", amount: 20, txns: ["z"]),
+        ]
+        // Only the charges decide: a flag sharing a stand-out's title but not its charges stays.
+        XCTAssertEqual(MoneySpendingCopy.worthALook(stands: stands, flags: flags).map(\.title),
+                       ["Food up", "Noodle Bar charged twice", "Across two stands", "No charges", "Noodle Bar charged twice"])
+
+        // October: the duplicate and the renewal are already stand-outs; the rest follow by amount.
+        let s = try fixture()
+        XCTAssertEqual(MoneySpendingCopy.worthALook(s, s.months[0]).map(\.title),
+                       ["Subscriptions up $189", "Food & drink up $158", "Noodle Bar Brooklyn charged twice",
+                        "Con Edison keeps going up", "Monthly Service Fee", "Foreign Transaction Fee"])
+        // The flags cover the last 45 days, so an earlier month shows its own stand-outs alone.
+        XCTAssertEqual(MoneySpendingCopy.worthALook(s, s.months[1]).map(\.title), s.months[1].stands.map(\.title))
+    }
+
+    func testTopThreeThenShowAll() throws {
+        // October: three stand-outs and three flags; the biggest flag takes the third row.
+        let s = try fixture()
+        let october = MoneySpendingCopy.worthALook(s, s.months[0])
+        let top = MoneySpendingCopy.worthVisible(october, showsAll: false)
+        XCTAssertEqual(top.shown.map(\.title), ["Subscriptions up $189", "Food & drink up $158", "Con Edison keeps going up"])
+        XCTAssertEqual(top.toggle, "Show all 6")
+        let every = MoneySpendingCopy.worthVisible(october, showsAll: true)
+        XCTAssertEqual(every.shown, october)
+        XCTAssertEqual(every.toggle, "Show fewer")
+
+        // One stand-out: the flags fill in by amount. No flags: the first three stand-outs.
+        let one = MoneySpendingCopy.worthALook(stands: [try stand("Food up", txns: ["a"])], flags: [
+            try flag("Small", amount: 3, txns: ["c"]), try flag("Big", amount: 90, txns: ["d"]), try flag("Mid", amount: 9, txns: ["e"]),
+        ])
+        XCTAssertEqual(MoneySpendingCopy.worthVisible(one, showsAll: false).shown.map(\.title), ["Food up", "Big", "Mid"])
+        let standsOnly = MoneySpendingCopy.worthALook(stands: try ["A", "B", "C", "D"].map { try stand($0, txns: []) }, flags: [])
+        XCTAssertEqual(MoneySpendingCopy.worthVisible(standsOnly, showsAll: false).shown.map(\.title), ["A", "B", "C"])
+        let september = MoneySpendingCopy.worthALook(s, s.months[1])
+        XCTAssertEqual(MoneySpendingCopy.worthVisible(september, showsAll: false).shown, september)
+        XCTAssertNil(MoneySpendingCopy.worthVisible(september, showsAll: false).toggle)
+
+        // The log's plain preview.
+        let six = Array(1...6)
+        let preview = MoneySpendingCopy.preview(six, limit: 3, showsAll: false)
+        XCTAssertEqual(preview.shown, [1, 2, 3])
+        XCTAssertEqual(preview.toggle, "Show all 6")
+        let all = MoneySpendingCopy.preview(six, limit: 3, showsAll: true)
+        XCTAssertEqual(all.shown, six)
+        XCTAssertEqual(all.toggle, "Show fewer")
+        let fits = MoneySpendingCopy.preview([1, 2, 3], limit: 3, showsAll: false)
+        XCTAssertEqual(fits.shown, [1, 2, 3])
+        XCTAssertNil(fits.toggle)
+    }
+
+    func testMoneyCardCountsWhatSpendingShows() throws {
+        let s = try fixture()
+        XCTAssertEqual(MoneySpendingCopy.worthALookCount(s), MoneySpendingCopy.worthALook(s, s.months[0]).count)
+        XCTAssertEqual(MoneySpendingCopy.worthALookCount(s), 6)
+        let older = try MoneySpending.decode(Data(#"{"flags": [{"kind": "fee", "title": "A fee", "amount": 3}]}"#.utf8))
+        XCTAssertEqual(MoneySpendingCopy.worthALookCount(older), 1, "Without this month's detail, the flags alone")
+        XCTAssertEqual(MoneySpendingCopy.worthALookLabel(6), "6 things worth a look")
+        XCTAssertEqual(MoneySpendingCopy.worthALookLabel(1), "1 thing worth a look")
+    }
+
+    func testSectionOrder() {
+        XCTAssertEqual(MoneySpendingView.monthSections.map(\.rawValue),
+                       ["headline", "worth", "where", "payday", "due", "weeks", "interest", "log", "fixes", "ask"])
     }
 
     func testHiddenFlagDetailsMaskEveryAmount() {
@@ -281,6 +372,13 @@ final class MoneySpendingTests: XCTestCase {
                 MoneySpendingView(viewModel: model, ask: { _ in }).dynamicTypeSize(typeSize).onAppear(perform: appeared)
             }, size: CGSize(width: 402, height: 2700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("spending-\(name).png"))
+            }
+            // This month runs past one render (a taller window draws blank), so its foot is a second one.
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }).defaultScrollAnchor(.bottom)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 2700), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-foot-\(name).png"))
             }
             for (suffix, span, index) in [("september", MoneySpendingView.Span.month, 1), ("year", .year, 0)] {
                 try await host({ appeared in

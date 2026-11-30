@@ -1,23 +1,34 @@
 import Charts
 import SwiftUI
 
+/// A Month section of Spending, named for `MoneySpendingView.monthSections`.
+enum MoneySpendingSection: String, Identifiable {
+    case headline, worth, whereItWent = "where", payday, due, weeks, interest, log, fixes, ask
+    var id: String { rawValue }
+}
+
 /// Spending, opened from Money's spending card. Month steps back through each month the log
-/// covers: the total against the usual, its pace, the share ring, what stood out, the biggest
-/// one-off charges, where it went and every transaction; this month adds what's left before
-/// payday, what looks off, what's due, the weeks and interest. Year sums up the year so far.
-/// Questions start a chat with Atlas, which answers from the same `spending.json`. Amounts follow
-/// Money's eye button.
+/// covers, in `monthSections` order: the total against the usual and its pace, Worth a look, where
+/// it went, and every transaction; this month adds what's left before payday, what's due, the
+/// weeks and interest. Year sums up the year so far. Questions start a chat with Atlas, which
+/// answers from the same `spending.json`. Amounts follow Money's eye button.
 struct MoneySpendingView: View {
     enum Span: String, CaseIterable, Identifiable {
         case month = "Month", year = "Year"
         var id: String { rawValue }
     }
 
+    /// The Month view, top to bottom. A section with nothing to show for a month is left out.
+    static let monthSections: [MoneySpendingSection] = [
+        .headline, .worth, .whereItWent, .payday, .due, .weeks, .interest, .log, .fixes, .ask,
+    ]
+
     let viewModel: MoneyViewModel
     let ask: (String) -> Void
     @State private var span = Span.month
     @State private var monthIndex = 0
     @State private var picked: String?
+    @State private var showsAllWorth = false
     @State private var showsAllLog = false
     @State private var fixModel: MoneyFixModel
     /// The charge Fix group is open for, with Spending as it stood when it opened.
@@ -48,11 +59,14 @@ struct MoneySpendingView: View {
                     if spending.year != nil { spanPicker }
                     if span == .year, let year = spending.year {
                         MoneySpendingYearSections(year: year, hidden: hidden, ask: ask)
+                        section(.fixes, spending, nil)
+                        section(.ask, spending, nil)
+                    } else if let index = monthIndex(spending) {
+                        month(spending, index: index)
                     } else {
-                        month(spending)
+                        section(.fixes, spending, nil)
+                        section(.ask, spending, nil)
                     }
-                    if spending.canFix, !fixModel.unsupported, !(spending.fixes ?? []).isEmpty { yourFixes(spending.fixes ?? []) }
-                    questions
                     footer(spending)
                 }
                 .padding(16)
@@ -115,23 +129,24 @@ struct MoneySpendingView: View {
         .pickerStyle(.segmented)
     }
 
-    @ViewBuilder
-    private func month(_ spending: MoneySpending) -> some View {
+    /// The month on screen, or nil when the file has none.
+    private func monthIndex(_ spending: MoneySpending) -> Int? {
+        let count = spending.monthDetails.count
+        return count == 0 ? nil : min(monthIndex, count - 1)
+    }
+
+    private func month(_ spending: MoneySpending, index: Int) -> some View {
         let months = spending.monthDetails
-        if !months.isEmpty {
-            let index = min(monthIndex, months.count - 1)
-            let detail = months[index]
-            MoneySpendingMonthSections(
-                spending: spending, detail: detail, hidden: hidden,
-                older: index + 1 < months.count ? { step(to: index + 1) } : nil,
-                newer: index > 0 ? { step(to: index - 1) } : nil,
-                picked: $picked, showsAllLog: $showsAllLog, ask: ask,
-                fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
-                placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil
-            ) {
-                if detail.current, let payday = spending.payday { beforePayday(payday, spending) }
-            }
-            if detail.current { thisMonth(spending, detail) }
+        let detail = months[index]
+        return MoneySpendingMonthSections(
+            spending: spending, detail: detail, hidden: hidden,
+            older: index + 1 < months.count ? { step(to: index + 1) } : nil,
+            newer: index > 0 ? { step(to: index - 1) } : nil,
+            picked: $picked, showsAllWorth: $showsAllWorth, showsAllLog: $showsAllLog, ask: ask,
+            fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
+            placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil
+        ) { id in
+            section(id, spending, detail)
         }
     }
 
@@ -139,18 +154,32 @@ struct MoneySpendingView: View {
         withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) {
             monthIndex = index
             picked = nil
+            showsAllWorth = false
             showsAllLog = false
         }
     }
 
-    /// The sections only this month has, after its transactions.
+    /// The sections the screen owns: this month's own (`detail` current), and Your fixes and Ask
+    /// Atlas, which the year shows too.
     @ViewBuilder
-    private func thisMonth(_ spending: MoneySpending, _ detail: MoneySpending.MonthDetail) -> some View {
-        let flags = MoneySpendingCopy.untold(spending.flags, detail)
-        if !flags.isEmpty { worthALook(flags) }
-        if !spending.due.isEmpty { comingUp(spending) }
-        if spending.weeks.count > 1 { weeks(spending.weeks) }
-        if let interest = spending.interest, interest.total > 0 { interestSection(interest, spending) }
+    private func section(_ id: MoneySpendingSection, _ spending: MoneySpending, _ detail: MoneySpending.MonthDetail?) -> some View {
+        let current = detail?.current == true
+        switch id {
+        case .payday:
+            if current, let payday = spending.payday { beforePayday(payday, spending) }
+        case .due:
+            if current, !spending.due.isEmpty { comingUp(spending) }
+        case .weeks:
+            if current, spending.weeks.count > 1 { weeks(spending.weeks) }
+        case .interest:
+            if current, let interest = spending.interest, interest.total > 0 { interestSection(interest, spending) }
+        case .fixes:
+            if spending.canFix, !fixModel.unsupported, let fixes = spending.fixes, !fixes.isEmpty { yourFixes(fixes) }
+        case .ask:
+            questions
+        case .headline, .worth, .whereItWent, .log:
+            EmptyView()
+        }
     }
 
     // MARK: Your fixes
@@ -253,17 +282,6 @@ struct MoneySpendingView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCardSurface(.wash(.money))
-        }
-    }
-
-    // MARK: Worth a look
-
-    private func worthALook(_ flags: [MoneySpending.Flag]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Worth a look", trailing: "\(flags.count)")
-            MoneyRowsCard(flags) { flag in
-                MoneyAskRow(title: flag.title, detail: flag.detail, symbol: flag.symbol, hidden: hidden) { ask(flag.question) }
-            }
         }
     }
 

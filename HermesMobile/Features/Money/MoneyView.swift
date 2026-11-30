@@ -265,9 +265,9 @@ struct MoneyView: View {
                         .font(AppFont.caption(weight: .medium))
                         .foregroundStyle(Color.hxTextPrimary)
                 }
-                if !spending.flags.isEmpty {
-                    HXChip(paper: .money, symbol: "exclamationmark.circle",
-                           label: spending.flags.count == 1 ? "1 thing worth a look" : "\(spending.flags.count) things worth a look")
+                let worth = MoneySpendingCopy.worthALookCount(spending)
+                if worth > 0 {
+                    HXChip(paper: .money, symbol: "exclamationmark.circle", label: MoneySpendingCopy.worthALookLabel(worth))
                 }
             }
             .padding(16)
