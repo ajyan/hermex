@@ -19,6 +19,9 @@ struct MoneySpendingView: View {
     @State private var monthIndex = 0
     @State private var picked: String?
     @State private var showsAllLog = false
+    @State private var fixModel: MoneyFixModel
+    /// The charge Fix group is open for.
+    @State private var fixing: MoneySpending.Transaction?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0) {
@@ -26,12 +29,16 @@ struct MoneySpendingView: View {
         self.ask = ask
         _span = State(initialValue: span)
         _monthIndex = State(initialValue: monthIndex)
+        _fixModel = State(initialValue: MoneyFixModel(client: viewModel.fixClient, reload: { [viewModel] in
+            await viewModel.reloadSpending()
+        }))
     }
 
     var body: some View {
         ScrollView {
             if let spending = viewModel.spending {
                 VStack(alignment: .leading, spacing: 22) {
+                    if let note = fixModel.note { MoneyFixNote(note: note, model: fixModel) }
                     if spending.year != nil { spanPicker }
                     if span == .year, let year = spending.year {
                         MoneySpendingYearSections(year: year, hidden: hidden, ask: ask)
@@ -43,6 +50,12 @@ struct MoneySpendingView: View {
                 }
                 .padding(16)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
+                .animation(HXMotion.panel(reduceMotion: reduceMotion), value: fixModel.note?.key)
+            }
+        }
+        .sheet(item: $fixing) { row in
+            if let spending = viewModel.spending {
+                MoneyFixSheet(row: row, spending: spending, hidden: hidden, model: fixModel)
             }
         }
         .background(Color.hxCanvas.ignoresSafeArea())
@@ -88,7 +101,8 @@ struct MoneySpendingView: View {
                 spending: spending, detail: detail, hidden: hidden,
                 older: index + 1 < months.count ? { step(to: index + 1) } : nil,
                 newer: index > 0 ? { step(to: index - 1) } : nil,
-                picked: $picked, showsAllLog: $showsAllLog, ask: ask
+                picked: $picked, showsAllLog: $showsAllLog, ask: ask,
+                fix: spending.canFix && !fixModel.unsupported ? { fixing = $0 } : nil
             ) {
                 if detail.current, let payday = spending.payday { beforePayday(payday, spending) }
             }

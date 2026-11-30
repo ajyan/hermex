@@ -13,6 +13,8 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
     @Binding var picked: String?
     @Binding var showsAllLog: Bool
     let ask: (String) -> Void
+    /// Opens Fix group for a charge; nil when this server or file can't take fixes.
+    var fix: ((MoneySpending.Transaction) -> Void)?
     @ViewBuilder let beforeLog: () -> BeforeLog
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -218,7 +220,8 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
             if isOpen {
                 VStack(spacing: 0) {
                     ForEach(spending.transactions(category.txns)) { row in
-                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true)
+                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
+                                            fix: fix.map { fix in { fix(row) } })
                     }
                 }
                 .padding(.vertical, 4)
@@ -243,7 +246,8 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
                         .padding(.bottom, 2)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(group.rows) { row in
-                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: false)
+                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: false,
+                                            fix: fix.map { fix in { fix(row) } })
                     }
                 }
                 if rows.count > shown.count || showsAllLog && rows.count > Self.logPreview {
@@ -352,13 +356,27 @@ struct MoneyAskRow: View {
 }
 
 /// One transaction: its category dot, name and account, and the amount (money in as "+$…" in green).
+/// With `fix`, a tap opens Fix group.
 struct MoneyTransactionRow: View {
     let row: MoneySpending.Transaction
     let account: MoneySpending.Account?
     let hidden: Bool
     let showsDay: Bool
+    var fix: (() -> Void)?
 
     var body: some View {
+        if let fix {
+            Button(action: fix) {
+                content.contentShape(Rectangle())
+            }
+            .buttonStyle(.chatTactile(.card))
+            .accessibilityHint(Text(verbatim: "Changes its group"))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: 10) {
             if showsDay {
                 Text(verbatim: MoneyPoint.label(day: row.day))
