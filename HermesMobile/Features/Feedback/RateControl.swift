@@ -87,7 +87,7 @@ struct RateControl: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.icon))
         .disabled(pending != nil)
         .accessibilityLabel(Text(verbatim: verdict == .good ? "Mark good" : "Mark not good"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -132,7 +132,7 @@ private struct LabelReasonChips: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(labels.isPending(key))
         .accessibilityLabel(Text(verbatim: "Reason: \(reason.label)"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

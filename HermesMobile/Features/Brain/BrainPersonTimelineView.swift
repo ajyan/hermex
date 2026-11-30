@@ -39,7 +39,7 @@ struct BrainCatchUpCard: View {
 
     var body: some View {
         let paper = BrainModuleID.people.paper
-        HXCard(.glow(paper), title: "Catch up", spacing: BrainStyle.s) {
+        HXCard(.glow(paper), title: "Catch up", spacing: HXSpace.sm) {
             if let summary {
                 Text(summary)
                     .font(AppFont.body())
@@ -66,11 +66,11 @@ struct BrainRhythmStrip: View {
 
     var body: some View {
         let glow = BrainModuleID.people.paper.glow
-        HStack(spacing: BrainStyle.s) {
+        HStack(spacing: HXSpace.sm) {
             if let first = months.first {
-                Text(verbatim: first.label).brainText(.meta)
+                Text(verbatim: first.label).hxText(.meta)
             }
-            HStack(spacing: BrainStyle.xs) {
+            HStack(spacing: HXSpace.xs) {
                 ForEach(months) { month in
                     Circle()
                         .fill(month.seen ? glow : Color.hxSeparator)
@@ -78,7 +78,7 @@ struct BrainRhythmStrip: View {
                 }
             }
             if let last = months.last {
-                Text(verbatim: last.label).brainText(.meta)
+                Text(verbatim: last.label).hxText(.meta)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ struct BrainProfileChips: View {
     }
 
     var body: some View {
-        FlowRow(spacing: BrainStyle.s) {
+        FlowRow(spacing: HXSpace.sm) {
             // A fixed list from one page load, so position is a stable id.
             ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                 HXChip(paper: BrainModuleID.people.paper, label: chip)
@@ -144,10 +144,10 @@ struct BrainPersonAbout: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: "About")
                 .padding(.horizontal, 4)
-            VStack(alignment: .leading, spacing: BrainStyle.m) {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                     if index > 0 {
                         Rectangle().fill(Color.hxSeparator).frame(height: 0.5).accessibilityHidden(true)
@@ -155,10 +155,10 @@ struct BrainPersonAbout: View {
                     BrainAboutSection(section: section)
                 }
             }
-            .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-            .padding(.vertical, BrainStyle.cardVerticalPadding)
+            .padding(.horizontal, HXSpace.cardInset)
+            .padding(.vertical, HXSpace.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .brainCardSurface()
+            .hxClippedCard()
         }
     }
 }
@@ -173,10 +173,10 @@ private struct BrainAboutSection: View {
 
     var body: some View {
         let hidden = section.rows.count - Self.cap
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: section.title)
             // A fixed list from one page load, so position is a stable id.
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 ForEach(Array(section.rows.prefix(expanded ? section.rows.count : Self.cap).enumerated()), id: \.offset) { _, row in
                     rowView(row)
                 }
@@ -187,10 +187,10 @@ private struct BrainAboutSection: View {
                     Text(verbatim: expanded ? "Show less" : "+ \(hidden) more")
                         .font(AppFont.subheadline())
                         .foregroundStyle(Color.accentColor)
-                        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: expanded ? "Show less in \(section.title)" : "Show \(hidden) more in \(section.title)"))
             }
         }
@@ -198,11 +198,11 @@ private struct BrainAboutSection: View {
 
     private func rowView(_ row: BrainPersonAbout.Row) -> some View {
         // Like `BrainBulletList`: a decorative marker, the row's words after it.
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
             Text(verbatim: "·")
                 .foregroundStyle(Color.hxTextSecondary)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 if let role = row.role {
                     Text(verbatim: role)
                         .font(AppFont.footnote())
@@ -210,7 +210,7 @@ private struct BrainAboutSection: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text(row.text)
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -246,7 +246,7 @@ struct BrainPersonTimeline: View {
 
     var body: some View {
         let visible = showsAll ? entries : Array(entries.prefix(Self.shown))
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: "Timeline", trailing: entries.count > Self.shown ? "\(entries.count)" : nil)
                 .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 0) {
@@ -263,15 +263,15 @@ struct BrainPersonTimeline: View {
                     Button { showsAll = true } label: {
                         Text(verbatim: "Show all \(entries.count)")
                             .font(AppFont.subheadline(weight: .medium))
-                            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .foregroundStyle(Color.accentColor)
                 }
             }
-            .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-            .padding(.vertical, BrainStyle.xs)
+            .padding(.horizontal, HXSpace.cardInset)
+            .padding(.vertical, HXSpace.xs)
             .hxCard()
         }
     }
@@ -286,7 +286,7 @@ private struct BrainTimelineRow: View {
 
     var body: some View {
         let paper = BrainTimelineCard.paper(entry)
-        HStack(alignment: .top, spacing: BrainStyle.m) {
+        HStack(alignment: .top, spacing: HXSpace.md) {
             BrainModuleIcon(systemName: entry.symbol, paper: paper)
             VStack(alignment: .leading, spacing: 2) {
                 Text(text.lead)
@@ -294,10 +294,10 @@ private struct BrainTimelineRow: View {
                     .foregroundStyle(Color.hxTextPrimary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: entry.when).brainText(.meta)
+                Text(verbatim: entry.when).hxText(.meta)
             }
         }
-        .padding(.vertical, BrainStyle.s)
+        .padding(.vertical, HXSpace.sm)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text.accessibilityLabel))
@@ -422,7 +422,7 @@ private struct BrainTimelineCard: View {
                     .padding(.top, 22)
             }
             if !text.prose.isEmpty {
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
                     // A fixed list from one page load, so position is a stable id.
                     ForEach(Array(text.prose.enumerated()), id: \.offset) { _, line in
                         Text(line.text)
@@ -432,7 +432,7 @@ private struct BrainTimelineCard: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.top, text.bullets.isEmpty ? 22 : BrainStyle.m)
+                .padding(.top, text.bullets.isEmpty ? 22 : HXSpace.md)
             }
         }
     }
@@ -456,10 +456,10 @@ private struct BrainBulletList: View {
     let font: Font
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             // A fixed list from one page load, so position is a stable id.
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+                HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
                     Text(verbatim: marker)
                         .foregroundStyle(markerColor)
                         .accessibilityHidden(true)
@@ -514,8 +514,8 @@ private struct BrainBulletList: View {
     let layout = personPage.layout
     return NavigationStack {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     BrainPersonCardView(item: page.item, facts: [], subtitle: layout.subtitle)
                     BrainRhythmStrip(months: layout.rhythm, accessibilityLabel: layout.rhythmAccessibilityLabel)
                     BrainProfileChips(person: personPage)
@@ -526,7 +526,7 @@ private struct BrainBulletList: View {
                 BrainPersonTimeline(person: personPage, open: { _ in })
                 BrainPersonAbout(person: personPage)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .background(Color.hxCanvas)
     }
@@ -552,7 +552,7 @@ struct BrainPersonActionBar: View {
             row(compact: dynamicTypeSize.isAccessibilitySize)
             row(compact: true)
         }
-        .padding(BrainStyle.xs)
+        .padding(HXSpace.xs)
         // Opaque under the glass, so body text scrolling beneath never shows through the labels.
         .background(Color.hxSurface, in: Capsule())
         .adaptiveGlass(isInteractive: true, tint: Color.hxSurface, in: Capsule())
@@ -560,27 +560,27 @@ struct BrainPersonActionBar: View {
     }
 
     private func row(compact: Bool) -> some View {
-        HStack(spacing: BrainStyle.xs) {
+        HStack(spacing: HXSpace.xs) {
             if canText {
                 Button(action: onText) {
                     label("Text \(firstName)", symbol: "message.fill", compact: false)
                         .foregroundStyle(Color.hxOnAccent)
                         .background(Color.accentColor, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.capsule))
                 .accessibilityHint(Text(verbatim: "Opens Messages; the catch-up is logged once it sends"))
             }
             Button(action: onLog) {
                 label("Log", symbol: "square.and.pencil", compact: compact).foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: "Log a catch-up"))
             if canAsk {
                 Button(action: onAsk) {
                     label("Ask Atlas", symbol: "bubble.left.and.text.bubble.right", compact: compact)
                         .foregroundStyle(Color.accentColor)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Ask Atlas"))
                 .accessibilityHint(Text(verbatim: "Starts a new chat about \(firstName)"))
             }
@@ -598,8 +598,8 @@ struct BrainPersonActionBar: View {
         .font(AppFont.subheadline(weight: .semibold))
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, BrainStyle.m)
-        .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
+        .padding(.horizontal, HXSpace.md)
+        .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
         .contentShape(Capsule())
     }
 }
@@ -619,7 +619,7 @@ struct BrainPersonLogSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: BrainStyle.m) {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
                 TextField(text: $text, axis: .vertical) {
                     Text(verbatim: "What happened with \(name)?")
                 }
@@ -627,7 +627,7 @@ struct BrainPersonLogSheet: View {
                 .lineLimit(4...12)
                 .focused($isFocused)
                 .withDictation($text, isSubmitting: isSaving)
-                .padding(BrainStyle.m)
+                .padding(HXSpace.md)
                 .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous).strokeBorder(Color.hxSeparator, lineWidth: 0.5))
                 if let failure {
@@ -636,10 +636,10 @@ struct BrainPersonLogSheet: View {
                         .foregroundStyle(Color.hxDanger)
                 }
                 Text(verbatim: "Saved to their page as today's note.")
-                    .brainText(.meta)
+                    .hxText(.meta)
                 Spacer(minLength: 0)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .background(Color.hxCanvas.ignoresSafeArea())
             .hxNavigationTitle("Log a catch-up")
             .toolbar {

@@ -277,7 +277,7 @@ struct FeedbackDetailView: View {
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 
     @ViewBuilder

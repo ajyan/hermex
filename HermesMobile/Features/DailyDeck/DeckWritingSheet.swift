@@ -1,0 +1,127 @@
+import SwiftUI
+
+/// The deck's one writing sheet (DESIGN.md § Screens, The deck): the question on the card's
+/// paper, the whole sheet for words, and a foot bar at the thumb with the mic as its largest
+/// control, Original once words were tidied, and the sheet's one Done. Text saves as he types
+/// through `onChange`, so closing the sheet any way keeps it. Done waits for dictation to land
+/// and be tidied; a swipe can't close the sheet mid-dictation.
+struct DeckWritingSheet: View {
+    let title: String
+    /// A small line under the title saying what to write.
+    var subtitle: String?
+    let placeholder: String
+    /// `serif` for words he keeps (a value's line, the note).
+    var serif = false
+    let palette: DeckPalette
+    /// The words the sheet opens with.
+    let initial: String
+    /// Called with the new words on every edit, never for loading `initial`.
+    let onChange: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dictationServer) private var server
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @FocusState private var isFocused: Bool
+    @State private var text = ""
+    /// The mic, which Done waits on so the tidied words are what's saved.
+    @State private var dictation = DictationModel()
+    @State private var isClosing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                Text(verbatim: title)
+                    .font(AppFont.display(style: .title3, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                if let subtitle {
+                    Text(verbatim: subtitle)
+                        .font(AppFont.subheadline())
+                        .foregroundStyle(palette.secondaryInk)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            TextEditor(text: $text)
+                .font(bodyFont)
+                .foregroundStyle(Color.hxTextPrimary)
+                .scrollContentBackground(.hidden)
+                .focused($isFocused)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text(verbatim: placeholder)
+                            .font(bodyFont)
+                            .foregroundStyle(palette.secondaryInk)
+                            .padding(.top, HXSpace.sm)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+        .padding(.horizontal, HXSpace.xl)
+        .padding(.top, HXSpace.xxl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footBar }
+        .background(palette.paper.ignoresSafeArea())
+        .tint(palette.ink)
+        .environment(\.hxPaper, palette.isNeutralCard ? nil : palette.colors)
+        .interactiveDismissDisabled(dictation.isBusy)
+        .hxOwnsKeyboardDone()
+        .onAppear {
+            text = initial
+            dictation.opened($text, server: server)
+            isFocused = true
+        }
+        .onChange(of: text) { old, new in
+            // Loading `initial` isn't an edit: opening and closing leaves the answer as it was.
+            if old.isEmpty && new == initial { return }
+            onChange(new)
+        }
+        .presentationDragIndicator(.visible)
+    }
+
+    private var bodyFont: Font { serif ? AppFont.serif(style: .body) : AppFont.body() }
+
+    /// The mic in the middle, where either thumb reaches it; what it is doing leading; Done trailing.
+    private var footBar: some View {
+        ZStack {
+            HStack(spacing: HXSpace.sm) {
+                if dictation.canUndoTidy {
+                    DictationOriginalButton(dictation: dictation)
+                } else if !dynamicTypeSize.isAccessibilitySize {
+                    // The mic's own label says the same to VoiceOver; at the largest sizes there is no room.
+                    Text(verbatim: DeckWritingSheet.status(dictation))
+                        .font(AppFont.caption(weight: .medium))
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: DictationMicButton.prominentSize + HXSpace.xl)
+                Button {
+                    isClosing = true
+                    Task {
+                        await dictation.finish()
+                        dismiss()
+                    }
+                } label: { Text(verbatim: "Done") }
+                    .buttonStyle(.hxSecondary)
+                    .fixedSize()
+                    .disabled(isClosing)
+            }
+            DictationMicButton(text: $text, model: dictation, prominentOnTint: palette.onInk)
+        }
+        .padding(.horizontal, HXSpace.lg)
+        .padding(.top, HXSpace.sm)
+        .padding(.bottom, HXSpace.md)
+        .background(palette.paper)
+    }
+
+    /// What the mic is doing, in a word or two, beside it.
+    @MainActor
+    static func status(_ dictation: DictationModel) -> String {
+        if dictation.isTidying || dictation.phase == .finishing { return "Tidying" }
+        if dictation.isStarting { return "" }
+        return dictation.isListening ? "Listening" : "Tap to talk"
+    }
+}

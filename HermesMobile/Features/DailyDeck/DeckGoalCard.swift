@@ -71,7 +71,7 @@ struct DeckGoalCard: View {
                     .font(AppFont.subheadline(weight: .semibold))
                     .foregroundStyle(palette.ink)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .padding(.top, 14)
         }
     }

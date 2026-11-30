@@ -50,7 +50,7 @@ struct JobApplicationView: View {
             HXFailedView(title: "Couldn't load this application", message: message) { Task { await model.load() } }
         case .loaded(let app):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     header(app)
                     interviews(app)
                     plan(app)
@@ -58,7 +58,7 @@ struct JobApplicationView: View {
                     notes(app)
                     timeline(app)
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .disabled(model.pending)
@@ -69,20 +69,20 @@ struct JobApplicationView: View {
     // MARK: Where it stands
 
     private func header(_ app: JobApplication) -> some View {
-        HXCard(.wash(.prep), title: app.row.role ?? app.row.name, titleStyle: .title3, spacing: BrainStyle.s, kicker: {
+        HXCard(.wash(.prep), title: app.row.role ?? app.row.name, titleStyle: .title3, spacing: HXSpace.sm, kicker: {
             let detail = [app.row.company == nil ? app.row.via.map { "Via \($0)" } : app.row.via.map { "Via \($0)" },
                           app.comp, app.location].compactMap { $0 }
             if !detail.isEmpty {
                 Text(verbatim: detail.joined(separator: " · "))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }, content: {
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 JobStagePips(step: app.row.step, count: app.stages.count)
                 Text(verbatim: JobCopy.stageLine(app.row))
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
             }
             .accessibilityElement(children: .combine)
@@ -136,28 +136,28 @@ struct JobApplicationView: View {
     // MARK: Interviews
 
     private func interviews(_ app: JobApplication) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Interviews")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Interviews")
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(app.interviews.enumerated()), id: \.element.key) { offset, interview in
                         if offset > 0 { PrepRowDivider() }
                         Button { booking = JobInterviewDraft(appID: app.row.id, interview: interview) } label: {
-                            BrainRow(leading: { Image(systemName: "calendar").foregroundStyle(HermexPaper.prep.glow) },
+                            HXRow(leading: { Image(systemName: "calendar").foregroundStyle(HermexPaper.prep.glow) },
                                      title: interview.label,
                                      subtitle: [JobCopy.day(interview.on), interview.time].compactMap { $0 }.joined(separator: " · "),
                                      trailing: "Change")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     }
                     if !app.interviews.isEmpty { PrepRowDivider() }
                     Button { booking = JobInterviewDraft(appID: app.row.id, interview: nil) } label: {
                         Label { Text(verbatim: "Book an interview") } icon: { Image(systemName: "plus") }
-                            .font(BrainStyle.rowSubtitle)
+                            .font(AppFont.subheadline())
                             .foregroundStyle(HermexPaper.prep.glow)
-                            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }
@@ -169,18 +169,18 @@ struct JobApplicationView: View {
         let told = app.plan.filter(\.told).count
         let trailing = !app.steps.isEmpty ? "\(app.steps.filter(\.done).count) of \(app.steps.count) done"
             : app.plan.isEmpty ? nil : "\(told) of \(app.plan.count) told"
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: Self.planTitle(app), trailing: trailing)
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: Self.planTitle(app), trailing: trailing)
             SectionCard {
                 VStack(spacing: 0) {
                     if app.onepager != nil {
                         NavigationLink(value: ShellPushDestination.brainRoute(.prep(.onePager(app.row.id)))) {
-                            BrainRow(leading: { Image(systemName: "doc.text").foregroundStyle(HermexPaper.prep.glow) },
+                            HXRow(leading: { Image(systemName: "doc.text").foregroundStyle(HermexPaper.prep.glow) },
                                      title: "Read the one-pager", subtitle: app.onepager?.forLabel, trailing: "›")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     } else {
-                        BrainRow(leading: { Image(systemName: "doc.text").foregroundStyle(Color.hxTextSecondary) },
+                        HXRow(leading: { Image(systemName: "doc.text").foregroundStyle(.hxSecondary) },
                                  title: "No one-pager yet", subtitle: "Ask Atlas to write one from the posting and your stories.")
                     }
                     if app.steps.isEmpty {
@@ -189,7 +189,7 @@ struct JobApplicationView: View {
                             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.storyPage(story.id)))) {
                                 stepRow(done: story.told, title: "Tell \(story.name)", subtitle: story.title, trailing: "›")
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .accessibilityValue(Text(verbatim: story.told ? "Told" : "Not told yet"))
                         }
                     }
@@ -201,7 +201,7 @@ struct JobApplicationView: View {
             }
             if let message = mock.errorMessage {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -217,14 +217,14 @@ struct JobApplicationView: View {
             } label: {
                 stepRow(done: step.done, title: step.title, subtitle: step.subtitle, trailing: mock.isStarting ? "Starting…" : "Call")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(mock.isStarting || !openMockCall.isAvailable)
             .accessibilityValue(Text(verbatim: step.done ? "Done" : "Not done yet"))
         } else if let route = Self.route(step) {
             NavigationLink(value: ShellPushDestination.brainRoute(.prep(route))) {
                 stepRow(done: step.done, title: step.title, subtitle: step.subtitle, trailing: "›")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityValue(Text(verbatim: step.done ? "Done" : "Not done yet"))
         }
     }
@@ -246,7 +246,7 @@ struct JobApplicationView: View {
     }
 
     private func stepRow(done: Bool, title: String, subtitle: String?, trailing: String) -> some View {
-        BrainRow(leading: {
+        HXRow(leading: {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(HermexPaper.prep.glow)
         }, title: title, subtitle: subtitle, trailing: trailing)
@@ -255,18 +255,18 @@ struct JobApplicationView: View {
     // MARK: Also, notes, timeline
 
     private func also(_ app: JobApplication) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Also asking about")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Also asking about")
             SectionCard {
                 VStack(spacing: 0) {
                     ForEach(Array(app.also.enumerated()), id: \.offset) { offset, other in
                         if offset > 0 { PrepRowDivider() }
                         Button { other.url.flatMap(URL.init(string:)).map { openURL($0) } } label: {
-                            BrainRow(leading: { EmptyView() }, title: other.role,
+                            HXRow(leading: { EmptyView() }, title: other.role,
                                      subtitle: [other.comp, other.note].compactMap { $0 }.joined(separator: " · "),
                                      trailing: other.url == nil ? nil : "Posting")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .disabled(other.url == nil)
                     }
                 }
@@ -276,8 +276,8 @@ struct JobApplicationView: View {
 
     private func notes(_ app: JobApplication) -> some View {
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Notes")
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Notes")
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(text: $note, axis: .vertical) { Text(verbatim: "What happened, who you met, what's next") }
                     .font(AppFont.body())
@@ -294,18 +294,18 @@ struct JobApplicationView: View {
     }
 
     private func timeline(_ app: JobApplication) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Timeline")
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Timeline")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 ForEach(Array(app.timeline.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                         Text(verbatim: item.date.map(JobCopy.day) ?? "")
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(Color.hxTextSecondary)
                             .monospacedDigit()
                             .frame(minWidth: 76, alignment: .leading)
                         Text(verbatim: item.text)
-                            .font(item.note == true ? AppFont.body() : BrainStyle.rowSubtitle)
+                            .font(item.note == true ? AppFont.body() : AppFont.subheadline())
                             .foregroundStyle(Color.hxTextPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -426,7 +426,7 @@ struct JobOnePagerView: View {
         case .loaded(let app):
             if let page = app.onepager {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                    VStack(alignment: .leading, spacing: HXSpace.xl) {
                         if let pitch = page.pitch { block("Your pitch") { Text(verbatim: pitch).font(AppFont.body()) } }
                         if !page.company.isEmpty { block("\(app.row.company ?? "The company") in 30 seconds") { bullets(page.company) } }
                         if !page.proof.isEmpty { block("What they ask for → your proof") { proofRows(page.proof) } }
@@ -436,7 +436,7 @@ struct JobOnePagerView: View {
                         if !page.watch.isEmpty { block("Keep in mind") { bullets(page.watch) } }
                         if !page.sources.isEmpty { sources(page.sources, updated: page.updated) }
                     }
-                    .padding(BrainStyle.l)
+                    .padding(HXSpace.lg)
                     .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
                 }
                 .refreshable { await model.load() }
@@ -448,14 +448,14 @@ struct JobOnePagerView: View {
     }
 
     private func block<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: title)
-            HXCard(.neutral, spacing: BrainStyle.m) { content() }
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: title)
+            HXCard(.neutral, spacing: HXSpace.md) { content() }
         }
     }
 
     private func bullets(_ lines: [String]) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: "•").foregroundStyle(HermexPaper.prep.glow).accessibilityHidden(true)
@@ -466,7 +466,7 @@ struct JobOnePagerView: View {
     }
 
     private func proofRows(_ rows: [JobProofRow]) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.m) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                 if offset > 0 { PrepRowDivider() }
                 VStack(alignment: .leading, spacing: 4) {
@@ -488,7 +488,7 @@ struct JobOnePagerView: View {
     private func raiseBlock(_ raise: JobOnePagerRaise) -> some View {
         block("Raising \(raise.role)") {
             if let comp = raise.comp {
-                Text(verbatim: comp).font(BrainStyle.meta).foregroundStyle(Color.hxTextSecondary)
+                Text(verbatim: comp).font(AppFont.caption()).foregroundStyle(.hxSecondary)
             }
             if let when = raise.when {
                 Text(verbatim: when).font(AppFont.body()).fixedSize(horizontal: false, vertical: true)
@@ -498,7 +498,7 @@ struct JobOnePagerView: View {
     }
 
     private func questions(_ items: [JobOnePagerQuestion]) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.m) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, q in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: q.text).font(AppFont.body()).fixedSize(horizontal: false, vertical: true)
@@ -517,7 +517,7 @@ struct JobOnePagerView: View {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.storyPage(story.id)))) {
                         HXChip(paper: .prep, symbol: "quote.bubble", label: story.name)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.capsule))
                     .accessibilityHint(Text(verbatim: "Opens the story"))
                 }
             }
@@ -525,14 +525,14 @@ struct JobOnePagerView: View {
     }
 
     private func sources(_ items: [JobSource], updated: String?) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
-            BrainSectionHeader(title: "Sources", trailing: updated.map { "Updated \(JobCopy.day($0))" })
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
+            HXSectionHeader(title: "Sources", trailing: updated.map { "Updated \(JobCopy.day($0))" })
             ForEach(items, id: \.url) { source in
                 if let url = URL(string: source.url) {
                     Button { openURL(url) } label: {
-                        Text(verbatim: source.title).font(BrainStyle.meta).foregroundStyle(HermexPaper.prep.glow)
+                        Text(verbatim: source.title).font(AppFont.caption()).foregroundStyle(HermexPaper.prep.glow)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }

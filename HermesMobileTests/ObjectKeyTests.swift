@@ -55,8 +55,8 @@ final class ObjectKeyTests: XCTestCase {
     }
 
     @MainActor
-    func testABrainBadgeWearsTheBrainsPaperByDefault() {
-        XCTAssertEqual(BrainBadge(text: "3").paper, .knowledge, "DESIGN.md: a Brain badge wears wiki unless told otherwise")
+    func testARowsBadgeWearsTheBrainsPaperByDefault() {
+        XCTAssertEqual(HXRow(title: "Page", badge: "3").badgePaper, .knowledge, "DESIGN.md: a row's badge wears wiki unless told otherwise")
     }
 
     // MARK: - The Daily Brief

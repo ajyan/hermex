@@ -115,7 +115,7 @@ struct GoalCheckInPipRow: View {
                         DeckDot(state: state, ink: ink, column: pitch, size: metrics.dot(in: pitch))
                     }
                     if plus {
-                        GoalAddOneButton(ink: ink, column: metrics.column, hitHeight: BrainStyle.minTapTarget,
+                        GoalAddOneButton(ink: ink, column: metrics.column, hitHeight: HXSpace.rowCompact,
                                          isPending: checkIn.isPending(row), label: "Add one \(GoalsCopy.shortName(row.action).lowercased())") {
                             checkIn.addOne(row)
                         }
@@ -152,7 +152,7 @@ struct GoalCheckInPipRow: View {
         let explicit = day == .today ? row.today : row.yesterday
         return GoalCheckInDot(state: state, ink: ink, column: column, size: metrics.dot(in: column), explicit: explicit,
                               tapOpensMenu: explicit == nil && row.sourceDays.contains(date),
-                              hitHeight: BrainStyle.minTapTarget, isPending: checkIn.isPending(row)) { status in
+                              hitHeight: HXSpace.rowCompact, isPending: checkIn.isPending(row)) { status in
             checkIn.checkIn(row, day, status)
         }
     }
@@ -225,7 +225,7 @@ struct GoalAddOneButton: View {
                 .frame(width: column, height: hitHeight)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(isPending)
         .accessibilityLabel(Text(verbatim: label))
     }

@@ -261,7 +261,7 @@ struct WorkoutFormLink: View {
             .frame(minWidth: 44, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: "Form for \(liftName)"))
         .accessibilityHint(Text(verbatim: "Opens the setup, cues and what goes wrong"))
     }

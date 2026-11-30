@@ -170,7 +170,7 @@ struct DeckStoryPickCard: View {
                 .frame(width: 40, height: 52)
                 .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.thumbnail))
             .disabled(video == nil)
             .accessibilityLabel(Text(verbatim: "Watch \(telling.weekday)'s telling"))
             Button {
@@ -203,7 +203,7 @@ struct DeckStoryPickCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isBusy || (video == nil && kept != telling.date))
             .accessibilityLabel(Text(verbatim: Self.summary(telling, kept: kept == telling.date)))
             .accessibilityAddTraits(isChosen ? .isSelected : [])

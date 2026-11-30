@@ -11,9 +11,9 @@ struct PrepPipelineSection: View {
 
     var body: some View {
         if let pipeline = model.pipeline {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
-                    BrainSectionHeader(title: "Pipeline")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
+                    HXSectionHeader(title: "Pipeline")
                     if let applied = pipeline.applicationsWeek {
                         JobCountPips(label: "Applications", count: applied, layout: .beside, compact: true)
                             .foregroundStyle(Color.hxTextSecondary)
@@ -27,15 +27,15 @@ struct PrepPipelineSection: View {
                     VStack(spacing: 0) {
                         if pipeline.applications.isEmpty {
                             Text(verbatim: "No applications yet. Add the first company you're talking to.")
-                                .font(BrainStyle.rowSubtitle)
+                                .font(AppFont.subheadline())
                                 .foregroundStyle(Color.hxTextSecondary)
-                                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         ForEach(Array(pipeline.applications.enumerated()), id: \.element.id) { offset, row in
                             if offset > 0 { PrepRowDivider() }
                             NavigationLink(value: ShellPushDestination.brainRoute(.prep(.application(row.id)))) {
-                                BrainRow(leading: { EmptyView() }, title: row.name, subtitle: JobCopy.pipelineLine(row),
+                                HXRow(leading: { EmptyView() }, title: row.name, subtitle: JobCopy.pipelineLine(row),
                                          subtitleLineLimit: 2)
                             }
                             .buttonStyle(.chatTactile(.card))
@@ -43,16 +43,16 @@ struct PrepPipelineSection: View {
                         PrepRowDivider()
                         Button { adding = true } label: {
                             Label { Text(verbatim: "Add a company") } icon: { Image(systemName: "plus") }
-                                .font(BrainStyle.rowSubtitle)
+                                .font(AppFont.subheadline())
                                 .foregroundStyle(HermexPaper.prep.glow)
-                                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                     }
                 }
                 if !pipeline.closed.isEmpty {
                     Text(verbatim: "Closed: \(pipeline.closed.map(\.name).joined(separator: ", "))")
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(Color.hxTextSecondary)
                         .lineLimit(2)
                 }
@@ -76,13 +76,13 @@ struct PrepInterviewPackCard: View {
     private var paper: HermexPaper { .prep }
 
     var body: some View {
-        HXCard(.glow(paper), title: JobCopy.packTitle(pack), titleStyle: .title3, spacing: BrainStyle.s, kicker: {
+        HXCard(.glow(paper), title: JobCopy.packTitle(pack), titleStyle: .title3, spacing: HXSpace.sm, kicker: {
             Text(verbatim: JobCopy.packKicker(pack))
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(paper.glow)
         }, content: {
             Text(verbatim: JobCopy.packRound(pack))
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(paper.secondaryInk)
             VStack(spacing: 0) {
                 link(.application(pack.id), hint: "Opens the prep plan") {
@@ -111,7 +111,7 @@ struct PrepInterviewPackCard: View {
             start
             if let message = mock.errorMessage {
                 Text(verbatim: message)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -148,27 +148,27 @@ struct PrepInterviewPackCard: View {
     }
 
     private func row<Trailing: View>(_ title: String, detail: String?, @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(BrainStyle.rowSubtitle).foregroundStyle(Color.hxTextPrimary)
+                Text(verbatim: title).font(AppFont.subheadline()).foregroundStyle(Color.hxTextPrimary)
                 if let detail, !detail.isEmpty {
                     Text(verbatim: detail)
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(paper.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: BrainStyle.s)
+            Spacer(minLength: HXSpace.sm)
             trailing()
         }
-        .padding(.vertical, BrainStyle.xs)
-        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+        .padding(.vertical, HXSpace.xs)
+        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private func trailing(_ text: String) -> some View {
-        Text(verbatim: text).font(BrainStyle.meta).foregroundStyle(paper.secondaryInk)
+        Text(verbatim: text).font(AppFont.caption()).foregroundStyle(paper.secondaryInk)
     }
 }
 
@@ -178,16 +178,16 @@ struct JobNextInterviewCard: View {
 
     var body: some View {
         HXCard(.wash(.prep), title: "\(slot.company ?? "Interview") · \(slot.label.lowercased())", titleStyle: .title3,
-               spacing: BrainStyle.s, kicker: {
+               spacing: HXSpace.sm, kicker: {
             Text(verbatim: "Next interview · \(JobCopy.when(inDays: slot.inDays))")
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(HermexPaper.prep.secondaryInk)
         }, content: {
             Text(verbatim: [JobCopy.day(slot.on), slot.time, slot.role].compactMap { $0 }.joined(separator: " · "))
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .foregroundStyle(Color.hxTextPrimary)
         }, footer: {
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 NavigationLink(value: ShellPushDestination.brainRoute(.prep(.onePager(slot.id)))) {
                     HXChip(paper: .prep, symbol: "doc.text", label: "One-pager")
                 }

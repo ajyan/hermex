@@ -19,14 +19,14 @@ struct GoalCommitmentRow: View {
         let explicit = day == .today ? row.today : row.yesterday
         let fromSource = explicit == nil && row.sourceDays.contains(date)
         let shown: GoalStatus? = fromSource ? .done : explicit
-        HStack(spacing: BrainStyle.m) {
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
-                Text(verbatim: GoalsCopy.shortTitle(row.action)).brainText(.rowTitle)
-                if !row.cue.isEmpty { Text(verbatim: row.cue).brainText(.rowSubtitle).lineLimit(2) }
-                if fromSource { Text(verbatim: "Prep").brainText(.meta) }
+        HStack(spacing: HXSpace.md) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                Text(verbatim: GoalsCopy.shortTitle(row.action)).hxText(.rowTitle)
+                if !row.cue.isEmpty { Text(verbatim: row.cue).hxText(.rowSubtitle).lineLimit(2) }
+                if fromSource { Text(verbatim: "Prep").hxText(.meta) }
                 if let notDue = GoalCommitmentRow.notDueLabel(isDue: isDue, shown: shown, day: day) {
                     // In the goal's glow, which holds contrast on the Brief's paper too.
-                    Text(verbatim: notDue).font(BrainStyle.meta).foregroundStyle(tint.fill)
+                    Text(verbatim: notDue).font(AppFont.caption()).foregroundStyle(tint.fill)
                 }
                 if atRisk { GoalAtRiskChip(row: row, paper: tint.paper) }
             }
@@ -49,8 +49,8 @@ struct GoalCommitmentRow: View {
                     ? "Double-tap to mark done. Hold for more options."
                     : "Double-tap to clear. Hold for more options."))
         }
-        .padding(.vertical, BrainStyle.s)
-        .frame(minHeight: BrainStyle.minTapTarget)
+        .padding(.vertical, HXSpace.sm)
+        .frame(minHeight: HXSpace.rowCompact)
     }
 
     /// A row shown on a day it isn't due says so in words, never by fading (faded text fails contrast).

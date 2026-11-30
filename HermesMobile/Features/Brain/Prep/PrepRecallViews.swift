@@ -9,7 +9,7 @@ struct PrepRunCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HXCard(.wash(.prep), spacing: BrainStyle.m) { content }
+        HXCard(.wash(.prep), spacing: HXSpace.md) { content }
     }
 }
 
@@ -27,7 +27,7 @@ struct PrepRecallCard: View {
     var body: some View {
         PrepRunCard {
             Text(verbatim: label)
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(HermexPaper.prep.glow)
             Text(verbatim: prompt)
                 .font(AppFont.display(style: .title3))
@@ -41,7 +41,7 @@ struct PrepRecallCard: View {
                 .lineLimit(3...10)
                 .focused($typing)
                 .disabled(isSubmitting)
-                .padding(BrainStyle.m)
+                .padding(HXSpace.md)
                 .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous)
                     .strokeBorder(Color.hxSeparator, lineWidth: 0.5))
@@ -49,20 +49,20 @@ struct PrepRecallCard: View {
         }
         Button(action: dontKnow) {
             Text(verbatim: "I don't know, show me")
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(HermexPaper.prep.secondaryInk)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(isSubmitting)
         if let reread {
             Button(action: reread) {
                 Text(verbatim: "Reread the lesson")
-                    .font(BrainStyle.rowTitle)
+                    .font(AppFont.body())
                     .foregroundStyle(HermexPaper.prep.glow)
-                    .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                    .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(isSubmitting)
             .accessibilityHint(Text(verbatim: "Back to the lesson's cards. Counts as a hint."))
         }
@@ -112,7 +112,7 @@ struct PrepRecallResultView: View {
                     .accessibilityAddTraits(.isHeader)
                 if isQuestion {
                     Text(verbatim: "Key points")
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(HermexPaper.prep.secondaryInk)
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { offset, row in
@@ -127,23 +127,23 @@ struct PrepRecallResultView: View {
         // Under Reduce Motion `reveal` is nil, so the rows simply appear.
         .task { revealed = true }
         if isQuestion && !result.strongAnswer.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Button {
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsWorked.toggle() }
                 } label: {
                     HStack {
                         Text(verbatim: "Worked answer for this question")
-                            .font(BrainStyle.rowTitle)
+                            .font(AppFont.body())
                             .foregroundStyle(Color.hxTextPrimary)
-                        Spacer(minLength: BrainStyle.s)
+                        Spacer(minLength: HXSpace.sm)
                         Image(systemName: showsWorked ? "chevron.up" : "chevron.down")
                             .foregroundStyle(Color.hxTextSecondary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
-                    .padding(.horizontal, BrainStyle.cardHorizontalPadding)
+                    .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
+                    .padding(.horizontal, HXSpace.cardInset)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .hxCard()
                 .accessibilityAddTraits(showsWorked ? .isSelected : [])
                 .accessibilityHint(Text(verbatim: showsWorked ? "Hides the worked answer" : "Shows a worked answer"))
@@ -153,8 +153,8 @@ struct PrepRecallResultView: View {
                         .foregroundStyle(Color.hxTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-                        .padding(.vertical, BrainStyle.cardVerticalPadding)
+                        .padding(.horizontal, HXSpace.cardInset)
+                        .padding(.vertical, HXSpace.cardInset)
                         .hxCard()
                         .transition(.opacity)
                 }
@@ -169,9 +169,9 @@ struct PrepRecallResultView: View {
                 }
                 .font(AppFont.body(weight: .semibold))
                 .foregroundStyle(HermexPaper.prep.glow)
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityHint(Text(verbatim: "Starts a chat with Atlas about this question. It doesn't change your score."))
         }
     }
@@ -217,37 +217,37 @@ struct PrepKeyPointRow: View {
 
     var body: some View {
         let text = result.pointTexts[id] ?? PrepCopy.pointTitle(id)
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
             Image(systemName: hit ? "checkmark.circle.fill" : "circle.dashed")
                 .foregroundStyle(hit ? Color.hxSuccess : Color.hxWarning)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 Text(verbatim: text)
-                    .font(BrainStyle.rowTitle)
+                    .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let quote {
                     Text(verbatim: "\u{201C}\(quote)\u{201D}")
-                        .brainText(.quote)
+                        .hxText(.quote)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let why {
                     Text(verbatim: why)
-                        .font(BrainStyle.meta)
+                        .font(AppFont.caption())
                         .foregroundStyle(Color.hxTextSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if result.overridden.contains(id) {
-                    HStack(spacing: BrainStyle.s) {
-                        Text(verbatim: "You had this").font(BrainStyle.meta).foregroundStyle(Color.hxTextSecondary)
+                    HStack(spacing: HXSpace.sm) {
+                        Text(verbatim: "You had this").font(AppFont.caption()).foregroundStyle(.hxSecondary)
                         if undoOverride.isAvailable {
                             Button { undoOverride(id) } label: {
                                 Text(verbatim: overridingPoint == id ? "Undoing…" : "Undo")
-                                    .font(BrainStyle.meta).foregroundStyle(HermexPaper.prep.glow)
-                                    .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                                    .font(AppFont.caption()).foregroundStyle(HermexPaper.prep.glow)
+                                    .frame(minHeight: HXSpace.rowCompact, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                             .disabled(overridingPoint != nil)
                             .accessibilityLabel(Text(verbatim: "Undo I had that: \(text)"))
                         }
@@ -256,11 +256,11 @@ struct PrepKeyPointRow: View {
                 if Self.offersOverride(hit: hit, canOverride: canOverride, result: result) {
                     Button { overrideMissed(id) } label: {
                         Text(verbatim: overridingPoint == id ? "Saving…" : "I had that ›")
-                            .font(BrainStyle.meta).foregroundStyle(HermexPaper.prep.glow)
-                            .frame(minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                            .font(AppFont.caption()).foregroundStyle(HermexPaper.prep.glow)
+                            .frame(minHeight: HXSpace.rowCompact, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .disabled(overridingPoint != nil)
                     .accessibilityLabel(Text(verbatim: "I had that: \(text)"))
                 }

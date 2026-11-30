@@ -253,7 +253,7 @@ struct BrainPersonFactsSheet: View {
                     Label { Text(verbatim: failure) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                         .font(AppFont.footnote())
                         .foregroundStyle(Color.hxDanger)
-                        .padding(BrainStyle.s)
+                        .padding(HXSpace.sm)
                 }
             }
             .hxKeyboardDoneButton()
@@ -293,10 +293,10 @@ struct BrainPersonEditFactsButton: View {
             Label { Text(verbatim: "Edit facts") } icon: { Image(systemName: "pencil") }
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityHint(Text(verbatim: "Relationship, birthday and family, as Atlas reads them"))
     }
 }
@@ -311,12 +311,12 @@ struct BrainPersonFactsUndoBar: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: BrainStyle.s) {
+        HStack(spacing: HXSpace.sm) {
             Text(verbatim: failure.map { "Couldn't undo: \($0)" } ?? "Facts saved")
-                .brainText(.meta)
+                .hxText(.meta)
                 .foregroundStyle(failure == nil ? Color.hxTextSecondary : Color.hxDanger)
                 .lineLimit(2)
-            Spacer(minLength: BrainStyle.s)
+            Spacer(minLength: HXSpace.sm)
             if isWorking {
                 ProgressView()
             } else {
@@ -324,25 +324,25 @@ struct BrainPersonFactsUndoBar: View {
                     Text(verbatim: failure == nil ? "Undo" : "Try again")
                         .font(AppFont.subheadline(weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                        .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
+                        .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityHint(Text(verbatim: "Puts back the facts as they were"))
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(AppFont.footnote(weight: .semibold))
                         .foregroundStyle(Color.hxTextSecondary)
-                        .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
+                        .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Dismiss"))
             }
         }
-        .padding(.leading, BrainStyle.cardHorizontalPadding)
-        .padding(.trailing, BrainStyle.xs)
-        .brainCardSurface()
+        .padding(.leading, HXSpace.cardInset)
+        .padding(.trailing, HXSpace.xs)
+        .hxClippedCard()
         .hxShadow(.float)
     }
 }

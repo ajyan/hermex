@@ -133,20 +133,29 @@ extension HermexPaper {
 /// voice in sentence case, like the Brief opener's "Today · 8 cards". Never uppercase.
 struct HXSectionHeader: View {
     let title: String
+    /// How many things the section holds, beside the title.
+    var count: Int?
     var trailing: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
             Text(verbatim: title)
                 .font(AppFont.display(style: .subheadline, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
-            Spacer(minLength: 8)
-            if let trailing {
+            if let count {
+                Text(verbatim: "\(count)")
+                    .font(AppFont.footnote())
+                    .foregroundStyle(Color.hxTextSecondary)
+                    .monospacedDigit()
+            }
+            Spacer(minLength: HXSpace.sm)
+            if let trailing, !trailing.isEmpty {
                 Text(verbatim: trailing)
                     .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
         }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -158,6 +167,11 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background(Color.hxSurface, in: shape)
             .overlay(shape.strokeBorder(Color.hxSeparator, lineWidth: 0.5))
+    }
+
+    /// The neutral card clipped to its shape, for content that runs to the edge (a cover).
+    func hxClippedCard(cornerRadius radius: CGFloat = HXRadius.lg) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous)).hxCard(cornerRadius: radius)
     }
 }
 
@@ -326,7 +340,7 @@ struct HXNavigationTitle: View {
     var body: some View {
         VStack(spacing: 1) {
             Text(verbatim: title)
-                .font(AppFont.display(style: .subheadline, weight: .semibold))
+                .font(AppFont.display(style: .headline, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -361,13 +375,17 @@ extension View {
 
     /// A Done button above the keyboard for every text field on the screen. Apply it once per
     /// navigation destination: a multi-line field's Return adds a line, so this is its way out.
+    /// A sheet with its own Done (the writing sheet) hides this one while it is up
+    /// (`hxOwnsKeyboardDone()`), so the keyboard never shows two.
     func hxKeyboardDoneButton() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button { HXKeyboard.dismiss() } label: { Text(verbatim: "Done") }
-            }
-        }
+        modifier(HXKeyboardDoneButton())
+    }
+
+    /// Marks a sheet that carries its own Done beside the keyboard, so the screen under it
+    /// drops its keyboard Done while the sheet is up.
+    func hxOwnsKeyboardDone() -> some View {
+        onAppear { HXKeyboardDoneGate.shared.owners += 1 }
+            .onDisappear { HXKeyboardDoneGate.shared.owners = max(0, HXKeyboardDoneGate.shared.owners - 1) }
     }
 
     /// Keeps an editor sheet from losing work. With unsaved changes a swipe down
@@ -383,6 +401,28 @@ extension View {
                 Button("Discard changes", role: .destructive, action: onDiscard)
                 Button("Keep editing", role: .cancel) {}
             }
+    }
+}
+
+/// How many sheets with their own Done are up (`hxOwnsKeyboardDone()`).
+@MainActor
+@Observable
+final class HXKeyboardDoneGate {
+    static let shared = HXKeyboardDoneGate()
+    var owners = 0
+}
+
+private struct HXKeyboardDoneButton: ViewModifier {
+    func body(content: Content) -> some View {
+        let isHidden = HXKeyboardDoneGate.shared.owners > 0
+        content.toolbar {
+            if !isHidden {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button { HXKeyboard.dismiss() } label: { Text(verbatim: "Done") }
+                }
+            }
+        }
     }
 }
 

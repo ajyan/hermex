@@ -111,7 +111,7 @@ struct MoneyView: View {
     /// then this week (why it moved, spending), then the accounts.
     private func ready(_ snapshot: MoneySnapshot) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 if let refreshError = viewModel.refreshError {
                     HXFailedView(title: "Couldn't refresh", message: refreshError, style: .inline) {
                         Task { await viewModel.load() }
@@ -123,12 +123,12 @@ struct MoneyView: View {
                         .frame(height: 170)
                     rangePicker
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .hxCardSurface(.glow(.money))
                 thisWeek(snapshot)
                 accounts(snapshot)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         .scrollDisabled(viewModel.isScrubbing)
@@ -226,7 +226,7 @@ struct MoneyView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCardSurface(.neutral)
         }
-        .buttonStyle(.chatTactile(.card))
+        .buttonStyle(.hxPress(.card))
         .accessibilityHint(Text(verbatim: "Opens the market card"))
     }
 
@@ -281,7 +281,7 @@ struct MoneyView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCardSurface(.neutral)
         }
-        .buttonStyle(.chatTactile(.card))
+        .buttonStyle(.hxPress(.card))
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: "Opens spending"))
     }

@@ -45,7 +45,7 @@ struct SleepNumbers: View {
                     .foregroundStyle(palette.ink)
                     .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

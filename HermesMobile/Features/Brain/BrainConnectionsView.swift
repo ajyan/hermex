@@ -79,19 +79,19 @@ struct BrainTrail: View {
 
     var body: some View {
         // First-baseline, so "Brain ›" lines up with a hub name that wraps.
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.xs) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.xs) {
             Button { openBrainRoute.openHome() } label: {
                 Text(verbatim: "Brain")
                     .foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             // A taller hit area than the line draws, so the trail stays compact.
             .contentShape(.interaction, Rectangle().inset(by: -11))
             .disabled(openBrainRoute.homeHandler == nil)
             .accessibilityLabel(Text(verbatim: "Brain home"))
             if let hub {
                 Image(systemName: "chevron.forward")
-                    .font(BrainStyle.meta.weight(.semibold))
+                    .font(AppFont.caption().weight(.semibold))
                     .foregroundStyle(Color.hxTextSecondary)
                     .accessibilityHidden(true)
                 NavigationLink(value: ShellPushDestination.brainRoute(.page(hub.module, hub.id))) {
@@ -101,13 +101,13 @@ struct BrainTrail: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                         .truncationMode(.tail)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .contentShape(.interaction, Rectangle().inset(by: -11))
                 .accessibilityLabel(Text(verbatim: "Hub: \(hub.title.isEmpty ? hub.id : hub.title)"))
             }
         }
-        .font(BrainStyle.rowSubtitle)
-        .frame(minHeight: BrainStyle.minTapTarget / 2, alignment: .leading)
+        .font(AppFont.subheadline())
+        .frame(minHeight: HXSpace.rowCompact / 2, alignment: .leading)
     }
 }
 
@@ -116,10 +116,10 @@ struct BrainLinkCardsRow: View {
     let refs: [BrainRef]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Links to", count: refs.count)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Links to", count: refs.count)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: BrainStyle.s) {
+                LazyHStack(alignment: .top, spacing: HXSpace.sm) {
                     ForEach(refs, id: \.id) { ref in
                         NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
                             BrainLinkCard(ref: ref)
@@ -145,7 +145,7 @@ struct BrainLinkCard: View {
 
     var body: some View {
         let paper = ref.module.paper
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
             Text(verbatim: ref.module.kindName)
                 .font(AppFont.caption2(weight: .semibold))
                 .foregroundStyle(paper.glow)
@@ -187,8 +187,8 @@ struct BrainMentionSection: View {
     var onShowAll: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: title, count: count)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: title, count: count)
             VStack(spacing: 0) {
                 // Rows never reorder ("Show all" only appends), so position is a stable id.
                 ForEach(Array(refs.enumerated()), id: \.offset) { index, ref in
@@ -202,19 +202,19 @@ struct BrainMentionSection: View {
                     separator
                     Button(action: onShowAll) {
                         Text(verbatim: showAllTitle)
-                            .font(BrainStyle.rowSubtitle)
+                            .font(AppFont.subheadline())
                             .foregroundStyle(Color.accentColor)
-                            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
-            .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-            .brainCardSurface()
+            .padding(.horizontal, HXSpace.cardInset)
+            .hxClippedCard()
             if let footer {
                 Text(verbatim: footer)
-                    .brainText(.meta)
+                    .hxText(.meta)
             }
         }
     }
@@ -231,32 +231,32 @@ struct BrainMentionRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xs) {
-            HStack(spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
+            HStack(spacing: HXSpace.sm) {
                 Circle()
                     .fill(ref.module.paper.glow)
                     .frame(width: dot, height: dot)
                     .accessibilityHidden(true)
                 Text(verbatim: ref.title.isEmpty ? ref.id : ref.title)
-                    .font(BrainStyle.rowSubtitle.weight(.semibold))
+                    .font(AppFont.subheadline().weight(.semibold))
                     .foregroundStyle(Color.hxTextPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(BrainStyle.meta.weight(.semibold))
+                    .font(AppFont.caption().weight(.semibold))
                     .foregroundStyle(Color.hxTextSecondary)
                     .accessibilityHidden(true)
             }
             if !ref.snippet.isEmpty {
                 Text(BrainConnectionsLayout.highlighted(ref.snippet, mention: ref.mention, paper: paper))
-                    .font(BrainStyle.rowSubtitle)
+                    .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextSecondary)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
             }
         }
-        .padding(.vertical, BrainStyle.m)
-        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+        .padding(.vertical, HXSpace.md)
+        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -294,16 +294,16 @@ struct BrainHubPager: View {
                             .monospacedDigit()
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(!stepFailed && (onShowPages == nil || hub.pages.isEmpty))
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(verbatim: stepFailed ? "Tries the page again" : "Lists the pages in this hub"))
             stepButton(1, ref: hub.next, symbol: "chevron.forward", label: "Next")
         }
-        .padding(.horizontal, BrainStyle.xs)
+        .padding(.horizontal, HXSpace.xs)
         // Opaque under the glass, so body text scrolling beneath never shows through the labels.
         .background(Color.hxSurface, in: Capsule())
         .adaptiveGlass(isInteractive: true, tint: Color.hxSurface, in: Capsule())
@@ -320,10 +320,10 @@ struct BrainHubPager: View {
                         .font(AppFont.body(weight: .semibold))
                 }
             }
-            .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
+            .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(ref == nil ? Color.hxTextSecondary.opacity(0.4) : Color.accentColor)
         .disabled(ref == nil)
         .accessibilityLabel(Text(verbatim: ref.map { "\(label): \($0.title)" } ?? label))
@@ -348,20 +348,20 @@ struct BrainHubPagesSheet: View {
                         dismiss()
                         if !isCurrent { onPick(ref) }
                     } label: {
-                        HStack(spacing: BrainStyle.m) {
+                        HStack(spacing: HXSpace.md) {
                             Text(verbatim: "\(index + 1)")
-                                .brainText(.meta)
+                                .hxText(.meta)
                                 .monospacedDigit()
                                 .frame(width: numberWidth, alignment: .trailing)
-                            BrainRow(title: ref.title.isEmpty ? ref.id : ref.title, subtitle: ref.snippet)
+                            HXRow(title: ref.title.isEmpty ? ref.id : ref.title, subtitle: ref.snippet)
                             if isCurrent {
                                 Image(systemName: "checkmark")
-                                    .font(BrainStyle.rowSubtitle.weight(.semibold))
+                                    .font(AppFont.subheadline().weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .listRowBackground(Color.hxSurface)
                     .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 }
@@ -395,14 +395,14 @@ struct BrainHubPagesSheet: View {
                               index: 3, count: 14, prev: refs[0], next: refs[0])
     return NavigationStack {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 BrainTrail(hub: hub.ref)
                 BrainLinkCardsRow(refs: refs)
                 BrainMentionSection(title: "Linked mentions", count: 1, refs: mentions, paper: .wiki)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
-        .safeAreaInset(edge: .bottom) { BrainHubPager(hub: hub) { _ in }.padding(.horizontal, BrainStyle.l) }
+        .safeAreaInset(edge: .bottom) { BrainHubPager(hub: hub) { _ in }.padding(.horizontal, HXSpace.lg) }
         .background(Color.hxCanvas)
     }
 }

@@ -137,6 +137,8 @@ struct DeckCardView: View {
     /// The week's divider: a new question was asked on this screen, so the "Why?" note shows.
     @State private var hasAskedNewQuestion = false
     @State private var endInView = false
+    /// The card's main invitation ("Write a reflection"), pinned to the card's foot until he has written.
+    @State private var footInvitation: String?
 
     var body: some View {
         ScrollView {
@@ -201,11 +203,15 @@ struct DeckCardView: View {
             .padding(.top, 28)
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onPreferenceChange(DeckFootInvitationKey.self) { invitation in
+                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { footInvitation = invitation }
+            }
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .moreBelowHint(fill: palette.paper, mark: palette.ink)
         .swipeUpForFeedback(mark: palette.ink, action: feedback)
+        .safeAreaInset(edge: .bottom, spacing: 0) { foot }
         .overlay(alignment: .topTrailing) {
             // A card that names its kind in its first line doesn't wear the corner mark too.
             if !showsKindLabel {
@@ -313,7 +319,7 @@ struct DeckCardView: View {
         if let traits = card.selfRatings {
             selfRatings(traits).padding(.top, 18)
         } else if card.takesText, !card.isMandarin {
-            reflection(DeckCopy.invitation(for: card))
+            reflection(DeckCopy.invitation(for: card), pinned: true)
                 .padding(.top, 16)
         }
         DeckFootnote(card: card, palette: palette)
@@ -446,7 +452,8 @@ struct DeckCardView: View {
 
     /// An act card's one ask under a hairline: its question (when the title isn't it), then the answer.
     private func jobAsk(_ question: String?) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let showsInline = question != nil || card.selfRatings != nil || hasAnswer || !card.returns.isEmpty
+        return VStack(alignment: .leading, spacing: 14) {
             if let question {
                 Text(verbatim: question)
                     .font(AppFont.display(style: .headline, weight: .semibold))
@@ -457,7 +464,7 @@ struct DeckCardView: View {
             if let traits = card.selfRatings {
                 selfRatings(traits)
             } else if card.takesText {
-                reflection(DeckCopy.invitation(for: card))
+                reflection(DeckCopy.invitation(for: card), pinned: true)
             }
             if let photo = card.photo, card.itemKind != "on_this_day", !viewModel.hiddenPhotos.contains(photo.id), hasAnswer {
                 let starting = viewModel.startingPhotoChat == card.id
@@ -473,10 +480,14 @@ struct DeckCardView: View {
                 returnsPicker
             }
         }
-        .padding(.top, 16)
+        // With only the invitation left, and that pinned to the card's foot, there is nothing
+        // here to rule off: the foot carries its own hairline.
+        .padding(.top, showsInline ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(palette.ink.opacity(0.15)).frame(height: 0.5) }
-        .padding(.top, 24)
+        .overlay(alignment: .top) {
+            if showsInline { Rectangle().fill(palette.edge).frame(height: 0.5) }
+        }
+        .padding(.top, showsInline ? 24 : 0)
     }
 
     private var hasAnswer: Bool {
@@ -608,9 +619,10 @@ struct DeckCardView: View {
         Task { await practice.submit(text, question: asked == card.question ? nil : asked) }
     }
 
-    /// Your words once written; until then, the way in.
+    /// Your words once written; until then, the way in. `pinned` puts the way in at the card's
+    /// foot (DESIGN.md § Surfaces, Card foot), so the main action is at the same height on every card.
     @ViewBuilder
-    private func reflection(_ invitation: String = "Write a reflection") -> some View {
+    private func reflection(_ invitation: String = "Write a reflection", pinned: Bool = false) -> some View {
         if let text = viewModel.answer(for: card)?.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Button { isWriting = true } label: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -629,15 +641,35 @@ struct DeckCardView: View {
             }
             .buttonStyle(.chatTactile(.card))
             .accessibilityLabel(Text(verbatim: "Your reflection: \(text). Edit"))
+        } else if pinned {
+            Color.clear.frame(height: 0)
+                .preference(key: DeckFootInvitationKey.self, value: invitation)
         } else {
-            Button { isWriting = true } label: {
-                Label { Text(verbatim: invitation) } icon: { Image(systemName: "square.and.pencil") }
-                    .font(AppFont.body(weight: .semibold))
-                    .foregroundStyle(palette.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.ink, in: Capsule())
+            writeButton(invitation)
+        }
+    }
+
+    private func writeButton(_ invitation: String) -> some View {
+        Button { isWriting = true } label: {
+            Label { Text(verbatim: invitation) } icon: { Image(systemName: "square.and.pencil") }
+        }
+        .buttonStyle(.hxPrimary(.large))
+    }
+
+    /// The card's foot: its one main action under a hairline, on the card's own paper so the
+    /// words scroll away above it.
+    @ViewBuilder
+    private var foot: some View {
+        if let footInvitation {
+            VStack(spacing: 0) {
+                Rectangle().fill(palette.edge).frame(height: 0.5)
+                writeButton(footInvitation)
+                    .padding(.horizontal, HXSpace.glowInset)
+                    .padding(.top, HXSpace.md)
+                    .padding(.bottom, HXSpace.xl)
             }
-            .buttonStyle(.chatTactile(.capsule))
+            .background(palette.paper)
+            .transition(HXMotion.bottomOverlayTransition(reduceMotion: reduceMotion))
         }
     }
 
@@ -726,7 +758,7 @@ struct DeckCardView: View {
                         .font(AppFont.subheadline(weight: .semibold))
                         .foregroundStyle(palette.ink)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .padding(.top, 22)
             }
         }
@@ -1095,13 +1127,13 @@ struct DeckCardView: View {
             let day = DailyDeckPaths.date(day: viewModel.date)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
             DeckKindLabel(symbol: palette.symbol, text: day.map { "Close · \($0)" } ?? "Close", ink: palette.secondaryInk)
             Text(verbatim: "What Atlas learned")
-                .font(AppFont.display(style: .title2, weight: .bold))
+                .font(AppFont.display(style: .title2, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
         } else {
             Text(verbatim: "This week")
-                .font(AppFont.display(style: .title2, weight: .bold))
+                .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
                 .accessibilityAddTraits(.isHeader)
             DeckWeekGrid(rows: card.weekRows, deckDate: viewModel.date)
@@ -1178,20 +1210,31 @@ struct DeckCardView: View {
     private func closeStatus(seal: Bool) -> some View {
         let count = viewModel.answeredCount
         let filed = viewModel.isFiled && !viewModel.hasChanges
-        Text(verbatim: filed
-             ? DeckCopy.filedLine(seal: seal)
-             : viewModel.isFiled
-             ? (seal ? "Sealing again replaces this week's page with these answers."
-                     : "Filing again updates the journal: changed answers replace what was filed, new ones are added, nothing is deleted.")
-             : seal
-             ? "Sealing writes this week's page from your answers."
-             : count == 0
-             ? "Nothing written yet. Swipe back to any card, or file the follow-ups you chose."
-             : "Atlas writes them into today's journal and runs the follow-ups you chose.")
-            .font(AppFont.body())
+        if filed {
+            // Filed, nothing changed since: a mark, and no button left to press.
+            Label {
+                Text(verbatim: DeckCopy.filedLine(seal: seal))
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hxSuccess)
+            }
+            .font(AppFont.body(weight: .semibold))
             .foregroundStyle(Color.hxTextPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 12)
+            .padding(.top, HXSpace.lg)
+            .transition(.opacity)
+        } else {
+            Text(verbatim: viewModel.isFiled
+                 ? (seal ? "Sealing again replaces this week's page with these answers."
+                         : "Filing again updates the journal: changed answers replace what was filed, new ones are added, nothing is deleted.")
+                 : seal
+                 ? "Sealing writes this week's page from your answers."
+                 : count == 0
+                 ? "Nothing written yet. Swipe back to any card, or file the follow-ups you chose."
+                 : "Atlas writes them into today's journal and runs the follow-ups you chose.")
+                .font(AppFont.body())
+                .foregroundStyle(Color.hxTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
+        }
         if filed, let failures = viewModel.filedNote?.failures, !failures.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(failures.enumerated()), id: \.offset) { _, failure in
@@ -1215,23 +1258,25 @@ struct DeckCardView: View {
         // card's `\.hxPaper`; only on a neutral card (the habit tracker, the opener's paper) is it Nous blue.
         // Disabled until the server's deck is read (a device copy shows first) and while nothing changed.
         let sealsWeek = viewModel.isSealedWeekly
-        Button(action: file) {
-            HStack {
-                if viewModel.filing == .filing {
-                    ProgressView()
-                        .tint(ChatDecisionButtonStyle.primaryColors(on: palette.isNeutralCard ? nil : palette.colors).text)
+        // Filed with nothing changed leaves no button: the filed mark above says it is done.
+        if !viewModel.isFiled || viewModel.hasChanges || viewModel.filing == .filing {
+            Button(action: file) {
+                HStack {
+                    if viewModel.filing == .filing {
+                        ProgressView()
+                            .tint(HXButtonStyle.primaryColors(on: palette.isNeutralCard ? nil : palette.colors).text)
+                    }
+                    Text(verbatim: sealsWeek ? (viewModel.isFiled ? "Seal your edits" : "Seal the week")
+                         : viewModel.isFiled ? "File Changes" : "File It")
                 }
-                Text(verbatim: sealsWeek ? (viewModel.isFiled ? "Seal your edits" : "Seal the week")
-                     : viewModel.isFiled ? "File Changes" : "File It")
             }
-            .font(AppFont.body(weight: .semibold))
-            .frame(minHeight: 32)
+            .buttonStyle(.hxPrimary(.large))
+            .disabled(!viewModel.canFile || !viewModel.hasChanges)
+            .padding(.top, 28)
         }
-        .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
-        .disabled(!viewModel.canFile || !viewModel.hasChanges)
         // Filing landed: the morning's last act.
-        .hxSensoryFeedback(.success, trigger: viewModel.filing) { old, new in old == .filing && new == .idle }
-        .padding(.top, 28)
+        Color.clear.frame(height: 0)
+            .hxSensoryFeedback(.success, trigger: viewModel.filing) { old, new in old == .filing && new == .idle }
         if let labelQueue {
             RateRecentCardsLink(queue: labelQueue, palette: palette)
                 .padding(.top, 8)
@@ -1489,80 +1534,34 @@ enum ReflectionTarget {
     case telling
 }
 
-/// Writing a reflection: the card's question pinned on its own paper, the whole sheet for words.
-/// Text saves as you type, so closing the sheet any way keeps it. Done waits for dictation to land
-/// and be tidied; a swipe can't close the sheet mid-dictation.
+/// The invitation a card pins to its foot; nil when it has none or he has already written.
+private struct DeckFootInvitationKey: PreferenceKey {
+    static let defaultValue: String? = nil
+    static func reduce(value: inout String?, nextValue: () -> String?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// Writing a reflection: the card's question on its own paper in the deck's writing sheet.
 private struct ReflectionSheet: View {
     let card: DeckCard
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
     var target: ReflectionTarget = .text
 
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var isFocused: Bool
-    @State private var text = ""
-    /// The mic, which Done waits on so the tidied words are what's saved. Done also tidies the whole
-    /// answer once its words changed since the sheet opened, typed or spoken.
-    @State private var dictation = DictationModel()
-    @State private var isClosing = false
-    @Environment(\.dictationServer) private var server
-
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(verbatim: viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts")
-                    .font(AppFont.display(style: .title3, weight: .semibold))
-                    .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextEditor(text: $text)
-                    .font(AppFont.body())
-                    .foregroundStyle(Color.hxTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .focused($isFocused)
-                    .overlay(alignment: .topLeading) {
-                        if text.isEmpty {
-                            Text(verbatim: "Write as much or as little as you like")
-                                .font(AppFont.body())
-                                .foregroundStyle(Color.hxTextSecondary)
-                                .padding(.top, 8)
-                                .padding(.leading, 5)
-                                .allowsHitTesting(false)
-                        }
-                    }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(palette.paper.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { DictationMicButton(text: $text, model: dictation) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        isClosing = true
-                        Task {
-                            await dictation.finish()
-                            dismiss()
-                        }
-                    } label: { Text(verbatim: "Done") }
-                    .disabled(isClosing)
-                }
-            }
-            .toolbarBackground(palette.paper, for: .navigationBar)
-        }
-        .tint(palette.ink)
-        .interactiveDismissDisabled(dictation.isBusy)
-        .onAppear {
-            let answer = viewModel.answer(for: card)
-            text = (target == .telling ? answer?.notes?["transcript"] : answer?.text) ?? ""
-            dictation.opened($text, server: server)
-            isFocused = true
-        }
-        .onChange(of: text) { _, new in
+        let answer = viewModel.answer(for: card)
+        DeckWritingSheet(
+            title: viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts",
+            placeholder: "Write as much or as little as you like",
+            palette: palette,
+            initial: (target == .telling ? answer?.notes?["transcript"] : answer?.text) ?? ""
+        ) { new in
             switch target {
             case .text: viewModel.setText(new, for: card)
             case .telling: viewModel.setWrittenTelling(new, for: card)
             }
         }
-        .presentationDragIndicator(.visible)
     }
 }
 
@@ -1852,7 +1851,7 @@ struct ChoiceButton: View {
             .frame(minHeight: minHitHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.capsule))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -1967,7 +1966,9 @@ private struct MoreBelowHint: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height - geometry.contentOffset.y > geometry.containerSize.height + 8
+                // The card's foot is a bottom inset: words hidden behind it are still below.
+                geometry.contentSize.height - geometry.contentOffset.y
+                    > geometry.containerSize.height - geometry.contentInsets.bottom + 8
             } action: { _, more in
                 overflows = more
             }

@@ -127,7 +127,7 @@ struct MoneyFixQueueRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.chatTactile(.card))
+        .buttonStyle(.hxPress(.card))
         .accessibilityLabel(Text(verbatim: MoneyFixQueue.spoken(count)))
         .accessibilityHint(Text(verbatim: "Places them one at a time"))
     }
@@ -351,11 +351,11 @@ struct MoneyFixQueueSheet: View {
         HStack(spacing: 8) {
             if queue.canGoBack {
                 Button { step { queue.back() } } label: { Text(verbatim: "Back").footTarget() }
-                    .buttonStyle(.chatDecision(.secondary))
+                    .buttonStyle(.hxSecondary)
                     .accessibilityHint(Text(verbatim: "Returns to the merchant before, without saving"))
             }
             Button { step { queue.skip() } } label: { Text(verbatim: "Skip").footTarget() }
-                .buttonStyle(.chatDecision(.secondary))
+                .buttonStyle(.hxSecondary)
                 .accessibilityHint(Text(verbatim: "Leaves it in Needs a group"))
         }
     }
@@ -367,11 +367,11 @@ struct MoneyFixQueueSheet: View {
                     openFixes()
                     dismiss()
                 } label: { Text(verbatim: "See your fixes").footTarget() }
-                    .buttonStyle(.chatDecision(.secondary))
+                    .buttonStyle(.hxSecondary)
                     .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
             }
             Button { dismiss() } label: { Text(verbatim: "Done").footTarget() }
-                .buttonStyle(.chatDecision(.primary))
+                .buttonStyle(.hxPrimary)
         }
         .disabled(model.isWorking)
     }

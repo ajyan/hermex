@@ -202,12 +202,12 @@ struct BrainArticleDigestView: View {
     static func ideaAnchor(_ number: Int) -> String { "idea-\(number)" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xl) {
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
             gistCard
             ideasSection
             if !digest.quotes.isEmpty {
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
-                    BrainSectionHeader(title: "Best quotes", count: digest.quotes.count)
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    HXSectionHeader(title: "Best quotes", count: digest.quotes.count)
                     ForEach(Array(digest.quotes.enumerated()), id: \.offset) { _, quote in
                         BrainQuoteCard(highlight: BrainHighlight(text: quote))
                     }
@@ -217,8 +217,8 @@ struct BrainArticleDigestView: View {
                 takeawayCard(takeaway)
             }
             ForEach(digest.otherSections) { section in
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
-                    BrainSectionHeader(title: section.title)
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    HXSectionHeader(title: section.title)
                     MarkdownRenderer(content: section.markdown)
                 }
             }
@@ -226,45 +226,45 @@ struct BrainArticleDigestView: View {
     }
 
     private var gistCard: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "In short")
             if showsFullGist || !BrainArticleDigest.isLong(digest.gist) {
                 MarkdownRenderer(content: digest.gist)
             } else {
                 Text(verbatim: BrainArticleDigest.plainPreview(digest.gist))
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .lineLimit(4)
                 Button {
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsFullGist = true }
                 } label: {
                     Text(verbatim: "Read more")
-                        .font(BrainStyle.sectionCaption)
+                        .font(AppFont.footnote())
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.accentColor)
-                        .frame(minHeight: BrainStyle.minTapTarget)
+                        .frame(minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
             }
         }
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brainCardSurface()
+        .hxClippedCard()
     }
 
     @ViewBuilder
     private var ideasSection: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HStack(alignment: .firstTextBaseline) {
-                BrainSectionHeader(title: "Key ideas", count: digest.ideas.isEmpty ? nil : digest.ideas.count)
+                HXSectionHeader(title: "Key ideas", count: digest.ideas.isEmpty ? nil : digest.ideas.count)
                 if digest.ideas.contains(where: { !$0.detail.isEmpty }) {
                     Button(action: toggleAll) {
                         Text(verbatim: allExpanded ? "Collapse all" : "Expand all")
-                            .font(BrainStyle.sectionCaption)
+                            .font(AppFont.footnote())
                             .fontWeight(.semibold)
                             .foregroundStyle(Color.accentColor)
-                            .frame(minHeight: BrainStyle.minTapTarget)
+                            .frame(minHeight: HXSpace.rowCompact)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
@@ -283,17 +283,17 @@ struct BrainArticleDigestView: View {
     private func ideaCard(_ idea: BrainArticleDigest.Idea) -> some View {
         let isExpanded = expanded.contains(idea.number)
         let canExpand = !idea.detail.isEmpty
-        return VStack(alignment: .leading, spacing: BrainStyle.s) {
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
             Button { toggle(idea.number) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+                HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                     Text(verbatim: "\(idea.number)")
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .fontWeight(.semibold)
                         .foregroundStyle(paper.glow)
                         .monospacedDigit()
                         .frame(minWidth: 22, minHeight: 22)
                         .background(paper.wash, in: Circle())
-                    VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
                         Text(Self.inlineMarkdown(idea.headline))
                             .font(AppFont.display(style: .body))
                             .foregroundStyle(Color.hxTextPrimary)
@@ -301,14 +301,14 @@ struct BrainArticleDigestView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if canExpand, !isExpanded {
                             Text(verbatim: BrainArticleDigest.plainPreview(idea.detail))
-                                .brainText(.rowSubtitle)
+                                .hxText(.rowSubtitle)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
                     }
                     if canExpand {
                         Image(systemName: "chevron.down")
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(Color.hxTextSecondary)
                             .rotationEffect(.degrees(isExpanded ? 180 : 0))
                             .accessibilityHidden(true)
@@ -316,19 +316,19 @@ struct BrainArticleDigestView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .disabled(!canExpand)
             .accessibilityValue(Text(verbatim: canExpand ? (isExpanded ? "Expanded" : "Collapsed") : ""))
             .accessibilityHint(Text(verbatim: canExpand ? "Shows or hides the explanation" : ""))
             if isExpanded {
                 MarkdownRenderer(content: idea.detail)
-                    .padding(.leading, 22 + BrainStyle.m)
+                    .padding(.leading, 22 + HXSpace.md)
             }
         }
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .brainCardSurface()
+        .hxClippedCard()
         .overlay {
             // Over the card surface, which is opaque; the wash is translucent.
             if idea.number == focusIdea {
@@ -340,7 +340,7 @@ struct BrainArticleDigestView: View {
     }
 
     private func takeawayCard(_ takeaway: String) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             Label {
                 Text(verbatim: "Your takeaway").fontWeight(.semibold)
             } icon: {
@@ -350,10 +350,10 @@ struct BrainArticleDigestView: View {
             .foregroundStyle(paper.glow)
             MarkdownRenderer(content: takeaway)
         }
-        .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-        .padding(.vertical, BrainStyle.cardVerticalPadding)
+        .padding(.horizontal, HXSpace.cardInset)
+        .padding(.vertical, HXSpace.cardInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glowSurface(paper, cornerRadius: BrainStyle.cardCorner)
+        .glowSurface(paper, cornerRadius: HXRadius.lg)
     }
 
     private var allExpanded: Bool {

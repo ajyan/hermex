@@ -53,7 +53,7 @@ struct MoneyYourFixesRow: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.chatTactile(.card))
+        .buttonStyle(.hxPress(.card))
         .accessibilityLabel(Text(verbatim: count == 1 ? "Your fixes, 1 fix" : "Your fixes, \(count) fixes"))
         .accessibilityHint(Text(verbatim: "Lists the groups you changed, to take one back"))
     }

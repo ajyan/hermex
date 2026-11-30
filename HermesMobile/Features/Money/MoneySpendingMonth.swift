@@ -78,7 +78,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(action == nil ? Color.hxTextSecondary.opacity(0.4) : Color.accentColor)
         .disabled(action == nil)
         .accessibilityLabel(Text(verbatim: label))
@@ -240,7 +240,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear, in: Rectangle())
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.chatTactile(.card))
+            .buttonStyle(.hxPress(.card))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .accessibilityHint(Text(verbatim: isOpen ? "Hides the transactions" : "Shows its slice and the transactions behind it"))
@@ -321,7 +321,7 @@ struct MoneyAskChip: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.chatTactile(.capsule))
+        .buttonStyle(.hxPress(.capsule))
         .accessibilityHint(Text(verbatim: "Starts a chat with Atlas"))
     }
 }
@@ -393,7 +393,7 @@ struct MoneyAskRow: View {
             Button(action: ask) {
                 content(bubbleShown: true, isOpen: false).contentShape(Rectangle())
             }
-            .buttonStyle(.chatTactile(.card))
+            .buttonStyle(.hxPress(.card))
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(verbatim: "Asks Atlas about it"))
         case .still:
@@ -404,7 +404,7 @@ struct MoneyAskRow: View {
             Button(action: toggle) {
                 content(bubbleShown: false, isOpen: isOpen).contentShape(Rectangle())
             }
-            .buttonStyle(.chatTactile(.card))
+            .buttonStyle(.hxPress(.card))
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .accessibilityHint(Text(verbatim: isOpen ? "Hides the charges" : "Shows the charges behind it"))
@@ -459,7 +459,7 @@ struct MoneyAskRow: View {
                 .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: "Ask Atlas about " + (hidden ? MoneySpendingCopy.masked(title) : title)))
         .accessibilityHint(Text(verbatim: "Asks Atlas about it"))
     }
@@ -490,7 +490,7 @@ struct MoneyTransactionRow: View {
             Button(action: fix) {
                 content.contentShape(Rectangle())
             }
-            .buttonStyle(.chatTactile(.card))
+            .buttonStyle(.hxPress(.card))
             .accessibilityHint(Text(verbatim: "Changes its group"))
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
             .contextMenu {

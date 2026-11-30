@@ -221,7 +221,7 @@ struct BrainPeopleSectionRow: View {
     @ScaledMetric(relativeTo: .body) private var side = BrainStyle.thumbnailSize
 
     var body: some View {
-        BrainRow(
+        HXRow(
             leading: { BrainMonogram(name: row.title, size: side) },
             title: row.title,
             subtitle: row.subtitle,
@@ -240,8 +240,8 @@ struct BrainPeopleEveryoneHeader: View {
     @Binding var selected: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Everyone", count: count)
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Everyone", count: count)
             if !relationships.isEmpty {
                 Menu {
                     Picker(selection: $selected) {
@@ -261,7 +261,7 @@ struct BrainPeopleEveryoneHeader: View {
                             .accessibilityHidden(true)
                     }
                     .font(AppFont.caption(weight: .medium))
-                    .frame(minHeight: BrainStyle.minTapTarget)
+                    .frame(minHeight: HXSpace.rowCompact)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(verbatim: "Relationship"))

@@ -103,6 +103,9 @@ struct ChatComposerSendHold {
 /// Device-local presentation choices shared by Sessions servers, never Bot Chat.
 enum SessionChatPreferences {
     static let dismissKeyboardKey = "sessionChat.dismissKeyboardAfterSend"
+    /// On unless he turns it off: a message is sent to read the answer, so the composer shrinks
+    /// to its pill and the keyboard leaves the room to the reply (DESIGN.md § Screens, Chat).
+    static let dismissKeyboardDefault = true
     static let completionPositionKey = "sessionChat.completionPosition"
 
     enum CompletionPosition: String, CaseIterable {

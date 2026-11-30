@@ -96,7 +96,7 @@ struct DeckCalendarView: View {
                     weekdayHeader
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
                         ForEach(Array(DailyDeckJournal.grid(year: year, month: month).enumerated()), id: \.offset) { _, day in
-                            if let day { dayCell(day) } else { Color.clear.frame(height: BrainStyle.minTapTarget) }
+                            if let day { dayCell(day) } else { Color.clear.frame(height: HXSpace.rowCompact) }
                         }
                     }
                     legend
@@ -182,7 +182,7 @@ struct DeckCalendarView: View {
                     .opacity(hasDeck ? 1 : 0)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(!hasEntry && !hasDeck)
         .accessibilityLabel(Text(verbatim: accessibilityLabel(key, hasEntry: hasEntry, hasDeck: hasDeck)))
     }
@@ -228,7 +228,7 @@ struct DeckCalendarView: View {
                             .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hxPress(.row))
                         .accessibilityLabel(Text(verbatim: "Weekly reviews, \(weekly.count)"))
                         .accessibilityValue(Text(verbatim: weeksOpen ? "Expanded" : "Collapsed"))
                         .accessibilityHint(Text(verbatim: weeksOpen ? "Hides the weekly reviews" : "Shows the weekly reviews"))

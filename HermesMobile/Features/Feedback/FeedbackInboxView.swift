@@ -120,7 +120,7 @@ struct FeedbackInboxView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .padding(.top, 12)
             .accessibilityValue(Text(verbatim: showsDone ? "Shown" : "Hidden"))
             if showsDone {
@@ -156,7 +156,7 @@ struct FeedbackInboxView: View {
                     .padding(.vertical, 11)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
         .hxCard()
@@ -258,7 +258,7 @@ private struct FeedbackRequestCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(verbatim: "Opens it."))
 

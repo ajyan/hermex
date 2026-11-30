@@ -167,7 +167,7 @@ struct BrainReviewView: View {
         if !viewModel.reviewPages.isEmpty {
             deck
                 .padding(.horizontal, 16)
-                .padding(.vertical, BrainStyle.m)
+                .padding(.vertical, HXSpace.md)
         } else {
             switch viewModel.state {
             case .loading:

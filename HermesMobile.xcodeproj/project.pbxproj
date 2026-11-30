@@ -443,6 +443,7 @@
 		C0DE12000000000000000005 /* TranscriptLinkPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE12000000000000000006 /* TranscriptLinkPreviewView.swift */; };
 		C0DE20000000000000000001 /* ChatTactileButtonStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20000000000000000002 /* ChatTactileButtonStyle.swift */; };
 		C0DE21000000000000000001 /* HermexMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE21000000000000000002 /* HermexMotion.swift */; };
+		D69550ECBD089FF58D7BEAD2 /* HermexControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B322DCD1B50C241ABAEA55 /* HermexControls.swift */; };
 		C0DE25000000000000000001 /* ChatScrollPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE25000000000000000002 /* ChatScrollPolicy.swift */; };
 		C8660A000000000000000001 /* InAppBrowserPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8660A000000000000000002 /* InAppBrowserPolicy.swift */; };
 		C8660A000000000000000005 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8660A000000000000000006 /* SafariView.swift */; };
@@ -879,6 +880,7 @@
 		C11A0C0DE0000000000F0B04 /* YearOfWeeksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A0C0DE0000000000F0F04 /* YearOfWeeksView.swift */; };
 		C11A0C0DE0000000000F0B05 /* WeeksModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A0C0DE0000000000F0F05 /* WeeksModelTests.swift */; };
 		E1738BAB8522C947D164304E /* WeeklyReviewParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */; };
+		D6F3E698A7FE41C8C2C90A72 /* DeckWritingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */; };
 		52EFB3BFAE23A2CBD2F6BD16 /* WeeklyReviewCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */; };
 		F058C6B9FC7434572B340945 /* WeeklyReviewCards+V3.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */; };
 		BA321437F2A99AC600DC41E2 /* DeckChangesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3EDD2AB568C4E3F30F3D18 /* DeckChangesCard.swift */; };
@@ -927,6 +929,7 @@
 		BBEB574715121587294478C7 /* DailyBriefReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A01557B2FAEFDDD7C94E6A /* DailyBriefReminder.swift */; };
 		3F522DC0F0540A319E63AB5A /* DeckFeedbackSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E374D76D0C399DE79819AE /* DeckFeedbackSheet.swift */; };
 		1FE8B00FD19A1F67ACF1CA6C /* DeckStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4449578C9E4BFBE64D09B3C2 /* DeckStackView.swift */; };
+		D649EB5B6007BAF5830A28F9 /* DeckProgressPips.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F3CDF7466095284F04E8D1 /* DeckProgressPips.swift */; };
 		0813B8B3C81380A4B30C0E48 /* CardStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE49620E7F7E6D8CA37C796 /* CardStack.swift */; };
 		3AC4858985AC426AA49E6982 /* BriefDiagrams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0886DAD7B190435986924E6F /* BriefDiagrams.swift */; };
 		39D0697E4167AB61D9640383 /* DeckPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87C4558BE2BEAAD59ECCE39 /* DeckPalette.swift */; };
@@ -1411,6 +1414,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		C0DE12000000000000000006 /* TranscriptLinkPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptLinkPreviewView.swift; sourceTree = "<group>"; };
 		C0DE20000000000000000002 /* ChatTactileButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatTactileButtonStyle.swift; sourceTree = "<group>"; };
 		C0DE21000000000000000002 /* HermexMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermexMotion.swift; sourceTree = "<group>"; };
+		D5B322DCD1B50C241ABAEA55 /* HermexControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermexControls.swift; sourceTree = "<group>"; };
 		C0DE25000000000000000002 /* ChatScrollPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScrollPolicy.swift; sourceTree = "<group>"; };
 		C8660A000000000000000002 /* InAppBrowserPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppBrowserPolicy.swift; sourceTree = "<group>"; };
 		C8660A000000000000000006 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
@@ -1866,6 +1870,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		C11A0C0DE0000000000F0F04 /* YearOfWeeksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearOfWeeksView.swift; sourceTree = "<group>"; };
 		C11A0C0DE0000000000F0F05 /* WeeksModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeksModelTests.swift; sourceTree = "<group>"; };
 		9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewParts.swift; sourceTree = "<group>"; };
+		D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckWritingSheet.swift; sourceTree = "<group>"; };
 		42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewCards.swift; sourceTree = "<group>"; };
 		A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeeklyReviewCards+V3.swift"; sourceTree = "<group>"; };
 		5C3EDD2AB568C4E3F30F3D18 /* DeckChangesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckChangesCard.swift; sourceTree = "<group>"; };
@@ -1913,6 +1918,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		E4A01557B2FAEFDDD7C94E6A /* DailyBriefReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBriefReminder.swift; sourceTree = "<group>"; };
 		85E374D76D0C399DE79819AE /* DeckFeedbackSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckFeedbackSheet.swift; sourceTree = "<group>"; };
 		4449578C9E4BFBE64D09B3C2 /* DeckStackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckStackView.swift; sourceTree = "<group>"; };
+		D5F3CDF7466095284F04E8D1 /* DeckProgressPips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckProgressPips.swift; sourceTree = "<group>"; };
 		CCE49620E7F7E6D8CA37C796 /* CardStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardStack.swift; sourceTree = "<group>"; };
 		0886DAD7B190435986924E6F /* BriefDiagrams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefDiagrams.swift; sourceTree = "<group>"; };
 		B87C4558BE2BEAAD59ECCE39 /* DeckPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckPalette.swift; sourceTree = "<group>"; };
@@ -3005,6 +3011,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				49A8CFA21E6B5DAE7B38D48C /* HermexColors.swift */,
 				D35A00000000000000000002 /* HermexStyle.swift */,
 				C0DE21000000000000000002 /* HermexMotion.swift */,
+				D5B322DCD1B50C241ABAEA55 /* HermexControls.swift */,
 				863000000000000000000002 /* NotificationOffer.swift */,
 				C012400000000000000001 /* AppIconChoice.swift */,
 			);
@@ -3190,6 +3197,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				E4A01557B2FAEFDDD7C94E6A /* DailyBriefReminder.swift */,
 				85E374D76D0C399DE79819AE /* DeckFeedbackSheet.swift */,
 				4449578C9E4BFBE64D09B3C2 /* DeckStackView.swift */,
+				D5F3CDF7466095284F04E8D1 /* DeckProgressPips.swift */,
 				CCE49620E7F7E6D8CA37C796 /* CardStack.swift */,
 				0886DAD7B190435986924E6F /* BriefDiagrams.swift */,
 				B87C4558BE2BEAAD59ECCE39 /* DeckPalette.swift */,
@@ -3223,6 +3231,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D7000000000000000001A5 /* MonthlyReviewParts.swift */,
 				B0D7000000000000000001A1 /* MonthlyReviewModels.swift */,
 				9997FD4AEDC0DB41AE844E37 /* WeeklyReviewParts.swift */,
+				D5438F0101C44660BDD7BC58 /* DeckWritingSheet.swift */,
 				42439F008D2F7358721B7C24 /* WeeklyReviewCards.swift */,
 				A2E9BF54142DCC84C129F3E6 /* WeeklyReviewCards+V3.swift */,
 				5C3EDD2AB568C4E3F30F3D18 /* DeckChangesCard.swift */,
@@ -3554,6 +3563,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				BBEB574715121587294478C7 /* DailyBriefReminder.swift in Sources */,
 				3F522DC0F0540A319E63AB5A /* DeckFeedbackSheet.swift in Sources */,
 				1FE8B00FD19A1F67ACF1CA6C /* DeckStackView.swift in Sources */,
+				D649EB5B6007BAF5830A28F9 /* DeckProgressPips.swift in Sources */,
 				0813B8B3C81380A4B30C0E48 /* CardStack.swift in Sources */,
 				3AC4858985AC426AA49E6982 /* BriefDiagrams.swift in Sources */,
 				39D0697E4167AB61D9640383 /* DeckPalette.swift in Sources */,
@@ -3592,6 +3602,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C11A0C0DE0000000000F0B5A /* WeekPageView+Moments.swift in Sources */,
 				C11A0C0DE0000000000F0B04 /* YearOfWeeksView.swift in Sources */,
 				E1738BAB8522C947D164304E /* WeeklyReviewParts.swift in Sources */,
+				D6F3E698A7FE41C8C2C90A72 /* DeckWritingSheet.swift in Sources */,
 				52EFB3BFAE23A2CBD2F6BD16 /* WeeklyReviewCards.swift in Sources */,
 				F058C6B9FC7434572B340945 /* WeeklyReviewCards+V3.swift in Sources */,
 				BA321437F2A99AC600DC41E2 /* DeckChangesCard.swift in Sources */,
@@ -4014,6 +4025,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0DE12000000000000000005 /* TranscriptLinkPreviewView.swift in Sources */,
 				C0DE20000000000000000001 /* ChatTactileButtonStyle.swift in Sources */,
 				C0DE21000000000000000001 /* HermexMotion.swift in Sources */,
+				D69550ECBD089FF58D7BEAD2 /* HermexControls.swift in Sources */,
 				C0DE25000000000000000001 /* ChatScrollPolicy.swift in Sources */,
 				C8660A000000000000000001 /* InAppBrowserPolicy.swift in Sources */,
 				C8660A000000000000000005 /* SafariView.swift in Sources */,

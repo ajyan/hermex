@@ -241,7 +241,7 @@ struct BodyProposalCards: View {
 
     var body: some View {
         if !proposals.isEmpty || error != nil {
-            VStack(alignment: .leading, spacing: BrainStyle.m) {
+            VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(proposals) { proposal in
                     CoachProposalCard(
                         proposal: proposal, isBusy: deciding.contains(proposal.id),

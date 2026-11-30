@@ -13,7 +13,7 @@ struct MealsLogSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     header
                     ForEach($draft.dishes) { $item in
                         dishRow($item)
@@ -24,10 +24,10 @@ struct MealsLogSheet: View {
                             .foregroundStyle(Color.hxDanger)
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
             }
             .background(Color.hxCanvas.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { doneButton.padding(BrainStyle.l) }
+            .safeAreaInset(edge: .bottom) { doneButton.padding(HXSpace.lg) }
             .scrollDismissesKeyboard(.interactively)
             .hxNavigationTitle("Dinner", subtitle: MealsCopy.short(draft.day))
         }

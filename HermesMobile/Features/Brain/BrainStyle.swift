@@ -1,67 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The one style source for every Brain module (and modules built like it).
-///
-/// Views reference these roles and constants, never raw fonts or numbers, so the
-/// five modules read as one library. Chrome stays neutral `hx*` plus the accent;
+/// What only the Brain needs: its cover sizes and ramps, deck heights and dates. Spacing, text
+/// roles, rows, section headers and chips are the app's shared ones (`HXSpace`, `HXTextRole`,
+/// `HXRow`, `HXSectionHeader`, `HXFilterChip` in `Config/`). Chrome stays neutral `hx*` plus the accent;
 /// covers and graph headers take a hue from `coverPalette`, and module icons wear the
 /// Brain's object paper, `HermexPaper.knowledge`.
 enum BrainStyle {
-    // MARK: Type roles (all Dynamic Type text styles)
-
-    /// For in-content headings that stand in for a large title. Screens themselves use
-    /// the shared header, `.hxNavigationTitle`.
-    static let screenTitle: Font = AppFont.display(style: .largeTitle)
-    static let sectionCaption: Font = AppFont.footnote()
-    static let rowTitle: Font = AppFont.body()
-    static let rowSubtitle: Font = AppFont.subheadline()
-    static let meta: Font = AppFont.caption()
-    static let readerTitle: Font = AppFont.display(style: .title)
-    /// The only serif in the Brain: highlights and best-quote blocks.
-    static let quote: Font = AppFont.serif().leading(.loose)
-
-    /// A text role: its font plus its colour (nil keeps the inherited primary colour).
-    enum Role: CaseIterable {
-        case screenTitle, sectionCaption, rowTitle, rowSubtitle, meta, readerTitle, quote
-
-        var font: Font {
-            switch self {
-            case .screenTitle: BrainStyle.screenTitle
-            case .sectionCaption: BrainStyle.sectionCaption
-            case .rowTitle: BrainStyle.rowTitle
-            case .rowSubtitle: BrainStyle.rowSubtitle
-            case .meta: BrainStyle.meta
-            case .readerTitle: BrainStyle.readerTitle
-            case .quote: BrainStyle.quote
-            }
-        }
-
-        var color: Color {
-            switch self {
-            case .sectionCaption, .rowSubtitle, .meta: .hxTextSecondary
-            case .screenTitle, .rowTitle, .readerTitle, .quote: .hxTextPrimary
-            }
-        }
-    }
-
-    // MARK: Spacing (one 4pt grid)
-
-    static let xs: CGFloat = 4
-    static let s: CGFloat = 8
-    static let m: CGFloat = 12
-    static let l: CGFloat = 16
-    static let xl: CGFloat = 24
-    /// The smallest tappable height (Apple's 44pt minimum).
-    static let minTapTarget: CGFloat = 44
-
     // MARK: Shapes (matched to `SectionCard`)
 
-    static let cardCorner: CGFloat = HXRadius.lg
-    static let cardHorizontalPadding: CGFloat = 16
-    static let cardVerticalPadding: CGFloat = 14
-    /// Corner for cover thumbnails and tiles inside rows.
-    static let thumbnailCorner: CGFloat = HXRadius.xs
     /// Base side of a row's leading thumbnail; scale it with `@ScaledMetric`.
     static let thumbnailSize: CGFloat = 44
     /// Width over height for cover art on cards and grids.
@@ -80,7 +27,7 @@ enum BrainStyle {
     static let deckViewportMargin: CGFloat = 48
 
     static func cardShape() -> RoundedRectangle {
-        RoundedRectangle(cornerRadius: cardCorner, style: .continuous)
+        RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous)
     }
 
     // MARK: Dates
@@ -176,13 +123,6 @@ struct BrainCoverRamp: Equatable {
 }
 
 extension View {
-    /// Applies a Brain text role's font and colour.
-    func brainText(_ role: BrainStyle.Role) -> some View {
-        font(role.font).foregroundStyle(role.color)
-    }
-}
-
-extension View {
     /// The one Brain list look: plain, on `.hxCanvas`.
     func brainListStyle() -> some View {
         listStyle(.plain)
@@ -209,11 +149,6 @@ extension View {
         }
     }
 
-    /// The one card surface: the neutral `.hxCard()`, clipped to its shape so covers
-    /// keep the corners. Shared by `BrainCard` and the quote cards.
-    func brainCardSurface() -> some View {
-        clipShape(BrainStyle.cardShape()).hxCard(cornerRadius: BrainStyle.cardCorner)
-    }
 }
 
 extension BrainModuleID {
@@ -276,7 +211,7 @@ struct BrainModuleIcon: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous)
         Image(systemName: symbolName)
-            .font(BrainStyle.rowSubtitle.weight(.semibold))
+            .font(AppFont.subheadline().weight(.semibold))
             .foregroundStyle(paper?.glow ?? Color.hxTextSecondary)
             .frame(width: side, height: side)
             .background(paper?.wash ?? Color.hxCanvas, in: shape)
@@ -291,7 +226,7 @@ struct BrainMonogram: View {
     let name: String
     var size: CGFloat = BrainStyle.thumbnailSize
     /// The initials' role font; larger avatars (the person card) pass a larger role.
-    var font: Font = BrainStyle.meta
+    var font: Font = AppFont.caption()
 
     /// Up to two initials, from the first two words of `name`.
     static func initials(for name: String) -> String {
@@ -312,107 +247,6 @@ struct BrainMonogram: View {
             .background(Color.hxCanvas, in: Circle())
             .overlay { Circle().strokeBorder(Color.hxSeparator, lineWidth: 0.5) }
             .accessibilityHidden(true)
-    }
-}
-
-/// The one Brain row: a leading slot (cover thumbnail, avatar or icon), a title, an
-/// optional subtitle and an optional trailing count or badge.
-struct BrainRow<Leading: View>: View {
-    let leading: Leading
-    let title: String
-    let subtitle: String?
-    let trailing: String?
-    /// The trailing text's colour when it marks an object (a due catch-up's opener glow).
-    let trailingTint: Color?
-    /// A trailing accent capsule (e.g. an upcoming birthday); read by VoiceOver.
-    let badge: String?
-    /// The badge's paper: the module the row belongs to (a person's, Prep's).
-    let badgePaper: HermexPaper
-    let subtitleLineLimit: Int
-    /// Nil lets the title wrap in full (the card grows), for rows whose title is a sentence.
-    let titleLineLimit: Int?
-
-    init(
-        @ViewBuilder leading: () -> Leading,
-        title: String,
-        subtitle: String? = nil,
-        trailing: String? = nil,
-        trailingTint: Color? = nil,
-        badge: String? = nil,
-        badgePaper: HermexPaper = .knowledge,
-        subtitleLineLimit: Int = 2,
-        titleLineLimit: Int? = 2
-    ) {
-        self.leading = leading()
-        self.title = title
-        self.subtitle = subtitle
-        self.trailing = trailing
-        self.trailingTint = trailingTint
-        self.badge = badge
-        self.badgePaper = badgePaper
-        self.subtitleLineLimit = subtitleLineLimit
-        self.titleLineLimit = titleLineLimit
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: BrainStyle.m) {
-            leading
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
-                Text(verbatim: title)
-                    .brainText(.rowTitle)
-                    .lineLimit(titleLineLimit)
-                    .fixedSize(horizontal: false, vertical: titleLineLimit == nil)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .brainText(.rowSubtitle)
-                        .lineLimit(subtitleLineLimit)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let badge, !badge.isEmpty {
-                BrainBadge(text: badge, paper: badgePaper)
-            }
-            if let trailing, !trailing.isEmpty {
-                Text(verbatim: trailing)
-                    .font(BrainStyle.Role.meta.font)
-                    .foregroundStyle(trailingTint ?? BrainStyle.Role.meta.color)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-        .padding(.vertical, BrainStyle.s)
-        .frame(minHeight: BrainStyle.minTapTarget)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A small capsule in a paper's glow (the Brain's by default) and the `meta` role, for a row's
-/// trailing badge.
-struct BrainBadge: View {
-    let text: String
-    var paper: HermexPaper = .knowledge
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(BrainStyle.meta.weight(.semibold))
-            .foregroundStyle(paper.glow)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, BrainStyle.s)
-            .padding(.vertical, BrainStyle.xs)
-            .background(paper.wash, in: Capsule())
-            .overlay(Capsule().strokeBorder(paper.edge, lineWidth: 0.5))
-    }
-}
-
-extension BrainRow where Leading == EmptyView {
-    init(title: String, subtitle: String? = nil, trailing: String? = nil, badge: String? = nil,
-         badgePaper: HermexPaper = .knowledge, subtitleLineLimit: Int = 2, titleLineLimit: Int? = 2) {
-        self.init(leading: { EmptyView() }, title: title, subtitle: subtitle, trailing: trailing,
-                  badge: badge, badgePaper: badgePaper, subtitleLineLimit: subtitleLineLimit,
-                  titleLineLimit: titleLineLimit)
     }
 }
 
@@ -445,7 +279,7 @@ struct BrainCard: View {
 
     var body: some View {
         let shape = BrainStyle.cardShape()
-        let padding = style == .tile ? BrainStyle.s : BrainStyle.cardHorizontalPadding
+        let padding = style == .tile ? HXSpace.sm : HXSpace.cardInset
         VStack(alignment: .leading, spacing: 0) {
             // A clear box sized by the card's width carries the cover, so the cover
             // always spans the full card instead of fitting a narrower proposal.
@@ -454,79 +288,27 @@ struct BrainCard: View {
                 .frame(maxWidth: .infinity)
                 .overlay { BrainCoverView(spec: cover).drawingGroup() }
                 .clipped()
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 Text(verbatim: item.title)
-                    .brainText(.rowTitle)
+                    .hxText(.rowTitle)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if style == .standard, !meta.isEmpty {
                     Text(verbatim: meta)
-                        .brainText(.meta)
+                        .hxText(.meta)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
             }
             .padding(.horizontal, padding)
-            .padding(.vertical, style == .tile ? BrainStyle.s : BrainStyle.cardVerticalPadding)
+            .padding(.vertical, style == .tile ? HXSpace.sm : HXSpace.cardInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .brainCardSurface()
+        .hxClippedCard()
         .contentShape(shape)
         // One element reading the title and the meta, in both styles; the cover is decorative.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [item.title, meta].filter { !$0.isEmpty }.joined(separator: ", ")))
-    }
-}
-
-/// The one tag chip, for filters and reader tags. Purely visual: wrap it in a
-/// `Button` to make it act. Selected chips take the accent colour.
-struct BrainTagChip: View {
-    let tag: String
-    var selected: Bool = false
-
-    var body: some View {
-        Text(verbatim: tag)
-            .font(BrainStyle.sectionCaption.weight(.medium))
-            .foregroundStyle(selected ? Color.hxOnAccent : Color.hxTextPrimary)
-            .lineLimit(1)
-            .padding(.horizontal, BrainStyle.m)
-            .padding(.vertical, BrainStyle.s)
-            .background {
-                Capsule().fill(selected ? Color.accentColor : Color.hxSurface)
-            }
-            .overlay {
-                Capsule().strokeBorder(selected ? Color.clear : Color.hxSeparator, lineWidth: 0.5)
-            }
-            .contentShape(Capsule())
-            .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// The one section header (list groups, Linked from, Further reading), with an optional
-/// count and trailing note. The title matches `HXSectionHeader`: rounded display, sentence case.
-struct BrainSectionHeader: View {
-    let title: String
-    var count: Int?
-    var trailing: String?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.s) {
-            Text(verbatim: title)
-                .font(AppFont.display(style: .subheadline, weight: .semibold))
-                .foregroundStyle(Color.hxTextPrimary)
-            if let count {
-                Text(verbatim: "\(count)")
-                    .brainText(.sectionCaption)
-                    .monospacedDigit()
-            }
-            Spacer(minLength: 0)
-            if let trailing, !trailing.isEmpty {
-                Text(verbatim: trailing)
-                    .brainText(.sectionCaption)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -562,20 +344,20 @@ struct BrainListPlaceholder: View {
         }
     }
 
-    /// `BrainRow`s with stand-in words, redacted, on the list's row surface, leading as the module's
+    /// `HXRow`s with stand-in words, redacted, on the list's row surface, leading as the module's
     /// rows do: a monogram for People, the module tile for Letters, nothing for the wiki.
     private var rows: some View {
         VStack(spacing: 0) {
             ForEach(Array(Self.titles.enumerated()), id: \.offset) { index, title in
                 if index > 0 { BrainHomeDivider() }
-                BrainRow(
+                HXRow(
                     leading: { leadingMark },
                     title: title,
                     subtitle: "Its first line, as the list shows it",
                     subtitleLineLimit: 1
                 )
-                .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-                .padding(.vertical, BrainStyle.s)
+                .padding(.horizontal, HXSpace.cardInset)
+                .padding(.vertical, HXSpace.sm)
             }
         }
         .redacted(reason: .placeholder)
@@ -599,15 +381,15 @@ struct BrainListPlaceholder: View {
     /// Two rows of cover cards at the grid's columns.
     private var cards: some View {
         let columns = BrainListLayout.columnCount(2, dynamicType: dynamicTypeSize)
-        return VStack(spacing: BrainStyle.m) {
+        return VStack(spacing: HXSpace.md) {
             ForEach(0..<2, id: \.self) { _ in
-                HStack(alignment: .top, spacing: BrainStyle.m) {
+                HStack(alignment: .top, spacing: HXSpace.md) {
                     ForEach(0..<columns, id: \.self) { _ in card }
                 }
             }
         }
-        .padding(.horizontal, inline ? 0 : BrainStyle.l)
-        .padding(.vertical, BrainStyle.m / 2)
+        .padding(.horizontal, inline ? 0 : HXSpace.lg)
+        .padding(.vertical, HXSpace.md / 2)
     }
 
     private var card: some View {
@@ -615,23 +397,23 @@ struct BrainListPlaceholder: View {
             Color(.tertiarySystemFill)
                 .aspectRatio(BrainStyle.coverAspectRatio, contentMode: .fit)
             HXPlaceholderLines(trailingInsets: [0, 48])
-                .padding(.horizontal, BrainStyle.cardHorizontalPadding)
-                .padding(.vertical, BrainStyle.cardVerticalPadding)
+                .padding(.horizontal, HXSpace.cardInset)
+                .padding(.vertical, HXSpace.cardInset)
         }
         .frame(maxWidth: .infinity)
-        .brainCardSurface()
+        .hxClippedCard()
     }
 
     /// This month's grid with no entries yet, redacted.
     private var month: some View {
         let today = BrainJournalCalendarLayout.todayKey(.now)
-        return VStack(alignment: .leading, spacing: BrainStyle.xl) {
+        return VStack(alignment: .leading, spacing: HXSpace.xl) {
             ForEach(BrainJournalCalendarLayout.months(oldest: today, newest: today)) { month in
                 BrainJournalMonthView(month: month, entries: [:], todayKey: today, entryCount: nil)
             }
         }
         .redacted(reason: .placeholder)
-        .padding(BrainStyle.l)
+        .padding(HXSpace.lg)
         .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
     }
 }
@@ -646,8 +428,8 @@ struct BrainPagePlaceholder: View {
     @ScaledMetric(relativeTo: .caption) private var metaHeight: CGFloat = 10
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Capsule()
                     .fill(Color(.tertiarySystemFill))
                     .frame(height: titleHeight)
@@ -657,10 +439,10 @@ struct BrainPagePlaceholder: View {
                     .frame(width: 140, height: metaHeight)
             }
             HXPlaceholderLines(trailingInsets: [0, 0, 24, 0, 120])
-                .padding(.top, BrainStyle.s)
+                .padding(.top, HXSpace.sm)
             HXPlaceholderLines(trailingInsets: [0, 16, 0, 88])
         }
-        .padding(BrainStyle.l)
+        .padding(HXSpace.lg)
         .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
@@ -678,29 +460,29 @@ struct BrainPagePlaceholder: View {
                   date: "2026-08-12", tags: ["llm"])
     ]
     return ScrollView {
-        VStack(alignment: .leading, spacing: BrainStyle.l) {
-            BrainSectionHeader(title: "Further reading", count: 12)
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            HXSectionHeader(title: "Further reading", count: 12)
             ForEach(items) { item in
-                BrainRow(leading: {
+                HXRow(leading: {
                     BrainCoverView(spec: .make(id: item.id, tag: item.tags.first))
                         .frame(width: BrainStyle.thumbnailSize, height: BrainStyle.thumbnailSize)
-                        .clipShape(RoundedRectangle(cornerRadius: BrainStyle.thumbnailCorner, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
                 }, title: item.title, subtitle: item.subtitle, trailing: "3")
             }
-            BrainRow(title: "Sam Rivera", subtitle: "Friend")
-            HStack(spacing: BrainStyle.s) {
-                BrainTagChip(tag: "career", selected: true)
-                BrainTagChip(tag: "habits")
-                BrainTagChip(tag: "llm")
+            HXRow(title: "Sam Rivera", subtitle: "Friend")
+            HStack(spacing: HXSpace.sm) {
+                HXFilterChip(tag: "career", selected: true)
+                HXFilterChip(tag: "habits")
+                HXFilterChip(tag: "llm")
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: BrainStyle.m), GridItem(.flexible())],
-                      spacing: BrainStyle.m) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: HXSpace.md), GridItem(.flexible())],
+                      spacing: HXSpace.md) {
                 ForEach(items) { BrainCard(item: $0) }
             }
             Text(verbatim: "The obstacle is the way.")
-                .brainText(.quote)
+                .hxText(.quote)
         }
-        .padding(BrainStyle.l)
+        .padding(HXSpace.lg)
     }
     .background(Color.hxCanvas)
 }

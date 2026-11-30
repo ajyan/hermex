@@ -132,7 +132,7 @@ private struct DeckWeekGridRow: View {
             .padding(.trailing, 6)
         if let screen = row.moduleDestination, openShellScreen.isAvailable {
             Button { openShellScreen(screen) } label: { name.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Open \(row.label)"))
                 .accessibilityHint(Text(verbatim: "Opens \(screen.moduleName)"))
         } else {

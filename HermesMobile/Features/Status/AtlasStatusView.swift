@@ -388,7 +388,7 @@ struct AtlasStatusDrawerBar: View {
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .padding(.horizontal, 20)
         .accessibilityLabel(Text(verbatim: "Status, \(note.text)"))
         .overlay(alignment: .top) {

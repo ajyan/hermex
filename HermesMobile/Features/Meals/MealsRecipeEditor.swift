@@ -69,10 +69,10 @@ struct MealsRecipeEditor: View {
                             Button {
                                 if seasons.contains(season) { seasons.remove(season) } else { seasons.insert(season) }
                             } label: {
-                                BrainTagChip(tag: season.capitalized, selected: seasons.contains(season))
+                                HXFilterChip(tag: season.capitalized, selected: seasons.contains(season))
                                     .frame(minHeight: 44)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hxPress(.row))
                         }
                     }
                     TextField(text: $occasions) { Text(verbatim: "Occasions, like New Year's Eve") }

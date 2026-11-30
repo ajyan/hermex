@@ -317,7 +317,7 @@ struct MoneyFixSheet: View {
                     Button { apply(.merchant, key: merchant) } label: {
                         Text(verbatim: MoneyFixModel.alwaysTitle(row.name, in: picked))
                     }
-                    .buttonStyle(.chatDecision(.primary))
+                    .buttonStyle(.hxPrimary)
                     .accessibilityHint(Text(verbatim: MoneyFixModel.alwaysCaption(count)))
                     Text(verbatim: MoneyFixModel.alwaysCaption(count))
                         .font(AppFont.caption())
@@ -327,10 +327,10 @@ struct MoneyFixSheet: View {
                 }
                 .padding(.bottom, 4)
                 Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
-                    .buttonStyle(.chatDecision(.secondary))
+                    .buttonStyle(.hxSecondary)
             } else {
                 Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
-                    .buttonStyle(.chatDecision(.primary))
+                    .buttonStyle(.hxPrimary)
             }
         }
         .disabled(picked == nil)
@@ -367,13 +367,13 @@ struct MoneyFixSheet: View {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 40)
                 } else {
                     Button { remove(fix) } label: { Text(verbatim: "Remove") }
-                        .buttonStyle(.chatDecision(.secondary))
+                        .buttonStyle(.hxSecondary)
                         .accessibilityHint(Text(verbatim: "Puts it back where the rules place it"))
                     if MoneyFixModel.canMoveAlone(under: fix) {
                         Button {
                             withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { movingAlone = true }
                         } label: { Text(verbatim: "Just this one…") }
-                            .buttonStyle(.chatDecision(.secondary))
+                            .buttonStyle(.hxSecondary)
                             .accessibilityHint(Text(verbatim: "Moves this charge alone and keeps the fix for \(fix.name)"))
                     }
                 }
@@ -478,7 +478,7 @@ struct MoneyFixNote: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Dismiss"))
             }
         }

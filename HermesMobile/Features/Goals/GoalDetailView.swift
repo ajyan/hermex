@@ -86,7 +86,7 @@ struct GoalDetailView: View {
         case .loaded(let detail):
             let tint = GoalTint(GoalPaper.palette(for: detail.summary), scheme: colorScheme)
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     if let error = viewModel.error, viewModel.errorRow == nil {
                         if error == GoalDetailViewModel.refreshFailed {
                             HXFailedView(title: "Couldn't refresh this goal", style: .inline) {
@@ -106,7 +106,7 @@ struct GoalDetailView: View {
                             onNotYet: { viewModel.finishDeferred = true }
                         )
                     }
-                    VStack(alignment: .leading, spacing: BrainStyle.m) {
+                    VStack(alignment: .leading, spacing: HXSpace.md) {
                         GoalHeroCard(
                             goal: detail.summary,
                             why: detail.why,
@@ -141,7 +141,7 @@ struct GoalDetailView: View {
                     GoalConsistencySection(calendar: viewModel.calendar, tint: tint)
                     if GoalDetailCopy.hasPlan(detail) { planSection(detail) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -151,12 +151,12 @@ struct GoalDetailView: View {
     // MARK: Check-ins
 
     private func commitmentsSection(_ d: GoalDetail, tint: GoalTint) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: GoalDetailCopy.checkInHeader(canCheckInYesterday: viewModel.canCheckInYesterday,
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: GoalDetailCopy.checkInHeader(canCheckInYesterday: viewModel.canCheckInYesterday,
                                                                     day: viewModel.day))
             // The plan's obstacle, where it helps: under the header, before choosing the day.
             if let watchFor = GoalDetailCopy.watchFor(d.obstacle) {
-                Text(verbatim: watchFor).brainText(.meta).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: watchFor).hxText(.meta).fixedSize(horizontal: false, vertical: true)
             }
             if viewModel.canCheckInYesterday {
                 Picker(selection: Binding(get: { viewModel.day }, set: { viewModel.day = $0 })) {
@@ -197,17 +197,17 @@ struct GoalDetailView: View {
                             } icon: {
                                 Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
                             }
-                            .font(BrainStyle.meta)
+                            .font(AppFont.caption())
                             .foregroundStyle(tint.fill)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.bottom, BrainStyle.s)
+                            .padding(.bottom, HXSpace.sm)
                         }
                     }
                 }
             }
             if let sourceErrors = GoalDetailCopy.sourceErrors(d.summary.sourceErrors) {
                 Text(verbatim: sourceErrors)
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
             if let error = viewModel.error, case .commitment? = viewModel.errorRow {
@@ -217,8 +217,8 @@ struct GoalDetailView: View {
     }
 
     private func checkSection(_ check: GoalDailyCheck) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: GoalDetailCopy.checkTitle(check.question))
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: GoalDetailCopy.checkTitle(check.question))
             SectionCard {
                 GoalChoiceRow(
                     options: check.options.map { ($0, $0.capitalized) },
@@ -228,7 +228,7 @@ struct GoalDetailView: View {
                 ) { value in
                     Task { await viewModel.checkIn(check: check.id, value: value) }
                 }
-                .padding(.vertical, BrainStyle.xs)
+                .padding(.vertical, HXSpace.xs)
             }
             if let error = viewModel.error, viewModel.errorRow == .check(check.id) {
                 GoalErrorLine(text: error)
@@ -241,11 +241,11 @@ struct GoalDetailView: View {
     private func planSection(_ d: GoalDetail) -> some View {
         SectionCard {
             DisclosureGroup {
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
-                    if !d.objective.isEmpty { Text(verbatim: d.objective).brainText(.rowSubtitle) }
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    if !d.objective.isEmpty { Text(verbatim: d.objective).hxText(.rowSubtitle) }
                     ForEach(Array(d.doneWhen.enumerated()), id: \.offset) { _, item in
                         Label {
-                            Text(verbatim: item.text).brainText(.rowSubtitle)
+                            Text(verbatim: item.text).hxText(.rowSubtitle)
                         } icon: {
                             Image(systemName: item.checked ? "checkmark.square" : "square")
                                 .foregroundStyle(Color.hxTextSecondary)
@@ -253,14 +253,14 @@ struct GoalDetailView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, BrainStyle.s)
+                .padding(.top, HXSpace.sm)
             } label: {
                 Text(verbatim: "Plan")
                     .font(AppFont.display(style: .body))
                     .foregroundStyle(Color.hxTextPrimary)
             }
             .tint(Color.hxTextSecondary)
-            .padding(.vertical, BrainStyle.xs)
+            .padding(.vertical, HXSpace.xs)
         }
     }
 }
@@ -291,9 +291,9 @@ private struct GoalDetailPlaceholder: View {
     var body: some View {
         let paper = seed.map { GoalPaper.palette(for: $0).colors }
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 HXCard(paper.map(HXCardRole.glow) ?? .neutral, title: seed?.title, titleStyle: .title,
-                       spacing: BrainStyle.s) {
+                       spacing: HXSpace.sm) {
                     Capsule()
                         .fill(paper?.wash ?? Color(.tertiarySystemFill))
                         .frame(width: 96, height: 10)
@@ -302,7 +302,7 @@ private struct GoalDetailPlaceholder: View {
                 } footer: {
                     EmptyView()
                 }
-                VStack(alignment: .leading, spacing: BrainStyle.s) {
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
                     Capsule()
                         .fill(Color(.tertiarySystemFill))
                         .frame(width: 120, height: 12)
@@ -317,7 +317,7 @@ private struct GoalDetailPlaceholder: View {
                     }
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         .scrollDisabled(true)
@@ -332,7 +332,7 @@ private struct GoalErrorLine: View {
     let text: String
 
     var body: some View {
-        Text(verbatim: text).font(BrainStyle.meta).foregroundStyle(Color.hxDanger)
+        Text(verbatim: text).font(AppFont.caption()).foregroundStyle(Color.hxDanger)
     }
 }
 
@@ -344,8 +344,8 @@ private struct GoalMilestonesSection: View {
 
     var body: some View {
         let nextID = milestones.first { $0.done == nil }?.id
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Milestones")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Milestones")
             SectionCard {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(milestones.enumerated()), id: \.element.id) { offset, m in
@@ -395,7 +395,7 @@ struct GoalCheckCircle: View {
         // The check-in lands as a mark the moment it's tapped (it shows before the server answers).
         .animation(HXMotion.pop(reduceMotion: reduceMotion), value: status)
         .frame(width: side, height: side)
-        .frame(width: BrainStyle.minTapTarget, height: BrainStyle.minTapTarget)
+        .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
         .contentShape(Rectangle())
     }
 }
@@ -412,7 +412,7 @@ struct GoalChoiceRow: View {
 
     var body: some View {
         let columns = dynamicTypeSize.isAccessibilitySize ? 2 : max(options.count, 1)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: BrainStyle.s), count: columns),
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: HXSpace.sm), count: columns),
                   spacing: 0) {
             ForEach(options, id: \.value) { option in
                 let isSelected = option.value == selected
@@ -423,7 +423,7 @@ struct GoalChoiceRow: View {
                         .minimumScaleFactor(0.8)
                 }
                 .buttonStyle(ChatDecisionButtonStyle(emphasis: isSelected ? .primary : .secondary))
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
                 .disabled(isDisabled)
                 .accessibilityLabel(Text(verbatim: "\(accessibilityPrefix), \(option.label)"))
@@ -442,7 +442,7 @@ private struct GoalMilestoneRow: View {
     let tint: GoalTint
 
     var body: some View {
-        HStack(alignment: .top, spacing: BrainStyle.m) {
+        HStack(alignment: .top, spacing: HXSpace.md) {
             VStack(spacing: 0) {
                 Circle()
                     .fill(milestone.done != nil || isNext ? tint.fill : Color.clear)
@@ -455,12 +455,12 @@ private struct GoalMilestoneRow: View {
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: milestone.title).brainText(.rowTitle)
-                Text(verbatim: GoalDetailCopy.milestoneSubtitle(milestone, today: today)).brainText(.meta)
+                Text(verbatim: milestone.title).hxText(.rowTitle)
+                Text(verbatim: GoalDetailCopy.milestoneSubtitle(milestone, today: today)).hxText(.meta)
             }
-            .padding(.bottom, isLast ? 0 : BrainStyle.m)
+            .padding(.bottom, isLast ? 0 : HXSpace.md)
         }
-        .padding(.vertical, BrainStyle.xs)
+        .padding(.vertical, HXSpace.xs)
         .accessibilityElement(children: .combine)
     }
 }
@@ -474,7 +474,7 @@ struct GoalNote: View {
 
     var body: some View {
         PrepNoteCard {
-            Label { Text(verbatim: text).font(BrainStyle.rowSubtitle).foregroundStyle(Color.hxTextPrimary) } icon: {
+            Label { Text(verbatim: text).font(AppFont.subheadline()).foregroundStyle(Color.hxTextPrimary) } icon: {
                 Image(systemName: systemImage).foregroundStyle(tint)
             }
         }

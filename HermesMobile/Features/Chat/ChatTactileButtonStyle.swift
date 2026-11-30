@@ -1,132 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct ChatTactileButtonStyle: ButtonStyle {
-    enum Variant {
-        case icon
-        case compactControl
-        case capsule
-        case card
-        case thumbnail
-
-        var pressedScale: CGFloat {
-            switch self {
-            case .icon:
-                0.945
-            case .compactControl:
-                1
-            case .capsule:
-                0.975
-            case .card:
-                0.985
-            case .thumbnail:
-                0.98
-            }
-        }
-
-        var pressedOpacity: Double {
-            switch self {
-            case .icon, .compactControl:
-                0.94
-            case .capsule, .card, .thumbnail:
-                0.96
-            }
-        }
-
-        var duration: TimeInterval {
-            switch self {
-            case .icon, .compactControl:
-                0.16
-            case .capsule, .card, .thumbnail:
-                0.20
-            }
-        }
-
-        var scaleAnchor: UnitPoint {
-            switch self {
-            case .compactControl:
-                .leading
-            case .icon, .capsule, .card, .thumbnail:
-                .center
-            }
-        }
-    }
-
-    struct Shadow {
-        let color: Color
-        let opacity: Double
-        let radius: CGFloat
-        let x: CGFloat
-        let y: CGFloat
-        let pressedOpacity: Double
-        let pressedRadius: CGFloat
-        let pressedY: CGFloat
-
-        init(
-            color: Color,
-            opacity: Double,
-            radius: CGFloat,
-            x: CGFloat = 0,
-            y: CGFloat,
-            pressedOpacity: Double,
-            pressedRadius: CGFloat,
-            pressedY: CGFloat
-        ) {
-            self.color = color
-            self.opacity = opacity
-            self.radius = radius
-            self.x = x
-            self.y = y
-            self.pressedOpacity = pressedOpacity
-            self.pressedRadius = pressedRadius
-            self.pressedY = pressedY
-        }
-    }
-
-    let variant: Variant
-    let shadow: Shadow?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let isPressed = isEnabled && configuration.isPressed
-        let shadow = shadow ?? Shadow(
-            color: .clear,
-            opacity: 0,
-            radius: 0,
-            y: 0,
-            pressedOpacity: 0,
-            pressedRadius: 0,
-            pressedY: 0
-        )
-
-        configuration.label
-            .scaleEffect(reduceMotion ? 1 : (isPressed ? variant.pressedScale : 1), anchor: variant.scaleAnchor)
-            .opacity(isEnabled ? (isPressed ? variant.pressedOpacity : 1) : 0.62)
-            .shadow(
-                color: shadow.color.opacity(isPressed ? shadow.pressedOpacity : shadow.opacity),
-                radius: isPressed ? shadow.pressedRadius : shadow.radius,
-                x: shadow.x,
-                y: isPressed ? shadow.pressedY : shadow.y
-            )
-            .animation(animation, value: isPressed)
-    }
-
-    private var animation: Animation? {
-        HXMotion.press(duration: variant.duration, reduceMotion: reduceMotion)
-    }
-}
-
-extension ButtonStyle where Self == ChatTactileButtonStyle {
-    static func chatTactile(
-        _ variant: ChatTactileButtonStyle.Variant,
-        shadow: ChatTactileButtonStyle.Shadow? = nil
-    ) -> ChatTactileButtonStyle {
-        ChatTactileButtonStyle(variant: variant, shadow: shadow)
-    }
-}
-
 struct ChatUIKitMenuButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -314,100 +188,22 @@ private struct ChatMinimumHitTargetModifier<HitShape: Shape>: ViewModifier {
     }
 }
 
-struct ChatDecisionButtonStyle: ButtonStyle {
-    enum Emphasis {
-        case primary
-        case secondary
-        case destructive
-    }
+/// Chat's names for the shared styles (`Config/HermexControls.swift`). New code uses
+/// `.hxPress(_:)`, `.hxPrimary`, `.hxSecondary` and `.hxDestructive`.
+typealias ChatTactileButtonStyle = HXPressStyle
+typealias ChatDecisionButtonStyle = HXButtonStyle
 
-    let emphasis: Emphasis
-
-    /// A primary's fill and text (DESIGN.md § Buttons): the object's `glow` and `onGlow` on a
-    /// paper, Nous blue on the app's own surfaces.
-    static func primaryColors(on paper: HermexPaper?) -> (fill: Color, text: Color) {
-        guard let paper else { return (.accentColor, .hxOnAccent) }
-        return (paper.glow, paper.onGlow)
-    }
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-    /// On a glow surface, primary fills with the paper's hue and secondary washes in it.
-    @Environment(\.hxPaper) private var paper
-
-    func makeBody(configuration: Configuration) -> some View {
-        let isPressed = isEnabled && configuration.isPressed
-
-        configuration.label
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(foregroundColor)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .background(backgroundColor(isPressed: isPressed), in: Capsule())
-            .overlay(
-                Capsule()
-                    .strokeBorder(borderColor, lineWidth: 1)
-            )
-            .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.975 : 1))
-            .opacity(isEnabled ? (isPressed ? 0.96 : 1) : 0.62)
-            .animation(animation, value: isPressed)
-    }
-
-    private var foregroundColor: Color {
-        // Disabled on a paper takes the card's secondary ink, never hxTextSecondary on a card.
-        guard isEnabled else {
-            return paper?.secondaryInk ?? Color.hxTextSecondary
-        }
-
-        switch emphasis {
-        case .primary:
-            return Self.primaryColors(on: paper).text
-        case .secondary:
-            if let paper { return paper.glow }
-            return .primary
-        case .destructive:
-            return .hxDanger
-        }
-    }
-
-    private func backgroundColor(isPressed: Bool) -> Color {
-        guard isEnabled else {
-            if let paper { return paper.wash }
-            return colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
-        }
-
-        switch emphasis {
-        case .primary:
-            return Self.primaryColors(on: paper).fill
-        case .secondary:
-            if let paper { return paper.wash.opacity(isPressed ? 1 : 0.8) }
-            return colorScheme == .dark ? Color.white.opacity(isPressed ? 0.12 : 0.08) : Color.black.opacity(isPressed ? 0.07 : 0.045)
-        case .destructive:
-            return Color.hxDanger.opacity(isPressed ? 0.16 : 0.10)
-        }
-    }
-
-    private var borderColor: Color {
-        switch emphasis {
-        case .primary:
-            return .clear
-        case .secondary:
-            if let paper { return paper.edge }
-            return Color.hxSeparator.opacity(colorScheme == .dark ? 0.36 : 0.24)
-        case .destructive:
-            return Color.hxDanger.opacity(colorScheme == .dark ? 0.36 : 0.26)
-        }
-    }
-
-    private var animation: Animation? {
-        HXMotion.press(duration: 0.18, reduceMotion: reduceMotion)
+extension ButtonStyle where Self == HXPressStyle {
+    static func chatTactile(
+        _ variant: HXPressStyle.Variant,
+        shadow: HXPressStyle.Shadow? = nil
+    ) -> HXPressStyle {
+        HXPressStyle(variant: variant, shadow: shadow)
     }
 }
 
-extension ButtonStyle where Self == ChatDecisionButtonStyle {
-    static func chatDecision(_ emphasis: ChatDecisionButtonStyle.Emphasis) -> ChatDecisionButtonStyle {
-        ChatDecisionButtonStyle(emphasis: emphasis)
+extension ButtonStyle where Self == HXButtonStyle {
+    static func chatDecision(_ emphasis: HXButtonStyle.Emphasis) -> HXButtonStyle {
+        HXButtonStyle(emphasis: emphasis)
     }
 }

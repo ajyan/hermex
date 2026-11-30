@@ -73,18 +73,18 @@ struct GoalItemRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            HStack(spacing: BrainStyle.m) {
-                VStack(alignment: .leading, spacing: BrainStyle.xs) {
-                    Text(verbatim: row.action).brainText(.rowTitle)
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HStack(spacing: HXSpace.md) {
+                VStack(alignment: .leading, spacing: HXSpace.xs) {
+                    Text(verbatim: row.action).hxText(.rowTitle)
                     let pips = GoalPips(row, name: GoalsCopy.shortTitle(row.action))
-                    HStack(spacing: BrainStyle.s) {
+                    HStack(spacing: HXSpace.sm) {
                         GoalPipRow(pips: pips, ink: tint.fill)
-                        Text(verbatim: pips.count).brainText(.meta).monospacedDigit().lineLimit(1)
+                        Text(verbatim: pips.count).hxText(.meta).monospacedDigit().lineLimit(1)
                     }
                     if atRisk { GoalAtRiskChip(row: row, paper: tint.paper) }
                     if let notes = GoalItemCopy.noteLine(row) {
-                        Text(verbatim: notes).brainText(.meta).lineLimit(2)
+                        Text(verbatim: notes).hxText(.meta).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,8 +112,8 @@ struct GoalItemRow: View {
         .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: recentDate != nil)
         .animation(HXMotion.disclosure(reduceMotion: reduceMotion), value: draft != nil)
         .announcesOffer(recentDate != nil, label: "Counted")
-        .padding(.vertical, BrainStyle.s)
-        .frame(minHeight: BrainStyle.minTapTarget)
+        .padding(.vertical, HXSpace.sm)
+        .frame(minHeight: HXSpace.rowCompact)
         .contextMenu {
             Button { actions.removeLast() } label: { Label("Remove last", systemImage: "arrow.uturn.backward") }
                 .disabled(row.items.isEmpty || isPending)
@@ -125,7 +125,7 @@ struct GoalItemRow: View {
             Task { _ = await actions.add(nil) }
         } label: {
             HXChip(paper: tint.paper, label: "+1")
-                .frame(minWidth: BrainStyle.minTapTarget, minHeight: BrainStyle.minTapTarget)
+                .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.chatTactile(.capsule))
@@ -154,17 +154,17 @@ private struct GoalItemOffer: View {
     @Environment(\.hxPaper) private var paper
 
     var body: some View {
-        HStack(spacing: BrainStyle.s) {
+        HStack(spacing: HXSpace.sm) {
             if let label {
-                Text(verbatim: label).brainText(.meta)
-                Text(verbatim: "·").brainText(.meta).accessibilityHidden(true)
+                Text(verbatim: label).hxText(.meta)
+                Text(verbatim: "·").hxText(.meta).accessibilityHidden(true)
             }
             link(compact ? "Note" : "Add note") {
                 guard let date = actions.takeRecent() else { return }
                 onNote(GoalItemNoteDraft(date: date))
             }
             .accessibilityLabel(Text(verbatim: "Add note"))
-            if !compact { Text(verbatim: "·").brainText(.meta).accessibilityHidden(true) }
+            if !compact { Text(verbatim: "·").hxText(.meta).accessibilityHidden(true) }
             link("Undo", action: actions.undo)
         }
         .disabled(isPending)
@@ -173,12 +173,12 @@ private struct GoalItemOffer: View {
     private func link(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(verbatim: title)
-                .font(BrainStyle.rowSubtitle.weight(.semibold))
+                .font(AppFont.subheadline().weight(.semibold))
                 .foregroundStyle(paper?.glow ?? Color.accentColor)
-                .frame(minHeight: BrainStyle.minTapTarget)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 
@@ -195,25 +195,25 @@ private struct GoalItemNoteField: View {
     @Environment(\.hxPaper) private var paper
 
     var body: some View {
-        HStack(spacing: BrainStyle.s) {
+        HStack(spacing: HXSpace.sm) {
             TextField("Note (optional)", text: Binding(get: { draft?.text ?? "" }, set: { draft?.text = $0 }))
-                .font(BrainStyle.rowSubtitle)
+                .font(AppFont.subheadline())
                 .focused($focused)
                 .onAppear { focused = true }
                 .submitLabel(.done)
                 .onSubmit(save)
-                .padding(.horizontal, BrainStyle.m)
-                .frame(minHeight: BrainStyle.minTapTarget - 8)
+                .padding(.horizontal, HXSpace.md)
+                .frame(minHeight: HXSpace.rowCompact - 8)
                 .background(Color.hxSeparator.opacity(0.45), in: RoundedRectangle(cornerRadius: HXRadius.sm))
             let colors = ChatDecisionButtonStyle.primaryColors(on: paper)
             Button(action: save) {
                 Text(verbatim: draft?.date == nil ? "Add" : "Save")
-                    .font(BrainStyle.rowSubtitle.weight(.semibold))
+                    .font(AppFont.subheadline().weight(.semibold))
                     .foregroundStyle(colors.text)
-                    .padding(.horizontal, BrainStyle.l)
-                    .frame(minHeight: BrainStyle.minTapTarget - 8)
+                    .padding(.horizontal, HXSpace.lg)
+                    .frame(minHeight: HXSpace.rowCompact - 8)
                     .background(colors.fill, in: Capsule())
-                    .frame(minHeight: BrainStyle.minTapTarget)
+                    .frame(minHeight: HXSpace.rowCompact)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.chatTactile(.capsule))
@@ -278,7 +278,7 @@ struct GoalItemFollowUp: View {
 
     private func bar(@ViewBuilder _ content: () -> some View) -> some View {
         content()
-            .padding(.horizontal, BrainStyle.l)
+            .padding(.horizontal, HXSpace.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCard()
             .hxShadow(.float)

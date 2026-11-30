@@ -118,7 +118,7 @@ struct DeckFeedbackSheet: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -130,7 +130,7 @@ struct DeckFeedbackSheet: View {
                 .padding(.horizontal, 12)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(Color.accentColor)
     }
 }

@@ -14,7 +14,7 @@ struct GoalFinishPrompt: View {
     @State private var confirming = false
 
     var body: some View {
-        HXCard(.glow(paper), title: "Did you finish?", spacing: BrainStyle.s) {
+        HXCard(.glow(paper), title: "Did you finish?", spacing: HXSpace.sm) {
             Text(verbatim: "Last milestone")
                 .font(AppFont.caption(weight: .semibold))
                 .foregroundStyle(paper.glow)
@@ -25,10 +25,10 @@ struct GoalFinishPrompt: View {
                     .foregroundStyle(Color.hxTextPrimary)
             }
             Text(verbatim: "Finishing closes the goal and saves everything you did.")
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextPrimary)
         } footer: {
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 Button(action: onNotYet) { Text(verbatim: "Not yet") }
                     .buttonStyle(ChatDecisionButtonStyle(emphasis: .secondary))
                 Button { confirming = true } label: {
@@ -38,7 +38,7 @@ struct GoalFinishPrompt: View {
                 .disabled(isFinishing)
                 .accessibilityHint(Text(verbatim: "Closes the goal and saves its record"))
             }
-            .padding(.top, BrainStyle.xs)
+            .padding(.top, HXSpace.xs)
         }
         .environment(\.hxPaper, paper)
         .confirmationDialog(Text(verbatim: "Finish \(GoalsCopy.shortTitle(goalTitle))?"), isPresented: $confirming,
@@ -87,9 +87,9 @@ struct GoalCelebrationView: View {
     }
 
     private func content(_ record: GoalRecord, paper: HermexPaper) -> some View {
-        VStack(spacing: BrainStyle.l) {
+        VStack(spacing: HXSpace.lg) {
             seal(paper)
-            VStack(spacing: BrainStyle.xs) {
+            VStack(spacing: HXSpace.xs) {
                 Text(verbatim: "Achieved · \(GoalFinishCopy.longDate(record.finished))")
                     .font(AppFont.caption(weight: .semibold))
                 Text(verbatim: GoalFinishCopy.headline(record))
@@ -97,7 +97,7 @@ struct GoalCelebrationView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: GoalFinishCopy.span(record.days))
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
             }
             .foregroundStyle(paper.glow)
@@ -108,7 +108,7 @@ struct GoalCelebrationView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             if !record.why.isEmpty {
-                HXCard(.glow(paper), spacing: BrainStyle.xs) {
+                HXCard(.glow(paper), spacing: HXSpace.xs) {
                     Text(verbatim: "Your why").font(AppFont.caption(weight: .semibold)).foregroundStyle(paper.glow)
                 } content: {
                     Text(verbatim: record.why).font(AppFont.serif()).foregroundStyle(Color.hxTextPrimary)
@@ -116,7 +116,7 @@ struct GoalCelebrationView: View {
             }
             reflection(record, paper: paper)
         }
-        .padding(BrainStyle.l)
+        .padding(HXSpace.lg)
         .environment(\.hxPaper, paper)
         .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
     }
@@ -138,23 +138,23 @@ struct GoalCelebrationView: View {
         }
         .scaleEffect(sealShown ? 1 : 0.85)
         .opacity(sealShown ? 1 : 0.4)
-        .padding(.top, BrainStyle.m)
+        .padding(.top, HXSpace.md)
         .accessibilityHidden(true)
     }
 
     private func reflection(_ record: GoalRecord, paper: HermexPaper) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "What did it take?")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "What did it take?")
             TextField(text: $draft, prompt: Text(verbatim: "A few words for later"), axis: .vertical) {
                 Text(verbatim: "Your reflection")
             }
             .font(AppFont.serif())
             .lineLimit(3...8)
             .focused($writing)
-            .padding(BrainStyle.m)
+            .padding(HXSpace.md)
             .hxCard()
             if let error = viewModel.error {
-                Text(verbatim: error).font(BrainStyle.meta).foregroundStyle(Color.hxWarning)
+                Text(verbatim: error).font(AppFont.caption()).foregroundStyle(Color.hxWarning)
             }
             let saved = draft.trimmingCharacters(in: .whitespacesAndNewlines) == record.reflection
             Button {
@@ -176,7 +176,7 @@ struct GoalStatGrid: View {
     let tiles: [GoalStatTile]
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: BrainStyle.s), GridItem(.flexible())], spacing: BrainStyle.s) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: HXSpace.sm), GridItem(.flexible())], spacing: HXSpace.sm) {
             ForEach(tiles) { tile in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: tile.label)
@@ -193,7 +193,7 @@ struct GoalStatGrid: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, BrainStyle.xs)
+                .padding(.vertical, HXSpace.xs)
                 .accessibilityElement(children: .combine)
             }
         }

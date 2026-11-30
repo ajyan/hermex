@@ -97,7 +97,7 @@ private struct PlanNextButton: View {
         }
         .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
         .disabled(busy || disabled)
-        .padding(.horizontal, BrainStyle.l)
+        .padding(.horizontal, HXSpace.lg)
         .padding(.bottom, 8)
     }
 }
@@ -111,7 +111,7 @@ private struct PlanChoice: View {
 
     var body: some View {
         Button(action: action) {
-            BrainTagChip(tag: symbol.map { "\($0) \(title)" } ?? title, selected: selected)
+            HXFilterChip(tag: symbol.map { "\($0) \(title)" } ?? title, selected: selected)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -142,7 +142,7 @@ private struct PlanLoadState<Value: Equatable, Content: View>: View {
             switch state {
             case .loading:
                 // The step's heading and a card of rows, still, until the step loads.
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     HXPlaceholderLines(trailingInsets: [120, 40])
                     HXPlaceholderLines()
                         .padding(16)
@@ -186,9 +186,9 @@ private struct MealsPlanReviewStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 PlanLoadState(state: model.review, retry: model.loadReview) { review in
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         PlanHeading(title: model.reviewsLastWeek ? "How was last week?" : "How was this week?",
                                     detail: review.needs.isEmpty ? "Nothing needs a look."
                                         : "Nights you logged are filled in. Only the others need a look.")
@@ -199,7 +199,7 @@ private struct MealsPlanReviewStep: View {
                 }
                 PlanError(message: model.error)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle(title, subtitle: "1 of 4 · \(MealsCopy.short(model.today))")
@@ -363,11 +363,11 @@ private struct MealsPlanLeftStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 PlanHeading(title: "What's left?",
                             detail: "What's on hand and what skipped nights bought should still be around. Tick what's really there.")
                 PlanLoadState(state: model.leftovers, retry: model.loadLeftovers) { items in
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         let fridge = items.filter { $0.where != "freezer" }
                         let freezer = items.filter { $0.where == "freezer" }
                         if items.isEmpty {
@@ -382,7 +382,7 @@ private struct MealsPlanLeftStep: View {
                 }
                 PlanError(message: model.error)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.hxCanvas.ignoresSafeArea())
@@ -467,9 +467,9 @@ private struct MealsPlanFillStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 PlanLoadState(state: model.week.state, retry: model.startFill) { home in
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         HStack(alignment: .firstTextBaseline) {
                             PlanHeading(title: "Fill the nights")
                             Spacer(minLength: 8)
@@ -483,7 +483,7 @@ private struct MealsPlanFillStep: View {
                 }
                 PlanError(message: model.error ?? model.week.saveError)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle(title, subtitle: "3 of 4 · \(MealsCopy.weekRange(model.target))")
@@ -564,7 +564,7 @@ private struct MealsPlanFillStep: View {
                         .foregroundStyle(Color.hxTextPrimary)
                         .multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 Spacer(minLength: 4)
                 if let serves = MealsCopy.serves(night.servings) { HXChip(paper: paper, label: serves) }
                 menu(night, day: day)
@@ -680,9 +680,9 @@ private struct MealsPlanGroceriesStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 PlanLoadState(state: model.groceries, retry: model.loadGroceries) { groceries in
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         PlanHeading(title: "Groceries", detail: MealsCopy.groceriesLine(groceries))
                         if groceries.stores.isEmpty {
                             Text(verbatim: "Nothing to buy: it's all on hand or in the pantry.")
@@ -706,7 +706,7 @@ private struct MealsPlanGroceriesStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle(title, subtitle: "4 of 4")

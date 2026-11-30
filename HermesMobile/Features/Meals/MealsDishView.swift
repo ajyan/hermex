@@ -83,7 +83,7 @@ struct MealsDishView: View {
             }
         case .loaded(let recipe):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     if let error = viewModel.saveError {
                         Text(verbatim: error)
                             .font(AppFont.footnote())
@@ -101,7 +101,7 @@ struct MealsDishView: View {
                     }
                     if !recipe.notes.isEmpty { notes(recipe) }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
@@ -169,7 +169,7 @@ struct MealsDishView: View {
                 .background(paper.wash, in: Capsule())
                 .overlay(Capsule().strokeBorder(paper.edge, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .disabled(disabled)
         .accessibilityLabel(Text(verbatim: label))
     }

@@ -46,14 +46,14 @@ struct PrepLessonCardsView: View {
     private var kinds: [PrepLessonCardKind] { PrepLessonCardKind.cards(for: cards) }
 
     var body: some View {
-        VStack(spacing: BrainStyle.m) {
+        VStack(spacing: HXSpace.md) {
             ScrollView(.horizontal) {
                 // Eager: a lesson has at most five cards, and each is measured before it is shown.
-                HStack(alignment: .top, spacing: BrainStyle.m) {
+                HStack(alignment: .top, spacing: HXSpace.md) {
                     ForEach(Array(kinds.enumerated()), id: \.element) { offset, kind in
                         PrepRunCard {
                             Text(verbatim: "\(offset + 1) of \(kinds.count) · \(kind.title)")
-                                .font(BrainStyle.meta)
+                                .font(AppFont.caption())
                                 .foregroundStyle(HermexPaper.prep.glow)
                             card(kind)
                         }
@@ -72,7 +72,7 @@ struct PrepLessonCardsView: View {
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             if kinds.count > 1 {
-                HStack(spacing: BrainStyle.s) {
+                HStack(spacing: HXSpace.sm) {
                     ForEach(kinds, id: \.self) { kind in
                         Circle()
                             .fill(kind == (page ?? .theCase) ? HermexPaper.prep.glow : Color.hxSeparator)
@@ -101,7 +101,7 @@ struct PrepLessonCardsView: View {
                 .foregroundStyle(Color.hxTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: cards.theCase.ask)
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(HermexPaper.prep.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         case .point(let index):
@@ -117,14 +117,14 @@ struct PrepLessonCardsView: View {
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let example = bullet.example?.trimmingCharacters(in: .whitespacesAndNewlines), !example.isEmpty {
-                    VStack(alignment: .leading, spacing: BrainStyle.s) {
+                    VStack(alignment: .leading, spacing: HXSpace.sm) {
                         PrepCardLabel(title: "For example")
                         Text(verbatim: example)
                             .font(AppFont.body())
                             .foregroundStyle(Color.hxTextPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.top, BrainStyle.s)
+                    .padding(.top, HXSpace.sm)
                 }
             }
         case .code:
@@ -133,7 +133,7 @@ struct PrepLessonCardsView: View {
                 ChatCodeBlock(language: code.lang, content: code.body, isStreaming: false)
                 if let caption = code.caption {
                     Text(verbatim: caption)
-                        .font(BrainStyle.rowTitle)
+                        .font(AppFont.body())
                         .foregroundStyle(HermexPaper.prep.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -147,10 +147,10 @@ struct PrepLessonCardsView: View {
             }
         case .lockIn:
             Text(verbatim: PrepCopy.lockInPrompt(cards.idea.count))
-                .font(BrainStyle.rowTitle)
+                .font(AppFont.body())
                 .foregroundStyle(HermexPaper.prep.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: BrainStyle.l) {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
                 ForEach(Array(cards.idea.enumerated()), id: \.offset) { index, bullet in
                     Button {
                         withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { recalled.formSymmetricDifference([index]) }
@@ -164,21 +164,21 @@ struct PrepLessonCardsView: View {
                                     .transition(.opacity)
                             } else {
                                 Text(verbatim: "Tap to check")
-                                    .font(BrainStyle.rowTitle)
+                                    .font(AppFont.body())
                                     .foregroundStyle(HermexPaper.prep.glow)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(Text(verbatim: recalled.contains(index) ? "Hides it again" : "Shows the answer"))
                 }
             }
             if recalled.count == cards.idea.count {
                 Text(verbatim: "Locked in.")
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(HermexPaper.prep.glow)
                     .transition(.opacity)
             }
@@ -205,13 +205,13 @@ private struct PrepIdeaPoint<Detail: View>: View {
     @ViewBuilder let detail: Detail
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+        HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
             Text(verbatim: "\(number)")
                 .font(AppFont.display(style: .subheadline, weight: .semibold))
                 .foregroundStyle(HermexPaper.prep.glow)
                 .monospacedDigit()
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: BrainStyle.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
                 Text(verbatim: PrepCopy.ideaLead(lead))
                     .font(AppFont.display(style: .headline, weight: .semibold))
                     .foregroundStyle(Color.hxTextPrimary)
@@ -230,15 +230,15 @@ struct PrepTakeaway: View {
     var body: some View {
         PrepRunCard {
             PrepCardLabel(title: "Take with you")
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 ForEach(Array(idea.enumerated()), id: \.offset) { index, bullet in
-                    HStack(alignment: .firstTextBaseline, spacing: BrainStyle.m) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                         Text(verbatim: "\(index + 1)")
                             .font(AppFont.body(weight: .semibold))
                             .foregroundStyle(HermexPaper.prep.glow)
                             .monospacedDigit()
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: BrainStyle.xs) {
+                        VStack(alignment: .leading, spacing: HXSpace.xs) {
                             Text(verbatim: PrepCopy.ideaLead(bullet.lead))
                                 .font(AppFont.body(weight: .semibold))
                                 .foregroundStyle(Color.hxTextPrimary)
@@ -288,7 +288,7 @@ struct PrepLessonDiagramButton: View {
     var body: some View {
         if loader.client != nil {
             Button { isOpen = true } label: { OpenDiagramLabel(paper: .prep) }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.row))
             .accessibilityLabel(Text(verbatim: "Open the diagram: \(diagram.title)"))
             .accessibilityHint(Text(verbatim: "Opens an interactive diagram"))
             .sheet(isPresented: $isOpen) {

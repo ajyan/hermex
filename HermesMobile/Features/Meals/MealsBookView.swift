@@ -76,7 +76,7 @@ struct MealsBookView: View {
             }
         case .loaded(let book):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     searchField
                     filters
                     if viewModel.isBrowsing {
@@ -85,7 +85,7 @@ struct MealsBookView: View {
                         results(book)
                     }
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .scrollDismissesKeyboard(.immediately)
@@ -106,7 +106,7 @@ struct MealsBookView: View {
                 Button { viewModel.query = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hxTextSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Clear search"))
             }
         }
@@ -120,7 +120,7 @@ struct MealsBookView: View {
             HStack(spacing: 8) {
                 ForEach(MealsBookViewModel.Filter.allCases) { filter in
                     Button { viewModel.filter = filter } label: {
-                        BrainTagChip(tag: filter.rawValue, selected: viewModel.filter == filter)
+                        HXFilterChip(tag: filter.rawValue, selected: viewModel.filter == filter)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -237,7 +237,7 @@ struct MealsBookView: View {
             ForEach(Array(dishes.enumerated()), id: \.element.id) { index, dish in
                 if index > 0 { Divider().padding(.leading, 60) }
                 Button { open(dish.slug) } label: {
-                    BrainRow(
+                    HXRow(
                         leading: {
                             BrainModuleIcon(systemName: dish.isSide ? "leaf" : "fork.knife", paper: paper)
                         },

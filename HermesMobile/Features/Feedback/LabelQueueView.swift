@@ -27,7 +27,7 @@ struct RateRecentCardsLink: View {
                     .foregroundStyle(palette.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
         .sheet(isPresented: $isOpen) {
@@ -102,7 +102,7 @@ struct LabelQueueView: View {
                             .background(labeled ? palette.ink : palette.colors.wash, in: Capsule())
                             .overlay(Capsule().strokeBorder(labeled ? Color.clear : palette.edge, lineWidth: 0.5))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
                 }

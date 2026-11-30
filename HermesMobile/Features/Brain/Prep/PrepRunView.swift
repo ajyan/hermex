@@ -67,7 +67,7 @@ struct PrepRunView: View {
                 if let progress {
                     ToolbarItem(placement: .topBarTrailing) {
                         Text(verbatim: "\(progress.position + 1) / \(progress.count)")
-                            .brainText(.meta)
+                            .hxText(.meta)
                             .monospacedDigit()
                             .accessibilityLabel(Text(verbatim: "Rep \(progress.position + 1) of \(progress.count)"))
                     }
@@ -274,7 +274,7 @@ struct PrepRunView: View {
             scaffold(rep, hasAction: true) {
                 if let lesson = rep.item.lesson {
                     PrepRunCard {
-                        Text(verbatim: "Warm-up · \(lesson.title)").font(BrainStyle.meta)
+                        Text(verbatim: "Warm-up · \(lesson.title)").font(AppFont.caption())
                             .foregroundStyle(HermexPaper.prep.glow)
                         PrepCheckResult(check: lesson.check, result: result,
                                         chosenID: chosen?.rep == rep.index ? chosen?.id : nil,
@@ -340,10 +340,10 @@ struct PrepRunView: View {
         @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom
     ) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 content()
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
         // The tutor dialogue keeps its newest turn in view: your reply, the Thinking
@@ -351,7 +351,7 @@ struct PrepRunView: View {
         .defaultScrollAnchor(followsLatest ? .bottom : nil, for: .initialOffset)
         .defaultScrollAnchor(followsLatest ? .bottom : nil, for: .sizeChanges)
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: BrainStyle.m) {
+            VStack(spacing: HXSpace.md) {
                 if let progress {
                     PrepSegmentBar(position: progress.position, count: progress.count)
                 }
@@ -359,21 +359,21 @@ struct PrepRunView: View {
                     PrepProblemCard(rep: rep)
                 }
             }
-            .padding(.horizontal, BrainStyle.l)
-            .padding(.bottom, BrainStyle.s)
+            .padding(.horizontal, HXSpace.lg)
+            .padding(.bottom, HXSpace.sm)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             .background(Color.hxCanvas)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasAction {
-                VStack(spacing: BrainStyle.s) {
+                VStack(spacing: HXSpace.sm) {
                     bottom()
                     if case .rep = viewModel.phase, let submitError = viewModel.submitError {
                         PrepSubmitError(message: submitError)
                     }
                 }
-                .padding(.horizontal, BrainStyle.l)
-                .padding(.vertical, BrainStyle.s)
+                .padding(.horizontal, HXSpace.lg)
+                .padding(.vertical, HXSpace.sm)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
                 .background(Color.hxCanvas)
             }
@@ -470,7 +470,7 @@ struct PrepRunView: View {
         case .warmup:
             if let lesson = rep.item.lesson {
                 PrepRunCard {
-                    Text(verbatim: "Warm-up · \(lesson.title)").font(BrainStyle.meta)
+                    Text(verbatim: "Warm-up · \(lesson.title)").font(AppFont.caption())
                         .foregroundStyle(HermexPaper.prep.glow)
                     PrepCheckPrompt(check: lesson.check)
                     if Self.isCloze(rep) {
@@ -517,10 +517,10 @@ struct PrepRunView: View {
                         viewModel.showIdea()
                     } label: {
                         Label { Text(verbatim: "Show the idea") } icon: { Image(systemName: "lightbulb") }
-                            .font(BrainStyle.rowTitle)
-                            .frame(maxWidth: .infinity, minHeight: BrainStyle.minTapTarget)
+                            .font(AppFont.body())
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                     .foregroundStyle(HermexPaper.prep.glow)
                 }
             }
@@ -536,7 +536,7 @@ struct PrepRunView: View {
         case .approach, .complexity, .spotBug, .trace, .primer, .fact, .unknown, .probe:
             PrepNoteCard {
                 Text(verbatim: "Update Atlas to do this rep")
-                    .font(BrainStyle.rowTitle)
+                    .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
             }
         }
@@ -570,7 +570,7 @@ struct PrepRunView: View {
             PrepProbeCard(prompt: rep.item.prompt, probe: probe, number: number, draft: draft,
                           isSubmitting: viewModel.isSubmitting)
         case .debrief(let told, let probes):
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 if let told {
                     PrepStoryResultView(result: told, title: rep.item.title, titles: viewModel.storyTitles,
                                         overridingPoint: viewModel.overridingPoint) { point in
@@ -666,7 +666,7 @@ struct PrepCardPlaceholder: View {
     var title = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.xl) {
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
             if title {
                 HXPlaceholderLines(trailingInsets: [96])
             }
@@ -675,7 +675,7 @@ struct PrepCardPlaceholder: View {
                 HXPlaceholderLines(trailingInsets: [0, 0, 28, 96], paper: .prep)
             }
         }
-        .padding(BrainStyle.l)
+        .padding(HXSpace.lg)
         .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
@@ -691,15 +691,15 @@ struct PrepRunCompleteView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BrainStyle.xl) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 SectionCard {
-                    BrainRow(
+                    HXRow(
                         title: PrepCopy.streakTitle(days: streak.days),
                         subtitle: PrepCopy.streakSubtitle(days: streak.days, freezes: streak.freezes))
                 }
                 PrepPrimaryButton(title: "Done", action: done)
             }
-            .padding(BrainStyle.l)
+            .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
     }

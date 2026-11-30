@@ -70,7 +70,7 @@ struct BodyHomeView: View {
             }
         case .loaded(let home):
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.l) {
+                VStack(alignment: .leading, spacing: HXSpace.lg) {
                     upNext(home)
                     needsYou(home.proposals)
                     thisWeek(home)
@@ -88,7 +88,7 @@ struct BodyHomeView: View {
                 .animation(HXMotion.swap(reduceMotion: reduceMotion), value: viewModel.latestNote?.session.id)
                 // A yoga session he logs joins the list, and one he removes leaves it.
                 .animation(HXMotion.swap(reduceMotion: reduceMotion), value: home.activityRows.map(\.id))
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }

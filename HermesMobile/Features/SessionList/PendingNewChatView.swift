@@ -43,6 +43,7 @@ struct PendingNewChatView: View {
     @State private var didRequestComposerFocus = false
     @State private var creationErrorMessage: String?
     @FocusState private var composerIsFocused: Bool
+    @Environment(\.shellHomeIsOpen) private var homeIsOpen
 
     init(
         initialDraft: String = "",
@@ -119,7 +120,12 @@ struct PendingNewChatView: View {
                 .accessibilityHidden(true)
         )
         .task {
-            await prepareNewChat()
+            await prepareNewChat(isCovered: homeIsOpen)
+        }
+        .onChange(of: homeIsOpen) { _, isOpen in
+            guard !isOpen else { return }
+            requestPendingComposerFocus()
+            Task { await createSessionIfNeeded() }
         }
         .onChange(of: scenePhase) {
             if scenePhase != .active {
@@ -139,11 +145,7 @@ struct PendingNewChatView: View {
             Color.hxCanvas
                 .ignoresSafeArea()
 
-            ContentUnavailableView {
-                Image(systemName: "bubble.left.and.bubble.right")
-            } description: {
-                Text("Send a message to start the conversation.")
-            }
+            ChatGreeting()
             .contentShape(Rectangle())
             .onTapGesture {
                 composerIsFocused = false
@@ -300,9 +302,13 @@ struct PendingNewChatView: View {
         )
     }
 
-    private func prepareNewChat() async {
+    /// The server session is made when the chat is first uncovered, not while home (or a screen
+    /// home opened) sits over it: opening the app to read the Brief leaves no empty session behind.
+    /// `isCovered` is the value at the time this view was built; uncovering later arrives through
+    /// `onChange(of: homeIsOpen)`.
+    private func prepareNewChat(isCovered: Bool) async {
         await hydrateDraft()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isCovered else { return }
         await createSessionIfNeeded()
     }
 
@@ -344,7 +350,8 @@ struct PendingNewChatView: View {
 
     private func requestPendingComposerFocus() {
         // A new chat opened for a call goes straight to the call screen.
-        guard !startsCall, !didRequestComposerFocus else { return }
+        // Under the open drawer the keyboard stays down; closing it asks again.
+        guard !startsCall, !didRequestComposerFocus, !homeIsOpen else { return }
         didRequestComposerFocus = true
 
         Task { @MainActor in

@@ -6,6 +6,11 @@ final class RecentsFilterTests: XCTestCase {
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "cron_1", sourceTag: "claude_code")), .scheduled)
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", isCliSession: true, sourceTag: "claude_code")), .claudeCode)
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", rawSource: "telegram")), .messaging)
+        // A scripted one-off run is not one of his chats.
+        XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", rawSource: "oneshot")), .scheduled)
+        XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", sourceTag: "oneshot")), .scheduled)
+        XCTAssertFalse(RecentsFilter.hermes.includes(SessionSummary(sessionId: "a", rawSource: "oneshot")))
+        XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", rawSource: "webui")), .hermes)
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", isCliSession: true)), .cli)
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a")), .hermes)
         XCTAssertEqual(RecentsFilter.kind(of: SessionSummary(sessionId: "a", isCliSession: true, sessionSource: "webui")), .hermes)

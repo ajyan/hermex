@@ -68,7 +68,7 @@ struct WeekKeepsakesCard: View {
             .glowSurface(palette.colors, cornerRadius: HXRadius.lg, opaque: true)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.card))
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: note != nil ? "Edits it" : "Opens an editor"))
     }

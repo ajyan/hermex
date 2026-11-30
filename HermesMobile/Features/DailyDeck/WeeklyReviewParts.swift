@@ -83,7 +83,7 @@ struct WeekWordsBox: View {
             .glowSurface(palette.colors, cornerRadius: HXRadius.md, opaque: true)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: Self.spoken(label: label, words: words.isEmpty ? "Not written yet" : words)))
         .accessibilityHint(Text(verbatim: "Edits it"))
     }
@@ -129,7 +129,7 @@ struct WeekScoreRow: View {
                             .frame(maxWidth: .infinity, minHeight: 32)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         }
@@ -185,7 +185,7 @@ struct WeekChoiceChip: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -208,7 +208,7 @@ struct WeekAddChip: View {
                 .frame(minHeight: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 
@@ -249,8 +249,8 @@ private struct WeekAddAlert: ViewModifier {
     }
 }
 
-/// Editing a weekly card's words: the whole sheet on the card's paper, saving as he types, so
-/// closing it any way keeps them. `serif` for words he keeps (a value's line, the note).
+/// Editing a weekly card's words in the deck's writing sheet. `serif` for words he keeps (a
+/// value's line, the note).
 struct WeekEditorSheet: View {
     let title: String
     /// A small line under the title saying what to write.
@@ -261,78 +261,9 @@ struct WeekEditorSheet: View {
     let initial: String
     let save: (String) -> Void
 
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var isFocused: Bool
-    @State private var text = ""
-    /// The mic, which Done waits on so the tidied words are what's saved. Done also tidies the whole
-    /// answer once its words changed since the sheet opened, typed or spoken.
-    @State private var dictation = DictationModel()
-    @State private var isClosing = false
-    @Environment(\.dictationServer) private var server
-
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: title)
-                        .font(AppFont.display(style: .title3, weight: .semibold))
-                        .foregroundStyle(palette.ink)
-                    if let subtitle {
-                        Text(verbatim: subtitle)
-                            .font(AppFont.subheadline())
-                            .foregroundStyle(palette.secondaryInk)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                TextEditor(text: $text)
-                    .font(serif ? AppFont.serif(style: .body) : AppFont.body())
-                    .foregroundStyle(Color.hxTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .focused($isFocused)
-                    .overlay(alignment: .topLeading) {
-                        if text.isEmpty {
-                            Text(verbatim: placeholder)
-                                .font(serif ? AppFont.serif(style: .body) : AppFont.body())
-                                .foregroundStyle(palette.secondaryInk)
-                                .padding(.top, 8)
-                                .padding(.leading, 5)
-                                .allowsHitTesting(false)
-                        }
-                    }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(palette.paper.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { DictationMicButton(text: $text, model: dictation) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        isClosing = true
-                        Task {
-                            await dictation.finish()
-                            dismiss()
-                        }
-                    } label: { Text(verbatim: "Done") }
-                    .disabled(isClosing)
-                }
-            }
-            .toolbarBackground(palette.paper, for: .navigationBar)
-        }
-        .tint(palette.ink)
-        .interactiveDismissDisabled(dictation.isBusy)
-        .onAppear {
-            text = initial
-            dictation.opened($text, server: server)
-            isFocused = true
-        }
-        .onChange(of: text) { old, new in
-            // Loading `initial` isn't an edit: opening and closing leaves Atlas's draft unanswered.
-            if old.isEmpty && new == initial { return }
-            save(new)
-        }
-        .presentationDragIndicator(.visible)
+        DeckWritingSheet(title: title, subtitle: subtitle, placeholder: placeholder, serif: serif,
+                         palette: palette, initial: initial, onChange: save)
     }
 }
 

@@ -35,19 +35,19 @@ struct PrepGate<Content: View>: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let model, Self.shouldGate(model, route: route), case .loaded(let ask) = model.state {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: BrainStyle.l) {
+                    VStack(alignment: .leading, spacing: HXSpace.lg) {
                         Label { Text(verbatim: "Prep opens after today's Ask") } icon: { Image(systemName: "lock.fill") }
                             .font(AppFont.headline())
                         // The Ask on its own paper, as on the Deck.
                         DailyAskBody(model: model, ask: ask)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(BrainStyle.xl)
+                            .padding(HXSpace.xl)
                             .foregroundStyle(DeckPalette.ask.ink)
                             .tint(DeckPalette.ask.ink)
                             .hxCardSurface(DeckPalette.ask.cardRole)
                         if let prep = ask.prep { PrepGateOffer(prep: prep) }
                     }
-                    .padding(BrainStyle.l)
+                    .padding(HXSpace.lg)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollDismissesKeyboard(.interactively)
@@ -70,15 +70,15 @@ struct PrepGateOffer: View {
 
     var body: some View {
         let done = prep.steps.filter(\.done).count
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Or prep for an interview")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Or prep for an interview")
             SectionCard {
                 NavigationLink(value: ShellPushDestination.brainRoute(.prep(.application(prep.id)))) {
-                    BrainRow(leading: { Image(systemName: "calendar").foregroundStyle(HermexPaper.prep.glow) },
+                    HXRow(leading: { Image(systemName: "calendar").foregroundStyle(HermexPaper.prep.glow) },
                              title: Self.title(prep), subtitle: Self.subtitle(done: done, of: prep.steps.count),
                              trailing: "›")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.row))
             }
         }
     }

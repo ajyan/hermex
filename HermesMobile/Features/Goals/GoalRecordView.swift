@@ -62,9 +62,9 @@ struct GoalRecordContent: View {
         case .loaded(let record):
             let palette = GoalPaper.palette(named: record.color, slug: record.slug)
             ScrollView {
-                VStack(alignment: .leading, spacing: BrainStyle.xl) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     if let error = viewModel.reopenError {
-                        Text(verbatim: error).font(BrainStyle.meta).foregroundStyle(Color.hxDanger)
+                        Text(verbatim: error).font(AppFont.caption()).foregroundStyle(Color.hxDanger)
                     }
                     finisherCard(record, paper: palette.colors)
                     if let race = record.runs?.race { GoalRaceSection(race: race, paper: palette.colors) }
@@ -75,7 +75,7 @@ struct GoalRecordContent: View {
                     totals(record)
                     GoalReflectionSection(viewModel: viewModel, record: record, paper: palette.colors)
                 }
-                .padding(BrainStyle.l)
+                .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .toolbar {
@@ -112,9 +112,9 @@ struct GoalRecordContent: View {
 
     /// Who he became, the race (else how he showed up), and the first sentence of his reflection.
     private func finisherCard(_ r: GoalRecord, paper: HermexPaper) -> some View {
-        HXCard(.glow(paper), title: GoalFinishCopy.identityTitle(r), titleStyle: .title, spacing: BrainStyle.s) {
+        HXCard(.glow(paper), title: GoalFinishCopy.identityTitle(r), titleStyle: .title, spacing: HXSpace.sm) {
             HStack {
-                Text(verbatim: "Achieved · \(GoalFinishCopy.range(r))").font(BrainStyle.meta)
+                Text(verbatim: "Achieved · \(GoalFinishCopy.range(r))").font(AppFont.caption())
                 Spacer(minLength: 0)
                 Image(systemName: "medal.fill").foregroundStyle(HermexPaper.opener.glow).accessibilityHidden(true)
             }
@@ -128,23 +128,23 @@ struct GoalRecordContent: View {
                     .font(AppFont.serif())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, BrainStyle.xs)
+                    .padding(.top, HXSpace.xs)
             }
         } footer: { EmptyView() }
     }
 
     private func everyDay(_ r: GoalRecord, tint: GoalTint) -> some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Every day", trailing: "\(r.shown) of \(r.days)")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Every day", trailing: "\(r.shown) of \(r.days)")
             SectionCard {
-                VStack(alignment: .leading, spacing: BrainStyle.m) {
+                VStack(alignment: .leading, spacing: HXSpace.md) {
                     GoalCalendarGrid(
                         calendar: GoalCalendarModel(heatmap: r.heatmap, today: r.finished, deadline: r.finished),
                         tint: tint
                     )
-                    Text(verbatim: GoalRecordCopy.daysLine(r)).brainText(.meta)
+                    Text(verbatim: GoalRecordCopy.daysLine(r)).hxText(.meta)
                 }
-                .padding(.vertical, BrainStyle.xs)
+                .padding(.vertical, HXSpace.xs)
             }
         }
     }
@@ -153,18 +153,18 @@ struct GoalRecordContent: View {
     private func totals(_ r: GoalRecord) -> some View {
         let rows = GoalRecordCopy.totals(r)
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: BrainStyle.s) {
-                BrainSectionHeader(title: "What you did")
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                HXSectionHeader(title: "What you did")
                 SectionCard {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                             if offset > 0 { PrepRowDivider() }
                             HStack(alignment: .firstTextBaseline) {
-                                Text(verbatim: row.label).brainText(.rowTitle)
-                                Spacer(minLength: BrainStyle.s)
-                                Text(verbatim: row.value).brainText(.meta).monospacedDigit()
+                                Text(verbatim: row.label).hxText(.rowTitle)
+                                Spacer(minLength: HXSpace.sm)
+                                Text(verbatim: row.value).hxText(.meta).monospacedDigit()
                             }
-                            .padding(.vertical, BrainStyle.s)
+                            .padding(.vertical, HXSpace.sm)
                             .accessibilityElement(children: .combine)
                         }
                     }
@@ -181,14 +181,14 @@ private struct GoalRaceSection: View {
     let paper: HermexPaper
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Race day", trailing: GoalFinishCopy.longDate(race.date))
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Race day", trailing: GoalFinishCopy.longDate(race.date))
             SectionCard {
-                VStack(alignment: .leading, spacing: BrainStyle.m) {
+                VStack(alignment: .leading, spacing: HXSpace.md) {
                     if race.splits.count > 1 { splits }
-                    Text(verbatim: GoalRecordCopy.raceDayLine(race)).brainText(.meta)
+                    Text(verbatim: GoalRecordCopy.raceDayLine(race)).hxText(.meta)
                 }
-                .padding(.vertical, BrainStyle.s)
+                .padding(.vertical, HXSpace.sm)
             }
         }
     }
@@ -196,7 +196,7 @@ private struct GoalRaceSection: View {
     private var splits: some View {
         let slowest = race.splits.max() ?? 1, fastest = race.splits.min() ?? 0
         let range = Double(max(1, slowest - fastest))
-        return VStack(alignment: .leading, spacing: BrainStyle.xs) {
+        return VStack(alignment: .leading, spacing: HXSpace.xs) {
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(Array(race.splits.enumerated()), id: \.offset) { _, pace in
                     RoundedRectangle(cornerRadius: 2, style: .continuous)  // design-drift: allow (26 thin chart bars)
@@ -227,13 +227,13 @@ private struct GoalRunningYear: View {
 
     var body: some View {
         let top = runs.months.map(\.miles).max() ?? 0
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "Your running year", trailing: "\(GoalFinishCopy.miles(runs.miles)) mi")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Your running year", trailing: "\(GoalFinishCopy.miles(runs.miles)) mi")
             SectionCard {
-                VStack(alignment: .leading, spacing: BrainStyle.m) {
+                VStack(alignment: .leading, spacing: HXSpace.md) {
                     HStack(spacing: 0) {
                         ForEach(runs.months, id: \.month) { m in
-                            VStack(spacing: BrainStyle.xs) {
+                            VStack(spacing: HXSpace.xs) {
                                 DeckDot(state: GoalMonthLevel(miles: m.miles, top: top).dotState, ink: paper.glow,
                                         column: DeckDots.dot)
                                 Text(verbatim: String(GoalFinishCopy.month(m.month).prefix(1)))
@@ -246,17 +246,17 @@ private struct GoalRunningYear: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: GoalRecordCopy.yearSummary(runs)))
                     if top > 0 { legend(top) }
-                    Text(verbatim: GoalRecordCopy.yearLine(runs)).brainText(.meta)
+                    Text(verbatim: GoalRecordCopy.yearLine(runs)).hxText(.meta)
                 }
-                .padding(.vertical, BrainStyle.s)
+                .padding(.vertical, HXSpace.sm)
             }
         }
     }
 
     private func legend(_ top: Double) -> some View {
-        HStack(spacing: BrainStyle.m) {
+        HStack(spacing: HXSpace.md) {
             ForEach(GoalMonthLevel.legend(top: top), id: \.label) { item in
-                HStack(spacing: BrainStyle.xs) {
+                HStack(spacing: HXSpace.xs) {
                     DeckDot(state: item.level.dotState, ink: paper.glow, column: DeckDots.dot)
                         .scaleEffect(0.6)
                         .frame(width: DeckDots.dot * 0.6, height: DeckDots.dot * 0.6)
@@ -307,21 +307,21 @@ private struct GoalStorySection: View {
     let ink: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: BrainStyle.s) {
-            BrainSectionHeader(title: "The story", trailing: record.days == 1 ? "1 day" : "\(record.days) days")
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "The story", trailing: record.days == 1 ? "1 day" : "\(record.days) days")
             SectionCard {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(story.enumerated()), id: \.offset) { offset, moment in
                         row(moment, isLast: offset == story.count - 1)
                     }
                 }
-                .padding(.vertical, BrainStyle.s)
+                .padding(.vertical, HXSpace.sm)
             }
         }
     }
 
     private func row(_ m: GoalStoryMoment, isLast: Bool) -> some View {
-        HStack(alignment: .top, spacing: BrainStyle.m) {
+        HStack(alignment: .top, spacing: HXSpace.md) {
             VStack(spacing: 0) {
                 Circle()
                     .fill(m.major ? ink : Color.clear)
@@ -337,10 +337,10 @@ private struct GoalStorySection: View {
                 Text(verbatim: GoalFinishCopy.shortDate(m.date))
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(ink)
-                Text(verbatim: m.title).brainText(.rowTitle)
-                if !m.detail.isEmpty { Text(verbatim: m.detail).brainText(.meta) }
+                Text(verbatim: m.title).hxText(.rowTitle)
+                if !m.detail.isEmpty { Text(verbatim: m.detail).hxText(.meta) }
             }
-            .padding(.bottom, isLast ? 0 : BrainStyle.m)
+            .padding(.bottom, isLast ? 0 : HXSpace.md)
         }
         .accessibilityElement(children: .combine)
     }
@@ -357,7 +357,7 @@ private struct GoalReflectionSection: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HXCard(.glow(paper), spacing: BrainStyle.s) {
+        HXCard(.glow(paper), spacing: HXSpace.sm) {
             Text(verbatim: "Your reflection").font(AppFont.caption(weight: .semibold)).foregroundStyle(paper.glow)
         } content: {
             if editing {
@@ -370,7 +370,7 @@ private struct GoalReflectionSection: View {
                 .focused($focused)
             } else if record.reflection.isEmpty {
                 Text(verbatim: "What did it take? A few words here stay with the record.")
-                    .font(BrainStyle.meta)
+                    .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextPrimary)
             } else {
                 Text(verbatim: record.reflection).font(AppFont.serif()).foregroundStyle(Color.hxTextPrimary)
@@ -379,7 +379,7 @@ private struct GoalReflectionSection: View {
                 Text(verbatim: "Why: \(record.why)")
                     .font(AppFont.serif(style: .footnote))
                     .foregroundStyle(Color.hxTextPrimary)
-                    .padding(.top, BrainStyle.xs)
+                    .padding(.top, HXSpace.xs)
             }
             if let error = viewModel.error {
                 // On the glow card, in its glow: warning orange fails contrast on a light paper.
@@ -388,11 +388,11 @@ private struct GoalReflectionSection: View {
                 } icon: {
                     Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
                 }
-                .font(BrainStyle.meta)
+                .font(AppFont.caption())
                 .foregroundStyle(paper.glow)
             }
         } footer: {
-            HStack(spacing: BrainStyle.s) {
+            HStack(spacing: HXSpace.sm) {
                 if editing {
                     Button { editing = false } label: { Text(verbatim: "Cancel") }
                         .buttonStyle(ChatDecisionButtonStyle(emphasis: .secondary))
@@ -414,7 +414,7 @@ private struct GoalReflectionSection: View {
                     .buttonStyle(ChatDecisionButtonStyle(emphasis: .secondary))
                 }
             }
-            .padding(.top, BrainStyle.xs)
+            .padding(.top, HXSpace.xs)
         }
         .environment(\.hxPaper, paper)
     }

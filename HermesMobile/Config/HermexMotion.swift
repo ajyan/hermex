@@ -76,6 +76,12 @@ enum HXMotion {
         reduceMotion ? nil : .easeInOut(duration: 1.2).delay(delay)
     }
 
+    /// Atlas at work: one soft pulse that repeats until words arrive (`HXWorkingMark`). The only
+    /// repeating curve; Reduce Motion holds the mark still.
+    static func breathe(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 1.6).repeatForever(autoreverses: false)
+    }
+
     // MARK: Chat
 
     /// Expanding or collapsing the clarification card above the composer. The

@@ -36,7 +36,7 @@ struct DeckStyleChipsSection: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
