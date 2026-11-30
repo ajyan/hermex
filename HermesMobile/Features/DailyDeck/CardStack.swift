@@ -28,6 +28,9 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     /// True from the moment a drag turns horizontal until just after the finger lifts, so a swipe
     /// that began on a button turns the card without also pressing the button.
     @State private var isSwiping = false
+    /// A finger is down in the page drag. It falls back to false even when the drag is cancelled
+    /// (a system gesture, a sheet arriving), which `onEnded` never hears about.
+    @GestureState private var isTouching = false
     /// The card a finger over the fanned deck points at; nil while the deck is stacked.
     @State private var fanPick: Int?
     /// Fans the deck if the touch is still held, unmoved, when it fires.
@@ -60,6 +63,17 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
             }
             .accessibilityAction(named: Text(verbatim: "Next Card")) { advance(width: width) }
             .accessibilityAction(named: Text(verbatim: "Previous Card")) { retreat(width: width) }
+        }
+        // A cancelled drag never ends: put the card back and let it take touches again.
+        .onChange(of: isTouching) { _, touching in
+            guard !touching else { return }
+            Task { @MainActor in
+                // `onEnded` has run by now for a drag that ended; this is only the cancelled one.
+                guard !isTouching, dragAxis != nil else { return }
+                dragAxis = nil
+                isSwiping = false
+                if droppingID == nil { settle() }
+            }
         }
         .hxSensoryFeedback(.impact(weight: .light), trigger: currentID)
         .hxSensoryFeedback(.selection, trigger: fanPick) { old, new in old != nil && new != nil }
@@ -141,6 +155,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
 
     private func drag(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 12)
+            .updating($isTouching) { _, isTouching, _ in isTouching = true }
             .onChanged { value in
                 guard droppingID == nil else { return }
                 if dragAxis == nil {

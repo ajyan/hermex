@@ -228,7 +228,7 @@ private struct PrepCandidateButton: View {
                 .frame(minHeight: BrainStyle.minTapTarget)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.capsule))
         .disabled(!enabled)
         .accessibilityLabel(Text(verbatim: accessibility))
     }

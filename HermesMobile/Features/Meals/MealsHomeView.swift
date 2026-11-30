@@ -95,7 +95,7 @@ struct MealsHomeView: View {
                     // and its planner, then what's coming up and what he ate a year ago.
                     tonightCard(home)
                     // With nothing planned, planning the week is the screen's one action, so it
-                    // leads and wears Meals' glow; otherwise it follows the week, quietly.
+                    // leads as the primary; otherwise it follows the week, quietly.
                     let weekIsEmpty = home.days.allSatisfy { $0.night == nil && $0.logged == nil }
                     if weekIsEmpty { planButton(leads: true) }
                     week(home)
@@ -320,7 +320,6 @@ struct MealsHomeView: View {
             Label { Text(verbatim: MealsCopy.planTitle(Date())) } icon: { Image(systemName: "calendar.badge.plus") }
         }
         .buttonStyle(leads ? .hxPrimary(.large) : .hxSecondary(.large))
-        .environment(\.hxPaper, leads ? paper : nil)
         .accessibilityHint(Text(verbatim: "Review this week, what's left, fill the nights and send groceries"))
     }
 
@@ -476,7 +475,7 @@ private struct MealsDayRow: View {
                     .font(AppFont.title3())
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.icon))
             .foregroundStyle(Color.accentColor)
             .accessibilityLabel(Text(verbatim: "Plan \(MealsCopy.weekdayName(day.day))"))
         }

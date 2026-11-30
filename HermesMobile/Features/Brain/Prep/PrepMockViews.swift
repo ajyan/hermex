@@ -202,7 +202,7 @@ struct PrepStartCallButton: View {
             .background(isStarting ? HermexPaper.prep.wash : HermexPaper.prep.glow, in: Capsule())
             .contentShape(Capsule())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.capsule))
         .disabled(isStarting)
         .accessibilityLabel(Text(verbatim: isStarting ? "Starting the call" : "Start call"))
     }
@@ -302,7 +302,7 @@ struct PrepMockResultView: View {
                                     in: Capsule())
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.capsule))
                 .disabled(viewModel.isSendingGrade)
             }
         }

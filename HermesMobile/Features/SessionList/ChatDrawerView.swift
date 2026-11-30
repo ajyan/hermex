@@ -168,7 +168,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
                     .frame(width: 30, height: 30)
                     .background(section.paper.wash, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: HXSpace.xxs) {
                     Text(section.title)
                         .font(AppFont.subheadline(weight: .semibold))
                         .foregroundStyle(Color.hxTextPrimary)
@@ -207,6 +207,8 @@ struct ChatDrawerView<ServerMenu: View>: View {
                 Spacer(minLength: 0)
                 Image(systemName: "square.and.pencil")
                     .font(AppFont.subheadline(weight: .semibold))
+                    // A fixed circle: the mark stops growing before it outgrows it.
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(Color.hxOnAccent)
                     .frame(width: 38, height: 38)
                     .background(.tint, in: Circle())
@@ -222,7 +224,8 @@ struct ChatDrawerView<ServerMenu: View>: View {
         }
         .buttonStyle(.hxPress(.capsule))
         .disabled(!canCreateNewChat)
-        .accessibilityLabel(String(localized: "New Chat"))
+        .accessibilityLabel(Text(verbatim: "Ask Atlas"))
+        .accessibilityHint(Text(verbatim: "Starts a new chat"))
         .padding(.horizontal, HXSpace.md)
         .padding(.top, HXSpace.sm)
         .padding(.bottom, HXSpace.sm)

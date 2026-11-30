@@ -54,7 +54,7 @@ struct SleepTrendSection: View {
                         .background(isOn ? Color.accentColor : Color.hxCanvas, in: Capsule())
                         .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.hxSeparator, lineWidth: 0.5))
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.capsule))
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }

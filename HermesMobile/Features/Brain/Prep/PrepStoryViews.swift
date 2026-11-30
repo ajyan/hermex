@@ -42,7 +42,7 @@ struct PrepStoryMicButton: View {
                 .overlay(Capsule().strokeBorder(prominent ? Color.clear : HermexPaper.prep.edge, lineWidth: 0.5))
                 .contentShape(Capsule())
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.capsule))
             .disabled(isSubmitting || dictation.isTidying || dictation.phase == .finishing)
             .accessibilityLabel(Text(verbatim: dictation.isTidying ? "Tidying your words"
                 : isListening ? "Stop dictation" : "Tap to talk"))

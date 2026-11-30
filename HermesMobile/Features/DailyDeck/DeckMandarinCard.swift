@@ -115,7 +115,7 @@ struct DeckMandarinCard: View {
                     .foregroundStyle(palette.ink)
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.icon))
             .accessibilityLabel(Text(verbatim: "Play the question"))
         }
         .padding(.leading, 12)
@@ -207,13 +207,13 @@ struct DeckMandarinCard: View {
             Button { change { reviewing = true } } label: {
                 MandarinPillLabel(text: "Back to the retelling", palette: palette)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.capsule))
         } else if let feedback = practice.feedback, reviewing {
             retelling(feedback)
             Button { change { reviewing = false } } label: {
                 MandarinPillLabel(text: "Done", palette: palette)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.capsule))
         } else {
             MandarinMic(prompt: "Tell it again, without looking", palette: palette, isBusy: practice.answering == .waiting,
                         confirms: true, onListen: { speaker.stop() }) { text in
@@ -269,7 +269,7 @@ struct DeckMandarinCard: View {
                 .frame(width: size, height: size)
                 .background(palette.ink, in: Circle())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.icon))
         .accessibilityHidden(true)
     }
 
@@ -284,7 +284,7 @@ struct DeckMandarinCard: View {
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(palette.ink, in: Capsule())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.capsule))
     }
 
     /// A step, or the retelling, replacing what's on the card.
@@ -345,7 +345,7 @@ struct MandarinTakeaway: View {
                         .background(palette.ink, in: Circle())
                         .contentShape(.interaction, Rectangle().inset(by: -4))  // a 44 pt target
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.icon))
                 .accessibilityHidden(true)
             }
         }
@@ -390,7 +390,7 @@ struct MandarinRow: View {
                         .frame(width: 32, height: 32)
                         .contentShape(.interaction, Rectangle().inset(by: -6))  // a 44 pt target
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.icon))
                 .accessibilityHidden(true)
             }
         }
@@ -511,7 +511,7 @@ struct MandarinMic: View {
                 }
                 .frame(width: 72, height: 72)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.icon))
             .disabled(isBusy)
             .accessibilityLabel(Text(verbatim: isListening ? "Stop" : "Speak in Mandarin"))
             Text(verbatim: isBusy ? "Checking…" : isListening ? "Listening… tap stop when you're done" : prompt)
@@ -535,13 +535,13 @@ struct MandarinMic: View {
             Button { startTyping(from: editing) } label: {
                 MandarinPillLabel(text: "Type instead", palette: palette)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.capsule))
         }
         if let alternative {
             Button(action: alternative.run) {
                 MandarinPillLabel(text: alternative.label, palette: palette)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.capsule))
         }
     }
 
@@ -565,7 +565,7 @@ struct MandarinMic: View {
                             .foregroundStyle(palette.ink)
                             .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.hxPress(.row))
+                    .buttonStyle(.hxPress(.icon))
                     .accessibilityLabel(Text(verbatim: "Speak instead"))
                 }
                 Button { send(said) } label: {
@@ -579,7 +579,7 @@ struct MandarinMic: View {
                     }
                     .frame(width: 56, height: 56)
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.icon))
                 .disabled(isBusy || said.isEmpty)
                 .opacity(said.isEmpty && !isBusy ? 0.4 : 1)
                 .accessibilityLabel(Text(verbatim: "Check"))
@@ -618,7 +618,7 @@ struct MandarinMic: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(palette.ink, in: Capsule())
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.capsule))
             }
             .disabled(isBusy)
         }
@@ -634,7 +634,7 @@ struct MandarinMic: View {
                 .background(palette.colors.wash, in: Capsule())
                 .overlay(Capsule().strokeBorder(palette.edge, lineWidth: 0.5))
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.capsule))
     }
 
     private func listen() {

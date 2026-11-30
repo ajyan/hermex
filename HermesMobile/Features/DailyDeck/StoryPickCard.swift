@@ -170,7 +170,7 @@ struct DeckStoryPickCard: View {
                 .frame(width: 40, height: 52)
                 .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.thumbnail))
             .disabled(video == nil)
             .accessibilityLabel(Text(verbatim: "Watch \(telling.weekday)'s telling"))
             Button {

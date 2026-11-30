@@ -116,7 +116,7 @@ One radius scale, as `HXRadius`:
 |---|---|---|
 | `xs` | 6 | Inline code, thumbnails, log icon tiles |
 | `sm` | 10 | Rows, attachment tiles, buttons, drawer icon tiles |
-| `md` | 14 | Inset blocks, choice buttons |
+| `md` | 14 | Inset blocks, choice buttons, Home's tiles |
 | `lg` | 18 | Section cards, action cards (approval overlay, Bot request card) |
 | `xl` | 28 | Glow cards (Brief cards, Goal hero) |
 
@@ -156,9 +156,9 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 
 ## Controls
 
-All in `Config/HermexControls.swift`. A screen never builds its own button capsule.
+All in `Config/HermexControls.swift`. A screen never builds its own button capsule (Home's Ask Atlas pill is the one exception: it is drawn as the composer, not as a button).
 
-- **Buttons** (`HXButtonStyle`, as `.buttonStyle(.hxPrimary)`, `.hxSecondary`, `.hxDestructive`; `.hxPrimary(.large)` for the one main action of a card or screen). Capsules, full width, 40 pt, 50 pt when large. Primary fills with the object's `glow` and `onGlow` text on a paper, and with Nous blue on plain surfaces. Secondary sits on the wash and edge. One primary per surface. A quiet action (Undo, a link) is plain text in the tint.
+- **Buttons** (`HXButtonStyle`, as `.buttonStyle(.hxPrimary)`, `.hxSecondary`, `.hxDestructive`; `.hxPrimary(.large)` for the one main action of a card or screen). Capsules, full width, 50 pt when large and 40 pt otherwise (the one control under 44 pt: a regular button always sits in a row or stack with at least 4 pt around it, so its touch target is 44). Primary fills with the object's `glow` and `onGlow` text on a paper, and with Nous blue on plain surfaces. Secondary sits on the wash and edge. One primary per surface. A quiet action (Undo, a link) is plain text in the tint.
 - **Press** (`HXPressStyle`, as `.buttonStyle(.hxPress(.row))`). Every other tappable thing: `.row` dims, `.card` and `.capsule` also give slightly, `.icon` gives more. New code does not use `.buttonStyle(.plain)` (the drift check flags it); a button that must not respond says why. `.chatTactile` and `.chatDecision` are Chat's older names for the same two styles.
 - **Choices** (`ChoiceButton`). A chosen capsule fills with the glow; the others sit on the wash and edge.
 - **Chips** (`HXChip`). The one chip.
@@ -188,7 +188,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Loading.** Cache first, then the network in place. Only a cold open shows a placeholder (`HXModuleHomePlaceholder`, `HXPlaceholderLines`), shaped like what will arrive. The swap is `.hxLoadSwap(phase)`. A bare spinner is for a control that is busy, never for a screen.
 - **Empty** (`HXEmptyState`). A symbol in the place's glow, one line saying what would be here, and the one action that fills it. An empty list never repeats "nothing" per row.
 - **Failed** (`HXFailedView`). What couldn't load, why, and **Try again**.
-- **Working** (`HXWorkingMark`). While Atlas works: its mark breathing in the accent, what it is doing in plain words, and the elapsed time once it passes a few seconds.
+- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark breathing in the control color beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
 
 ## Motion
 
@@ -214,6 +214,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `reveal` | easeOut 0.35 s | A row or tile arriving as its card comes on top; lists stagger by `rowStagger` (0.08 s) |
 | `pop` | spring 0.4 s, bounce 0.3 | A mark landing: a dot filling (staggered by `dotStagger`, 0.025 s), a star, a seal, a bot's reaction |
 | `draw` | easeInOut 1.2 s | A number counting up or a ring drawing itself, once |
+| `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve |
 
 `clarificationToggle` (easeOut 0.22 s, the keyboard's clock) and the transcript's row transitions stay chat-only.
 

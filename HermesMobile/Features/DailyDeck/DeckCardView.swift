@@ -452,7 +452,8 @@ struct DeckCardView: View {
 
     /// An act card's one ask under a hairline: its question (when the title isn't it), then the answer.
     private func jobAsk(_ question: String?) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let showsInline = question != nil || card.selfRatings != nil || hasAnswer || !card.returns.isEmpty
+        return VStack(alignment: .leading, spacing: 14) {
             if let question {
                 Text(verbatim: question)
                     .font(AppFont.display(style: .headline, weight: .semibold))
@@ -479,10 +480,14 @@ struct DeckCardView: View {
                 returnsPicker
             }
         }
-        .padding(.top, 16)
+        // With only the invitation left, and that pinned to the card's foot, there is nothing
+        // here to rule off: the foot carries its own hairline.
+        .padding(.top, showsInline ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(palette.ink.opacity(0.15)).frame(height: 0.5) }
-        .padding(.top, 24)
+        .overlay(alignment: .top) {
+            if showsInline { Rectangle().fill(palette.edge).frame(height: 0.5) }
+        }
+        .padding(.top, showsInline ? 24 : 0)
     }
 
     private var hasAnswer: Bool {
@@ -1206,35 +1211,30 @@ struct DeckCardView: View {
         let count = viewModel.answeredCount
         let filed = viewModel.isFiled && !viewModel.hasChanges
         if filed {
-            // Filed, nothing changed since: a mark that lands, and no button left to press.
+            // Filed, nothing changed since: a mark, and no button left to press.
             Label {
                 Text(verbatim: DeckCopy.filedLine(seal: seal))
             } icon: {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.hxSuccess)
-                    .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : filed)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.hxSuccess)
             }
             .font(AppFont.body(weight: .semibold))
             .foregroundStyle(Color.hxTextPrimary)
-            .padding(.top, 20)
+            .padding(.top, HXSpace.lg)
             .transition(.opacity)
+        } else {
+            Text(verbatim: viewModel.isFiled
+                 ? (seal ? "Sealing again replaces this week's page with these answers."
+                         : "Filing again updates the journal: changed answers replace what was filed, new ones are added, nothing is deleted.")
+                 : seal
+                 ? "Sealing writes this week's page from your answers."
+                 : count == 0
+                 ? "Nothing written yet. Swipe back to any card, or file the follow-ups you chose."
+                 : "Atlas writes them into today's journal and runs the follow-ups you chose.")
+                .font(AppFont.body())
+                .foregroundStyle(Color.hxTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12)
         }
-        Text(verbatim: filed
-             ? ""
-             : viewModel.isFiled
-             ? (seal ? "Sealing again replaces this week's page with these answers."
-                     : "Filing again updates the journal: changed answers replace what was filed, new ones are added, nothing is deleted.")
-             : seal
-             ? "Sealing writes this week's page from your answers."
-             : count == 0
-             ? "Nothing written yet. Swipe back to any card, or file the follow-ups you chose."
-             : "Atlas writes them into today's journal and runs the follow-ups you chose.")
-            .font(AppFont.body())
-            .foregroundStyle(Color.hxTextPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, filed ? 0 : 12)
-            .frame(height: filed ? 0 : nil)
-            .accessibilityHidden(filed)
         if filed, let failures = viewModel.filedNote?.failures, !failures.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(failures.enumerated()), id: \.offset) { _, failure in
@@ -1956,7 +1956,9 @@ private struct MoreBelowHint: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height - geometry.contentOffset.y > geometry.containerSize.height + 8
+                // The card's foot is a bottom inset: words hidden behind it are still below.
+                geometry.contentSize.height - geometry.contentOffset.y
+                    > geometry.containerSize.height - geometry.contentInsets.bottom + 8
             } action: { _, more in
                 overflows = more
             }

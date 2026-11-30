@@ -201,6 +201,13 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(appearance(stop: true).foreground, Color.hxDanger)
     }
 
+    func testSendingDropsTheKeyboardUnlessTurnedOff() {
+        XCTAssertTrue(SessionChatPreferences.dismissKeyboardDefault)
+        XCTAssertEqual(ChatSendFocusPolicy.focusAfterSubmission(
+            succeeded: true, dismissKeyboard: SessionChatPreferences.dismissKeyboardDefault, wasFocused: true,
+            submittedRevision: 1, currentRevision: 1, hasNewDraft: false), false)
+    }
+
     func testANewChatGreetsForTheTimeOfDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

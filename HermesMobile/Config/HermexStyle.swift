@@ -390,8 +390,6 @@ extension View {
     }
 }
 
-/// Saved notes and course text carry *emphasis* and **bold**; show it rather than the asterisks.
-/// Line breaks are kept; text that doesn't parse shows as written.
 /// How many sheets with their own Done are up (`hxOwnsKeyboardDone()`).
 @MainActor
 @Observable
@@ -404,8 +402,8 @@ private struct HXKeyboardDoneButton: ViewModifier {
     func body(content: Content) -> some View {
         let isHidden = HXKeyboardDoneGate.shared.owners > 0
         content.toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if !isHidden {
+            if !isHidden {
+                ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button { HXKeyboard.dismiss() } label: { Text(verbatim: "Done") }
                 }
@@ -414,6 +412,8 @@ private struct HXKeyboardDoneButton: ViewModifier {
     }
 }
 
+/// Saved notes and course text carry *emphasis* and **bold**; show it rather than the asterisks.
+/// Line breaks are kept; text that doesn't parse shows as written.
 func inlineMarkdown(_ text: String) -> AttributedString {
     (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
         ?? AttributedString(text)

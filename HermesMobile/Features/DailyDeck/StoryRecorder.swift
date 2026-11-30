@@ -265,7 +265,7 @@ struct StoryRecordView: View {
                         .frame(width: 44, height: 44)
                         .adaptiveGlass(.regular, in: Circle())
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.icon))
                 .accessibilityLabel(Text(verbatim: "Close without saving a new take"))
                 Spacer()
                 Text(verbatim: kindLabel).font(AppFont.caption()).foregroundStyle(.hxSecondary)
@@ -358,7 +358,7 @@ struct StoryRecordView: View {
                 }
                 .frame(width: 84, height: 84)
             }
-            .buttonStyle(.hxPress(.row))
+            .buttonStyle(.hxPress(.icon))
             .disabled(recorder.phase != .ready && !recording)
             .accessibilityLabel(Text(verbatim: recording ? "Stop recording, \(Int(left)) seconds left" : "Start recording"))
             Text(verbatim: recording ? "\(Self.clock(left)) left" : saveFailed ? "Couldn't save that take. Try again." : "1:00")

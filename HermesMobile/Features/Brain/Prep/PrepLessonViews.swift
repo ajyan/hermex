@@ -195,7 +195,7 @@ struct PrepBossResultView: View {
                             HXChip(paper: .prep, symbol: "book", label: lesson.title) { EmptyView() }
                                 .frame(minHeight: BrainStyle.minTapTarget)
                         }
-                        .buttonStyle(.hxPress(.row))
+                        .buttonStyle(.hxPress(.capsule))
                         .accessibilityLabel(Text(verbatim: "Revisit \(lesson.title)"))
                     }
                 }

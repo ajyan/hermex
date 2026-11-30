@@ -20,6 +20,7 @@ struct DeckWritingSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dictationServer) private var server
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isFocused: Bool
     @State private var text = ""
     /// The mic, which Done waits on so the tidied words are what's saved.
@@ -87,10 +88,13 @@ struct DeckWritingSheet: View {
             HStack(spacing: HXSpace.sm) {
                 if dictation.canUndoTidy {
                     DictationOriginalButton(dictation: dictation)
-                } else {
+                } else if !dynamicTypeSize.isAccessibilitySize {
+                    // The mic's own label says the same to VoiceOver; at the largest sizes there is no room.
                     Text(verbatim: DeckWritingSheet.status(dictation))
                         .font(AppFont.caption(weight: .medium))
                         .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: DictationMicButton.prominentSize + HXSpace.xl)

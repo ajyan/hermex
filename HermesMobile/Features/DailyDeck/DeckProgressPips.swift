@@ -21,7 +21,7 @@ struct DeckProgressPips: View {
     private static let bar: CGFloat = 18
 
     var body: some View {
-        HStack(spacing: HXSpace.xs + 1) {
+        HStack(spacing: HXSpace.xs) {
             ForEach(Array(pips.enumerated()), id: \.element.id) { position, pip in
                 Capsule()
                     .fill(fill(pip, isCurrent: position == index))
@@ -42,7 +42,8 @@ struct DeckProgressPips: View {
 }
 
 extension DailyDeckViewModel {
-    /// One pip per visible page: answered when every card on the page that takes an answer has one.
+    /// One pip per visible page: answered once any card on the page has an answer (the follow-ups
+    /// share one page, and choosing any of them is having been there).
     var progressPips: [DeckProgressPips.Pip] {
         visiblePages.map { page in
             let cards: [DeckCard]

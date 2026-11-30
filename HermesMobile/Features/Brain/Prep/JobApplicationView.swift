@@ -517,7 +517,7 @@ struct JobOnePagerView: View {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.storyPage(story.id)))) {
                         HXChip(paper: .prep, symbol: "quote.bubble", label: story.name)
                     }
-                    .buttonStyle(.hxPress(.row))
+                    .buttonStyle(.hxPress(.capsule))
                     .accessibilityHint(Text(verbatim: "Opens the story"))
                 }
             }

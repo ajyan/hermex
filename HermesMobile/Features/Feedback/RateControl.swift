@@ -87,7 +87,7 @@ struct RateControl: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.icon))
         .disabled(pending != nil)
         .accessibilityLabel(Text(verbatim: verdict == .good ? "Mark good" : "Mark not good"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

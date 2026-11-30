@@ -567,7 +567,7 @@ struct BrainPersonActionBar: View {
                         .foregroundStyle(Color.hxOnAccent)
                         .background(Color.accentColor, in: Capsule())
                 }
-                .buttonStyle(.hxPress(.row))
+                .buttonStyle(.hxPress(.capsule))
                 .accessibilityHint(Text(verbatim: "Opens Messages; the catch-up is logged once it sends"))
             }
             Button(action: onLog) {

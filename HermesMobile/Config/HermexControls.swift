@@ -410,14 +410,15 @@ struct HXSearchField: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.hxSecondary)
-                        .frame(minWidth: 28, minHeight: 40)
+                        .frame(minWidth: HXSpace.rowCompact, minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.icon))
                 .accessibilityLabel(Text(verbatim: "Clear search"))
             }
         }
-        .padding(.horizontal, HXSpace.md)
+        .padding(.leading, HXSpace.md)
+        .padding(.trailing, text.isEmpty ? HXSpace.md : 0)
         .frame(minHeight: 40)
         .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
     }

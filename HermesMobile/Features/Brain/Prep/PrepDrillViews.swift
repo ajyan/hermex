@@ -536,7 +536,7 @@ struct PrepPrimaryButton: View {
             .background(isActive ? paper.glow : paper.glow.opacity(0.15), in: Capsule())
             .contentShape(Capsule())
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.capsule))
         .disabled(!enabled && !isGrading)
         .allowsHitTesting(!isGrading)
     }

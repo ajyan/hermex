@@ -83,13 +83,16 @@ final class ShellNavigationStateTests: XCTestCase {
     func testADeepLinkOrANewRootForgetsTheDrawerReturn() {
         var state = ShellNavigationState()
         state.pushFromDrawer(.brain)
+        XCTAssertTrue(state.returnsToDrawer)
         state.showOnly(.dailyDeck)
         XCTAssertFalse(state.returnsToDrawer)
 
-        state.pushFromDrawer(.brain)
-        state.select(SessionSummary(sessionId: "s1"))
-        XCTAssertFalse(state.returnsToDrawer)
-        XCTAssertFalse(state.coversChat)
+        var other = ShellNavigationState()
+        other.pushFromDrawer(.brain)
+        XCTAssertTrue(other.returnsToDrawer)
+        other.select(SessionSummary(sessionId: "s1"))
+        XCTAssertFalse(other.returnsToDrawer)
+        XCTAssertFalse(other.coversChat)
     }
 
     func testAChatOpenedFromARunOffersTheRunBack() {

@@ -746,7 +746,7 @@ struct MonthLetterFromPast: View {
             .glowSurface(palette.colors, cornerRadius: HXRadius.md, opaque: true)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         }
-        .buttonStyle(.hxPress(.row))
+        .buttonStyle(.hxPress(.card))
         .accessibilityLabel(Text(verbatim: isOpen ? "A letter from a year ago: \(note.text)" : "A sealed letter from a year ago"))
         .accessibilityHint(Text(verbatim: isOpen ? "Closes the letter" : "Opens the letter"))
     }

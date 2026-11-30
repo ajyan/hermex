@@ -392,7 +392,7 @@ private struct StoryRatingRow: View {
                             .frame(width: 32, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.hxPress(.row))
+                    .buttonStyle(.hxPress(.icon))
                     .accessibilityLabel(Text(verbatim: "\(label) \(score) of 5"))
                     .accessibilityAddTraits(score == value ? .isSelected : [])
                 }

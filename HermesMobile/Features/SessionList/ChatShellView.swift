@@ -207,6 +207,11 @@ struct ChatShellView: View {
                 }
                 if phase == .active, wasBackgrounded {
                     wasBackgrounded = false
+                    // Back on home: what each section holds may have changed while away.
+                    if navigation.isDrawerOpen, !viewModel.isViewingCachedData {
+                        drawerNotes.refreshIfStale()
+                        drawerStatus.refreshIfStale()
+                    }
                     viewModel.noteAppForegrounded()
                     Task { await feedbackAvailability.check() }
                     if foregroundRefresh.appReturned(
@@ -424,7 +429,8 @@ struct ChatShellView: View {
                     refreshSessions: refreshAfterReturningIfNeeded
                 )
             }
-            .onChange(of: navigation.isDrawerOpen) { wasOpen, isOpen in
+            // `initial`: the app opens on the drawer, so its notes are read at launch too.
+            .onChange(of: navigation.isDrawerOpen, initial: true) { wasOpen, isOpen in
                 // Closing by any path (scrim, Esc, picking a row) must not leave the
                 // keyboard typing into the hidden search field.
                 if !isOpen { searchFieldIsFocused = false }
@@ -540,6 +546,8 @@ struct ChatShellView: View {
         brainRouteOpener.replaceHandler = { navigation.replaceTop(with: .brainRoute($0)) }
         return NavigationStack(path: $navigation.path) {
             rootView
+                // Only the root chat: a chat pushed from Settings is not under the drawer.
+                .environment(\.shellHomeIsOpen, navigation.coversChat)
                 .environment(\.openBrainRoute, brainRouteOpener)
                 .toolbar { shellToolbar }
                 .onAppear { isRootVisible = true }
@@ -551,7 +559,6 @@ struct ChatShellView: View {
         }
         .environment(\.shellZoomNamespace, zoomNamespace)
         .environment(\.coveredChatStream, coveredChat)
-        .environment(\.shellHomeIsOpen, navigation.coversChat)
         .onChange(of: navigation.path) {
             coveredChat.isCovered = !navigation.path.isEmpty
             // Back out of a screen the drawer opened lands on the drawer, which is home.
@@ -978,7 +985,8 @@ struct ChatShellView: View {
             showsWorkspace: showsSessionWorkspace,
             actions: sessionRowActions(),
             serverName: authManager.activeServer?.displayName ?? server.host() ?? server.absoluteString,
-            canCreateNewChat: !viewModel.isViewingCachedData && !navigation.isCreatingNewChat,
+            canCreateNewChat: !viewModel.isViewingCachedData
+                && (navigation.isOnBareNewChat || !navigation.isCreatingNewChat),
             onNewChat: openNewChat,
             onOpen: { navigation.pushFromDrawer($0) },
             onReviewArchiveCandidates: { isPresentingArchiveReview = true },
@@ -993,7 +1001,7 @@ struct ChatShellView: View {
                     authManager.switchActiveServer(to: account)
                 },
                 addServer: { isPresentingAddServer = true },
-                manageServers: { navigation.push(.settings(.servers)) }
+                manageServers: { navigation.pushFromDrawer(.settings(.servers)) }
             )
         }
         .overlay(alignment: .bottom) {
@@ -1113,7 +1121,8 @@ struct ChatShellView: View {
 
     private var sceneActions: HermexSceneActions {
         HermexSceneActions(
-            canCreateNewChat: !viewModel.isViewingCachedData && !navigation.isCreatingNewChat,
+            canCreateNewChat: !viewModel.isViewingCachedData
+                && (navigation.isOnBareNewChat || !navigation.isCreatingNewChat),
             createNewChat: openNewChatFromKeyboard,
             searchSessions: openSearchFromKeyboard,
             openChat: openChatFromKeyboard(atPosition:),
@@ -1159,7 +1168,7 @@ struct ChatShellView: View {
     }
 
     private func openNewChatFromKeyboard() {
-        guard !viewModel.isViewingCachedData, !navigation.isCreatingNewChat else { return }
+        guard !viewModel.isViewingCachedData, navigation.isOnBareNewChat || !navigation.isCreatingNewChat else { return }
         openNewChat()
     }
 
@@ -1282,7 +1291,7 @@ struct ChatShellView: View {
                     systemImage: "archivebox",
                     accessibilityLabel: message,
                     actionTitle: String(localized: "Settings"),
-                    action: { navigation.push(.settings(nil)) }
+                    action: { navigation.pushFromDrawer(.settings(nil)) }
                 ))
             }
         }
@@ -1609,6 +1618,11 @@ struct ChatShellView: View {
     /// In-app New Chat (top bar, drawer, ⌘N). A project's own screen starts chats
     /// in that project (#875); system entry points never inherit one.
     private func openNewChat() {
+        // Home sits over an untouched new chat: Ask Atlas uncovers it rather than making another.
+        if navigation.isOnBareNewChat {
+            setDrawerOpen(false)
+            return
+        }
         selectDestination(PendingNewChatRoute())
     }
 
