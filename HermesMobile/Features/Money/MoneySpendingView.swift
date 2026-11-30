@@ -41,11 +41,12 @@ struct MoneySpendingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0,
-         openWorth: String? = nil) {
+         picked: String? = nil, openWorth: String? = nil) {
         self.viewModel = viewModel
         self.ask = ask
         _span = State(initialValue: span)
         _monthIndex = State(initialValue: monthIndex)
+        _picked = State(initialValue: picked)
         _openWorth = State(initialValue: openWorth)
         _fixModel = State(initialValue: MoneyFixModel(client: viewModel.fixClient, reload: { [viewModel] in
             await viewModel.reloadSpending()

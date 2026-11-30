@@ -419,6 +419,14 @@ final class MoneySpendingTests: XCTestCase {
             }, size: CGSize(width: 402, height: 1400), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("spending-worth-open-\(name).png"))
             }
+            // Where it went with its first group open, to compare the open row's band with Worth a look's.
+            let firstGroup = try XCTUnwrap(model.spending?.months.first?.summary.categories.first)
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, picked: firstGroup.key)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 2700), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-where-open-\(name).png"))
+            }
             for (suffix, span, index) in [("september", MoneySpendingView.Span.month, 1), ("year", .year, 0)] {
                 try await host({ appeared in
                     MoneySpendingView(viewModel: model, ask: { _ in }, span: span, monthIndex: index)

@@ -134,6 +134,8 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The open row's band runs edge to edge; the card's corners trim it.
+            .clipShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
             .hxCard()
         }
     }
@@ -152,9 +154,10 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             }
             if isOpen {
                 VStack(spacing: 0) {
+                    // A group's stand-out ("Subscriptions up $189") already names the group; a flag doesn't.
                     ForEach(charges) { row in
                         MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
-                                            fix: fix.map { fix in { fix(row) } })
+                                            showsGroup: item.group == nil, fix: fix.map { fix in { fix(row) } })
                     }
                 }
                 .padding(.vertical, 4)
@@ -220,7 +223,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear)
+                .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear, in: Rectangle())
                 .contentShape(Rectangle())
             }
             .buttonStyle(.chatTactile(.card))
@@ -403,7 +406,7 @@ struct MoneyAskRow: View {
         .padding(.horizontal, inset)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear)
+        .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear, in: Rectangle())
     }
 
     private var bubble: some View {
@@ -423,7 +426,7 @@ struct MoneyAskRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "Ask Atlas"))
+        .accessibilityLabel(Text(verbatim: "Ask Atlas about " + (hidden ? MoneySpendingCopy.masked(title) : title)))
         .accessibilityHint(Text(verbatim: "Asks Atlas about it"))
     }
 }
