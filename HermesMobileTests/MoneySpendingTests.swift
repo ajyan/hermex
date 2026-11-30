@@ -295,6 +295,50 @@ final class MoneySpendingTests: XCTestCase {
             }, size: CGSize(width: 402, height: 1700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("money-with-spending-\(name).png"))
             }
+            try await renderFixScreens(name, style: style, typeSize: typeSize, revealed: revealed, into: directory)
+        }
+    }
+
+    /// The fix screens over the same fixture: the Needs a group queue, Fix group (unfixed and under a
+    /// merchant fix), and Your fixes with three fixes written into the file.
+    private func renderFixScreens(_ name: String, style: UIUserInterfaceStyle, typeSize: DynamicTypeSize,
+                                  revealed: Bool, into directory: URL) async throws {
+        let client = try MockMoneyClient.withFixtures()
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: MoneyModelsTests.fixture("spending.json")) as? [String: Any])
+        object["fixes"] = [
+            ["scope": "merchant", "key": "trader joe's", "name": "Trader Joe's", "group": "food", "count": 18],
+            ["scope": "merchant", "key": "kawa shop nyc", "name": "Kawa Shop Nyc", "group": "food", "count": 2],
+            ["scope": "charge", "key": "fx-card:fx0255", "name": "Uber Trip", "group": "not_spending", "count": 1],
+        ]
+        client.files[MoneyPaths.spending] = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let model = try await loaded(client)
+        if revealed { model.toggleReveal() }
+        let spending = try XCTUnwrap(model.spending)
+        let fixModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
+        var placed = spending
+        placed.unplaced = []
+        let screens: [(String, AnyView, Bool)] = [
+            ("queue", AnyView(MoneyFixQueueSheet(spending: spending, hidden: !revealed, model: fixModel)), false),
+            ("queue-end", AnyView(MoneyFixQueueSheet(spending: placed, hidden: !revealed, model: fixModel)), false),
+            ("fix-sheet", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "corner cafe" }),
+                                                                        spending: spending),
+                                                hidden: !revealed, model: fixModel)), false),
+            ("fix-sheet-fixed", AnyView(MoneyFixSheet(target: MoneyFixTarget(row: try XCTUnwrap(spending.transactions.first { $0.merchant == "trader joe's" }),
+                                                                              spending: spending),
+                                                      hidden: !revealed, model: fixModel)), false),
+            ("your-fixes", AnyView(MoneyYourFixesView(viewModel: model, model: fixModel)), true),
+        ]
+        // The Your fixes row sits above Ask Atlas; the year is short enough to show it.
+        try await host({ appeared in
+            MoneySpendingView(viewModel: model, ask: { _ in }, span: .year).dynamicTypeSize(typeSize).onAppear(perform: appeared)
+        }, size: CGSize(width: 402, height: 2700), style: style) { window in
+            try write(window, to: directory.appendingPathComponent("spending-year-with-fixes-\(name).png"))
+        }
+        for (screen, view, inStack) in screens {
+            try await host({ appeared in view.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
+                           size: CGSize(width: 402, height: 874), style: style, inStack: inStack) { window in
+                try write(window, to: directory.appendingPathComponent("spending-\(screen)-\(name).png"))
+            }
         }
     }
 
@@ -448,14 +492,17 @@ final class MoneySpendingTests: XCTestCase {
     }
 
     private func host<Root: View>(_ root: (@escaping () -> Void) -> Root, size: CGSize = CGSize(width: 402, height: 874),
-                                  style: UIUserInterfaceStyle = .light,
+                                  style: UIUserInterfaceStyle = .light, inStack: Bool = true,
                                   _ body: (UIWindow) throws -> Void) async throws {
         let appeared = expectation(description: "Spending appeared")
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: NavigationStack { root { appeared.fulfill() } })
+        // A sheet brings its own NavigationStack.
+        window.rootViewController = inStack
+            ? UIHostingController(rootView: AnyView(NavigationStack { root { appeared.fulfill() } }))
+            : UIHostingController(rootView: AnyView(root { appeared.fulfill() }))
         window.makeKeyAndVisible()
         defer {
             window.isHidden = true

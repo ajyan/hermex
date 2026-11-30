@@ -27,8 +27,9 @@ final class MoneyFixModel {
         self.reload = reload
     }
 
-    /// Saves the fix, reloads Spending, then notes what moved. False keeps the sheet open.
-    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String) async -> Bool {
+    /// Saves the fix, reloads Spending, then notes what moved (unless `notes` is off, as in the
+    /// queue, whose way back is Your fixes). False keeps the sheet open.
+    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String, notes: Bool = true) async -> Bool {
         guard !isWorking else { return false }
         isWorking = true
         defer { isWorking = false }
@@ -36,8 +37,10 @@ final class MoneyFixModel {
         do {
             let moved = try await client.fix(scope: scope, key: key, group: group, name: name)
             await reload()
-            undoError = nil
-            note = (Self.movedText(moved, to: group), scope, key)
+            if notes {
+                undoError = nil
+                note = (Self.movedText(moved, to: group), scope, key)
+            }
             return true
         } catch {
             fail(error)
@@ -226,17 +229,11 @@ struct MoneyFixSheet: View {
 
     // MARK: Picking a group
 
-    /// The groups as choices on the sheet's plain surface: Nous blue when picked, named, since six
-    /// groups share one gray in the charts.
     private var groups: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: movingAlone ? "Move just this one to" : "Move to")
-            FlowRow(spacing: 8) {
-                ForEach(MoneyGroup.allCases.filter { $0.rawValue != currentGroup }) { group in
-                    ChoiceButton(title: group.name, isSelected: picked == group, minHitHeight: 44) {
-                        withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = group }
-                    }
-                }
+            MoneyGroupPicker(groups: MoneyGroup.allCases.filter { $0.rawValue != currentGroup }, picked: picked) { group in
+                withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = group }
             }
         }
     }
@@ -315,6 +312,22 @@ struct MoneyFixSheet: View {
         guard let scope = MoneyFixScope(rawValue: fix.scope) else { return }
         Task {
             if await model.remove(scope: scope, key: fix.key) { dismiss() }
+        }
+    }
+}
+
+/// The groups as choices on a sheet's plain surface (Fix group, the Needs a group queue): Nous blue
+/// when picked, named, since six groups share one gray in the charts.
+struct MoneyGroupPicker: View {
+    let groups: [MoneyGroup]
+    let picked: MoneyGroup?
+    let pick: (MoneyGroup) -> Void
+
+    var body: some View {
+        FlowRow(spacing: 8) {
+            ForEach(groups) { group in
+                ChoiceButton(title: group.name, isSelected: picked == group, minHitHeight: 44) { pick(group) }
+            }
         }
     }
 }

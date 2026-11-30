@@ -177,6 +177,114 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertFalse(MoneyFixModel.canMoveAlone(under: try XCTUnwrap(MoneyFixModel.fix(for: row, in: charge))))
     }
 
+    // MARK: Needs a group
+
+    private func spending(unplaced count: Int) throws -> MoneySpending {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: MoneyModelsTests.fixture("spending.json")) as? [String: Any])
+        object["unplaced"] = (0..<count).map { index in
+            ["key": "merchant \(index)", "name": "Merchant \(index)", "description": "SQ *MERCHANT \(index)",
+             "count": 1, "txns": ["fx-card:q\(index)"]] as [String: Any]
+        }
+        return try MoneySpending.decode(JSONSerialization.data(withJSONObject: object))
+    }
+
+    func testQueueStepsAndSkips() throws {
+        let merchants = try spending(unplaced: 3).unplaced
+        var queue = MoneyFixQueue(merchants: merchants)
+        XCTAssertEqual(queue.index, 0)
+        XCTAssertEqual(queue.current?.key, "merchant 0")
+        XCTAssertEqual(queue.left, 3)
+        XCTAssertFalse(queue.isDone)
+
+        queue.placed()
+        queue.skip()
+        XCTAssertEqual(queue.index, 2)
+        XCTAssertEqual(queue.current?.key, "merchant 2")
+        XCTAssertEqual(queue.left, 1)
+        XCTAssertEqual(queue.position, "3 of 3")
+
+        queue.placed()
+        XCTAssertTrue(queue.isDone)
+        XCTAssertNil(queue.current)
+        XCTAssertEqual(queue.skipped, 1)
+        XCTAssertEqual(queue.endTitle, "Done for now", "a skipped merchant isn't placed, so the end never says it is")
+        XCTAssertEqual(queue.endDetail, "1 skipped, still in Needs a group.")
+
+        queue.skip()
+        XCTAssertEqual(queue.index, 3, "stepping past the end does nothing")
+    }
+
+    func testQueueDoneWhenEmpty() throws {
+        let queue = MoneyFixQueue(merchants: [])
+        XCTAssertTrue(queue.isDone)
+        XCTAssertNil(queue.current)
+        XCTAssertEqual(queue.endTitle, "All placed")
+
+        var placedAll = MoneyFixQueue(merchants: try spending(unplaced: 1).unplaced)
+        placedAll.placed()
+        XCTAssertTrue(placedAll.isDone)
+        XCTAssertEqual(placedAll.endTitle, "All placed")
+        XCTAssertNil(placedAll.endDetail)
+    }
+
+    func testPipsCapAtTenWithOverflow() {
+        XCTAssertEqual(MoneyFixQueue.pips(14).shown, 10)
+        XCTAssertEqual(MoneyFixQueue.pips(14).overflow, "+4")
+        XCTAssertEqual(MoneyFixQueue.pips(10).shown, 10)
+        XCTAssertNil(MoneyFixQueue.pips(10).overflow)
+        XCTAssertEqual(MoneyFixQueue.pips(3).shown, 3)
+        XCTAssertEqual(MoneyFixQueue.leftCaption(3), "3 left")
+        XCTAssertEqual(MoneyFixQueue.spoken(3), "3 merchants need a group")
+        XCTAssertEqual(MoneyFixQueue.spoken(1), "1 merchant needs a group")
+    }
+
+    func testPlacingAMerchantSavesItsMerchantFixWithoutANote() async throws {
+        let merchant = try XCTUnwrap(try spending(unplaced: 1).unplaced.first)
+        let model = makeModel()
+        client.moved = 1
+
+        let placed = await model.place(merchant, in: .food)
+
+        XCTAssertTrue(placed)
+        XCTAssertEqual(client.fixes.first?.scope, .merchant)
+        XCTAssertEqual(client.fixes.first?.key, "merchant 0")
+        XCTAssertEqual(client.fixes.first?.name, "Merchant 0")
+        XCTAssertEqual(client.fixes.first?.group, .food)
+        XCTAssertEqual(reloads, 1)
+        XCTAssertNil(model.note, "the queue has no Undo note; Your fixes is the way back")
+
+        client.fixError = URLError(.timedOut)
+        let failed = await model.place(merchant, in: .notSpending)
+        XCTAssertFalse(failed, "a failed save stays on that merchant")
+        XCTAssertNotNil(model.error)
+        XCTAssertEqual(reloads, 1)
+    }
+
+    // MARK: Your fixes
+
+    func testYourFixesRemoveCallsUndo() async throws {
+        let fixes = try XCTUnwrap(try spending(fixes: [
+            ["scope": "merchant", "key": "trader joe's", "name": "Trader Joe's", "group": "food", "count": 6],
+            ["scope": "charge", "key": "fx-card:fx0255", "name": "Uber Trip", "group": "not_spending", "count": 1],
+        ]).fixes)
+        XCTAssertEqual(MoneyYourFixes.line(fixes[0]), "Trader Joe's → Food & drink · 6 charges")
+        XCTAssertEqual(MoneyYourFixes.line(fixes[1]), "Uber Trip → Not spending · just this charge")
+        let model = makeModel()
+
+        let removed = await MoneyYourFixes.remove(at: IndexSet(integer: 1), of: fixes, with: model)
+
+        XCTAssertTrue(removed)
+        XCTAssertEqual(client.removals.map(\.scope), [.charge])
+        XCTAssertEqual(client.removals.map(\.key), ["fx-card:fx0255"])
+        XCTAssertEqual(reloads, 1)
+
+        client.removeError = URLError(.timedOut)
+        let failed = await MoneyYourFixes.remove(at: IndexSet(integer: 0), of: fixes, with: model)
+        XCTAssertFalse(failed)
+        XCTAssertNotNil(model.error, "a failed remove says why on the list")
+        XCTAssertEqual(reloads, 1)
+    }
+
     // MARK: Reloading Spending
 
     func testReloadSpendingReadsOnlySpendingAndKeepsItOnFailure() async throws {

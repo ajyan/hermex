@@ -15,6 +15,8 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
     let ask: (String) -> Void
     /// Opens Fix group for a charge; nil when this server or file can't take fixes.
     var fix: ((MoneySpending.Transaction) -> Void)?
+    /// Opens the Needs a group queue; nil when nothing is unplaced or fixes can't be saved.
+    var placeUnplaced: (() -> Void)?
     @ViewBuilder let beforeLog: () -> BeforeLog
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -172,6 +174,9 @@ struct MoneySpendingMonthSections<BeforeLog: View>: View {
     private var categories: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Where it went", trailing: MoneySpendingCopy.against(detail))
+            if let placeUnplaced, !spending.unplaced.isEmpty {
+                MoneyFixQueueRow(count: spending.unplaced.count, open: placeUnplaced)
+            }
             MoneyRowsCard(detail.summary.categories) { category in
                 categoryRow(category)
             }
