@@ -281,9 +281,12 @@ struct MoneySpending: Decodable, Equatable {
         var name: String
         var group: String
         var count: Int
+        /// A charge fix's posted day ("2026-10-14"), when the charge is in the file; tells two of one
+        /// merchant's charges apart in Your fixes.
+        var day: String?
         var id: String { scope + "|" + key }
 
-        enum CodingKeys: String, CodingKey { case scope, key, name, group, count }
+        enum CodingKeys: String, CodingKey { case scope, key, name, group, count, day }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -292,6 +295,7 @@ struct MoneySpending: Decodable, Equatable {
             name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? key
             group = (try? c.decodeIfPresent(String.self, forKey: .group)) ?? ""
             count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 0
+            day = try? c.decodeIfPresent(String.self, forKey: .day)
         }
     }
 

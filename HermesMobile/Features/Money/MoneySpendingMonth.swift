@@ -361,7 +361,7 @@ struct MoneyAskRow: View {
 }
 
 /// One transaction: its category dot, name and account, and the amount (money in as "+$…" in green).
-/// With `fix`, a tap opens Fix group.
+/// With `fix`, a tap opens Fix group, except on income, which is never fixed.
 struct MoneyTransactionRow: View {
     let row: MoneySpending.Transaction
     let account: MoneySpending.Account?
@@ -370,7 +370,7 @@ struct MoneyTransactionRow: View {
     var fix: (() -> Void)?
 
     var body: some View {
-        if let fix {
+        if let fix, MoneyFixModel.isFixable(row) {
             Button(action: fix) {
                 content.contentShape(Rectangle())
             }

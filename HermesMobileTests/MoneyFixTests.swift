@@ -78,6 +78,31 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertNotNil(model.undoError)
     }
 
+    func testANotFoundUndoKeepsTheNoteWithTheReason() async {
+        let model = makeModel()
+        _ = await model.save(scope: .merchant, key: "trader joe's", group: .food, name: "Trader Joe's")
+        client.removeError = APIError.http(statusCode: 404, body: nil)
+
+        await model.undo()
+
+        XCTAssertEqual(model.note?.key, "trader joe's", "the note stays so the failure is seen")
+        XCTAssertEqual(model.undoError, "This server can't save fixes.")
+        XCTAssertTrue(model.unsupported)
+        XCTAssertEqual(reloads, 1)
+    }
+
+    func testIncomeIsNotFixable() throws {
+        func row(_ amount: Double, _ group: String) throws -> MoneySpending.Transaction {
+            try JSONDecoder().decode(MoneySpending.Transaction.self, from: JSONSerialization.data(withJSONObject: [
+                "id": "fx-chk:1", "day": "2026-10-14", "name": "Payroll", "amount": amount, "group": group,
+            ]))
+        }
+        XCTAssertFalse(MoneyFixModel.isFixable(try row(2400, "income")))
+        XCTAssertTrue(MoneyFixModel.isFixable(try row(-42, "food")))
+        XCTAssertTrue(MoneyFixModel.isFixable(try row(12.5, "food")), "a refund can still be fixed")
+        XCTAssertTrue(MoneyFixModel.isFixable(try row(-20, "income")))
+    }
+
     func testNotFoundHidesFixControls() async {
         let model = makeModel()
         client.fixError = APIError.http(statusCode: 404, body: nil)
@@ -288,6 +313,14 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(MoneyYourFixes.detail(fixes[0]), "6 charges")
         XCTAssertEqual(MoneyYourFixes.title(fixes[1]), "Uber Trip → Not spending")
         XCTAssertEqual(MoneyYourFixes.detail(fixes[1]), "Just this charge")
+        let dated = try XCTUnwrap(try spending(fixes: [
+            ["scope": "charge", "key": "fx-card:fx0255", "name": "Uber Trip", "group": "fun", "count": 1,
+             "day": "2026-10-14"],
+            ["scope": "charge", "key": "fx-card:fx0256", "name": "Uber Trip", "group": "fun", "count": 1, "day": 7],
+        ]).fixes)
+        XCTAssertEqual(dated.count, 2, "a bad day decodes as none, never drops the fix")
+        XCTAssertEqual(MoneyYourFixes.detail(dated[0]), "Just this charge · Oct 14")
+        XCTAssertEqual(MoneyYourFixes.detail(dated[1]), "Just this charge")
         let model = makeModel()
 
         let removed = await MoneyYourFixes.remove(at: IndexSet(integer: 1), of: fixes, with: model)
