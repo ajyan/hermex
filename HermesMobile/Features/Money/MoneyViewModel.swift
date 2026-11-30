@@ -102,10 +102,15 @@ final class MoneyViewModel {
                   fixClient: APIClientMoneyFixAdapter(apiClient: apiClient))
     }
 
+    /// Fixtures never reach a server, in any build.
     private static func defaultFixClient(server: URL, isFixture: Bool) -> any MoneyFixClient {
-        #if DEBUG
-        if isFixture { return FixtureMoneyFixClient() }
-        #endif
+        if isFixture {
+            #if DEBUG
+            return FixtureMoneyFixClient()
+            #else
+            return UnavailableMoneyFixClient()
+            #endif
+        }
         return APIClientMoneyFixAdapter(apiClient: APIClient(baseURL: server))
     }
 
@@ -266,6 +271,17 @@ final class MoneyViewModel {
         } catch let error as APIError where error.isNotFound {
             return nil
         }
+    }
+}
+
+/// Answers as a server without the route would (404), which hides the fix controls.
+private struct UnavailableMoneyFixClient: MoneyFixClient {
+    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String) async throws -> Int {
+        throw APIError.http(statusCode: 404, body: nil)
+    }
+
+    func remove(scope: MoneyFixScope, key: String) async throws -> Bool {
+        throw APIError.http(statusCode: 404, body: nil)
     }
 }
 

@@ -84,8 +84,9 @@ final class MoneyFixTests: XCTestCase {
 
         let saved = await model.save(scope: .merchant, key: "corner cafe", group: .food, name: "Corner Cafe")
 
-        XCTAssertFalse(saved)
+        XCTAssertFalse(saved, "the sheet stays open to say why")
         XCTAssertTrue(model.unsupported)
+        XCTAssertEqual(model.error, "This server can't save fixes.")
         XCTAssertEqual(reloads, 0)
         XCTAssertNil(model.note)
     }
@@ -154,6 +155,26 @@ final class MoneyFixTests: XCTestCase {
             ["scope": "charge", "key": row.id, "name": row.name, "group": "not_spending", "count": 1],
         ])
         XCTAssertEqual(MoneyFixModel.fix(for: row, in: both)?.scope, "charge", "the charge's own fix wins, as it does on the server")
+    }
+
+    func testAChargeUnderAMerchantFixCanStillMoveAlone() async throws {
+        let row = try XCTUnwrap(try spending().transactions.first { $0.merchant == "trader joe's" })
+        let merchant = try spending(fixes: [["scope": "merchant", "key": "trader joe's", "name": "Trader Joe's", "group": "food", "count": 18]])
+        let fix = try XCTUnwrap(MoneyFixModel.fix(for: row, in: merchant))
+        XCTAssertTrue(MoneyFixModel.canMoveAlone(under: fix), "Just this one… sits beside Remove under a merchant fix")
+
+        let model = makeModel()
+        client.moved = 1
+        let saved = await model.save(scope: .charge, key: row.id, group: .shopping, name: row.name)
+
+        XCTAssertTrue(saved)
+        XCTAssertEqual(client.fixes.first?.scope, .charge)
+        XCTAssertEqual(client.fixes.first?.key, row.id)
+        XCTAssertTrue(client.removals.isEmpty, "the merchant fix stays")
+        XCTAssertEqual(model.note?.text, "Moved 1 charge to Shopping")
+
+        let charge = try spending(fixes: [["scope": "charge", "key": row.id, "name": row.name, "group": "shopping", "count": 1]])
+        XCTAssertFalse(MoneyFixModel.canMoveAlone(under: try XCTUnwrap(MoneyFixModel.fix(for: row, in: charge))))
     }
 
     // MARK: Reloading Spending

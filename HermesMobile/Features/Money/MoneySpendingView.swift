@@ -20,8 +20,8 @@ struct MoneySpendingView: View {
     @State private var picked: String?
     @State private var showsAllLog = false
     @State private var fixModel: MoneyFixModel
-    /// The charge Fix group is open for.
-    @State private var fixing: MoneySpending.Transaction?
+    /// The charge Fix group is open for, with Spending as it stood when it opened.
+    @State private var fixing: MoneyFixTarget?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0) {
@@ -38,7 +38,11 @@ struct MoneySpendingView: View {
         ScrollView {
             if let spending = viewModel.spending {
                 VStack(alignment: .leading, spacing: 22) {
-                    if let note = fixModel.note { MoneyFixNote(note: note, model: fixModel) }
+                    if viewModel.spendingError != nil {
+                        Text(verbatim: "Couldn't refresh spending; showing the last read.")
+                            .font(AppFont.caption())
+                            .foregroundStyle(.hxSecondary)
+                    }
                     if spending.year != nil { spanPicker }
                     if span == .year, let year = spending.year {
                         MoneySpendingYearSections(year: year, hidden: hidden, ask: ask)
@@ -50,13 +54,22 @@ struct MoneySpendingView: View {
                 }
                 .padding(16)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
-                .animation(HXMotion.panel(reduceMotion: reduceMotion), value: fixModel.note?.key)
             }
         }
-        .sheet(item: $fixing) { row in
-            if let spending = viewModel.spending {
-                MoneyFixSheet(row: row, spending: spending, hidden: hidden, model: fixModel)
+        // Pinned over the foot, so it shows wherever the fixed row was.
+        .safeAreaInset(edge: .bottom) {
+            VStack {
+                if let note = fixModel.note {
+                    MoneyFixNote(note: note, model: fixModel)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
+                }
             }
+            .animation(HXMotion.panel(reduceMotion: reduceMotion), value: fixModel.note?.key)
+        }
+        .sheet(item: $fixing) { target in
+            MoneyFixSheet(target: target, hidden: hidden, model: fixModel)
         }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle("Spending", subtitle: subtitle)
@@ -102,7 +115,7 @@ struct MoneySpendingView: View {
                 older: index + 1 < months.count ? { step(to: index + 1) } : nil,
                 newer: index > 0 ? { step(to: index - 1) } : nil,
                 picked: $picked, showsAllLog: $showsAllLog, ask: ask,
-                fix: spending.canFix && !fixModel.unsupported ? { fixing = $0 } : nil
+                fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil
             ) {
                 if detail.current, let payday = spending.payday { beforePayday(payday, spending) }
             }

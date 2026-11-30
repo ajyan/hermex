@@ -115,6 +115,13 @@ final class MoneyFixModel {
         return fixes.first { $0.scope == MoneyFixScope.merchant.rawValue && $0.key == merchant }
     }
 
+    /// A merchant fix can be too broad (one Amazon key covers gifts and household), so a charge it
+    /// places can still move on its own, and its charge fix wins on the server. A charge fix is
+    /// already that charge's own: only Remove.
+    static func canMoveAlone(under fix: MoneySpending.Fix) -> Bool {
+        fix.scope == MoneyFixScope.merchant.rawValue
+    }
+
     /// The charges from this row's merchant in `spending.transactions`, the months the file holds,
     /// which is all the app has; the server's count after a save can be larger.
     static func merchantCount(_ row: MoneySpending.Transaction, in spending: MoneySpending) -> Int {
@@ -130,28 +137,44 @@ final class MoneyFixModel {
     }
 }
 
-/// Fix group, opened from a charge on Spending: the merchant and its bank text, the groups as
-/// chips (the one it's in left out), then "Move all N … charges" or "Just this one". A charge
-/// already placed by a fix shows "Your fix" and Remove instead. Amounts follow the screen's eye.
-struct MoneyFixSheet: View {
+/// The charge Fix group opened for, with Spending as it stood then, so the sheet doesn't change
+/// under the finger when a save reloads the screen behind it.
+struct MoneyFixTarget: Identifiable {
     let row: MoneySpending.Transaction
     let spending: MoneySpending
+    var id: String { row.id }
+}
+
+/// Fix group, opened from a charge on Spending: the merchant and its bank text, the groups as
+/// choices (the one it's in left out), then "Move all N … charges" or "Just this one". A charge
+/// already placed by a fix shows "Your fix" and Remove; under a merchant fix it can also move on
+/// its own. Amounts follow the screen's eye. A server without the route keeps the sheet open with
+/// the reason and no controls.
+struct MoneyFixSheet: View {
+    let target: MoneyFixTarget
     let hidden: Bool
     let model: MoneyFixModel
     @State private var picked: MoneyGroup?
+    /// "Just this one…" under a merchant fix: the picker with only the charge-scope action.
+    @State private var movingAlone = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var row: MoneySpending.Transaction { target.row }
+
     var body: some View {
+        let fix = MoneyFixModel.fix(for: row, in: target.spending)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
-                    if let fix = MoneyFixModel.fix(for: row, in: spending) {
-                        yourFix(fix)
-                    } else {
-                        groups
-                        actions
+                    if !model.unsupported {
+                        if let fix, !movingAlone {
+                            yourFix(fix)
+                        } else {
+                            groups
+                            actions(chargeOnly: fix != nil)
+                        }
                     }
                     if let error = model.error {
                         Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
@@ -162,10 +185,11 @@ struct MoneyFixSheet: View {
                 .padding(16)
             }
             .background(Color.hxCanvas.ignoresSafeArea())
-            .hxNavigationTitle("Change group")
+            .hxNavigationTitle("Fix group")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Text(verbatim: "Cancel") }
+                        .disabled(model.isWorking)
                 }
             }
         }
@@ -186,14 +210,15 @@ struct MoneyFixSheet: View {
                     .font(AppFont.caption())
                     .foregroundStyle(.hxSecondary)
             }
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 MoneySeriesDot(group: row.group)
-                Text(verbatim: "In \(MoneyFixModel.groupName(row.group)) · \(MoneyPoint.label(day: row.day)) · "
-                     + MoneySpendingCopy.signedCents(row.amount, hidden: hidden))
-                    .font(AppFont.caption())
+                Text(verbatim: "In \(MoneyFixModel.groupName(row.group)) · \(MoneyPoint.label(day: row.day)) ·")
                     .foregroundStyle(.hxSecondary)
+                Text(verbatim: MoneySpendingCopy.signedCents(row.amount, hidden: hidden))
+                    .foregroundStyle(Color.hxTextPrimary)
                     .monospacedDigit()
             }
+            .font(AppFont.caption())
             .padding(.top, 2)
         }
         .accessibilityElement(children: .combine)
@@ -201,52 +226,38 @@ struct MoneyFixSheet: View {
 
     // MARK: Picking a group
 
+    /// The groups as choices on the sheet's plain surface: Nous blue when picked, named, since six
+    /// groups share one gray in the charts.
     private var groups: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Move to")
+            HXSectionHeader(title: movingAlone ? "Move just this one to" : "Move to")
             FlowRow(spacing: 8) {
                 ForEach(MoneyGroup.allCases.filter { $0.rawValue != currentGroup }) { group in
-                    chip(group)
+                    ChoiceButton(title: group.name, isSelected: picked == group, minHitHeight: 44) {
+                        withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = group }
+                    }
                 }
             }
         }
     }
 
-    /// The group's name carries it; its series dot trails, since six groups share one gray.
-    private func chip(_ group: MoneyGroup) -> some View {
-        let isPicked = picked == group
-        return Button {
-            withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = group }
-        } label: {
-            HXChip(paper: .money, symbol: isPicked ? "checkmark" : nil, label: group.name) {
-                if group != .notSpending { MoneySeriesDot(group: group.rawValue) }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.chatTactile(.capsule))
-        .accessibilityLabel(Text(verbatim: group.name))
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        let count = MoneyFixModel.merchantCount(row, in: spending)
-        VStack(spacing: 8) {
+    /// Move all of the merchant's charges, or just this one. `chargeOnly` under a merchant fix, or
+    /// for a charge with no merchant key.
+    private func actions(chargeOnly: Bool) -> some View {
+        let count = MoneyFixModel.merchantCount(row, in: target.spending)
+        return VStack(spacing: 8) {
             if model.isWorking {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 40)
-            } else {
-                if let merchant = row.merchant, count > 0 {
-                    Button { apply(.merchant, key: merchant) } label: {
-                        Text(verbatim: count > 1 ? "Move all \(count) \(row.name) charges" : "Move every \(row.name) charge")
-                    }
-                    .buttonStyle(.chatDecision(.primary))
-                    Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
-                        .buttonStyle(.chatDecision(.secondary))
-                } else {
-                    Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
-                        .buttonStyle(.chatDecision(.primary))
+            } else if !chargeOnly, let merchant = row.merchant, count > 0 {
+                Button { apply(.merchant, key: merchant) } label: {
+                    Text(verbatim: count > 1 ? "Move all \(count) \(row.name) charges" : "Move every \(row.name) charge")
                 }
+                .buttonStyle(.chatDecision(.primary))
+                Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
+                    .buttonStyle(.chatDecision(.secondary))
+            } else {
+                Button { apply(.charge, key: row.id) } label: { Text(verbatim: "Just this one") }
+                    .buttonStyle(.chatDecision(.primary))
             }
         }
         .disabled(picked == nil)
@@ -255,8 +266,7 @@ struct MoneyFixSheet: View {
     private func apply(_ scope: MoneyFixScope, key: String) {
         guard let picked else { return }
         Task {
-            let saved = await model.save(scope: scope, key: key, group: picked, name: row.name)
-            if saved || model.unsupported { dismiss() }
+            if await model.save(scope: scope, key: key, group: picked, name: row.name) { dismiss() }
         }
     }
 
@@ -286,6 +296,13 @@ struct MoneyFixSheet: View {
                     Button { remove(fix) } label: { Text(verbatim: "Remove") }
                         .buttonStyle(.chatDecision(.secondary))
                         .accessibilityHint(Text(verbatim: "Puts it back where the rules place it"))
+                    if MoneyFixModel.canMoveAlone(under: fix) {
+                        Button {
+                            withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { movingAlone = true }
+                        } label: { Text(verbatim: "Just this one…") }
+                            .buttonStyle(.chatDecision(.secondary))
+                            .accessibilityHint(Text(verbatim: "Moves this charge alone and keeps the fix for \(fix.name)"))
+                    }
                 }
             }
             .padding(12)
@@ -297,14 +314,13 @@ struct MoneyFixSheet: View {
     private func remove(_ fix: MoneySpending.Fix) {
         guard let scope = MoneyFixScope(rawValue: fix.scope) else { return }
         Task {
-            let removed = await model.remove(scope: scope, key: fix.key)
-            if removed || model.unsupported { dismiss() }
+            if await model.remove(scope: scope, key: fix.key) { dismiss() }
         }
     }
 }
 
-/// "Moved 6 charges to Food & drink · Undo" at the top of Spending after a save, until it's
-/// dismissed or the screen goes away. A failed Undo stays, with the reason, as Try again.
+/// "Moved 6 charges to Food & drink · Undo", pinned over the foot of Spending after a save until
+/// it's dismissed or the screen goes away. A failed Undo stays, with the reason, as Try again.
 struct MoneyFixNote: View {
     let note: MoneyFixModel.Note
     let model: MoneyFixModel
@@ -313,7 +329,7 @@ struct MoneyFixNote: View {
         HStack(spacing: 8) {
             Text(verbatim: model.undoError.map { "Couldn't undo: \($0)" } ?? note.text)
                 .font(AppFont.footnote())
-                .foregroundStyle(model.undoError == nil ? Color.hxTextSecondary : Color.hxDanger)
+                .foregroundStyle(model.undoError == nil ? Color.hxTextPrimary : Color.hxDanger)
                 .lineLimit(2)
             Spacer(minLength: 8)
             if model.isWorking {
@@ -342,5 +358,6 @@ struct MoneyFixNote: View {
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .hxCard()
+        .hxShadow(.float)
     }
 }
