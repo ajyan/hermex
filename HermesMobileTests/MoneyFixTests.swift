@@ -302,6 +302,12 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(all.endSpoken, "2 placed")
     }
 
+    func testFixSheetFitsItsHeightToItsContent() {
+        XCTAssertNil(MoneyFixSheet.fittedHeight(content: 337, top: 0, bottom: 0, container: 0), "Nothing to fit before a real layout")
+        XCTAssertEqual(MoneyFixSheet.fittedHeight(content: 337, top: 116, bottom: 168.4, container: 589.6), 622,
+                       "The content plus the bar above and the pinned actions below, whatever the sheet's height now")
+    }
+
     func testPipsCapAtTenWithOverflow() {
         XCTAssertEqual(MoneyFixQueue.pips(14).shown, 10)
         XCTAssertEqual(MoneyFixQueue.pips(14).overflow, "+4")

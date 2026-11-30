@@ -613,11 +613,23 @@ final class MoneySpendingTests: XCTestCase {
                 try write(window, to: directory.appendingPathComponent("spending-\(screen)-\(name).png"))
             }
         }
-        // Fix group at its opening half height: the actions pinned at the foot, the groups scrolling.
+        // Fix group at the height it opens to: measured on a full window, then drawn at that height.
         if let (_, sheet, _) = screens.first(where: { $0.0 == "fix-sheet" }) {
+            final class Fit { var height: CGFloat? }
+            let fit = Fit()
+            try await host({ appeared in
+                sheet.dynamicTypeSize(typeSize).onPreferenceChange(MoneyFixSheetFitKey.self) { height in
+                    guard let height else { return }
+                    // The latest fit wins; the first lets the render go on.
+                    let first = fit.height == nil
+                    fit.height = height
+                    if first { appeared() }
+                }
+            }, size: CGSize(width: 402, height: 874), style: style, inStack: false) { _ in }
+            let height = min(try XCTUnwrap(fit.height), 874)
             try await host({ appeared in sheet.dynamicTypeSize(typeSize).onAppear(perform: appeared) },
-                           size: CGSize(width: 402, height: 440), style: style, inStack: false) { window in
-                try write(window, to: directory.appendingPathComponent("spending-fix-sheet-medium-\(name).png"))
+                           size: CGSize(width: 402, height: height), style: style, inStack: false) { window in
+                try write(window, to: directory.appendingPathComponent("spending-fix-sheet-fitted-\(name).png"))
             }
         }
     }

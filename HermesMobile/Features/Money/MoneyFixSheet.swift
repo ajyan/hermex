@@ -183,15 +183,30 @@ struct MoneyFixSheet: View {
     @State private var picked: MoneyGroup?
     /// "Just this one…" under a merchant fix: the picker with only the charge-scope action.
     @State private var movingAlone = false
-    /// Opens at half height; the groups and the pinned actions fit it, and a drag shows the rest.
-    @State private var detent = PresentationDetent.medium
+    /// The sheet's height that shows everything, from the last layout; nil until measured.
+    @State private var fitted: CGFloat?
+    /// Opens at `fitted`; a drag reaches `.large`, which a long picker at large text falls back to.
+    @State private var detent = PresentationDetent.large
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var row: MoneySpending.Transaction { target.row }
 
+    /// The sheet's height that shows all of its content: the scroll content plus what sits over it
+    /// (the header bar above, the pinned actions and the home indicator below). The scroll view
+    /// spans the sheet, so this doesn't depend on the sheet's height now. Nil before a real layout.
+    static func fittedHeight(_ geometry: ScrollGeometry) -> CGFloat? {
+        fittedHeight(content: geometry.contentSize.height, top: geometry.contentInsets.top,
+                     bottom: geometry.contentInsets.bottom, container: geometry.containerSize.height)
+    }
+
+    static func fittedHeight(content: CGFloat, top: CGFloat, bottom: CGFloat, container: CGFloat) -> CGFloat? {
+        container > 0 ? (content + top + bottom).rounded(.up) : nil
+    }
+
     var body: some View {
         let fix = MoneyFixModel.fix(for: row, in: target.spending)
+        let picking = !model.unsupported && (fix == nil || movingAlone)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -203,19 +218,28 @@ struct MoneyFixSheet: View {
                             groups
                         }
                     }
-                    if let error = model.error {
+                    // While picking, a failed save shows in the pinned bar, beside the button that tried it.
+                    if !picking, let error = model.error {
                         MoneyFixErrorLine(text: error)
                     }
                 }
                 .padding(16)
             }
-            // Pinned at the foot, so the half-height sheet keeps them in reach while the groups scroll.
+            .onScrollGeometryChange(for: CGFloat?.self, of: Self.fittedHeight) { _, height in
+                if let height { refit(to: height) }
+            }
+            // Pinned at the foot, so the actions stay in reach when the groups run past the sheet.
             .safeAreaInset(edge: .bottom) {
-                if !model.unsupported, fix == nil || movingAlone {
-                    actions(chargeOnly: fix != nil)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(Color.hxCanvas)
+                if picking {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let error = model.error { MoneyFixErrorLine(text: error) }
+                        actions(chargeOnly: fix != nil)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.hxCanvas)
+                    // The edge says the groups go on under it when they are cut off.
+                    .overlay(alignment: .top) { HXRowDivider() }
                 }
             }
             .background(Color.hxCanvas.ignoresSafeArea())
@@ -227,9 +251,21 @@ struct MoneyFixSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        .preference(key: MoneyFixSheetFitKey.self, value: fitted)
+        .presentationDetents(fitted.map { [.height($0), .large] } ?? [.large], selection: $detent)
         .interactiveDismissDisabled(model.isWorking)
         .onAppear { model.clearError() }
+    }
+
+    /// Sizes the sheet to its content whenever the content changes (a pick rewording Always…, an
+    /// error in the bar). It follows while the sheet sits at its fitted height (or before the first
+    /// fit), and leaves `.large` alone once it was dragged there. The system keeps a height past
+    /// `.large` at `.large`.
+    private func refit(to height: CGFloat) {
+        if let fitted, abs(fitted - height) <= 1 { return }
+        let following = fitted == nil || detent != .large
+        fitted = height
+        if following { detent = .height(height) }
     }
 
     private var currentGroup: String { row.group == "transfer" ? MoneyGroup.notSpending.rawValue : row.group ?? "" }
@@ -357,6 +393,12 @@ struct MoneyFixSheet: View {
 }
 
 /// Why a save or remove failed, inline where it was tried: Fix group, the queue, Your fixes.
+/// Fix group's fitted height, for the review renders.
+struct MoneyFixSheetFitKey: PreferenceKey {
+    static var defaultValue: CGFloat?
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = nextValue() ?? value }
+}
+
 struct MoneyFixErrorLine: View {
     let text: String
 

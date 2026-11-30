@@ -221,20 +221,12 @@ struct MoneySpendingView: View {
     private var questions: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: "Ask Atlas")
-            // Runs to the screen's edges with the gutter as a content margin, and settles on a whole
-            // chip, so a scrolled row never stops on half a question.
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(MoneyQuestions.all, id: \.self) { question in
-                        MoneyAskChip(question: question) { ask(question) }
-                    }
+            // Wrapped, so every question shows whole.
+            FlowRow(spacing: 8) {
+                ForEach(MoneyQuestions.all, id: \.self) { question in
+                    MoneyAskChip(question: question) { ask(question) }
                 }
-                .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollIndicators(.hidden)
-            .padding(.horizontal, -16)
         }
     }
 

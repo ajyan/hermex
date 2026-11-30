@@ -340,9 +340,10 @@ extension MoneySpendingCopy {
         let gap = value - usual
         guard abs(gap) >= max(5, usual * 0.05) else { return UsualMark(symbol: "equal", text: "usual", spoken: "About usual") }
         let way = gap > 0 ? "more than usual" : "less than usual"
-        let text = MoneyFormat.amount(abs(gap), hidden: hidden)
-        let spoken = hidden ? way.prefix(1).uppercased() + way.dropFirst() : "\(text.dropFirst()) dollars \(way)"
-        return UsualMark(symbol: gap > 0 ? "arrow.up" : "arrow.down", text: text, spoken: spoken)
+        let dollars = Int(abs(gap).rounded()).formatted(.number.locale(Locale(identifier: "en_US")))
+        let spoken = hidden ? way.prefix(1).uppercased() + way.dropFirst() : "\(dollars) dollars \(way)"
+        return UsualMark(symbol: gap > 0 ? "arrow.up" : "arrow.down", text: MoneyFormat.amount(abs(gap), hidden: hidden),
+                         spoken: spoken)
     }
 
     /// The pace chart's y range: from just under the lower line to over the higher, with room for

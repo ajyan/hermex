@@ -316,7 +316,8 @@ struct MoneyAskChip: View {
 
     var body: some View {
         Button(action: ask) {
-            HXChip(paper: .money, symbol: symbol, label: question)
+            // Two lines, so a long question wraps at large text instead of losing its middle.
+            HXChip(paper: .money, symbol: symbol, label: question, lines: 2)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
