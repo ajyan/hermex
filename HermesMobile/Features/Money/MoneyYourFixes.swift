@@ -8,9 +8,13 @@ enum MoneyYourFixes {
         "\(fix.name) → \(MoneyFixModel.groupName(fix.group))"
     }
 
-    /// "6 charges", or "Just this charge" for a charge fix.
+    /// "6 charges", or "Just this charge · Oct 14" for a charge fix (without the day when the charge
+    /// isn't in the file).
     static func detail(_ fix: MoneySpending.Fix) -> String {
-        if fix.scope == MoneyFixScope.charge.rawValue { return "Just this charge" }
+        if fix.scope == MoneyFixScope.charge.rawValue {
+            guard let day = fix.day, !day.isEmpty else { return "Just this charge" }
+            return "Just this charge · \(MoneyPoint.label(day: day))"
+        }
         return fix.count == 1 ? "1 charge" : "\(fix.count) charges"
     }
 

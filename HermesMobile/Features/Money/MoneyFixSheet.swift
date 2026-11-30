@@ -76,8 +76,12 @@ final class MoneyFixModel {
             await reload()
             self.note = nil
         } catch {
-            if Self.isNotFound(error) { unsupported = true; self.note = nil }
-            undoError = error.localizedDescription
+            if Self.isNotFound(error) {
+                unsupported = true
+                undoError = "This server can't save fixes."
+            } else {
+                undoError = error.localizedDescription
+            }
         }
     }
 
@@ -116,6 +120,11 @@ final class MoneyFixModel {
         if let charge = fixes.first(where: { $0.scope == MoneyFixScope.charge.rawValue && $0.key == row.id }) { return charge }
         guard let merchant = row.merchant else { return nil }
         return fixes.first { $0.scope == MoneyFixScope.merchant.rawValue && $0.key == merchant }
+    }
+
+    /// Money in that the rules call income (a paycheck) is never fixed: no row tap opens Fix group.
+    static func isFixable(_ row: MoneySpending.Transaction) -> Bool {
+        !(row.amount > 0 && row.group == "income")
     }
 
     /// A merchant fix can be too broad (one Amazon key covers gifts and household), so a charge it
@@ -342,7 +351,8 @@ struct MoneyGroupPicker: View {
 }
 
 /// "Moved 6 charges to Food & drink · Undo", pinned over the foot of Spending after a save until
-/// it's dismissed or the screen goes away. A failed Undo stays, with the reason, as Try again.
+/// it's dismissed or the screen goes away. A failed Undo stays, with the reason, as Try again (or
+/// with only Dismiss when the server has no fix route).
 struct MoneyFixNote: View {
     let note: MoneyFixModel.Note
     let model: MoneyFixModel
@@ -357,14 +367,16 @@ struct MoneyFixNote: View {
             if model.isWorking {
                 ProgressView().frame(minWidth: 44, minHeight: 44)
             } else {
-                Button { Task { await model.undo() } } label: {
-                    Text(verbatim: model.undoError == nil ? "Undo" : "Try again")
-                        .font(AppFont.subheadline(weight: .semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                if !model.unsupported {  // a server without the route would only fail again
+                    Button { Task { await model.undo() } } label: {
+                        Text(verbatim: model.undoError == nil ? "Undo" : "Try again")
+                            .font(AppFont.subheadline(weight: .semibold))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityHint(Text(verbatim: "Puts the charges back where they were"))
                 }
-                .buttonStyle(.borderless)
-                .accessibilityHint(Text(verbatim: "Puts the charges back where they were"))
                 Button { model.dismissNote() } label: {
                     Image(systemName: "xmark")
                         .font(AppFont.footnote(weight: .semibold))
