@@ -80,10 +80,10 @@ struct WeekHeldCard: View {
                 MonthHighlights(tiles: tiles, palette: palette, revealed: revealed).padding(.top, 18)
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
-                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.5).padding(.top, 22)
+                MonthSnippets(snippets: snippets, palette: palette, revealed: revealed, delay: 0.5).padding(.top, HXSpace.md)
             }
             if let advisors = month?.advisors, !advisors.isEmpty {
-                MonthAdvisors(title: "Your advisor's read", notes: advisors, palette: palette).padding(.top, 22)
+                MonthAdvisors(notes: advisors, palette: palette).padding(.top, HXSpace.md)
             }
         }
         .monthReveal(card, viewModel, $revealed)
@@ -142,10 +142,10 @@ struct WeekPlanCard: View {
             }
             if let snippets = month?.snippets, !snippets.isEmpty {
                 MonthSnippets(title: "From your week", snippets: snippets, palette: palette, revealed: revealed, delay: 0.3)
-                    .padding(.top, 20)
+                    .padding(.top, HXSpace.md)
             }
             if let advisors = month?.advisors, !advisors.isEmpty {
-                MonthAdvisors(title: "Your advisor's read", notes: advisors, palette: palette).padding(.top, 20)
+                MonthAdvisors(notes: advisors, palette: palette).padding(.top, HXSpace.md)
             }
             Text(verbatim: "Atlas proposes")
                 .font(AppFont.subheadline(weight: .semibold))
