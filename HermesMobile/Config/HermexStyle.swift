@@ -14,6 +14,16 @@ enum HXRadius {
     static let xl: CGFloat = 28
 }
 
+/// The 0.5 pt `hxSeparator` hairline between rows inside a neutral card.
+struct HXRowDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(Color.hxSeparator)
+            .frame(height: 0.5)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The app's shadows (DESIGN.md § Elevation). Everything inline in chat is flat.
 enum HXShadow {
     /// A lifted hero paper; `stacked` is a card waiting behind the top one.

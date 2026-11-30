@@ -97,7 +97,7 @@ RULES: list[Rule] = [
          re.compile(r"\b(Color|UIColor)\.(white|black)\b|\.foregroundStyle\(\.(white|black)\)"),
          CONFIG, everywhere=False),
     Rule("system Divider",
-         "use an hxSeparator hairline (PrepRowDivider) inside cards",
+         "use an hxSeparator hairline (HXRowDivider) inside cards",
          re.compile(r"(^|[^A-Za-z])Divider\(\)"),
          CONFIG, everywhere=False),
     Rule("bar chart",

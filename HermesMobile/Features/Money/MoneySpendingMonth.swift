@@ -22,7 +22,6 @@ struct MoneySpendingMonthSections<Rest: View>: View {
     @ViewBuilder let rest: (MoneySpendingSection) -> Rest
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static var worthPreview: Int { 3 }
     private static var logPreview: Int { 12 }
 
     var body: some View {
@@ -115,20 +114,22 @@ struct MoneySpendingMonthSections<Rest: View>: View {
 
     // MARK: Worth a look
 
-    /// What stood out, then what looks off: three rows, then Show all. Each row asks Atlas.
+    /// What stood out, then what looks off: three rows (the biggest flag among them), then Show all.
+    /// Each row asks Atlas.
     private func worthALook(_ items: [MoneySpendingCopy.WorthALookItem]) -> some View {
-        let preview = MoneySpendingCopy.preview(items, limit: Self.worthPreview, showsAll: showsAllWorth)
+        let preview = MoneySpendingCopy.worthVisible(items, showsAll: showsAllWorth)
         return VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Worth a look", trailing: "\(items.count)")
+            // Show all names the count, so the header doesn't repeat it.
+            HXSectionHeader(title: "Worth a look", trailing: preview.toggle == nil ? "\(items.count)" : nil)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(preview.shown.enumerated()), id: \.element.id) { offset, item in
-                    if offset > 0 { PrepRowDivider().padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
                     MoneyAskRow(title: item.title, detail: item.detail, group: item.group, symbol: item.symbol, hidden: hidden) {
                         ask(item.question)
                     }
                 }
                 if let toggle = preview.toggle {
-                    PrepRowDivider().padding(.leading, 12)
+                    HXRowDivider().padding(.leading, 12)
                     MoneyShowAllButton(title: toggle, showsAll: $showsAllWorth)
                 }
             }
@@ -152,10 +153,10 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                     MoneyShareRing(slices: slices, picked: picked.map { HermexSeries.key(for: $0) })
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                    PrepRowDivider()
+                    HXRowDivider()
                 }
                 ForEach(Array(detail.summary.categories.enumerated()), id: \.element.id) { offset, category in
-                    if offset > 0 { PrepRowDivider().padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
                     categoryRow(category)
                 }
             }
@@ -289,7 +290,7 @@ struct MoneyRowsCard<Item: Identifiable, Row: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
-                if offset > 0 { Divider().overlay(Color.hxSeparator).padding(.leading, 12) }
+                if offset > 0 { HXRowDivider().padding(.leading, 12) }
                 row(item)
             }
         }

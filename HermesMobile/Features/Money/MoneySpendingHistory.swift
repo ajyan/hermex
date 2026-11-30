@@ -248,6 +248,8 @@ extension MoneySpendingCopy {
     /// One row of Worth a look: a month's stand-out (its group's dot) or a flag (its kind's symbol).
     struct WorthALookItem: Equatable, Identifiable {
         let id: String
+        /// A flag rather than a stand-out, so the first three can make room for one.
+        var isFlag = false
         let title: String
         let detail: String
         var group: String?
@@ -256,13 +258,11 @@ extension MoneySpendingCopy {
     }
 
     /// Worth a look: the stand-outs in their own order, then the flags by amount, biggest first, those
-    /// without one last. A flag a stand-out already tells (the same title, or only charges that one
-    /// stand-out names) is left out.
+    /// without one last. A flag whose charges one stand-out already names is left out.
     static func worthALook(stands: [MoneySpending.Stand], flags: [MoneySpending.Flag]) -> [WorthALookItem] {
-        let titles = Set(stands.map(\.title))
         let groups = stands.map { Set($0.txns) }
         let untold = flags.filter { flag in
-            !titles.contains(flag.title) && !(!flag.txns.isEmpty && groups.contains { Set(flag.txns).isSubset(of: $0) })
+            flag.txns.isEmpty || !groups.contains { Set(flag.txns).isSubset(of: $0) }
         }
         let ordered = untold.enumerated().sorted { a, b in
             switch (a.element.amount, b.element.amount) {
@@ -273,7 +273,28 @@ extension MoneySpendingCopy {
             }
         }.map(\.element)
         return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group, question: $0.question) }
-            + ordered.map { WorthALookItem(id: "flag|" + $0.id, title: $0.title, detail: $0.detail, symbol: $0.symbol, question: $0.question) }
+            + ordered.map { WorthALookItem(id: "flag|" + $0.id, isFlag: true, title: $0.title, detail: $0.detail, symbol: $0.symbol, question: $0.question) }
+    }
+
+    /// Worth a look's rows before Show all: the first three, except that while there are flags the
+    /// biggest one always shows, so the stand-outs keep at most two (fewer, and flags fill in).
+    static func worthVisible(_ items: [WorthALookItem], limit: Int = 3, showsAll: Bool) -> (shown: [WorthALookItem], toggle: String?) {
+        let plain = preview(items, limit: limit, showsAll: showsAll)
+        guard !showsAll, plain.toggle != nil, items.contains(where: \.isFlag) else { return plain }
+        let stands = items.filter { !$0.isFlag }.prefix(limit - 1)
+        let flags = items.filter(\.isFlag).prefix(limit - stands.count)
+        return (Array(stands) + flags, plain.toggle)
+    }
+
+    /// Money's spending card count: what Spending's Worth a look lists for this month, or the flags
+    /// alone from a file without this month's detail.
+    static func worthALookCount(_ spending: MoneySpending) -> Int {
+        guard let current = spending.months.first(where: \.current) else { return spending.flags.count }
+        return worthALook(spending, current).count
+    }
+
+    static func worthALookLabel(_ count: Int) -> String {
+        count == 1 ? "1 thing worth a look" : "\(count) things worth a look"
     }
 
     /// A month's Worth a look. The flags cover the last 45 days, so only this month shows them.
