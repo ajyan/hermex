@@ -269,6 +269,37 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(MoneySpendingCopy.worthALook(s, s.months[1]).map(\.title), s.months[1].stands.map(\.title))
     }
 
+    func testWorthALookRowOpensTheChargesBehindIt() throws {
+        let s = try fixture()
+        let october = MoneySpendingCopy.worthALook(s, s.months[0])
+        // Each row carries the charges behind it, a stand-out's and a flag's alike.
+        XCTAssertEqual(october[0].txns, s.months[0].stands[0].txns)
+        let conEd = try XCTUnwrap(october.first { $0.title == "Con Edison keeps going up" })
+        XCTAssertEqual(conEd.txns, try XCTUnwrap(s.flags.first { $0.title == conEd.title }).txns)
+        XCTAssertEqual(MoneySpendingCopy.worthCharges(october[0], in: s).map(\.name),
+                       ["Blink Fitness Annual", "Netflix", "Spotify USA"])
+        // A row with no charges behind it has nothing to open.
+        let kept = try XCTUnwrap(MoneySpendingCopy.worthALook(s, s.months[1]).first { $0.title.hasPrefix("You kept") })
+        XCTAssertTrue(MoneySpendingCopy.worthCharges(kept, in: s).isEmpty)
+
+        // A tap opens a row, a second closes it, and another row's tap moves the one open.
+        XCTAssertEqual(MoneySpendingCopy.worthOpen(tapping: "a", open: nil), "a")
+        XCTAssertNil(MoneySpendingCopy.worthOpen(tapping: "a", open: "a"))
+        XCTAssertEqual(MoneySpendingCopy.worthOpen(tapping: "b", open: "a"), "b")
+    }
+
+    func testChargeCaptionNamesItsAccountAndGroup() throws {
+        let s = try fixture()
+        let netflix = try XCTUnwrap(s.transactions.first { $0.name == "Netflix" })
+        let account = s.account(netflix.account)
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: account, showsGroup: true),
+                       "Cash Back Card ··7710 · Subscriptions")
+        // Under a group's own row the group would repeat its header.
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: account, showsGroup: false), "Cash Back Card ··7710")
+        XCTAssertEqual(MoneySpendingCopy.chargeCaption(netflix, account: nil, showsGroup: true), "Subscriptions")
+        XCTAssertNil(MoneySpendingCopy.chargeCaption(netflix, account: nil, showsGroup: false))
+    }
+
     func testTopThreeThenShowAll() throws {
         // October: three stand-outs and three flags; the biggest flag takes the third row.
         let s = try fixture()
@@ -379,6 +410,14 @@ final class MoneySpendingTests: XCTestCase {
                     .dynamicTypeSize(typeSize).onAppear(perform: appeared)
             }, size: CGSize(width: 402, height: 2700), style: style) { window in
                 try write(window, to: directory.appendingPathComponent("spending-foot-\(name).png"))
+            }
+            // Worth a look with its first row open on the charges behind it.
+            let firstWorth = try XCTUnwrap(MoneySpendingCopy.worthALook(try XCTUnwrap(model.spending), try XCTUnwrap(model.spending?.months.first)).first)
+            try await host({ appeared in
+                MoneySpendingView(viewModel: model, ask: { _ in }, openWorth: firstWorth.id)
+                    .dynamicTypeSize(typeSize).onAppear(perform: appeared)
+            }, size: CGSize(width: 402, height: 1400), style: style) { window in
+                try write(window, to: directory.appendingPathComponent("spending-worth-open-\(name).png"))
             }
             for (suffix, span, index) in [("september", MoneySpendingView.Span.month, 1), ("year", .year, 0)] {
                 try await host({ appeared in

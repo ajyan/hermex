@@ -29,6 +29,7 @@ struct MoneySpendingView: View {
     @State private var monthIndex = 0
     @State private var picked: String?
     @State private var showsAllWorth = false
+    @State private var openWorth: String?
     @State private var showsAllLog = false
     @State private var fixModel: MoneyFixModel
     /// The charge Fix group is open for, with Spending as it stood when it opened.
@@ -39,11 +40,13 @@ struct MoneySpendingView: View {
     @State private var opensFixesAfterQueue = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0) {
+    init(viewModel: MoneyViewModel, ask: @escaping (String) -> Void, span: Span = .month, monthIndex: Int = 0,
+         openWorth: String? = nil) {
         self.viewModel = viewModel
         self.ask = ask
         _span = State(initialValue: span)
         _monthIndex = State(initialValue: monthIndex)
+        _openWorth = State(initialValue: openWorth)
         _fixModel = State(initialValue: MoneyFixModel(client: viewModel.fixClient, reload: { [viewModel] in
             await viewModel.reloadSpending()
         }))
@@ -149,7 +152,7 @@ struct MoneySpendingView: View {
             spending: spending, detail: detail, hidden: hidden,
             older: index + 1 < months.count ? { step(to: index + 1) } : nil,
             newer: index > 0 ? { step(to: index - 1) } : nil,
-            picked: $picked, showsAllWorth: $showsAllWorth, showsAllLog: $showsAllLog, ask: ask,
+            picked: $picked, showsAllWorth: $showsAllWorth, openWorth: $openWorth, showsAllLog: $showsAllLog, ask: ask,
             fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
             placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil
         ) { id in
@@ -162,6 +165,7 @@ struct MoneySpendingView: View {
             monthIndex = index
             picked = nil
             showsAllWorth = false
+            openWorth = nil
             showsAllLog = false
         }
     }

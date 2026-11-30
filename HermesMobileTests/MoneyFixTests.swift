@@ -101,6 +101,14 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertTrue(MoneyFixModel.isFixable(try row(-42, "food")))
         XCTAssertTrue(MoneyFixModel.isFixable(try row(12.5, "food")), "a refund can still be fixed")
         XCTAssertTrue(MoneyFixModel.isFixable(try row(-20, "income")))
+
+        // A charge row's tap and its Change group… menu share one gate: a screen that offers fixes
+        // and a charge that isn't income.
+        var opened = 0
+        XCTAssertNil(MoneyTransactionRow.fixAction(nil, for: try row(-42, "food")), "no fixes on this server or file")
+        XCTAssertNil(MoneyTransactionRow.fixAction({ opened += 1 }, for: try row(2400, "income")))
+        MoneyTransactionRow.fixAction({ opened += 1 }, for: try row(-42, "food"))?()
+        XCTAssertEqual(opened, 1)
     }
 
     func testNotFoundHidesFixControls() async {

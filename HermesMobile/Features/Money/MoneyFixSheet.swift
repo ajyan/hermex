@@ -155,7 +155,7 @@ final class MoneyFixModel {
     }
 
     /// A raw group key's name: "food" → "Food & drink", "transfer" → "Not spending".
-    static func groupName(_ key: String?) -> String {
+    nonisolated static func groupName(_ key: String?) -> String {
         guard let key, !key.isEmpty else { return "Other" }
         if key == "transfer" { return MoneyGroup.notSpending.name }
         return MoneyGroup(rawValue: key)?.name ?? key.prefix(1).uppercased() + key.dropFirst()

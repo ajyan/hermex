@@ -275,7 +275,8 @@ struct MoneyFixQueueSheet: View {
             if !charges.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(charges.prefix(Self.shownCharges)) { row in
-                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true)
+                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
+                                            showsGroup: false)
                     }
                     if charges.count > Self.shownCharges {
                         Text(verbatim: "and \(charges.count - Self.shownCharges) more")

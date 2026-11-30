@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One month of Spending, stepped through with the arrows, in `MoneySpendingView.monthSections`
 /// order: the total against the usual and its running pace, Worth a look (what stood out and, this
-/// month, what looks off), where it went (the share ring over the groups; a row picks its slice and
+/// month, what looks off; a row opens the charges behind it), where it went (the share ring over the groups; a row picks its slice and
 /// opens its transactions) and every transaction by day. `rest` draws the sections the screen owns,
 /// such as Before payday, in their place.
 struct MoneySpendingMonthSections<Rest: View>: View {
@@ -13,6 +13,8 @@ struct MoneySpendingMonthSections<Rest: View>: View {
     let newer: (() -> Void)?
     @Binding var picked: String?
     @Binding var showsAllWorth: Bool
+    /// The Worth a look row open on its charges.
+    @Binding var openWorth: String?
     @Binding var showsAllLog: Bool
     let ask: (String) -> Void
     /// Opens Fix group for a charge; nil when this server or file can't take fixes.
@@ -115,7 +117,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
     // MARK: Worth a look
 
     /// What stood out, then what looks off: three rows (the biggest flag among them), then Show all.
-    /// Each row asks Atlas.
+    /// A row's body opens the charges behind it, like a group under Where it went; its bubble asks Atlas.
     private func worthALook(_ items: [MoneySpendingCopy.WorthALookItem]) -> some View {
         let preview = MoneySpendingCopy.worthVisible(items, showsAll: showsAllWorth)
         return VStack(alignment: .leading, spacing: 8) {
@@ -124,9 +126,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(preview.shown.enumerated()), id: \.element.id) { offset, item in
                     if offset > 0 { HXRowDivider().padding(.leading, 12) }
-                    MoneyAskRow(title: item.title, detail: item.detail, group: item.group, symbol: item.symbol, hidden: hidden) {
-                        ask(item.question)
-                    }
+                    worthRow(item)
                 }
                 if let toggle = preview.toggle {
                     HXRowDivider().padding(.leading, 12)
@@ -135,6 +135,30 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCard()
+        }
+    }
+
+    private func worthRow(_ item: MoneySpendingCopy.WorthALookItem) -> some View {
+        let charges = MoneySpendingCopy.worthCharges(item, in: spending)
+        let isOpen = openWorth == item.id && !charges.isEmpty
+        let tap: MoneyAskRow.Tap = charges.isEmpty ? .still : .opens(isOpen: isOpen) {
+            withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+                openWorth = MoneySpendingCopy.worthOpen(tapping: item.id, open: openWorth)
+            }
+        }
+        return VStack(spacing: 0) {
+            MoneyAskRow(title: item.title, detail: item.detail, group: item.group, symbol: item.symbol, hidden: hidden, tap: tap) {
+                ask(item.question)
+            }
+            if isOpen {
+                VStack(spacing: 0) {
+                    ForEach(charges) { row in
+                        MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
+                                            fix: fix.map { fix in { fix(row) } })
+                    }
+                }
+                .padding(.vertical, 4)
+            }
         }
     }
 
@@ -207,7 +231,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 VStack(spacing: 0) {
                     ForEach(spending.transactions(category.txns)) { row in
                         MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
-                                            fix: fix.map { fix in { fix(row) } })
+                                            showsGroup: false, fix: fix.map { fix in { fix(row) } })
                     }
                 }
                 .padding(.vertical, 4)
@@ -299,8 +323,19 @@ struct MoneyRowsCard<Item: Identifiable, Row: View>: View {
 }
 
 /// Something worth asking about: a dot or symbol, a title and a one-line why, and the bubble that
-/// starts a chat with Atlas.
+/// starts a chat with Atlas. With `tap` other than `.ask` the bubble is its own button and the body
+/// opens what's behind the row (Spending's Worth a look) or stays still.
 struct MoneyAskRow: View {
+    /// What a tap on the row's body does.
+    enum Tap {
+        /// Asks Atlas, like the bubble: the whole row is one button.
+        case ask
+        /// Nothing; only the bubble asks.
+        case still
+        /// Opens or closes what's behind the row; only the bubble asks.
+        case opens(isOpen: Bool, toggle: () -> Void)
+    }
+
     let title: String
     let detail: String
     var group: String?
@@ -312,62 +347,120 @@ struct MoneyAskRow: View {
     var secondary: Color = .hxTextSecondary
     /// The bubble's color: Nous blue on Money's screens, the card's ink on a Daily Brief card.
     var control: Color = .accentColor
+    var tap: Tap = .ask
     let ask: () -> Void
 
     var body: some View {
-        Button(action: ask) {
-            HStack(alignment: .top, spacing: 10) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .font(AppFont.subheadline(weight: .semibold))
-                        .foregroundStyle(HermexPaper.money.glow)
-                        .frame(width: 20)
-                        .accessibilityHidden(true)
-                } else {
-                    MoneySeriesDot(group: group).padding(.top, 5)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: hidden ? MoneySpendingCopy.masked(title) : title)
-                        .font(AppFont.subheadline(weight: .semibold))
-                        .foregroundStyle(Color.hxTextPrimary)
-                    Text(verbatim: hidden ? MoneySpendingCopy.masked(detail) : detail)
-                        .font(AppFont.caption())
-                        .foregroundStyle(secondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: "bubble.left")
-                    .font(AppFont.caption(weight: .semibold))
-                    .foregroundStyle(control)
-                    .accessibilityHidden(true)
+        switch tap {
+        case .ask:
+            Button(action: ask) {
+                content(bubbleShown: true, isOpen: false).contentShape(Rectangle())
             }
-            .padding(.horizontal, inset)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(.chatTactile(.card))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(verbatim: "Asks Atlas about it"))
+        case .still:
+            content(bubbleShown: false, isOpen: false)
+                .accessibilityElement(children: .combine)
+                .overlay(alignment: .topTrailing) { bubbleButton }
+        case let .opens(isOpen, toggle):
+            Button(action: toggle) {
+                content(bubbleShown: false, isOpen: isOpen).contentShape(Rectangle())
+            }
+            .buttonStyle(.chatTactile(.card))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+            .accessibilityHint(Text(verbatim: isOpen ? "Hides the charges" : "Shows the charges behind it"))
+            .overlay(alignment: .topTrailing) { bubbleButton }
         }
-        .buttonStyle(.chatTactile(.card))
-        .accessibilityElement(children: .combine)
+    }
+
+    /// The row's face. Without its own bubble it keeps the bubble's room, so the bubble button laid
+    /// over it lands where the glyph sits on a whole-row ask.
+    private func content(bubbleShown: Bool, isOpen: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(HermexPaper.money.glow)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+            } else {
+                MoneySeriesDot(group: group).padding(.top, 5)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: hidden ? MoneySpendingCopy.masked(title) : title)
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(Color.hxTextPrimary)
+                Text(verbatim: hidden ? MoneySpendingCopy.masked(detail) : detail)
+                    .font(AppFont.caption())
+                    .foregroundStyle(secondary)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 6)
+            bubble.opacity(bubbleShown ? 1 : 0)
+        }
+        .padding(.horizontal, inset)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear)
+    }
+
+    private var bubble: some View {
+        Image(systemName: "bubble.left")
+            .font(AppFont.caption(weight: .semibold))
+            .foregroundStyle(control)
+            .accessibilityHidden(true)
+    }
+
+    /// The bubble on its own: a 44 pt target from the row's top trailing corner.
+    private var bubbleButton: some View {
+        Button(action: ask) {
+            bubble
+                .padding(.top, 10)
+                .padding(.trailing, inset)
+                .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "Ask Atlas"))
         .accessibilityHint(Text(verbatim: "Asks Atlas about it"))
     }
 }
 
-/// One transaction: its category dot, name and account, and the amount (money in as "+$…" in green).
-/// With `fix`, a tap opens Fix group, except on income, which is never fixed.
+/// One transaction: its category dot, name, account and group, and the amount (money in as "+$…"
+/// in green). With `fix`, a tap or the context menu's Change group… opens Fix group, except on
+/// income, which is never fixed.
 struct MoneyTransactionRow: View {
     let row: MoneySpending.Transaction
     let account: MoneySpending.Account?
     let hidden: Bool
     let showsDay: Bool
+    /// The group in the caption; off under a group's own row, where it repeats the header.
+    var showsGroup = true
     var fix: (() -> Void)?
+    /// The day's column, wide enough for "Oct 14" at every text size so the dots line up.
+    @ScaledMetric(relativeTo: .caption) var dayWidth: CGFloat = 44
+
+    /// What the row's tap and Change group… do: `fix`, unless the charge is income.
+    static func fixAction(_ fix: (() -> Void)?, for row: MoneySpending.Transaction) -> (() -> Void)? {
+        guard let fix, MoneyFixModel.isFixable(row) else { return nil }
+        return fix
+    }
 
     var body: some View {
-        if let fix, MoneyFixModel.isFixable(row) {
+        if let fix = Self.fixAction(fix, for: row) {
             Button(action: fix) {
                 content.contentShape(Rectangle())
             }
             .buttonStyle(.chatTactile(.card))
             .accessibilityHint(Text(verbatim: "Changes its group"))
+            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+            .contextMenu {
+                Button(action: fix) {
+                    Label { Text(verbatim: "Change group…") } icon: { Image(systemName: "tag") }
+                }
+            }
         } else {
             content
         }
@@ -379,13 +472,14 @@ struct MoneyTransactionRow: View {
                 Text(verbatim: MoneyPoint.label(day: row.day))
                     .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
-                    .frame(minWidth: 44, alignment: .leading)
+                    .frame(minWidth: dayWidth, alignment: .leading)
             }
             MoneySeriesDot(group: row.group)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: row.name).font(AppFont.footnote()).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
-                if let account {
-                    Text(verbatim: account.label).font(AppFont.caption2()).foregroundStyle(Color.hxTextSecondary).lineLimit(1)
+                if let caption = MoneySpendingCopy.chargeCaption(row, account: account, showsGroup: showsGroup) {
+                    // Two lines at large text, so the group isn't the part cut off.
+                    Text(verbatim: caption).font(AppFont.caption2()).foregroundStyle(.hxSecondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 6)

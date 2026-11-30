@@ -255,6 +255,8 @@ extension MoneySpendingCopy {
         var group: String?
         var symbol: String?
         let question: String
+        /// The charges behind it, which its row opens.
+        var txns: [String] = []
     }
 
     /// Worth a look: the stand-outs in their own order, then the flags by amount, biggest first, those
@@ -272,8 +274,27 @@ extension MoneySpendingCopy {
             default: a.offset < b.offset
             }
         }.map(\.element)
-        return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group, question: $0.question) }
-            + ordered.map { WorthALookItem(id: "flag|" + $0.id, isFlag: true, title: $0.title, detail: $0.detail, symbol: $0.symbol, question: $0.question) }
+        return stands.map { WorthALookItem(id: "stand|" + $0.id, title: $0.title, detail: $0.detail, group: $0.group,
+                                          question: $0.question, txns: $0.txns) }
+            + ordered.map { WorthALookItem(id: "flag|" + $0.id, isFlag: true, title: $0.title, detail: $0.detail, symbol: $0.symbol,
+                                           question: $0.question, txns: $0.txns) }
+    }
+
+    /// The charges a Worth a look row opens; none (the row then only asks Atlas) when the vault named none.
+    static func worthCharges(_ item: WorthALookItem, in spending: MoneySpending) -> [MoneySpending.Transaction] {
+        spending.transactions(item.txns)
+    }
+
+    /// The Worth a look row open after a tap on `id`: it, or none when it was the one open.
+    static func worthOpen(tapping id: String, open: String?) -> String? {
+        open == id ? nil : id
+    }
+
+    /// A charge row's second line: "Cash Back Card ··7710 · Subscriptions", the group left off under a
+    /// group's own row, where it would repeat the header.
+    static func chargeCaption(_ row: MoneySpending.Transaction, account: MoneySpending.Account?, showsGroup: Bool) -> String? {
+        let parts = [account?.label, showsGroup ? MoneyFixModel.groupName(row.group) : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Worth a look's rows before Show all: the first three, except that while there are flags the
