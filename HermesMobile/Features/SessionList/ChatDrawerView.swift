@@ -19,8 +19,6 @@ struct ChatDrawerView<ServerMenu: View>: View {
     let showsWorkspace: Bool
     let actions: SessionListRowActions
     let serverName: String
-    let canCreateNewChat: Bool
-    let onNewChat: () -> Void
     /// Runs an auto-archive pass now ("Clean up old chats"). nil hides the row.
     let onOpen: (ShellPushDestination) -> Void
     /// Opens the sheet of idle chats waiting for a keep-or-archive decision.
@@ -116,12 +114,6 @@ struct ChatDrawerView<ServerMenu: View>: View {
                     // Opaque and on top, so the Status bar rises from behind it rather than across it.
                     .background(Color.hxCanvas)
                     .zIndex(1)
-                // Last, at the very foot: where the chat's composer sits once home closes.
-                if !isSearching {
-                    askBar
-                        .background(Color.hxCanvas)
-                        .zIndex(1)
-                }
             }
             // The Status bar rises above Settings when Status first answers, even with the drawer
             // open. Only the bottom bars animate, never the session list above them.
@@ -198,41 +190,6 @@ struct ChatDrawerView<ServerMenu: View>: View {
         }
         .buttonStyle(.hxPress(.card))
         .accessibilityElement(children: .combine)
-    }
-
-    /// Ask Atlas: starts a chat. A full-width bar at the very foot of home, under Status and
-    /// Settings, flat like the chat's composer and in the same place (DESIGN.md § Screens, Home).
-    private var askBar: some View {
-        Button(action: onNewChat) {
-            // Drawn like the chat's composer at rest, so it reads as the place to type.
-            HStack(spacing: HXSpace.sm) {
-                Text(verbatim: "Ask Atlas")
-                    .font(AppFont.body())
-                    .foregroundStyle(.hxSecondary)
-                Spacer(minLength: 0)
-                Image(systemName: "square.and.pencil")
-                    .font(AppFont.subheadline(weight: .semibold))
-                    // A fixed circle: the mark stops growing before it outgrows it.
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .foregroundStyle(Color.hxOnAccent)
-                    .frame(width: 38, height: 38)
-                    .background(.tint, in: Circle())
-                    .accessibilityHidden(true)
-            }
-            .padding(.leading, HXSpace.lg)
-            .padding(.trailing, 6)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color.hxSurface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.hxSeparator, lineWidth: 0.5))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.hxPress(.capsule))
-        .disabled(!canCreateNewChat)
-        .accessibilityLabel(Text(verbatim: "Ask Atlas"))
-        .accessibilityHint(Text(verbatim: "Starts a new chat"))
-        .padding(.horizontal, HXSpace.md)
-        .padding(.top, HXSpace.xs)
-        .padding(.bottom, HXSpace.sm)
     }
 
     /// A section row: its icon in its paper's glow on a faint wash tile, its name, and a

@@ -654,7 +654,7 @@ struct ChatShellView: View {
                 .disabled(viewModel.isViewingCachedData)
                 .accessibilityLabel("Call Atlas")
             } else {
-                // In a conversation, call on it; New Chat stays on the drawer's compose button and on long press.
+                // In a conversation, call on it; New Chat is on long press.
                 Button { callRequest += 1 } label: {
                     Image(systemName: "phone")
                 }
@@ -985,9 +985,6 @@ struct ChatShellView: View {
             showsWorkspace: showsSessionWorkspace,
             actions: sessionRowActions(),
             serverName: authManager.activeServer?.displayName ?? server.host() ?? server.absoluteString,
-            canCreateNewChat: !viewModel.isViewingCachedData
-                && (navigation.isOnBareNewChat || !navigation.isCreatingNewChat),
-            onNewChat: openNewChat,
             onOpen: { navigation.pushFromDrawer($0) },
             onReviewArchiveCandidates: { isPresentingArchiveReview = true },
             refresh: { await refreshSessionsAndActiveProfile() }
@@ -1615,10 +1612,10 @@ struct ChatShellView: View {
         )
     }
 
-    /// In-app New Chat (top bar, drawer, ⌘N). A project's own screen starts chats
+    /// In-app New Chat (top bar, ⌘N). A project's own screen starts chats
     /// in that project (#875); system entry points never inherit one.
     private func openNewChat() {
-        // Home sits over an untouched new chat: Ask Atlas uncovers it rather than making another.
+        // Home sits over an untouched new chat: New Chat uncovers it rather than making another.
         if navigation.isOnBareNewChat {
             setDrawerOpen(false)
             return
