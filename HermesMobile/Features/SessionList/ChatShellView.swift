@@ -645,8 +645,9 @@ struct ChatShellView: View {
             }
         }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            // On a chat that's already new and empty, a new chat goes nowhere: offer the call instead.
+        // One group, so both actions share the header's one glass capsule.
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            // On a chat that's already new and empty, a new chat goes nowhere: offer the call alone.
             if navigation.isOnEmptyNewChat {
                 Button(action: callFromEmptyNewChat) {
                     Image(systemName: "phone")
@@ -654,7 +655,12 @@ struct ChatShellView: View {
                 .disabled(viewModel.isViewingCachedData)
                 .accessibilityLabel("Call Atlas")
             } else {
-                // In a conversation, call on it; New Chat is on long press.
+                // In a conversation: start another, or call on this one.
+                Button(action: openNewChat) {
+                    Image(systemName: "square.and.pencil")
+                }
+                .disabled(viewModel.isViewingCachedData || navigation.isCreatingNewChat)
+                .accessibilityLabel("New Chat")
                 Button { callRequest += 1 } label: {
                     Image(systemName: "phone")
                 }
@@ -662,7 +668,6 @@ struct ChatShellView: View {
                 .accessibilityLabel("Call Atlas")
                 .contextMenu {
                     Button("Call Atlas", systemImage: "phone") { callRequest += 1 }
-                    Button("New Chat", systemImage: "square.and.pencil", action: openNewChat)
                     Button("New Call", systemImage: "phone.badge.plus", action: openNewCall)
                 }
             }
@@ -1612,7 +1617,7 @@ struct ChatShellView: View {
         )
     }
 
-    /// In-app New Chat (top bar, ⌘N). A project's own screen starts chats
+    /// In-app New Chat (the header button, ⌘N). A project's own screen starts chats
     /// in that project (#875); system entry points never inherit one.
     private func openNewChat() {
         // Home sits over an untouched new chat: New Chat uncovers it rather than making another.
