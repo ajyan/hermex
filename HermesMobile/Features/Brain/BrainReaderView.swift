@@ -510,7 +510,8 @@ struct BrainReaderContent: View {
                         titleBlock
                     }
                     if let photo {
-                        DeckPhotoView(photo: photo.photo, server: photo.server, paper: page.item.module.paper, load: photo.load)
+                        DeckPhotoView(photo: photo.photo, server: photo.server, paper: page.item.module.paper, load: photo.load,
+                                      opensFull: true)
                     }
                     if !BrainReaderLayout.displayTags(page.item.tags).isEmpty {
                         tagRow
