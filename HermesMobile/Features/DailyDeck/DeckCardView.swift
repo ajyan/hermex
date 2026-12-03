@@ -422,7 +422,7 @@ struct DeckCardView: View {
             // A photo story taken on this date: the photo, then his words about it. It was answered already, so
             // there is no "Not this one" and no "Tell Atlas more"; the foot opens the story.
             DeckPhotoView(photo: photo, server: viewModel.server, paper: palette.colors,
-                          load: { await viewModel.deckPhotoData(id: $0) })
+                          load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true)
                 .padding(.top, 14)
         } else if let photo = card.photo, card.thread != nil || card.type == .prompt {
             // A Looking back photo, with "Not this one" under it, above the question it asks.
@@ -506,7 +506,7 @@ struct DeckCardView: View {
                 }
             } else {
                 DeckPhotoView(photo: photo, server: viewModel.server, paper: palette.colors,
-                              load: { await viewModel.deckPhotoData(id: $0) })
+                              load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true)
                 ChoiceButton(title: "Not this one", isSelected: false) {
                     Task { await viewModel.setPhotoHidden(true, on: card) }
                 }

@@ -405,14 +405,32 @@ struct DeckQuoteRow: View {
 
 /// A Looking back card's photo, framed like the photo of the week, with when it was taken and who Google Photos
 /// named in it underneath. It loads through the deck's client and shows the date alone until (or unless) it does.
+/// With `opensFull`, a tap opens the whole photo in the chat's image viewer to pinch, double-tap and pan (Andrew,
+/// 2026-12-01: "I'd like the ability to zoom into the pictures so I can see in more detail").
 struct DeckPhotoView: View {
     let photo: DeckPhoto
     let server: URL
     /// The frame's glow and the placeholder's mark: the card's paper (a Looking back card, a story page).
     let paper: HermexPaper
     let load: @MainActor (String) async -> Data?
+    var opensFull: Bool = false
+
+    @State private var showsFull = false
 
     var body: some View {
+        if opensFull {
+            Button { showsFull = true } label: { framed }
+                .buttonStyle(.hxPress(.card))
+                .accessibilityHint(Text(verbatim: "Opens the photo full screen"))
+                .fullScreenCover(isPresented: $showsFull) {
+                    DeckPhotoLightbox(photo: photo, server: server, load: load)
+                }
+        } else {
+            framed
+        }
+    }
+
+    private var framed: some View {
         VStack(alignment: .leading, spacing: 8) {
             RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous)
                 .fill(Color.clear)
@@ -428,28 +446,50 @@ struct DeckPhotoView: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
                 .accessibilityHidden(true)
-            if !caption.isEmpty {
-                Text(verbatim: caption)
+            if !photo.caption.isEmpty {
+                Text(verbatim: photo.caption)
                     .font(AppFont.footnote())
                     .foregroundStyle(.hxSecondary)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: accessibilityText))
+        .accessibilityLabel(Text(verbatim: photo.spokenLabel))
+    }
+}
+
+/// A deck photo full screen in `ImageLightboxView`: the whole picture uncropped, decoded at full size (the Mac's
+/// ~1600 px copy, not the card's 1200 px thumbnail) and kept in `WeekPhotoCache` under the full-size key.
+private struct DeckPhotoLightbox: View {
+    let photo: DeckPhoto
+    let server: URL
+    let load: @MainActor (String) async -> Data?
+
+    @State private var content: ImageLightboxContent = .loading("Loading photo")
+    @State private var attempt = 0
+
+    var body: some View {
+        ImageLightboxView(content: content, title: photo.lightboxTitle, path: nil,
+                          imageAccessibilityLabel: photo.spokenLabel, onRetry: { attempt += 1 })
+            .task(id: attempt) { await loadImage() }
     }
 
-    /// "June 2021 · Sam Lee, Pat"
-    private var caption: String {
-        ([photo.when].compactMap { $0 } + (photo.people.isEmpty ? [] : [photo.people.joined(separator: ", ")]))
-            .joined(separator: " · ")
-    }
-
-    private var accessibilityText: String {
-        var text = "Your photo"
-        if let when = photo.when { text += " from \(when)" }
-        if !photo.people.isEmpty { text += ", with \(photo.people.joined(separator: ", "))" }
-        return text
+    private func loadImage() async {
+        let key = WeekPhotoCache.key(server: server, sessionID: nil, path: "photos/\(photo.id)")
+        if let cached = WeekPhotoCache.images.object(forKey: key) {
+            content = .image(cached, detail: nil)
+            return
+        }
+        content = .loading("Loading photo")
+        guard let data = await load(photo.id), let decoded = UIImage(data: data) else {
+            if !Task.isCancelled { content = .failure("The photo didn't load.") }
+            return
+        }
+        let ready = await decoded.byPreparingForDisplay() ?? decoded
+        guard !Task.isCancelled else { return }
+        WeekPhotoCache.store(ready, forKey: key)
+        content = .image(ready, detail: nil)
     }
 }
 

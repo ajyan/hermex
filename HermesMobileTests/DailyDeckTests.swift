@@ -4158,3 +4158,27 @@ final class PhotoHideHTTPTests: APIClientTestCase {
         XCTAssertEqual(seen.map(\.1), ["0123456789ab", "0123456789ab"])
     }
 }
+
+// A Looking back photo opens full screen to zoom in (feedback 57279f14fc60, 2026-12-01).
+extension DailyDeckTests {
+    func testDeckPhotoCaptionAndSpokenLabel() {
+        let full = DeckPhoto(id: "0123456789ab", when: "June 2021", people: ["Sam Lee", "Pat"])
+        XCTAssertEqual(full.caption, "June 2021 · Sam Lee, Pat")
+        XCTAssertEqual(full.spokenLabel, "Your photo from June 2021, with Sam Lee, Pat")
+        XCTAssertEqual(full.lightboxTitle, "June 2021")
+
+        let bare = DeckPhoto(id: "0123456789ab", when: nil, people: [])
+        XCTAssertEqual(bare.caption, "")
+        XCTAssertEqual(bare.spokenLabel, "Your photo")
+        XCTAssertEqual(bare.lightboxTitle, "Photo")
+
+        let peopleOnly = DeckPhoto(id: "0123456789ab", when: nil, people: ["Pat"])
+        XCTAssertEqual(peopleOnly.caption, "Pat")
+        XCTAssertEqual(peopleOnly.spokenLabel, "Your photo, with Pat")
+    }
+
+    func testAMacPhotoCopyZoomsToAboutFourTimesOnAPhone() {
+        XCTAssertEqual(ImageLightboxGesturePolicy.maximumZoomScale(imagePixelWidth: 1600, fittedWidth: 393),
+                       1600 / 393, accuracy: 0.001)
+    }
+}

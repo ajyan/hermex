@@ -630,6 +630,22 @@ struct DeckPhoto: Codable, Hashable, Sendable {
         self.people = people
     }
 
+    /// The line under the photo: "June 2021 · Sam Lee, Pat", or "" when it has neither.
+    var caption: String {
+        ([when].compactMap { $0 } + (people.isEmpty ? [] : [people.joined(separator: ", ")])).joined(separator: " · ")
+    }
+
+    /// What VoiceOver says for the photo: "Your photo from June 2021, with Sam Lee, Pat".
+    var spokenLabel: String {
+        var text = "Your photo"
+        if let when { text += " from \(when)" }
+        if !people.isEmpty { text += ", with \(people.joined(separator: ", "))" }
+        return text
+    }
+
+    /// The full-screen viewer's title: when it was taken, else "Photo".
+    var lightboxTitle: String { when ?? "Photo" }
+
     /// Twelve lowercase hex characters, the vault's id shape, so an id can only ever name a photo.
     static func isValidID(_ id: String) -> Bool {
         id.count == 12 && id.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
