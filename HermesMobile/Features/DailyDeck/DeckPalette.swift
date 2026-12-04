@@ -67,6 +67,8 @@ struct DeckPalette: Equatable {
     /// A deck by job's close, the week's habit tracker: a neutral summary card like the opener, since it sums up
     /// the week's habits (each row in its own paper) rather than being one kind of thing.
     static let tracker = DeckPalette(.opener, symbol: "checkmark.seal", name: "This week", shortName: "Close", isNeutralCard: true)
+    /// The habit card: neutral like the tracker, since each habit's dots wear that habit's own paper.
+    static let habits = DeckPalette(.opener, symbol: "checklist", name: "Habits", shortName: "Habits", isNeutralCard: true)
     static let quote = DeckPalette(.knowledge, symbol: "quote.opening", name: "Quote", shortName: "Quote")
     static let book = DeckPalette(.knowledge, symbol: "book.closed", name: "Book highlight", shortName: "Book")
     static let wiki = DeckPalette(.knowledge, symbol: "leaf", name: "From your wiki", shortName: "Wiki")
@@ -174,6 +176,7 @@ struct DeckPalette: Equatable {
         case .ask: return .ask
         case .search: return .search
         case .dinner: return .dinner
+        case .habits: return .habits
         case .decision: return card.isViewTake ? .weekQuestion : .followUps
         case .changes: return .changes
         case .cover, .lastIntention, .value, .intention, .keepsakes: return .week

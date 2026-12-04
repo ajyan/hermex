@@ -107,7 +107,7 @@ final class ObjectKeyTests: XCTestCase {
     func testDailyBriefSummaryCardsAreNeutral() {
         let cards: [(DeckPalette, String)] = [
             (.opener, "the opener"), (.section, "the This week divider"), (.weekQuestion, "the week's question"),
-            (.tracker, "the habit tracker"), (.front("ai"), "a season front's divider"), (.front(nil), "the Also divider"),
+            (.tracker, "the habit tracker"), (.habits, "the habit card"), (.front("ai"), "a season front's divider"), (.front(nil), "the Also divider"),
             (.section(front: "Body"), "the week's divider wearing its front's symbol"),
         ]
         for (palette, name) in cards {
@@ -227,7 +227,7 @@ final class ObjectKeyTests: XCTestCase {
             (.prep, "prep"),
         ]
         let palettes: [DeckPalette] = [
-            .opener, .section, .weekQuestion, .tracker, .quote, .book, .wiki, .reading, .notes, .video, .past, .journal,
+            .opener, .section, .weekQuestion, .tracker, .habits, .quote, .book, .wiki, .reading, .notes, .video, .past, .journal,
             .money, .training, .sleep, .advisor, .letter, .lookingBack, .lookingAhead, .story, .mandarin, .dinner, .dream,
             .plain, .people, .followUps, .theme, .mood, .lessons, .recap, .changes, .week, .ask, .search,
         ]

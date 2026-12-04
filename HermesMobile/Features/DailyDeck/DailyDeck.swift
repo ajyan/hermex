@@ -62,7 +62,7 @@ struct DeckCheck: Decodable, Equatable {
 @dynamicMemberLookup
 struct DeckCard: Decodable, Equatable, Identifiable {
     enum CardType: Equatable {
-        case headline, prompt, decision, reflect, item, sleep, goal, changes, ask, dinner, section, close
+        case headline, prompt, decision, reflect, item, sleep, goal, changes, ask, dinner, habits, section, close
         /// The job search at a glance: coming interviews and the pipeline's numbers, read live (`DeckSearchCard`).
         case search
         /// A season front's divider: where it stands, its week as dots, and its one thing today.
@@ -95,6 +95,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case "ask": self = .ask
             case "search": self = .search
             case "dinner": self = .dinner
+            case "habits": self = .habits
             case "section": self = .section
             case "close": self = .close
             case "front": self = .front
@@ -265,7 +266,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     var takesFeedback: Bool {
         switch self.type {
         case .prompt, .reflect, .item, .unknown: true
-        case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .dinner, .section, .close, .front: false
+        case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .dinner, .habits, .section, .close, .front: false
         case .cover, .lastIntention, .value, .intention, .keepsakes, .training, .weekMoney: false
         case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter: false
         }
@@ -384,6 +385,11 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let todayAction: String?
         /// The headline's pick from yesterday's close card (wire `yesterday_one`), asked whether it happened.
         let yesterdayOne: DeckYesterdayOne?
+        /// The habit card (`DeckHabitsCard`): his habits with their week, the day he marks (wire `yesterday`),
+        /// and his own plan for the hard hour when he has written one.
+        let habits: [DeckHabit]
+        let habitsDay: String?
+        let hardHour: DeckHardHour?
         /// The season front a card belongs to ("ai", "fatherhood", "living-well", "relationships", or "tail"
         /// for "Also"); on a `front` divider, the front it opens.
         let front: String?
@@ -443,6 +449,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case chapter, weekNumber, range, noteFromPast, headline, bullets, proposals, weekStart, stats
             case piece, learned, variant, date, options, returns, techniques, tellings, front, fronts, frontReason, weekRows, yesterdayOne
             case todayAction = "today"
+            case habits, hardHour
+            case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
             case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, dateLabel, month
             case take, summary, sourceText, calendar, photo
@@ -547,6 +555,9 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             weekRows = ((try? c.decodeIfPresent([Lossy<DeckFrontRow>].self, forKey: .weekRows)) ?? []).compactMap(\.value)
             todayAction = (try? c.decodeIfPresent(String.self, forKey: .todayAction)).flatMap { $0.isEmpty ? nil : $0 }
             yesterdayOne = try? c.decodeIfPresent(DeckYesterdayOne.self, forKey: .yesterdayOne)
+            habits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
+            habitsDay = (try? c.decodeIfPresent(String.self, forKey: .habitsDay)).flatMap { $0.isEmpty ? nil : $0 }
+            hardHour = try? c.decodeIfPresent(DeckHardHour.self, forKey: .hardHour)
             act = (try? c.decodeIfPresent(String.self, forKey: .act)).flatMap { $0.isEmpty ? nil : $0 }
             headlineTags = ((try? c.decodeIfPresent([Lossy<DeckTag>].self, forKey: .tags)) ?? []).compactMap(\.value)
             calendar = (try? c.decodeIfPresent(DeckDayCalendar.self, forKey: .calendar)).flatMap { $0.isEmpty ? nil : $0 }
@@ -1508,7 +1519,7 @@ struct DeckCardText: Equatable {
             // The question leads; the numbers show after the rating so they don't decide it.
             lead = card.question
             leadIsQuestion = true
-        case .cover, .keepsakes, .monthCover, .monthWeeks, .monthDots:
+        case .cover, .keepsakes, .monthCover, .monthWeeks, .monthDots, .habits:
             // Each is drawn by its own view; the cover leads with its title.
             lead = card.title
         case .monthInsight, .monthSleep:
