@@ -156,7 +156,7 @@ struct DeckCardView: View {
                     DeckSearchCard(card: card, palette: palette, deckDate: viewModel.date)
                     DeckFootnote(card: card, palette: palette)
                 case .dinner: dinner
-                case .habits: DeckHabitsCard(card: card, palette: palette, viewModel: viewModel)
+                case .habits: habits
                 case .decision:
                     FollowUpRow(card: card, viewModel: viewModel, palette: palette, isPage: true)
                     // The week's question closes the Reflect chapter; other follow-ups carry no chapter.
@@ -797,6 +797,48 @@ struct DeckCardView: View {
         }
         reflection(answer?.action == "other" ? "What did you make?" : "Add a cooking note").padding(.top, 24)
         DeckFootnote(card: card, palette: palette)
+    }
+
+    /// The habit card, then the morning's question about today's plan for one habit (the vault's `ask`): what the
+    /// hour is for, in his words, which tomorrow's card shows beside the day he marks. The card is neutral and its
+    /// dots are its main action, so the plan is a secondary button, and once written his words in the serif with a
+    /// Nous-blue Edit, never the card's amber.
+    @ViewBuilder
+    private var habits: some View {
+        DeckHabitsCard(card: card, palette: palette, viewModel: viewModel)
+        if let question = card.question {
+            Rectangle().fill(Color.hxSeparator).frame(height: 0.5).padding(.top, HXSpace.lg)
+            Text(verbatim: question)
+                .font(AppFont.display(style: .title3, weight: .semibold))
+                .foregroundStyle(Color.hxTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, HXSpace.md)
+            Group {
+                if let plan = viewModel.answer(for: card)?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !plan.isEmpty {
+                    Button { isWriting = true } label: {
+                        VStack(alignment: .leading, spacing: HXSpace.sm) {
+                            Text(verbatim: plan)
+                                .font(AppFont.serif(style: .body))
+                                .foregroundStyle(Color.hxTextPrimary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Label { Text(verbatim: "Edit") } icon: { Image(systemName: "pencil") }
+                                .font(AppFont.footnote(weight: .semibold))
+                                .foregroundStyle(Color.accentColor) // design-drift: allow neutral card whose palette tint is amber; Edit is a control
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.hxPress(.row))
+                    .accessibilityLabel(Text(verbatim: "Today's plan: \(plan). Edit"))
+                } else {
+                    Button { isWriting = true } label: {
+                        Label { Text(verbatim: "Write today's plan") } icon: { Image(systemName: "square.and.pencil") }
+                    }
+                    .buttonStyle(.hxSecondary)
+                }
+            }
+            .padding(.top, HXSpace.md)
+        }
     }
 
     /// The Daily Ask: today's three roles, live.

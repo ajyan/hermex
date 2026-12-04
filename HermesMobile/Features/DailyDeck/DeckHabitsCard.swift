@@ -1,15 +1,18 @@
 import SwiftUI
 
 /// One habit on the habit card (the vault's `habits.card`): its name, the paper its dots wear, the week
-/// holding yesterday as Monday–Sunday day states, and the run of done days as the vault counted it.
+/// holding yesterday as Monday–Sunday day states (`off` on a day it isn't due), the run of done days as the vault
+/// counted it, what counts as kept on the day he marks (`rule`), and what he said that day's hour was for (`planned`).
 struct DeckHabit: Decodable, Equatable, Identifiable {
     let id: String
     let label: String
     let paper: String?
     let days: [DeckDay]
     let streak: Int
+    let rule: String?
+    let planned: String?
 
-    private enum CodingKeys: String, CodingKey { case id, label, paper, days, streak }
+    private enum CodingKeys: String, CodingKey { case id, label, paper, days, streak, rule, planned }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -18,6 +21,8 @@ struct DeckHabit: Decodable, Equatable, Identifiable {
         paper = (try? c.decodeIfPresent(String.self, forKey: .paper)).flatMap { $0.isEmpty ? nil : $0 }
         days = ((try? c.decodeIfPresent([Lossy<DeckDay>].self, forKey: .days)) ?? []).compactMap(\.value)
         streak = (try? c.decodeIfPresent(Int.self, forKey: .streak)) ?? 0
+        rule = (try? c.decodeIfPresent(String.self, forKey: .rule)).flatMap { $0.isEmpty ? nil : $0 }
+        planned = (try? c.decodeIfPresent(String.self, forKey: .planned)).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The paper the habit's dots and streak chip wear: the vault's, never `opener` (amber means waiting on
@@ -64,7 +69,7 @@ enum DeckHabitMarks {
         days > 0 ? "\(days) \(days == 1 ? "day" : "days") in a row" : nil
     }
 
-    /// The row for VoiceOver: the habit, its run, the week's done days and where yesterday stands.
+    /// The row for VoiceOver: the habit, its rule and plan, its run, the week's done days and where yesterday stands.
     static func spoken(_ habit: DeckHabit, states: [String], run: Int, yesterday: String?) -> String {
         let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         let done = zip(names, states).filter { $0.1 == "done" }.map(\.0)
@@ -73,9 +78,11 @@ enum DeckHabitMarks {
         case "done": "yesterday done"
         case "missed": "yesterday missed"
         case "ask": "yesterday not marked yet"
+        case "off": "not due yesterday"
         default: nil
         }
-        return [habit.label, streakText(run), week, last].compactMap { $0 }.joined(separator: ", ")
+        let planned = habit.planned.map { "planned: \($0)" }
+        return [habit.label, habit.rule, planned, streakText(run), week, last].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -109,7 +116,7 @@ struct DeckHabitsCard: View {
         }
         .padding(.top, HXSpace.md)
         .hxSensoryFeedback(.success, trigger: kept)
-        if let day = yesterdayName {
+        if let day = yesterdayName, anyDueYesterday {
             Text(verbatim: "Tap \(day)'s ring for each one you kept. Hold it for Missed.")
                 .font(AppFont.footnote())
                 .foregroundStyle(.hxSecondary)
@@ -130,6 +137,11 @@ struct DeckHabitsCard: View {
         }
     }
 
+    /// Whether any habit was due yesterday, so there is a ring to tap (on a Sunday, a weekdays habit has none).
+    private var anyDueYesterday: Bool {
+        card.habits.contains { habit in habit.days.contains { $0.date == card.habitsDay && $0.state != "off" } }
+    }
+
     /// "Wednesday", the day he is marking.
     private var yesterdayName: String? {
         card.habitsDay.flatMap { DailyDeckPaths.date(day: $0) }?.formatted(.dateTime.weekday(.wide))
@@ -140,18 +152,32 @@ struct DeckHabitsCard: View {
         let marked = marks[habit.id]
         let days = Array(habit.days.prefix(DeckWeekGridLayout.dayCount))
         let states = days.map { DeckHabitMarks.state($0, marked: marked, yesterday: card.habitsDay) }
-        let index = days.firstIndex { $0.date == card.habitsDay }
+        // Yesterday's dot is a control only when the habit was due then.
+        let index = days.firstIndex { $0.date == card.habitsDay && $0.state != "off" }
         let run = DeckHabitMarks.streak(built: habit.streak, deckState: index.map { days[$0].state }, marked: marked)
+        let notDue = days.contains { $0.date == card.habitsDay && $0.state == "off" }
         let shown = index.map { states[$0] }
         return HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: HXSpace.xs) {
+            VStack(alignment: .leading, spacing: HXSpace.xxs) {
                 Text(verbatim: habit.label)
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
+                if let rule = habit.rule {
+                    Text(verbatim: rule)
+                        .font(AppFont.footnote())
+                        .foregroundStyle(.hxSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let planned = habit.planned {
+                    // The label in the body face; only his own words from yesterday's deck in the serif.
+                    (Text(verbatim: "Planned: ").font(AppFont.footnote(weight: .semibold)).foregroundStyle(.hxSecondary)
+                        + Text(verbatim: planned).font(AppFont.serif(style: .footnote).italic()).foregroundStyle(Color.hxTextPrimary))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let text = DeckHabitMarks.streakText(run) {
-                    HXChip(paper: paper, label: text, lines: 2)
+                    HXChip(paper: paper, label: text, lines: 2).padding(.top, HXSpace.xxs)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,7 +192,8 @@ struct DeckHabitsCard: View {
         }
         .frame(minHeight: rowHeight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: DeckHabitMarks.spoken(habit, states: states, run: run, yesterday: shown)))
+        .accessibilityLabel(Text(verbatim: DeckHabitMarks.spoken(habit, states: states, run: run,
+                                                                 yesterday: shown ?? (notDue ? "off" : nil))))
         .accessibilityAddTraits(shown == nil ? [] : .isButton)
         .accessibilityAction { if let shown { mark(habit, DeckHabitMarks.tap(on: shown)) } }
         .accessibilityActions {

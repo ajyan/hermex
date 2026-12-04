@@ -4267,4 +4267,25 @@ extension DailyDeckTests {
         XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], run: 0, yesterday: "missed"),
                        "One focused work hour, none done this week, yesterday missed")
     }
+
+    func testAHabitCarriesItsRuleAndPlanAndAWeekendIsOff() throws {
+        let deck = try DailyDeck.decode(#"""
+        {"date":"2026-12-07","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-06",
+          "question":"What's today's focused hour for?","ask_habit":"focus",
+          "habits":[
+            {"id":"focus","label":"One focused hour","rule":"An hour of one thing","planned":"Meditate at the park",
+             "streak":3,"days":[{"date":"2026-12-06","state":"ask"}]},
+            {"id":"move","label":"Midday movement break","rule":"","days":[{"date":"2026-12-06","state":"off"}]}]}]}
+        """#)
+        let card = try XCTUnwrap(deck.cards.first)
+        XCTAssertEqual(card.question, "What's today's focused hour for?")
+        XCTAssertEqual(card.habits[0].rule, "An hour of one thing")
+        XCTAssertEqual(card.habits[0].planned, "Meditate at the park")
+        XCTAssertNil(card.habits[1].rule, "an empty rule is no rule")
+        XCTAssertNil(card.habits[1].planned)
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[0], states: ["ask"], run: 3, yesterday: "ask"),
+                       "One focused hour, An hour of one thing, planned: Meditate at the park, 3 days in a row, none done this week, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[1], states: ["off"], run: 0, yesterday: "off"),
+                       "Midday movement break, none done this week, not due yesterday")
+    }
 }
