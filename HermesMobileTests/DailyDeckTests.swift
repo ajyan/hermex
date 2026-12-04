@@ -4182,3 +4182,26 @@ extension DailyDeckTests {
                        1600 / 393, accuracy: 0.001)
     }
 }
+
+// briefs/ past /api/list's cap: the fork's /api/briefs stands in when it read the same workspace (2026-12-04).
+extension DailyDeckTests {
+    private func listing(_ names: [String], workspace: String?) -> DirectoryListResponse {
+        DirectoryListResponse(entries: names.map { WorkspaceEntry(name: $0, path: "briefs/\($0)") },
+                              path: "briefs", workspace: workspace, error: nil)
+    }
+
+    func testBriefsListingUsesTheFullListForTheSameWorkspace() {
+        let capped = listing(["2026-12-02.morning.json"], workspace: "/Users/a/Code/second-brain")
+        let full = listing(["2026-12-02.morning.json", "2026-12-04.morning.json"], workspace: "/Users/a/Code/second-brain/")
+        XCTAssertEqual(APIClient.briefsListing(capped: capped, full: full).entries?.compactMap(\.name),
+                       ["2026-12-02.morning.json", "2026-12-04.morning.json"])
+    }
+
+    func testBriefsListingKeepsTheCappedListOtherwise() {
+        let capped = listing(["2026-12-02.morning.json"], workspace: "/Users/a/journal")
+        let other = listing(["2026-12-04.morning.json"], workspace: "/Users/a/Code/second-brain")
+        XCTAssertEqual(APIClient.briefsListing(capped: capped, full: other), capped, "another workspace's decks never show")
+        XCTAssertEqual(APIClient.briefsListing(capped: capped, full: nil), capped, "a server without /api/briefs")
+        XCTAssertEqual(APIClient.briefsListing(capped: capped, full: listing([], workspace: nil)), capped)
+    }
+}

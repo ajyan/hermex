@@ -188,3 +188,26 @@ extension APIClient {
         _ = try await sendData(endpoint: .briefPhoto(weekEnding: weekEnding), method: "DELETE")
     }
 }
+
+extension APIClient {
+    /// `briefs/` listed for the Daily Brief. `/api/list` stops at a cap meant for browsing, and `briefs/` passed it
+    /// on 2026-12-03 (the newest decks sort last, so they vanished). The fork's `/api/briefs` lists every file; it
+    /// is used when it read the same workspace the session lists, else (an older server, another workspace) the
+    /// capped listing stands.
+    func briefsListing(sessionID: String) async throws -> DirectoryListResponse {
+        async let capped: DirectoryListResponse = directoryList(sessionID: sessionID, path: DailyDeckPaths.directory)
+        let full: DirectoryListResponse? = try? await send(endpoint: .briefsList, method: "GET")
+        return Self.briefsListing(capped: try await capped, full: full)
+    }
+
+    /// The full listing when it names the capped listing's workspace, else the capped one.
+    nonisolated static func briefsListing(capped: DirectoryListResponse,
+                                          full: DirectoryListResponse?) -> DirectoryListResponse {
+        guard let full, let entries = full.entries,
+              let fullRoot = full.workspace, let cappedRoot = capped.workspace,
+              URL(fileURLWithPath: fullRoot).standardizedFileURL.path
+                == URL(fileURLWithPath: cappedRoot).standardizedFileURL.path
+        else { return capped }
+        return DirectoryListResponse(entries: entries, path: capped.path, workspace: capped.workspace, error: nil)
+    }
+}

@@ -1726,7 +1726,10 @@ struct APIClientDailyDeckAdapter: DailyDeckDataClient {
     }
 
     func entryNames(sessionID: String, path: String) async throws -> [String] {
-        try await apiClient.directoryList(sessionID: sessionID, path: path).entries?.compactMap(\.name) ?? []
+        let listing = path == DailyDeckPaths.directory
+            ? try await apiClient.briefsListing(sessionID: sessionID)
+            : try await apiClient.directoryList(sessionID: sessionID, path: path)
+        return listing.entries?.compactMap(\.name) ?? []
     }
 
     func fileContent(sessionID: String, path: String) async throws -> String {
