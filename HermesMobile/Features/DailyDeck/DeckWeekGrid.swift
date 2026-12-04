@@ -64,7 +64,7 @@ struct DeckWeekGrid: View {
         let counts = DeckWeekGridLayout.groups(rows, kind: .pips).flatMap(\.rows)
         VStack(alignment: .leading, spacing: 0) {
             if !days.isEmpty {
-                weekdays.padding(.bottom, 2)
+                DeckWeekdayLetters(today: DeckWeekGridLayout.weekdayIndex(of: deckDate)).padding(.bottom, 2)
                 ForEach(days) { row in
                     DeckWeekGridRow(row: row, deckDate: deckDate)
                 }
@@ -79,11 +79,15 @@ struct DeckWeekGrid: View {
             }
         }
     }
+}
 
-    /// The weekday letters over the day columns, today's heavy.
-    private var weekdays: some View {
-        let today = DeckWeekGridLayout.weekdayIndex(of: deckDate)
-        return HStack(spacing: 0) {
+/// The weekday letters over a week grid's seven day columns, today's heavy (`today`: Monday 0 through Sunday 6,
+/// nil when today isn't in the week shown). The close's tracker and the habit card share it.
+struct DeckWeekdayLetters: View {
+    let today: Int?
+
+    var body: some View {
+        HStack(spacing: 0) {
             Spacer(minLength: 0)
             ForEach(Array(DeckDots.weekdays.enumerated()), id: \.offset) { index, letter in
                 Text(verbatim: letter)

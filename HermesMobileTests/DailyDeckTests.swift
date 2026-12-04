@@ -4204,4 +4204,67 @@ extension DailyDeckTests {
         XCTAssertEqual(APIClient.briefsListing(capped: capped, full: nil), capped, "a server without /api/briefs")
         XCTAssertEqual(APIClient.briefsListing(capped: capped, full: listing([], workspace: nil)), capped)
     }
+
+    // MARK: The habit card
+
+    func testHabitCardDecodesItsHabitsAndTheDayHeMarks() throws {
+        let deck = try DailyDeck.decode(#"""
+        {"date":"2026-12-03","kind":"morning","cards":[
+          {"id":"habits","type":"habits","title":"This week","yesterday":"2026-12-02",
+           "hard_hour":{"text":"When it is 9, I plug my phone in.","time":"20:30"},
+           "habits":[
+             {"id":"focus","label":"One focused work hour","paper":"quote","streak":2,
+              "days":[{"date":"2026-11-30","state":"done"},{"date":"2026-12-01","state":"done"},
+                      {"date":"2026-12-02","state":"ask"},{"date":"2026-12-03","state":"today"}]},
+             {"id":"move","label":"Move every day","paper":"opener"},
+             {"label":"No id"}]}]}
+        """#)
+        let card = try XCTUnwrap(deck.cards.first)
+        XCTAssertEqual(card.type, .habits)
+        XCTAssertEqual(card.habitsDay, "2026-12-02")
+        XCTAssertEqual(card.hardHour, DeckHardHour(text: "When it is 9, I plug my phone in."))
+        XCTAssertEqual(card.habits.map(\.id), ["focus", "move"], "a habit with no id is left out, not the card")
+        XCTAssertEqual(card.habits[0].days.map(\.state), ["done", "done", "ask", "today"])
+        XCTAssertEqual(card.habits[0].streak, 2)
+        XCTAssertEqual(card.habits[0].habitPaper, HermexPaper.named("quote"))
+        XCTAssertEqual(card.habits[1].habitPaper, .plain, "amber means waiting on you, never a habit")
+        XCTAssertEqual(card.habits[1].streak, 0)
+        XCTAssertTrue(DeckPalette.of(card).isNeutralCard)
+        XCTAssertFalse(card.takesFeedback)
+    }
+
+    func testAHabitMarkShowsOnYesterdayOnlyAndATapIsDoneOrClear() {
+        let yesterday = DeckDay(date: "2026-12-02", state: "ask")
+        let monday = DeckDay(date: "2026-11-30", state: "missed")
+        XCTAssertEqual(DeckHabitMarks.state(yesterday, marked: nil, yesterday: "2026-12-02"), "ask")
+        XCTAssertEqual(DeckHabitMarks.state(yesterday, marked: "done", yesterday: "2026-12-02"), "done")
+        XCTAssertEqual(DeckHabitMarks.state(monday, marked: "done", yesterday: "2026-12-02"), "missed")
+        XCTAssertEqual(DeckHabitMarks.tap(on: "ask"), "done")
+        XCTAssertEqual(DeckHabitMarks.tap(on: "missed"), "done")
+        XCTAssertNil(DeckHabitMarks.tap(on: "done"), "a second tap clears; a miss is only ever said from the menu")
+    }
+
+    func testAHabitStreakCountsHisMarkOnYesterday() {
+        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: nil), 2, "the run shows before he marks")
+        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "done"), 3)
+        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "missed"), 0)
+        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "done"), 3, "a deck rebuilt after filing already counts it")
+        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "missed"), 0)
+        XCTAssertEqual(DeckHabitMarks.streak(built: 0, deckState: "missed", marked: "done"), 1)
+        XCTAssertEqual(DeckHabitMarks.streakText(1), "1 day in a row")
+        XCTAssertEqual(DeckHabitMarks.streakText(5), "5 days in a row")
+        XCTAssertNil(DeckHabitMarks.streakText(0))
+    }
+
+    func testAHabitRowSpeaksItsWeekAndYesterday() throws {
+        let deck = try DailyDeck.decode(#"""
+        {"date":"2026-12-03","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-02",
+          "habits":[{"id":"focus","label":"One focused work hour","streak":2,"days":[]}]}]}
+        """#)
+        let habit = try XCTUnwrap(deck.cards.first?.habits.first)
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["done", "done", "ask", "today"], run: 2, yesterday: "ask"),
+                       "One focused work hour, 2 days in a row, done Monday, Tuesday, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], run: 0, yesterday: "missed"),
+                       "One focused work hour, none done this week, yesterday missed")
+    }
 }
