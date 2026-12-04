@@ -286,6 +286,9 @@ enum Endpoint {
     /// Files a Daily Deck's answers without the model (this user's webui fork):
     /// POST `{date, kind, answers}`. Servers without it answer 404.
     case briefFile
+    /// Every file in the vault's `briefs/`, uncapped, in `/api/list`'s entry shape plus `workspace`
+    /// (this user's webui fork): GET. Servers without it answer 404.
+    case briefsList
     /// Drafts the Sunday review's intention from its answers so far (this user's webui fork):
     /// POST `{date, answers}`; answers `{thread?, intention?, obstacle?, if_then?}`, or `{}` when the model can't.
     case briefIntention
@@ -732,6 +735,8 @@ enum Endpoint {
             return "/api/meals/season"
         case .briefFile:
             return "/api/brief/file"
+        case .briefsList:
+            return "/api/briefs"
         case .briefIntention:
             return "/api/brief/intention"
         case .briefPhoto:

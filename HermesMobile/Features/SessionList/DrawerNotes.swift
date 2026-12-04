@@ -84,7 +84,7 @@ struct APIClientDrawerNotesLoader: DrawerNotesLoading {
             // lists the folder. Without one there is nothing to read, and a note is never
             // worth creating a session for.
             guard let sessionID = store.latestSession(for: server)?.id else { return nil }
-            let listing = try await apiClient.directoryList(sessionID: sessionID, path: DailyDeckPaths.directory)
+            let listing = try await apiClient.briefsListing(sessionID: sessionID)
             return DrawerNoteCopy.brief(listing.entries ?? [], today: DailyDeckPaths.day(now))
         case .people:
             return DrawerNoteCopy.people(try await APIClientBrainAdapter(apiClient: apiClient).peopleHome())
