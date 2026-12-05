@@ -129,6 +129,31 @@ final class PlanEditViewModelTests: XCTestCase {
         XCTAssertEqual(vm.exercises(day: "push").count, 6)
     }
 
+    func testPairingAndItsWayOut() async throws {
+        let vm = try await loaded()
+        let push = vm.exercises(day: "push")
+        let dips = try XCTUnwrap(push.first { $0.id == "bench-dips" })
+        XCTAssertEqual(PlanEditViewModel.pairOptions(for: dips, in: push).map(\.id),
+                       push.filter { $0.id != "bench-dips" }.map(\.id))
+        vm.update(day: "push", id: "bench-dips") { $0.pairedWith = "incline-bench" }
+        let raise = try XCTUnwrap(vm.exercises(day: "push").first { $0.id == "lateral-raise" })
+        XCTAssertFalse(PlanEditViewModel.pairOptions(for: raise, in: vm.exercises(day: "push")).map(\.id)
+            .contains("bench-dips"), "a partner can't head a superset of its own")
+
+        let encoded = try JSONEncoder().encode(vm.plan)
+        let decoded = try PrepDecoding.decode(BodyPlan.self, from: encoded)
+        XCTAssertEqual(decoded.days["push"]?.first { $0.id == "bench-dips" }?.pairedWith, "incline-bench",
+                       "saving keeps the pairing")
+
+        // Making the lift a partner itself lets go of its own partners.
+        vm.update(day: "push", id: "incline-bench") { $0.pairedWith = "strict-press" }
+        XCTAssertNil(vm.exercises(day: "push").first { $0.id == "bench-dips" }?.pairedWith)
+        // Removing a lift unpairs its partners rather than leaving them pointing at nothing.
+        vm.update(day: "push", id: "bench-dips") { $0.pairedWith = "strict-press" }
+        vm.remove(day: "push", id: "strict-press")
+        XCTAssertNil(vm.exercises(day: "push").first { $0.id == "bench-dips" }?.pairedWith)
+    }
+
     func testChangingBackToTheOriginalIsNotDirty() async throws {
         let vm = try await loaded()
         let sets = try XCTUnwrap(vm.exercises(day: "push").first?.sets)

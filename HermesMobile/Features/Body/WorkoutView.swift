@@ -137,7 +137,7 @@ struct WorkoutView: View {
                         .workoutPlainRow()
                 }
                 ForEach(Array(session.exercises.enumerated()), id: \.element.id) { index, lift in
-                    let startsSection = index == 0 || session.exercises[index - 1].section != lift.section
+                    let startsSection = WorkoutViewModel.startsSection(index, in: session.exercises)
                     liftRows(lift, index: index, startsSection: startsSection, in: session.exercises)
                 }
                 finishButton(left: WorkoutCopy.liftsLeft(session.exercises), day: session.day).workoutPlainRow()

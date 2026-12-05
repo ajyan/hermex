@@ -135,6 +135,7 @@ struct PlanEditView: View {
                     ForEach(items) { exercise in
                         PlanExerciseRow(
                             exercise: exercise, day: day, isOpen: openID == exercise.id,
+                            partners: PlanEditViewModel.pairOptions(for: exercise, in: exercises),
                             toggle: { openID = openID == exercise.id ? nil : exercise.id },
                             update: { change in viewModel.update(day: day, id: exercise.id, change) },
                             remove: { removal = Removal(day: day, id: exercise.id, name: exercise.name) })
@@ -244,6 +245,8 @@ private struct PlanExerciseRow: View {
     let exercise: BodyPlanExercise
     let day: String
     let isOpen: Bool
+    /// The lifts this one can be supersetted with, by id and name; empty when it can't be.
+    let partners: [(id: String, name: String)]
     let toggle: () -> Void
     let update: ((inout BodyPlanExercise) -> Void) -> Void
     let remove: () -> Void
@@ -288,8 +291,15 @@ private struct PlanExerciseRow: View {
             pickerRow("Load", selection: Binding(get: { exercise.load.unit }, set: { v in update { $0.load.unit = v } }),
                       options: PlanEditCopy.units.map { ($0, PlanEditCopy.unitTitle($0)) })
             if day != "warmup" {
-                pickerRow("Section", selection: Binding(get: { exercise.section }, set: { v in update { $0.section = v } }),
-                          options: [BodySection.main, .superset, .optional, .finisher].map { ($0, WorkoutCopy.sectionTitle($0)) })
+                pickerRow("Section", selection: Binding(get: { exercise.section }, set: { v in update {
+                    $0.section = v
+                    if v != .superset { $0.pairedWith = nil }
+                } }), options: [BodySection.main, .superset, .optional, .finisher].map { ($0, WorkoutCopy.sectionTitle($0)) })
+            }
+            if exercise.section == .superset, !partners.isEmpty {
+                pickerRow("Superset with", selection: Binding(get: { exercise.pairedWith ?? "" },
+                                                              set: { v in update { $0.pairedWith = v.isEmpty ? nil : v } }),
+                          options: [("", "Not paired")] + partners.map { ($0.id, $0.name) })
             }
             toggleRow("In newborn mode", isOn: Binding(get: { exercise.newborn }, set: { v in update { $0.newborn = v } }))
             toggleRow("Big lift", isOn: Binding(get: { exercise.big }, set: { v in update { $0.big = v } }))
