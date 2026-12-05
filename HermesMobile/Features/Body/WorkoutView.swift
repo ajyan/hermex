@@ -204,8 +204,9 @@ struct WorkoutView: View {
             WorkoutCardFooter(group: index...index, hurts: hurtLines(index...index, in: exercises), viewModel: viewModel)
                 .equatable()
                 .workoutCardRow(.bottom)
-        } else {
-            WorkoutFoldedRow(lift: lift, index: index, viewModel: viewModel)
+        } else if index == group.lowerBound {
+            // A closed superset is one row, drawn by its first lift.
+            WorkoutFoldedRow(lifts: Array(exercises[group]), index: index, viewModel: viewModel)
                 .equatable()
                 .workoutPlainRow()
                 .id(lift.id)

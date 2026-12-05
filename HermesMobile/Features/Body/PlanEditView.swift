@@ -136,6 +136,7 @@ struct PlanEditView: View {
                         PlanExerciseRow(
                             exercise: exercise, day: day, isOpen: openID == exercise.id,
                             partners: PlanEditViewModel.pairOptions(for: exercise, in: exercises),
+                            pairedName: exercises.first { $0.id == exercise.pairedWith }?.name,
                             toggle: { openID = openID == exercise.id ? nil : exercise.id },
                             update: { change in viewModel.update(day: day, id: exercise.id, change) },
                             remove: { removal = Removal(day: day, id: exercise.id, name: exercise.name) })
@@ -247,6 +248,8 @@ private struct PlanExerciseRow: View {
     let isOpen: Bool
     /// The lifts this one can be supersetted with, by id and name; empty when it can't be.
     let partners: [(id: String, name: String)]
+    /// The lift this one is supersetted with, by name, for the line under its own.
+    let pairedName: String?
     let toggle: () -> Void
     let update: ((inout BodyPlanExercise) -> Void) -> Void
     let remove: () -> Void
@@ -257,9 +260,16 @@ private struct PlanExerciseRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 10) {
-                    Text(verbatim: exercise.name)
-                        .font(AppFont.body(weight: isOpen ? .semibold : nil))
-                        .foregroundStyle(isOpen ? paper.glow : Color.hxTextPrimary)
+                    VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                        Text(verbatim: exercise.name)
+                            .font(AppFont.body(weight: isOpen ? .semibold : nil))
+                            .foregroundStyle(isOpen ? paper.glow : Color.hxTextPrimary)
+                        if let pairedName {
+                            Text(verbatim: "With \(pairedName)")
+                                .font(AppFont.footnote())
+                                .foregroundStyle(isOpen ? AnyShapeStyle(paper.secondaryInk) : AnyShapeStyle(.hxSecondary))
+                        }
+                    }
                     Spacer(minLength: 8)
                     if isOpen {
                         Image(systemName: "chevron.up")
@@ -314,6 +324,7 @@ private struct PlanExerciseRow: View {
         }
         .padding(.leading, 4)
         .environment(\.hxPaper, paper)
+        .tint(paper.glow)  // the open row is on Body's wash, so its pickers and toggles wear Body's color
     }
 
     /// Reps as a low and a high end, or the hold's seconds, or the carry's yards.
