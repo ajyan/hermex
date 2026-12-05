@@ -323,12 +323,14 @@ struct WorkoutCueBlock: View {
 struct WorkoutPairCues: View {
     let lifts: [BodyExercise]
     let openForm: (String) -> Void
+    /// False under a main lift's cue block, whose closing hairline already sits above these lines.
+    var leadingRule = true
 
     var body: some View {
         let coached = lifts.filter { $0.coach != nil }
         if !coached.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                BakiRule()
+                if leadingRule { BakiRule() }
                 ForEach(coached) { lift in
                     HStack(alignment: .center, spacing: 10) {
                         Text(verbatim: WorkoutCoach.pairedCue(lift))

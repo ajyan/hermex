@@ -182,21 +182,26 @@ enum WorkoutCopy {
 // MARK: - Folded lift
 
 /// A lift that isn't open: a check and its reps when done, its prescription when still to come.
+/// A superset folds into one row, as it is one card open: "Incline bench + Bench dips", with
+/// each lift's prescription on the line under the names; it is done when every lift in it is.
 struct WorkoutFoldedRow: View, Equatable {
-    let lift: BodyExercise
+    let lifts: [BodyExercise]
+    /// The first lift's position: the one the row opens.
     let index: Int
     let viewModel: WorkoutViewModel
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.lift == rhs.lift && lhs.index == rhs.index
+        lhs.lifts == rhs.lifts && lhs.index == rhs.index
     }
 
     private var paper: HermexPaper { .training }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let done = WorkoutViewModel.isComplete(lift)
-        let detail = done ? WorkoutCopy.doneSummary(lift) : WorkoutCopy.planLine(lift)
+        let done = lifts.allSatisfy { WorkoutViewModel.isComplete($0) }
+        let details = lifts.map { done ? WorkoutCopy.doneSummary($0) : WorkoutCopy.planLine($0) }
+        let name = lifts.map(\.name).joined(separator: " + ")
+        let up = !done && lifts.contains(where: \.up)
         Button {
             // The open card folds as this one opens, in one move.
             withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.open(exercise: index) }
@@ -213,17 +218,31 @@ struct WorkoutFoldedRow: View, Equatable {
                     }
                 }
                 .frame(width: 22, height: 22)
-                Text(verbatim: lift.name)
-                    .font(AppFont.subheadline())
-                    .foregroundStyle(done ? Color.hxTextSecondary : Color.hxTextPrimary)
-                    .lineLimit(2)
-                Spacer(minLength: 8)
-                Text(verbatim: detail)
-                    .font(AppFont.footnote())
-                    .monospacedDigit()
-                    .foregroundStyle(Color.hxTextSecondary)
-                    .lineLimit(1)
-                if !done, lift.up {
+                if lifts.count == 1 {
+                    Text(verbatim: name)
+                        .font(AppFont.subheadline())
+                        .foregroundStyle(done ? Color.hxTextSecondary : Color.hxTextPrimary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text(verbatim: details.joined())
+                        .font(AppFont.footnote())
+                        .monospacedDigit()
+                        .foregroundStyle(.hxSecondary)
+                        .lineLimit(1)
+                } else {
+                    VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                        Text(verbatim: name)
+                            .font(AppFont.subheadline())
+                            .foregroundStyle(done ? AnyShapeStyle(.hxSecondary) : AnyShapeStyle(Color.hxTextPrimary))
+                        Text(verbatim: details.joined(separator: "  +  "))
+                            .font(AppFont.footnote())
+                            .monospacedDigit()
+                            .foregroundStyle(.hxSecondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                }
+                if up {
                     Text(verbatim: "↑")
                         .font(AppFont.subheadline(weight: .bold))
                         .foregroundStyle(paper.glow)
@@ -237,9 +256,10 @@ struct WorkoutFoldedRow: View, Equatable {
         }
         .buttonStyle(.chatTactile(.card))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: done
-            ? "\(lift.name), done, \(detail)"
-            : "\(lift.name), \(detail)\(lift.up ? ", going up" : "")"))
+        .accessibilityLabel(Text(verbatim: lifts.count > 1
+            ? "Superset: " + zip(lifts, details).map { "\($0.name), \($1)" }.joined(separator: "; ")
+                + (done ? ", done" : up ? ", going up" : "")
+            : done ? "\(name), done, \(details.joined())" : "\(name), \(details.joined())\(up ? ", going up" : "")"))
         .accessibilityHint(Text(verbatim: "Opens this lift"))
         .accessibilityAddTraits(.isButton)
     }
@@ -339,13 +359,25 @@ struct WorkoutPairHeader: View, Equatable {
                     (Text(verbatim: lift.name).fontWeight(.semibold) + Text(verbatim: " · \(WorkoutCopy.scheme(lift))"))
                         .font(AppFont.subheadline())
                         .foregroundStyle(Color.hxTextPrimary)
+                    if let note = WorkoutCopy.upNote(lift) {
+                        Text(verbatim: note)
+                            .font(AppFont.footnote())
+                            .foregroundStyle(paper.glow)
+                    }
                 }
                 Text(verbatim: "One set of each, then the next round.")
                     .font(AppFont.footnote())
                     .foregroundStyle(paper.secondaryInk)
             }
             .fixedSize(horizontal: false, vertical: true)
-            WorkoutPairCues(lifts: lifts, openForm: openForm)
+            if let lead = lifts.first, lead.section != .superset {
+                // A main lift heading the pair keeps its whole cue and diagram; its partners a line each.
+                WorkoutCueBlock(lift: lead) { openForm(lead.id) }
+                WorkoutPairCues(lifts: Array(lifts.dropFirst()), openForm: openForm,
+                                leadingRule: lead.coach.map { $0.retired } ?? true)
+            } else {
+                WorkoutPairCues(lifts: lifts, openForm: openForm)
+            }
             HStack(spacing: WorkoutLayout.columnSpacing) {
                 Text(verbatim: "Set").frame(width: columns.tag, alignment: .leading)
                 Text(verbatim: "Lift · last time").frame(maxWidth: .infinity, alignment: .leading)
