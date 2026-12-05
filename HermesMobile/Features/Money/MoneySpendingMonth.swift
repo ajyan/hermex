@@ -23,7 +23,13 @@ struct MoneySpendingMonthSections<Rest: View>: View {
     var placeUnplaced: (() -> Void)?
     /// Opens Your fixes; nil when none are saved or fixes can't be changed.
     var openFixes: (() -> Void)?
+    /// Opens Guessed by Atlas; nil when nothing was guessed or fixes can't be saved.
+    var openGuessed: (() -> Void)?
+    /// Opens Paid back?; nil when every payment in is matched or fixes can't be saved.
+    var openPaybacks: (() -> Void)?
     @ViewBuilder let rest: (MoneySpendingSection) -> Rest
+    /// The sub-group picked under the open group ("food|coffee", "food|" for its Other).
+    @State private var pickedSub: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var logPreview: Int { 12 }
@@ -97,6 +103,11 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             Text(verbatim: MoneySpendingCopy.usualLine(detail, historyStart: spending.historyStart, hidden: hidden))
                 .font(AppFont.subheadline(weight: .medium))
                 .foregroundStyle(Color.hxTextSecondary)
+            if detail.summary.paidBack >= 0.5 {
+                Text(verbatim: "After \(MoneyFormat.cents(detail.summary.paidBack, hidden: hidden)) paid back")
+                    .font(AppFont.caption())
+                    .foregroundStyle(.hxSecondary)
+            }
             if let kept = MoneySpendingCopy.keptLine(detail, hidden: hidden) {
                 Text(verbatim: kept)
                     .font(AppFont.subheadline(weight: .medium))
@@ -192,16 +203,33 @@ struct MoneySpendingMonthSections<Rest: View>: View {
         }
     }
 
-    /// Needs a group over Your fixes, one card: what's left to place, then what's been placed.
+    /// One card: what's left to place (Needs a group), payments in to match (Paid back?), what Atlas
+    /// placed on its own (Guessed by Atlas), then what's been placed (Your fixes).
     @ViewBuilder
     private var fixing: some View {
         let unplaced = placeUnplaced.flatMap { spending.unplaced.isEmpty ? nil : $0 }
+        let paybacks = openPaybacks.flatMap { spending.paybacks.isEmpty ? nil : $0 }
+        let guessed = openGuessed.flatMap { spending.guessed.isEmpty ? nil : $0 }
         let fixCount = spending.fixes?.count ?? 0
-        if unplaced != nil || openFixes != nil {
+        if unplaced != nil || paybacks != nil || guessed != nil || openFixes != nil {
             VStack(spacing: 0) {
                 if let unplaced { MoneyFixQueueRow(count: spending.unplaced.count, open: unplaced) }
-                if unplaced != nil, openFixes != nil { HXRowDivider().padding(.leading, 12) }
-                if let openFixes { MoneyYourFixesRow(count: fixCount, open: openFixes) }
+                if let paybacks {
+                    if unplaced != nil { HXRowDivider().padding(.leading, 12) }
+                    MoneyFixingLinkRow(title: "Paid back?", count: spending.paybacks.count, waiting: "to match",
+                                       spoken: spending.paybacks.count == 1 ? "1 payment in to match" : "\(spending.paybacks.count) payments in to match",
+                                       hint: "Links Venmo and Zelle payments to the charges they pay back", open: paybacks)
+                }
+                if let guessed {
+                    if unplaced != nil || paybacks != nil { HXRowDivider().padding(.leading, 12) }
+                    MoneyFixingLinkRow(title: "Guessed by Atlas", count: spending.guessed.count, waiting: "to look at",
+                                       spoken: spending.guessed.count == 1 ? "1 merchant guessed by Atlas" : "\(spending.guessed.count) merchants guessed by Atlas",
+                                       hint: "Lists what Atlas placed on its own, to keep or move", open: guessed)
+                }
+                if let openFixes {
+                    if unplaced != nil || paybacks != nil || guessed != nil { HXRowDivider().padding(.leading, 12) }
+                    MoneyYourFixesRow(count: fixCount, open: openFixes)
+                }
             }
             .hxCard()
         }
@@ -245,8 +273,11 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .accessibilityHint(Text(verbatim: isOpen ? "Hides the transactions" : "Shows its slice and the transactions behind it"))
             if isOpen {
-                VStack(spacing: 0) {
-                    ForEach(spending.transactions(category.txns)) { row in
+                VStack(alignment: .leading, spacing: 0) {
+                    if category.subs.count > 1 || category.subs.first?.key != nil {
+                        subChips(category)
+                    }
+                    ForEach(subRows(category)) { row in
                         MoneyTransactionRow(row: row, account: spending.account(row.account), hidden: hidden, showsDay: true,
                                             showsGroup: false, fix: fix.map { fix in { fix(row) } })
                     }
@@ -254,6 +285,30 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 .padding(.vertical, 4)
             }
         }
+    }
+
+    /// The open group's sub-groups as chips, each with its amount; a tap shows only its charges.
+    private func subChips(_ category: MoneySpending.Category) -> some View {
+        FlowRow(spacing: 8) {
+            ForEach(category.subs) { sub in
+                let id = "\(category.key)|\(sub.id)"
+                ChoiceButton(title: "\(sub.name) \(MoneyFormat.cents(sub.amount, hidden: hidden))", isSelected: pickedSub == id,
+                             minHitHeight: 44) {
+                    withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { pickedSub = pickedSub == id ? nil : id }
+                }
+                .accessibilityHint(Text(verbatim: pickedSub == id ? "Shows every charge in the group" : "Shows only these charges"))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    /// The open group's charges, or only the picked sub-group's.
+    private func subRows(_ category: MoneySpending.Category) -> [MoneySpending.Transaction] {
+        let rows = spending.transactions(category.txns)
+        guard let pickedSub, pickedSub.hasPrefix(category.key + "|") else { return rows }
+        let sub = String(pickedSub.dropFirst(category.key.count + 1))
+        return rows.filter { ($0.sub ?? "") == sub }
     }
 
     // MARK: Every transaction
@@ -514,7 +569,7 @@ struct MoneyTransactionRow: View {
             MoneySeriesDot(group: row.group)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: row.name).font(AppFont.footnote()).foregroundStyle(Color.hxTextPrimary).lineLimit(1)
-                if let caption = MoneySpendingCopy.chargeCaption(row, account: account, showsGroup: showsGroup) {
+                if let caption = MoneySpendingCopy.chargeCaption(row, account: account, showsGroup: showsGroup, hidden: hidden) {
                     // Two lines at large text, so the group isn't the part cut off.
                     Text(verbatim: caption).font(AppFont.caption2()).foregroundStyle(.hxSecondary).lineLimit(2)
                 }

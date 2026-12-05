@@ -7,7 +7,14 @@ import SwiftUI
 @MainActor
 @Observable
 final class MoneyFixModel {
-    typealias Note = (text: String, scope: MoneyFixScope, key: String)
+    /// What a save did, and what Undo takes back: the fix at `key`, plus `more` of the same scope
+    /// (several payments linked at once).
+    struct Note {
+        let text: String
+        let scope: MoneyFixScope
+        let key: String
+        var more: [String] = []
+    }
 
     /// Why the last save or remove failed, shown in the sheet; nil once one works.
     private(set) var error: String?
@@ -29,16 +36,37 @@ final class MoneyFixModel {
 
     /// Saves the fix, reloads Spending, then notes what moved ("Moved N charges to …" with the
     /// server's count, or the queue's own `noteText`). False keeps the sheet open.
-    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String, noteText: String? = nil) async -> Bool {
+    func save(scope: MoneyFixScope, key: String, group: MoneyGroup, sub: MoneySpending.GroupInfo.Sub? = nil,
+              name: String, noteText: String? = nil) async -> Bool {
         guard !isWorking else { return false }
         isWorking = true
         defer { isWorking = false }
         error = nil
         do {
-            let moved = try await client.fix(scope: scope, key: key, group: group, name: name)
+            let moved = try await client.fix(scope: scope, key: key, group: group, sub: sub?.key, name: name)
             await reload()
             undoError = nil
-            note = (noteText ?? Self.movedText(moved, to: group), scope, key)
+            note = Note(text: noteText ?? Self.movedText(moved, to: group, sub: sub), scope: scope, key: key)
+            return true
+        } catch {
+            fail(error)
+            return false
+        }
+    }
+
+    /// Links money in to the charge it pays back (`target`), or marks it not a payback (nil), then
+    /// reloads Spending and notes it with Undo. False keeps the sheet open with the reason.
+    func link(_ keys: [String], to target: MoneySpending.Transaction?, name: String) async -> Bool {
+        guard let first = keys.first, !isWorking else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        error = nil
+        do {
+            _ = try await client.payback(keys: keys, target: target?.id, name: name)
+            await reload()
+            undoError = nil
+            note = Note(text: Self.linkedText(keys.count, to: target), scope: .payback, key: first,
+                        more: Array(keys.dropFirst()))
             return true
         } catch {
             fail(error)
@@ -72,7 +100,9 @@ final class MoneyFixModel {
         defer { isWorking = false }
         undoError = nil
         do {
-            _ = try await client.remove(scope: note.scope, key: note.key)
+            for key in [note.key] + note.more {
+                _ = try await client.remove(scope: note.scope, key: key)
+            }
             await reload()
             self.note = nil
             return true
@@ -109,14 +139,26 @@ final class MoneyFixModel {
         return false
     }
 
-    static func movedText(_ moved: Int, to group: MoneyGroup) -> String {
-        "Moved \(moved) \(moved == 1 ? "charge" : "charges") to \(group.name)"
+    static func movedText(_ moved: Int, to group: MoneyGroup, sub: MoneySpending.GroupInfo.Sub? = nil) -> String {
+        "Moved \(moved) \(moved == 1 ? "charge" : "charges") to \(placeName(group, sub))"
+    }
+
+    /// "Food & drink · Coffee", or the group alone.
+    static func placeName(_ group: MoneyGroup, _ sub: MoneySpending.GroupInfo.Sub?) -> String {
+        sub.map { "\(group.name) · \($0.name)" } ?? group.name
+    }
+
+    /// "Marked 2 payments as paying back Alamo Drafthouse", or "Marked as not a payback".
+    static func linkedText(_ count: Int, to target: MoneySpending.Transaction?) -> String {
+        guard let target else { return count == 1 ? "Marked as not a payback" : "Marked \(count) as not paybacks" }
+        let what = count == 1 ? "1 payment" : "\(count) payments"
+        return "Marked \(what) as paying back \(target.name)"
     }
 
     /// Fix group's merchant action says it is a rule: "Always put Corner Cafe in Food & drink"
     /// ("… here" until a group is picked).
-    static func alwaysTitle(_ name: String, in group: MoneyGroup?) -> String {
-        group.map { "Always put \(name) in \($0.name)" } ?? "Always put \(name) here"
+    static func alwaysTitle(_ name: String, in group: MoneyGroup?, sub: MoneySpending.GroupInfo.Sub? = nil) -> String {
+        group.map { "Always put \(name) in \(placeName($0, sub))" } ?? "Always put \(name) here"
     }
 
     /// Under it, how far the rule reaches: the charges in the file, and every one to come.
@@ -171,16 +213,19 @@ struct MoneyFixTarget: Identifiable {
 }
 
 /// Fix group, opened from a charge on Spending: the merchant and its bank text, the groups as
-/// choices (the one it's in left out), then "Always put … in …" (a merchant fix, over how many
-/// charges it reaches, new ones included) or "Just this one". A charge
-/// already placed by a fix shows "Your fix" and Remove; under a merchant fix it can also move on
-/// its own. Amounts follow the screen's eye. A server without the route keeps the sheet open with
-/// the reason and no controls.
+/// choices (the one it's in left out) and, once one is picked, its sub-groups, then "Always put …
+/// in …" (a merchant fix, over how many charges it reaches, new ones included) or "Just this one".
+/// A charge already placed by a fix shows "Your fix" and Remove; under a merchant fix it can also
+/// move on its own. A charge also shows what paid it back and the payments in that might have; money
+/// in by Venmo or Zelle shows the charge it pays back, or the charges it might. Amounts follow the
+/// screen's eye. A server without the route keeps the sheet open with the reason and no controls.
 struct MoneyFixSheet: View {
     let target: MoneyFixTarget
     let hidden: Bool
     let model: MoneyFixModel
     @State private var picked: MoneyGroup?
+    /// The picked group's sub-group, when one is picked too.
+    @State private var pickedSub: MoneySpending.GroupInfo.Sub?
     /// "Just this one…" under a merchant fix: the picker with only the charge-scope action.
     @State private var movingAlone = false
     /// The sheet's height that shows everything, from the last layout; nil until measured.
@@ -206,16 +251,29 @@ struct MoneyFixSheet: View {
 
     var body: some View {
         let fix = MoneyFixModel.fix(for: row, in: target.spending)
-        let picking = !model.unsupported && (fix == nil || movingAlone)
+        let payback = target.spending.paybacks.first { $0.id == row.id }
+        let moneyIn = row.paysBack != nil || payback != nil
+        let picking = !model.unsupported && !moneyIn && (fix == nil || movingAlone)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     if !model.unsupported {
-                        if let fix, !movingAlone {
+                        if let paid = row.paysBack {
+                            paysBack(paid)
+                        } else if let payback {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HXSectionHeader(title: "Pays back")
+                                MoneyPaybackChoices(payback: payback, spending: target.spending, hidden: hidden,
+                                                    model: model) { dismiss() }
+                            }
+                        } else if let fix, !movingAlone {
                             yourFix(fix)
                         } else {
                             groups
+                        }
+                        if !moneyIn, !movingAlone, row.amount < 0 {
+                            MoneyPaidBackSection(charge: row, spending: target.spending, hidden: hidden, model: model) { dismiss() }
                         }
                     }
                     // While picking, a failed save shows in the pinned bar, beside the button that tried it.
@@ -268,6 +326,12 @@ struct MoneyFixSheet: View {
         if following { detent = .height(height) }
     }
 
+    /// "Food & drink · Coffee", or the group alone.
+    private var placeName: String {
+        let group = MoneyFixModel.groupName(row.group)
+        return target.spending.subName(group: row.group, sub: row.sub).map { "\(group) · \($0)" } ?? group
+    }
+
     private var currentGroup: String { row.group == "transfer" ? MoneyGroup.notSpending.rawValue : row.group ?? "" }
 
     private var header: some View {
@@ -282,7 +346,7 @@ struct MoneyFixSheet: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 MoneySeriesDot(group: row.group)
-                Text(verbatim: "In \(MoneyFixModel.groupName(row.group)) · \(MoneyPoint.label(day: row.day)) ·")
+                Text(verbatim: "In \(placeName) · \(MoneyPoint.label(day: row.day)) ·")
                     .foregroundStyle(.hxSecondary)
                 Text(verbatim: MoneySpendingCopy.signedCents(row.amount, hidden: hidden))
                     .foregroundStyle(Color.hxTextPrimary)
@@ -299,11 +363,31 @@ struct MoneyFixSheet: View {
     private var groups: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: movingAlone ? "Move just this one to" : "Move to")
-            MoneyGroupPicker(groups: MoneyGroup.allCases.filter { $0.rawValue != currentGroup }, picked: picked) { group in
-                withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = group }
+            MoneyGroupPicker(groups: MoneyGroup.allCases.filter { $0.rawValue != currentGroup || hasSubs($0) },
+                             picked: picked) { group in
+                withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
+                    if picked != group { pickedSub = nil }
+                    picked = group
+                }
+            }
+            if let picked, hasSubs(picked) {
+                HXSectionHeader(title: "Which kind? (optional)")
+                    .padding(.top, 8)
+                FlowRow(spacing: 8) {
+                    ForEach(target.spending.subs(for: picked).filter { picked.rawValue != currentGroup || $0.key != row.sub }) { sub in
+                        ChoiceButton(title: sub.name, isSelected: pickedSub == sub, minHitHeight: 44) {
+                            withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
+                                pickedSub = pickedSub == sub ? nil : sub
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+
+    /// The group it's in stays a choice when it has sub-groups: moving a charge to another one.
+    private func hasSubs(_ group: MoneyGroup) -> Bool { !target.spending.subs(for: group).isEmpty }
 
     /// A rule for the merchant's charges, or just this one. `chargeOnly` under a merchant fix, or
     /// for a charge with no merchant key.
@@ -315,7 +399,7 @@ struct MoneyFixSheet: View {
             } else if !chargeOnly, let merchant = row.merchant, count > 0 {
                 VStack(spacing: 4) {
                     Button { apply(.merchant, key: merchant) } label: {
-                        Text(verbatim: MoneyFixModel.alwaysTitle(row.name, in: picked))
+                        Text(verbatim: MoneyFixModel.alwaysTitle(row.name, in: picked, sub: pickedSub))
                     }
                     .buttonStyle(.hxPrimary)
                     .accessibilityHint(Text(verbatim: MoneyFixModel.alwaysCaption(count)))
@@ -333,13 +417,13 @@ struct MoneyFixSheet: View {
                     .buttonStyle(.hxPrimary)
             }
         }
-        .disabled(picked == nil)
+        .disabled(picked == nil || (picked?.rawValue == currentGroup && pickedSub == nil))
     }
 
     private func apply(_ scope: MoneyFixScope, key: String) {
         guard let picked else { return }
         Task {
-            if await model.save(scope: scope, key: key, group: picked, name: row.name) { dismiss() }
+            if await model.save(scope: scope, key: key, group: picked, sub: pickedSub, name: row.name) { dismiss() }
         }
     }
 
@@ -352,7 +436,9 @@ struct MoneyFixSheet: View {
                 HStack(spacing: 10) {
                     MoneySeriesDot(group: fix.group)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: MoneyFixModel.groupName(fix.group))
+                        Text(verbatim: [MoneyFixModel.groupName(fix.group),
+                                        target.spending.subName(group: fix.group, sub: fix.sub)]
+                                .compactMap { $0 }.joined(separator: " · "))
                             .font(AppFont.subheadline(weight: .medium))
                             .foregroundStyle(Color.hxTextPrimary)
                         Text(verbatim: fix.scope == MoneyFixScope.charge.rawValue
@@ -376,6 +462,40 @@ struct MoneyFixSheet: View {
                             .buttonStyle(.hxSecondary)
                             .accessibilityHint(Text(verbatim: "Moves this charge alone and keeps the fix for \(fix.name)"))
                     }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hxCard()
+        }
+    }
+
+    // MARK: Money in that pays back a charge
+
+    private func paysBack(_ charge: String) -> some View {
+        let target = self.target.spending.transactions([charge]).first
+        return VStack(alignment: .leading, spacing: 8) {
+            HXSectionHeader(title: "Pays back")
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: target?.name ?? "A charge")
+                        .font(AppFont.subheadline(weight: .medium))
+                        .foregroundStyle(Color.hxTextPrimary)
+                    if let target {
+                        Text(verbatim: "\(MoneyPoint.label(day: target.day)) · \(MoneySpendingCopy.signedCents(target.amount, hidden: hidden)) · it comes off \(MoneyFixModel.groupName(target.group))")
+                            .font(AppFont.caption())
+                            .foregroundStyle(.hxSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if model.isWorking {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 40)
+                } else {
+                    Button {
+                        Task { if await model.remove(scope: .payback, key: row.id) { dismiss() } }
+                    } label: { Text(verbatim: "Unlink") }
+                        .buttonStyle(.hxSecondary)
+                        .accessibilityHint(Text(verbatim: "Counts it as not spending again"))
                 }
             }
             .padding(12)

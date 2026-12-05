@@ -44,8 +44,8 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertEqual(Endpoint.moneyFixRemove.path, "/api/money/fix/remove")
     }
 
-    func testMoneyGroupHasTwelveCases() {
-        XCTAssertEqual(MoneyGroup.allCases.count, 12)
+    func testMoneyGroupHasFifteenCases() {
+        XCTAssertEqual(MoneyGroup.allCases.count, 15)
         XCTAssertEqual(MoneyGroup.notSpending.rawValue, "not_spending")
         XCTAssertEqual(MoneyGroup.notSpending.name, "Not spending")
         XCTAssertEqual(MoneyGroup.food.name, "Food & drink")
@@ -559,7 +559,7 @@ final class MoneySpendingTests: XCTestCase {
         var suggested = spending
         suggested.unplaced[0].suggest = .food
         let placingModel = MoneyFixModel(client: ScriptedMoneyFixClient(), reload: {})
-        _ = await placingModel.place(spending.unplaced[0], in: .food)
+        _ = await placingModel.place(spending.unplaced[0], in: .food, spending: spending)
         var underWay = MoneyFixQueue(merchants: spending.unplaced)
         underWay.placed(.food)
         // The end after placing every merchant, and after skipping three.

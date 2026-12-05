@@ -25,12 +25,18 @@ struct MoneySpending: Decodable, Equatable {
     var weekDetails: [WeekDetail] = []
     /// The category fixes saved on the server; nil in a file from before fixes, which hides the controls.
     var fixes: [Fix]?
-    /// Merchants no rule could place, with the charges behind each.
+    /// Merchants no rule could place, with the charges behind each, and Venmo charges one by one.
     var unplaced: [Unplaced] = []
+    /// Merchants the local model placed on its own, for a look.
+    var guessed: [Guessed] = []
+    /// Money in by Venmo or Zelle not yet matched to a charge it pays back.
+    var paybacks: [Payback] = []
+    /// The groups a fix can name, each with its sub-groups; empty in an older file.
+    var groups: [GroupInfo] = []
     private var byID: [String: Transaction] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case asOf, historyStart, month, payday, due, flags, cashFlow, weeks, interest, accounts, transactions, months, year, weekDetails, fixes, unplaced
+        case asOf, historyStart, month, payday, due, flags, cashFlow, weeks, interest, accounts, transactions, months, year, weekDetails, fixes, unplaced, guessed, paybacks, groups
     }
 
     init(from decoder: Decoder) throws {
@@ -52,7 +58,45 @@ struct MoneySpending: Decodable, Equatable {
         weekDetails = c.lossyArray(WeekDetail.self, .weekDetails)
         fixes = (try? c.decodeIfPresent([MoneyLossyElement<Fix>].self, forKey: .fixes)).flatMap { $0 }?.compactMap(\.value)
         unplaced = c.lossyArray(Unplaced.self, .unplaced)
+        guessed = c.lossyArray(Guessed.self, .guessed)
+        paybacks = c.lossyArray(Payback.self, .paybacks)
+        groups = c.lossyArray(GroupInfo.self, .groups)
     }
+
+    /// A group's sub-groups as the file lists them; none in an older file.
+    func subs(for group: MoneyGroup) -> [GroupInfo.Sub] {
+        groups.first { $0.key == group.rawValue }?.subs ?? []
+    }
+
+    /// "Coffee" for food/coffee; nil without a sub-group.
+    func subName(group: String?, sub: String?) -> String? {
+        guard let sub else { return nil }
+        return groups.first { $0.key == group }?.subs.first { $0.key == sub }?.name
+    }
+
+    /// The money in linked to a charge, oldest first.
+    func paidBack(by charge: String) -> [Transaction] {
+        transactions.filter { $0.paysBack == charge }.sorted { $0.day < $1.day }
+    }
+
+    /// Money in not yet matched that could pay back `charge`: on or after its day, within the 60 days
+    /// the vault looks, and no bigger than the charge.
+    func openPaybacks(for charge: Transaction) -> [Payback] {
+        guard charge.amount < 0, let start = Self.dayFormat.date(from: charge.day),
+              let last = Calendar(identifier: .gregorian).date(byAdding: .day, value: 60, to: start) else { return [] }
+        let end = Self.dayFormat.string(from: last)
+        // "2026-10-12" strings sort as days do.
+        return paybacks.filter { $0.day >= charge.day && $0.day <= end && $0.amount <= -charge.amount * 1.02 }
+    }
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     /// Whether the vault writes fixes, so the screen can offer them.
     var canFix: Bool { fixes != nil }
@@ -85,8 +129,10 @@ struct MoneySpending: Decodable, Equatable {
         var income = 0.0
         var usual: Usual?
         var categories: [Category] = []
+        /// Money in this month linked to the charges it pays back, already taken off `spent`.
+        var paidBack = 0.0
 
-        enum CodingKeys: String, CodingKey { case start, end, spent, income, usual, categories }
+        enum CodingKeys: String, CodingKey { case start, end, spent, income, usual, categories, paidBack }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -96,6 +142,7 @@ struct MoneySpending: Decodable, Equatable {
             income = (try? c.decodeIfPresent(Double.self, forKey: .income)) ?? 0
             usual = try? c.decodeIfPresent(Usual.self, forKey: .usual)
             categories = c.lossyArray(Category.self, .categories)
+            paidBack = (try? c.decodeIfPresent(Double.self, forKey: .paidBack)) ?? 0
         }
     }
 
@@ -115,9 +162,12 @@ struct MoneySpending: Decodable, Equatable {
         var usual: Double?
         var count: Int
         var txns: [String]
+        /// The group's spending by sub-group, biggest first, "Other" (no key) last; empty for a
+        /// group without sub-groups or an older file.
+        var subs: [SubTotal] = []
         var id: String { key }
 
-        enum CodingKeys: String, CodingKey { case key, name, amount, usual, count, txns }
+        enum CodingKeys: String, CodingKey { case key, name, amount, usual, count, txns, subs }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -127,6 +177,80 @@ struct MoneySpending: Decodable, Equatable {
             usual = try? c.decodeIfPresent(Double.self, forKey: .usual)
             count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 0
             txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
+            subs = c.lossyArray(SubTotal.self, .subs)
+        }
+    }
+
+    struct SubTotal: Decodable, Equatable, Identifiable {
+        /// Nil for the group's "Other": charges with no sub-group.
+        var key: String?
+        var name: String
+        var amount: Double
+        var count: Int
+        var id: String { key ?? "" }
+    }
+
+    struct GroupInfo: Decodable, Equatable {
+        struct Sub: Decodable, Equatable, Identifiable {
+            let key: String
+            var name: String
+            var id: String { key }
+        }
+
+        let key: String
+        var name: String
+        var subs: [Sub] = []
+
+        enum CodingKeys: String, CodingKey { case key, name, subs }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            key = try c.decode(String.self, forKey: .key)
+            name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? key
+            subs = c.lossyArray(Sub.self, .subs)
+        }
+    }
+
+    /// A merchant the local model placed on its own: "Looks right" keeps it as a fix.
+    struct Guessed: Decodable, Equatable, Identifiable {
+        let key: String
+        var name: String
+        var group: String
+        var sub: String?
+        var count: Int
+        var txns: [String]
+        var id: String { key }
+
+        enum CodingKeys: String, CodingKey { case key, name, group, sub, count, txns }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            key = try c.decode(String.self, forKey: .key)
+            name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? key
+            group = try c.decode(String.self, forKey: .group)
+            sub = try? c.decodeIfPresent(String.self, forKey: .sub)
+            txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
+            count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? txns.count
+        }
+    }
+
+    /// Money in by Venmo or Zelle that may pay back a charge, with the charges it might, best first.
+    struct Payback: Decodable, Equatable, Identifiable {
+        let id: String
+        var name: String
+        let day: String
+        var amount: Double
+        var candidates: [String]
+
+        enum CodingKeys: String, CodingKey { case id, name, day, amount, candidates }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? ""
+            day = try c.decode(String.self, forKey: .day)
+            amount = (try? c.decodeIfPresent(Double.self, forKey: .amount)) ?? 0
+            candidates = (try? c.decodeIfPresent([String].self, forKey: .candidates)) ?? []
         }
     }
 
@@ -285,9 +409,13 @@ struct MoneySpending: Decodable, Equatable {
         /// A charge fix's posted day ("2026-10-14"), when the charge is in the file; tells two of one
         /// merchant's charges apart in Your fixes.
         var day: String?
+        var sub: String?
+        /// A payback's charge id (nil: marked not a payback) and that charge's name.
+        var charge: String?
+        var chargeName: String?
         var id: String { scope + "|" + key }
 
-        enum CodingKeys: String, CodingKey { case scope, key, name, group, count, day }
+        enum CodingKeys: String, CodingKey { case scope, key, name, group, count, day, sub, charge, chargeName }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -297,10 +425,14 @@ struct MoneySpending: Decodable, Equatable {
             group = (try? c.decodeIfPresent(String.self, forKey: .group)) ?? ""
             count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? 0
             day = try? c.decodeIfPresent(String.self, forKey: .day)
+            sub = try? c.decodeIfPresent(String.self, forKey: .sub)
+            charge = try? c.decodeIfPresent(String.self, forKey: .charge)
+            chargeName = try? c.decodeIfPresent(String.self, forKey: .chargeName)
         }
     }
 
-    /// A merchant no rule placed. `txns` are the charges behind it.
+    /// A merchant no rule placed, or one Venmo charge (`scope` charge, keyed by its id). `txns` are
+    /// the charges behind it.
     struct Unplaced: Decodable, Equatable, Identifiable {
         let key: String
         var name: String
@@ -309,9 +441,14 @@ struct MoneySpending: Decodable, Equatable {
         var txns: [String]
         /// The group the local model suggests; the queue shows it first as a hint, and nothing moves until a tap.
         var suggest: MoneyGroup?
+        var suggestSub: String?
+        var scope: MoneyFixScope = .merchant
+        /// A Venmo charge's day and amount, which tell it from the others.
+        var day: String?
+        var amount: Double?
         var id: String { key }
 
-        enum CodingKeys: String, CodingKey { case key, name, description, count, txns, suggest }
+        enum CodingKeys: String, CodingKey { case key, name, description, count, txns, suggest, suggestSub, scope, day, amount }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -321,6 +458,11 @@ struct MoneySpending: Decodable, Equatable {
             txns = (try? c.decodeIfPresent([String].self, forKey: .txns)) ?? []
             count = (try? c.decodeIfPresent(Int.self, forKey: .count)) ?? txns.count
             suggest = (try? c.decodeIfPresent(String.self, forKey: .suggest)).flatMap { $0 }.flatMap(MoneyGroup.init(rawValue:))
+            suggestSub = try? c.decodeIfPresent(String.self, forKey: .suggestSub)
+            scope = (try? c.decodeIfPresent(String.self, forKey: .scope)).flatMap { $0 }
+                .flatMap(MoneyFixScope.init(rawValue:)).flatMap { $0 == .payback ? nil : $0 } ?? .merchant
+            day = try? c.decodeIfPresent(String.self, forKey: .day)
+            amount = try? c.decodeIfPresent(Double.self, forKey: .amount)
         }
     }
 
@@ -335,8 +477,14 @@ struct MoneySpending: Decodable, Equatable {
         /// The merchant key a fix over every charge from it matches; nil in a file from before fixes.
         var merchant: String?
         var description: String?
+        var sub: String?
+        /// Placed by the local model on its own.
+        var guessed = false
+        /// Money in: the charge it pays back. A charge: how much has come back for it.
+        var paysBack: String?
+        var paidBack: Double?
 
-        enum CodingKeys: String, CodingKey { case id, day, name, amount, account, group, merchant, description }
+        enum CodingKeys: String, CodingKey { case id, day, name, amount, account, group, merchant, description, sub, guessed, paysBack, paidBack }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -348,6 +496,10 @@ struct MoneySpending: Decodable, Equatable {
             group = try? c.decodeIfPresent(String.self, forKey: .group)
             merchant = try? c.decodeIfPresent(String.self, forKey: .merchant)
             description = try? c.decodeIfPresent(String.self, forKey: .description)
+            sub = try? c.decodeIfPresent(String.self, forKey: .sub)
+            guessed = (try? c.decodeIfPresent(Bool.self, forKey: .guessed)) ?? false
+            paysBack = try? c.decodeIfPresent(String.self, forKey: .paysBack)
+            paidBack = try? c.decodeIfPresent(Double.self, forKey: .paidBack)
         }
     }
 }

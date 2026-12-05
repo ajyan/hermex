@@ -292,8 +292,11 @@ extension MoneySpendingCopy {
 
     /// A charge row's second line: "Cash Back Card ··7710 · Subscriptions", the group left off under a
     /// group's own row, where it would repeat the header.
-    static func chargeCaption(_ row: MoneySpending.Transaction, account: MoneySpending.Account?, showsGroup: Bool) -> String? {
-        let parts = [account?.label, showsGroup ? MoneyFixModel.groupName(row.group) : nil].compactMap { $0 }
+    static func chargeCaption(_ row: MoneySpending.Transaction, account: MoneySpending.Account?, showsGroup: Bool,
+                              hidden: Bool = false) -> String? {
+        let back = row.paidBack.map { "\(MoneyFormat.cents($0, hidden: hidden)) paid back" }
+        let pays = row.paysBack == nil ? nil : "Pays back a charge"
+        let parts = [account?.label, showsGroup ? MoneyFixModel.groupName(row.group) : nil, back, pays].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

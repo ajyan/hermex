@@ -3,14 +3,21 @@ import SwiftUI
 /// The words for a saved fix, and taking one back from the list.
 @MainActor
 enum MoneyYourFixes {
-    /// "Trader Joe's → Food & drink".
+    /// "Trader Joe's → Food & drink", "Venmo Cashout → pays back Alamo Drafthouse".
     static func title(_ fix: MoneySpending.Fix) -> String {
-        "\(fix.name) → \(MoneyFixModel.groupName(fix.group))"
+        if fix.scope == MoneyFixScope.payback.rawValue {
+            guard fix.charge != nil else { return "\(fix.name) → not a payback" }
+            return "\(fix.name) → pays back \(fix.chargeName ?? "a charge")"
+        }
+        return "\(fix.name) → \(MoneyFixModel.groupName(fix.group))"
     }
 
     /// "6 charges", or "Just this charge · Oct 14" for a charge fix (without the day when the charge
     /// isn't in the file).
     static func detail(_ fix: MoneySpending.Fix) -> String {
+        if fix.scope == MoneyFixScope.payback.rawValue {
+            return fix.day.map { "Payment in · \(MoneyPoint.label(day: $0))" } ?? "Payment in"
+        }
         if fix.scope == MoneyFixScope.charge.rawValue {
             guard let day = fix.day, !day.isEmpty else { return "Just this charge" }
             return "Just this charge · \(MoneyPoint.label(day: day))"
@@ -20,7 +27,10 @@ enum MoneyYourFixes {
 
     /// VoiceOver's reading, without the arrow: "Trader Joe's, moved to Food & drink, 6 charges".
     static func spoken(_ fix: MoneySpending.Fix) -> String {
-        "\(fix.name), moved to \(MoneyFixModel.groupName(fix.group)), \(detail(fix))"
+        if fix.scope == MoneyFixScope.payback.rawValue {
+            return "\(title(fix).replacingOccurrences(of: " → ", with: ", ")), \(detail(fix))"
+        }
+        return "\(fix.name), moved to \(MoneyFixModel.groupName(fix.group)), \(detail(fix))"
     }
 
     /// A swipe on the list: takes the swiped fix back and reloads Spending. The row stays until the
