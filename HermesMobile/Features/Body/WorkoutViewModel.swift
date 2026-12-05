@@ -635,13 +635,35 @@ final class WorkoutViewModel {
         return !work.isEmpty && work.allSatisfy(\.done)
     }
 
-    /// The lifts done together with `e`: its run of superset lifts, or just `e`.
+    /// The lifts done together with `e`: a lift and the partners paired with it (`with`), which the
+    /// server puts right after it; else, for a session saved before pairing, its run of superset lifts;
+    /// else just `e`.
     static func group(of e: Int, in exercises: [BodyExercise]) -> ClosedRange<Int> {
-        guard exercises.indices.contains(e), exercises[e].section == .superset else { return e...e }
-        var lo = e, hi = e
-        while lo > 0, exercises[lo - 1].section == .superset { lo -= 1 }
-        while hi < exercises.count - 1, exercises[hi + 1].section == .superset { hi += 1 }
+        guard exercises.indices.contains(e) else { return e...e }
+        var lo = e
+        if let partner = exercises[e].pairedWith,
+           let anchor = exercises[..<e].lastIndex(where: { $0.id == partner }),
+           exercises[(anchor + 1)...e].allSatisfy({ $0.pairedWith == partner }) {
+            lo = anchor
+        }
+        var hi = lo
+        while hi < exercises.count - 1, exercises[hi + 1].pairedWith == exercises[lo].id { hi += 1 }
+        if hi > lo { return lo...hi }
+        guard exercises[e].section == .superset, exercises[e].pairedWith == nil else { return e...e }
+        lo = e
+        hi = e
+        while lo > 0, exercises[lo - 1].section == .superset, exercises[lo - 1].pairedWith == nil { lo -= 1 }
+        while hi < exercises.count - 1, exercises[hi + 1].section == .superset, exercises[hi + 1].pairedWith == nil { hi += 1 }
         return lo...hi
+    }
+
+    /// Whether lift `e` opens a new section heading: a partner sits inside its lift's group and never
+    /// does, and the lift after one compares with the lift the partner belongs to.
+    static func startsSection(_ e: Int, in exercises: [BodyExercise]) -> Bool {
+        func tucked(_ i: Int) -> Bool { exercises[i].pairedWith != nil && group(of: i, in: exercises).lowerBound != i }
+        if tucked(e) { return false }
+        guard let prev = (0..<e).last(where: { !tucked($0) }) else { return true }
+        return exercises[prev].section != exercises[e].section
     }
 
     /// A superset's set rows, round by round: each lift's warm-up sets first, then work set 1 of each

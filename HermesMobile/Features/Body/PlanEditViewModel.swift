@@ -98,14 +98,34 @@ final class PlanEditViewModel {
         return id
     }
 
+    /// Removes a lift; the lifts supersetted with it stay in the day, unpaired.
     func remove(day: String, id: String) {
         guard plan.days[day]?.contains(where: { $0.id == id }) == true else { return }
-        edit { $0.days[day]?.removeAll { $0.id == id } }
+        edit { plan in
+            plan.days[day]?.removeAll { $0.id == id }
+            Self.unpair(from: id, in: &plan.days[day]!)
+        }
     }
 
+    /// Applies `change` to one lift. A lift that becomes a partner itself lets go of its own partners,
+    /// since a superset has one lift at its head.
     func update(day: String, id: String, _ change: (inout BodyPlanExercise) -> Void) {
         guard let index = plan.days[day]?.firstIndex(where: { $0.id == id }) else { return }
-        edit { change(&$0.days[day]![index]) }
+        edit { plan in
+            change(&plan.days[day]![index])
+            if plan.days[day]![index].pairedWith != nil { Self.unpair(from: id, in: &plan.days[day]!) }
+        }
+    }
+
+    /// The lifts `exercise` can be supersetted with: the day's other lifts that aren't partners themselves.
+    static func pairOptions(for exercise: BodyPlanExercise, in day: [BodyPlanExercise]) -> [(id: String, name: String)] {
+        guard exercise.section != .warmup else { return [] }
+        return day.filter { $0.id != exercise.id && $0.section != .warmup && $0.pairedWith == nil }
+            .map { ($0.id, $0.name) }
+    }
+
+    private static func unpair(from id: String, in list: inout [BodyPlanExercise]) {
+        for i in list.indices where list[i].pairedWith == id { list[i].pairedWith = nil }
     }
 
     /// Sets a phase's start (`end` false) or its last day (`end` true), as an ISO date.

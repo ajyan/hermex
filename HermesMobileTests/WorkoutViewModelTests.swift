@@ -329,6 +329,29 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(sets[0].weight, 90, "warm-up sets keep theirs")
     }
 
+    func testAPartnerIsOneCardWithItsLift() throws {
+        // The server puts a partner right after its lift: incline bench, then bench dips with it.
+        var exercises = try pushPrescription().exercises
+        var dipsLift = exercises.remove(at: dips)
+        dipsLift.pairedWith = exercises[incline].id
+        exercises.insert(dipsLift, at: incline + 1)
+        let pairedDips = incline + 1, raise = dips + 1
+        XCTAssertEqual(WorkoutViewModel.group(of: incline, in: exercises), incline...pairedDips)
+        XCTAssertEqual(WorkoutViewModel.group(of: pairedDips, in: exercises), incline...pairedDips)
+        XCTAssertEqual(WorkoutViewModel.group(of: incline + 2, in: exercises), (incline + 2)...(incline + 2),
+                       "strict press stands alone")
+        XCTAssertEqual(WorkoutViewModel.group(of: raise, in: exercises), raise...raise,
+                       "an unpaired superset lift no longer joins a paired one")
+        XCTAssertTrue(WorkoutViewModel.startsSection(incline, in: exercises))
+        XCTAssertFalse(WorkoutViewModel.startsSection(pairedDips, in: exercises), "the partner sits inside its lift")
+        XCTAssertFalse(WorkoutViewModel.startsSection(incline + 2, in: exercises), "Main carries on after the pair")
+        XCTAssertTrue(WorkoutViewModel.startsSection(raise, in: exercises))
+        let rows = WorkoutViewModel.pairedRows(exercises, group: incline...pairedDips)
+        XCTAssertEqual(rows.prefix(2).map(\.exercise), [incline, incline], "the lift's warm-up sets lead")
+        XCTAssertEqual(rows.dropFirst(2).map(\.exercise),
+                       [incline, pairedDips, incline, pairedDips, incline, pairedDips, incline])
+    }
+
     func testSupersetLogsBackToBack() async throws {
         let (vm, _) = try await pushVM()
         let exercises = session(vm)!.exercises
