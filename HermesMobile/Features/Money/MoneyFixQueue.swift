@@ -91,11 +91,14 @@ struct MoneyFixQueue {
 }
 
 extension MoneyFixModel {
-    /// Places every charge from an unplaced merchant (a merchant fix), noted "Placed Harbor & Pine in
-    /// Food & drink" with Undo at the queue's foot. False stays on that merchant with the error.
-    func place(_ merchant: MoneySpending.Unplaced, in group: MoneyGroup) async -> Bool {
-        await save(scope: .merchant, key: merchant.key, group: group, name: merchant.name,
-                   noteText: "Placed \(merchant.name) in \(group.name)")
+    /// Places every charge from an unplaced merchant (a merchant fix), or the one Venmo charge (a
+    /// charge fix), noted "Placed Harbor & Pine in Food & drink" with Undo at the queue's foot. Picking
+    /// the suggested group takes the suggested sub-group too. False stays on that entry with the error.
+    func place(_ merchant: MoneySpending.Unplaced, in group: MoneyGroup, spending: MoneySpending) async -> Bool {
+        let sub = merchant.suggest == group
+            ? spending.subs(for: group).first { $0.key == merchant.suggestSub } : nil
+        return await save(scope: merchant.scope, key: merchant.key, group: group, sub: sub, name: merchant.name,
+                          noteText: "Placed \(merchant.name) in \(Self.placeName(group, sub))")
     }
 }
 
@@ -234,7 +237,7 @@ struct MoneyFixQueueSheet: View {
 
     /// The last placement's note, when this visit made it.
     private var queueNote: MoneyFixModel.Note? {
-        guard let note = model.note, note.scope == .merchant, queue.contains(note.key) else { return nil }
+        guard let note = model.note, note.scope != .payback, queue.contains(note.key) else { return nil }
         return note
     }
 
@@ -245,7 +248,9 @@ struct MoneyFixQueueSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HXSectionHeader(title: "Move to")
                     if let suggested = queue.suggested {
-                        Label { Text(verbatim: "Suggested: \(suggested.name)") } icon: { Image(systemName: "sparkles") }
+                        let sub = spending.subName(group: suggested.rawValue, sub: merchant.suggestSub)
+                        Label { Text(verbatim: "Suggested: " + [suggested.name, sub].compactMap { $0 }.joined(separator: " · ")) }
+                            icon: { Image(systemName: "sparkles") }
                             .font(AppFont.caption())
                             .foregroundStyle(.hxSecondary)
                             // The chip's value already says it.
@@ -276,7 +281,9 @@ struct MoneyFixQueueSheet: View {
                         .font(AppFont.caption())
                         .foregroundStyle(.hxSecondary)
                 }
-                Text(verbatim: merchant.count == 1 ? "1 charge" : "\(merchant.count) charges")
+                Text(verbatim: merchant.scope == .charge
+                     ? "Venmo doesn't say what this paid for. It moves on its own."
+                     : merchant.count == 1 ? "1 charge" : "\(merchant.count) charges")
                     .font(AppFont.caption())
                     .foregroundStyle(.hxSecondary)
             }
@@ -379,7 +386,7 @@ struct MoneyFixQueueSheet: View {
     private func pick(_ group: MoneyGroup, for merchant: MoneySpending.Unplaced) {
         picked = group
         Task {
-            if await model.place(merchant, in: group) {
+            if await model.place(merchant, in: group, spending: spending) {
                 step { queue.placed(group) }
             } else {
                 picked = nil

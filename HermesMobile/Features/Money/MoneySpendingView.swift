@@ -38,6 +38,8 @@ struct MoneySpendingView: View {
     @State private var fixing: MoneyFixTarget?
     @State private var showsQueue = false
     @State private var showsFixes = false
+    @State private var showsGuessed = false
+    @State private var showsPaybacks = false
     /// The queue's end asked for Your fixes: pushed once the sheet is down.
     @State private var opensFixesAfterQueue = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -112,6 +114,12 @@ struct MoneySpendingView: View {
         .navigationDestination(isPresented: $showsFixes) {
             MoneyYourFixesView(viewModel: viewModel, model: fixModel)
         }
+        .navigationDestination(isPresented: $showsGuessed) {
+            MoneyGuessedView(viewModel: viewModel, model: fixModel)
+        }
+        .navigationDestination(isPresented: $showsPaybacks) {
+            MoneyPaybacksView(viewModel: viewModel, model: fixModel)
+        }
         .background(Color.hxCanvas.ignoresSafeArea())
         .hxNavigationTitle("Spending", subtitle: subtitle)
         .toolbar {
@@ -161,7 +169,9 @@ struct MoneySpendingView: View {
             picked: $picked, showsAllWorth: $showsAllWorth, openWorth: $openWorth, showsAllLog: $showsAllLog, ask: ask,
             fix: spending.canFix && !fixModel.unsupported ? { fixing = MoneyFixTarget(row: $0, spending: spending) } : nil,
             placeUnplaced: spending.canFix && !spending.unplaced.isEmpty && !fixModel.unsupported ? { showsQueue = true } : nil,
-            openFixes: fixCount(spending).map { _ in { showsFixes = true } }
+            openFixes: fixCount(spending).map { _ in { showsFixes = true } },
+            openGuessed: spending.canFix && !spending.guessed.isEmpty && !fixModel.unsupported ? { showsGuessed = true } : nil,
+            openPaybacks: spending.canFix && !spending.paybacks.isEmpty && !fixModel.unsupported ? { showsPaybacks = true } : nil
         ) { id in
             section(id, spending, detail)
         }

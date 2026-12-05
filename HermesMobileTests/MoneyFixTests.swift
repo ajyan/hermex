@@ -320,11 +320,12 @@ final class MoneyFixTests: XCTestCase {
     }
 
     func testPlacingAMerchantSavesItsMerchantFixWithAnUndoNote() async throws {
-        let merchant = try XCTUnwrap(try spending(unplaced: 1).unplaced.first)
+        let file = try spending(unplaced: 1)
+        let merchant = try XCTUnwrap(file.unplaced.first)
         let model = makeModel()
         client.moved = 1
 
-        let placed = await model.place(merchant, in: .food)
+        let placed = await model.place(merchant, in: .food, spending: file)
 
         XCTAssertTrue(placed)
         XCTAssertEqual(client.fixes.first?.scope, .merchant)
@@ -337,19 +338,20 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(model.note?.key, "merchant 0")
 
         client.fixError = URLError(.timedOut)
-        let failed = await model.place(merchant, in: .notSpending)
+        let failed = await model.place(merchant, in: .notSpending, spending: file)
         XCTAssertFalse(failed, "a failed save stays on that merchant")
         XCTAssertNotNil(model.error)
         XCTAssertEqual(reloads, 1)
     }
 
     func testUndoInTheQueueTakesTheFixBackAndReturnsToTheMerchant() async throws {
-        let merchants = try spending(unplaced: 3).unplaced
+        let file = try spending(unplaced: 3)
+        let merchants = file.unplaced
         var queue = MoneyFixQueue(merchants: merchants)
         let model = makeModel()
         XCTAssertFalse(queue.contains("merchant 0"), "a note from before the queue isn't the queue's to undo")
 
-        _ = await model.place(merchants[0], in: .food)
+        _ = await model.place(merchants[0], in: .food, spending: file)
         queue.placed(.food)
         XCTAssertEqual(queue.index, 1)
         XCTAssertTrue(queue.contains("merchant 0"))
@@ -368,7 +370,7 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertEqual(queue.skipped, 0)
 
         client.removeError = URLError(.timedOut)
-        _ = await model.place(merchants[0], in: .food)
+        _ = await model.place(merchants[0], in: .food, spending: file)
         let failed = await model.undo()
         XCTAssertFalse(failed, "a failed Undo leaves the queue where it is")
     }
@@ -463,9 +465,113 @@ final class MoneyFixTests: XCTestCase {
     }
 }
 
+extension MoneyFixTests {
+    /// The app's fixture with the groups, sub-groups and paybacks rows (`money_fixture.py --extras`).
+    private func fixture() throws -> MoneySpending {
+        try MoneySpending.decode(MoneyModelsTests.fixture("spending-groups.json"))
+    }
+
+    private func row(_ file: MoneySpending, _ description: String) throws -> MoneySpending.Transaction {
+        try XCTUnwrap(file.transactions.first { $0.description == description }, description)
+    }
+
+    func testFixtureCarriesGroupsSubGroupsGuessesAndPaybacks() throws {
+        let file = try fixture()
+        XCTAssertTrue(Set(file.groups.map(\.key)).isSuperset(of: ["education", "kids", "gifts", "not_spending"]))
+        XCTAssertEqual(file.subs(for: .food).map(\.key), ["groceries", "restaurants", "coffee", "delivery", "bars"])
+        XCTAssertEqual(file.subName(group: "food", sub: "coffee"), "Coffee")
+        XCTAssertNil(file.subName(group: "food", sub: nil))
+        let food = try XCTUnwrap(file.month?.categories.first { $0.key == "food" })
+        XCTAssertEqual(food.subs.reduce(0) { $0 + $1.amount }, food.amount, accuracy: 0.01)
+        XCTAssertEqual(file.guessed.map(\.key), ["kawa shop nyc"])
+        XCTAssertEqual(Set(file.paybacks.map(\.name)), ["Venmo Cashout", "Zelle Sam"])
+        let alamo = try row(file, "ALAMO DRAFTHOUSE BKLYN")
+        XCTAssertEqual(alamo.paidBack, 32)
+        XCTAssertEqual(file.paidBack(by: alamo.id).count, 1)
+        XCTAssertEqual(file.month?.paidBack, 32)
+        let venmo = try XCTUnwrap(file.unplaced.first { $0.scope == .charge })
+        XCTAssertEqual(venmo.amount, -45)
+        XCTAssertEqual(venmo.day, "2026-10-09")
+    }
+
+    func testOpenPaymentsForAChargeAreAfterItAndNoBigger() throws {
+        let file = try fixture()
+        let alamo = try row(file, "ALAMO DRAFTHOUSE BKLYN")
+        XCTAssertEqual(Set(file.openPaybacks(for: alamo).map(\.day)), ["2026-10-13", "2026-10-16"])
+        let course = try row(file, "UDEMY ONLINE COURSE")  // $24.99 on Oct 5: the $32 Venmo is bigger
+        XCTAssertEqual(file.openPaybacks(for: course).map(\.day), ["2026-10-16"])
+        let venmoIn = try XCTUnwrap(file.transactions.first { $0.id == file.paybacks.first?.id })
+        XCTAssertTrue(file.openPaybacks(for: venmoIn).isEmpty, "money in pays nothing back to itself")
+    }
+
+    func testASaveCanNameASubGroup() async {
+        let model = makeModel()
+        client.moved = 2
+        let saved = await model.save(scope: .merchant, key: "kawa shop nyc", group: .food,
+                                     sub: .init(key: "coffee", name: "Coffee"), name: "Kawa Shop Nyc")
+        XCTAssertTrue(saved)
+        XCTAssertEqual(client.fixes.first?.sub, "coffee")
+        XCTAssertEqual(model.note?.text, "Moved 2 charges to Food & drink · Coffee")
+        XCTAssertEqual(MoneyFixModel.alwaysTitle("Kawa", in: .food, sub: .init(key: "coffee", name: "Coffee")),
+                       "Always put Kawa in Food & drink · Coffee")
+    }
+
+    func testLinkingSeveralPaymentsUndoesThemAll() async throws {
+        let file = try fixture()
+        let alamo = try row(file, "ALAMO DRAFTHOUSE BKLYN")
+        let model = makeModel()
+        let linked = await model.link(["in-1", "in-2"], to: alamo, name: "Venmo")
+        XCTAssertTrue(linked)
+        XCTAssertEqual(client.links.first?.keys, ["in-1", "in-2"])
+        XCTAssertEqual(client.links.first?.target, alamo.id)
+        XCTAssertEqual(reloads, 1)
+        XCTAssertEqual(model.note?.text, "Marked 2 payments as paying back Alamo Drafthouse Bklyn")
+        XCTAssertEqual(model.note?.scope, .payback)
+
+        let undone = await model.undo()
+        XCTAssertTrue(undone)
+        XCTAssertEqual(client.removals.map(\.key), ["in-1", "in-2"])
+        XCTAssertEqual(Set(client.removals.map(\.scope)), [.payback])
+    }
+
+    func testNotAPaybackSendsNoCharge() async {
+        let model = makeModel()
+        _ = await model.link(["in-1"], to: nil, name: "Zelle")
+        XCTAssertEqual(client.links.first?.keys, ["in-1"])
+        XCTAssertNil(client.links.first?.target)
+        XCTAssertEqual(model.note?.text, "Marked as not a payback")
+    }
+
+    func testTheQueuePlacesAVenmoChargeAloneAndTakesTheSuggestedSubGroup() async throws {
+        let file = try fixture()
+        let model = makeModel()
+        let venmo = try XCTUnwrap(file.unplaced.first { $0.scope == .charge })
+        _ = await model.place(venmo, in: .gifts, spending: file)
+        XCTAssertEqual(client.fixes.last?.scope, .charge)
+        XCTAssertEqual(client.fixes.last?.key, venmo.key)
+
+        let luna = try XCTUnwrap(file.unplaced.first { $0.key == "luna atelier" })
+        XCTAssertEqual(luna.suggest, .shopping)
+        XCTAssertEqual(luna.suggestSub, "clothes")
+        _ = await model.place(luna, in: .shopping, spending: file)
+        XCTAssertEqual(client.fixes.last?.sub, "clothes")
+        XCTAssertEqual(model.note?.text, "Placed Luna Atelier in Shopping · Clothes")
+        _ = await model.place(luna, in: .fun, spending: file)
+        XCTAssertNil(client.fixes.last?.sub, "another group doesn't take the suggested sub-group")
+    }
+
+    func testYourFixesNamesPaybacks() throws {
+        let file = try fixture()
+        let payback = try XCTUnwrap(file.fixes?.first { $0.scope == "payback" })
+        XCTAssertEqual(MoneyYourFixes.title(payback), "Venmo → pays back Alamo Drafthouse Bklyn")
+        XCTAssertEqual(MoneyYourFixes.detail(payback), "Payment in · Oct 12")
+    }
+}
+
 /// Answers each call as scripted and records what was sent.
 final class ScriptedMoneyFixClient: MoneyFixClient, @unchecked Sendable {
-    struct Sent { let scope: MoneyFixScope; let key: String; let group: MoneyGroup; let name: String }
+    struct Sent { let scope: MoneyFixScope; let key: String; let group: MoneyGroup; var sub: String? = nil; let name: String }
+    struct Linked { let keys: [String]; let target: String? }
 
     private let lock = NSLock()
     private var _moved = 6
@@ -473,6 +579,7 @@ final class ScriptedMoneyFixClient: MoneyFixClient, @unchecked Sendable {
     private var _removeError: Error?
     private var _fixes: [Sent] = []
     private var _removals: [(scope: MoneyFixScope, key: String)] = []
+    private var _links: [Linked] = []
 
     var moved: Int {
         get { lock.withLock { _moved } }
@@ -488,12 +595,21 @@ final class ScriptedMoneyFixClient: MoneyFixClient, @unchecked Sendable {
     }
     var fixes: [Sent] { lock.withLock { _fixes } }
     var removals: [(scope: MoneyFixScope, key: String)] { lock.withLock { _removals } }
+    var links: [Linked] { lock.withLock { _links } }
 
-    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String) async throws -> Int {
+    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, sub: String?, name: String) async throws -> Int {
         try lock.withLock {
             if let _fixError { throw _fixError }
-            _fixes.append(Sent(scope: scope, key: key, group: group, name: name))
+            _fixes.append(Sent(scope: scope, key: key, group: group, sub: sub, name: name))
             return _moved
+        }
+    }
+
+    func payback(keys: [String], target: String?, name: String) async throws -> Int {
+        try lock.withLock {
+            if let _fixError { throw _fixError }
+            _links.append(Linked(keys: keys, target: target))
+            return target == nil ? 0 : keys.count
         }
     }
 

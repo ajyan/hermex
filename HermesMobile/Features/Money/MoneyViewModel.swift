@@ -276,7 +276,11 @@ final class MoneyViewModel {
 
 /// Answers as a server without the route would (404), which hides the fix controls.
 private struct UnavailableMoneyFixClient: MoneyFixClient {
-    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, name: String) async throws -> Int {
+    func fix(scope: MoneyFixScope, key: String, group: MoneyGroup, sub: String?, name: String) async throws -> Int {
+        throw APIError.http(statusCode: 404, body: nil)
+    }
+
+    func payback(keys: [String], target: String?, name: String) async throws -> Int {
         throw APIError.http(statusCode: 404, body: nil)
     }
 
