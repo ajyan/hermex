@@ -111,7 +111,7 @@ struct MoneyShareRing: View {
                         // The whole name, over two lines and shrinking to fit the hole.
                         Text(verbatim: shown.name)
                             .font(AppFont.caption(weight: .semibold))
-                            .foregroundStyle(Color.hxTextSecondary)
+                            .foregroundStyle(.hxSecondary)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                             .minimumScaleFactor(0.7)

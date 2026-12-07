@@ -654,6 +654,36 @@ final class MoneySpendingTests: XCTestCase {
         XCTAssertNil(s.week(starting: "2025-01-06"))
     }
 
+    func testTheWeeksGroupsMakeTheRing() throws {
+        let s = try fixture()
+        let week = try XCTUnwrap(s.week(starting: "2026-10-12"))
+        let groups = try XCTUnwrap(week.groups)
+        XCTAssertEqual(groups.map(\.key), ["food", "transport", "fun", "travel", "other"], "every group, biggest first")
+        XCTAssertEqual(groups.map(\.spent).reduce(0, +), week.spent, accuracy: 0.005, "bills and one-time charges stay out")
+        XCTAssertEqual(groups.first?.name, "Food & drink")
+        XCTAssertEqual(groups.first?.usual, 200.21)
+        let slices = MoneySpendingCopy.slices(groups)
+        XCTAssertEqual(slices.map(\.key), ["food", "transport", "rest"], "Fun, Travel and Other share the gray slice")
+        XCTAssertEqual(slices.last?.name, "Everything else")
+        XCTAssertEqual(slices.last?.amount ?? 0, 11.99, accuracy: 0.005)
+        XCTAssertEqual(slices.map(\.amount).reduce(0, +), week.spent, accuracy: 0.005)
+        XCTAssertEqual(groups.map { MoneySpendingCopy.share($0.spent, of: week.spent) }, ["93%", "3%", "2%", "<1%", "<1%"])
+        XCTAssertEqual(MoneySpendingCopy.usualMark(groups[0].spent, usual: groups[0].usual ?? 0, hidden: true).text, MoneyFormat.mask)
+    }
+
+    func testAWeekWithoutGroupsKeepsItsCategories() throws {
+        let old = try MoneySpending.decode(Data(#"""
+        {"week_details": [{"start": "2026-10-12", "spent": 10, "categories": [{"key": "food", "name": "Food & drink", "spent": 10, "trend": [10]}]},
+                          {"start": "2026-10-05", "spent": 0, "categories": [], "groups": []},
+                          {"start": "2026-09-28", "spent": 4, "groups": [{"key": "fun", "name": "Fun", "spent": 4}, {"name": "No key"}]}]}
+        """#.utf8))
+        XCTAssertNil(old.week(starting: "2026-10-12")?.groups, "a file from before groups: the card keeps Trends by category")
+        XCTAssertEqual(old.week(starting: "2026-10-12")?.categories.count, 1)
+        XCTAssertEqual(old.week(starting: "2026-10-05")?.groups, [], "a week with nothing: no section")
+        XCTAssertEqual(old.week(starting: "2026-09-28")?.groups?.map(\.key), ["fun"])
+        XCTAssertNil(old.week(starting: "2026-09-28")?.groups?.first?.usual)
+    }
+
     func testAFileWithoutWeeksHasNone() throws {
         let s = try MoneySpending.decode(Data(#"{"version": 1, "weeks": [{"start": "2026-10-12", "spent": 10}]}"#.utf8))
         XCTAssertTrue(s.weekDetails.isEmpty)

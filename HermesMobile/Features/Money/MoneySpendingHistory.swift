@@ -216,18 +216,28 @@ extension MoneySpendingCopy {
         return percent < 1 ? "<1%" : "\(Int(percent.rounded()))%"
     }
 
-    /// The ring's slices in `HermexSeries.order`, so a category sits in the same place every month;
-    /// the groups without a color of their own add up into `rest`.
-    static func slices(_ categories: [MoneySpending.Category]) -> [Slice] {
+    /// The ring's slices in `HermexSeries.order`, so a group sits in the same place every month and
+    /// week; the groups without a color of their own add up into `rest`.
+    static func slices(_ groups: [(key: String, name: String, amount: Double)]) -> [Slice] {
         var amounts: [String: Double] = [:]
-        for category in categories where category.amount > 0 {
-            amounts[HermexSeries.key(for: category.key), default: 0] += category.amount
+        for group in groups where group.amount > 0 {
+            amounts[HermexSeries.key(for: group.key), default: 0] += group.amount
         }
         return HermexSeries.order.compactMap { key in
             guard let amount = amounts[key] else { return nil }
-            let name = key == "rest" ? "Everything else" : categories.first { $0.key == key }?.name ?? key.capitalized
+            let name = key == "rest" ? "Everything else" : groups.first { $0.key == key }?.name ?? key.capitalized
             return Slice(key: key, name: name, amount: amount)
         }
+    }
+
+    /// A month's categories as the ring's slices.
+    static func slices(_ categories: [MoneySpending.Category]) -> [Slice] {
+        slices(categories.map { (key: $0.key, name: $0.name, amount: $0.amount) })
+    }
+
+    /// A week's groups as the ring's slices.
+    static func slices(_ groups: [MoneySpending.WeekGroup]) -> [Slice] {
+        slices(groups.map { (key: $0.key, name: $0.name, amount: $0.spent) })
     }
 
     /// The pace chart's caption.

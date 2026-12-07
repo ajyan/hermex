@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The Sunday review's money card: the week's day-to-day spending against a usual week, the last eight
-/// weeks as one line, the week and the month against their averages, the top categories with their own
-/// lines, and what was out of the ordinary; the open card's foot button opens Money. The deck names only the week; the numbers come live from
+/// The Sunday review's money card: the week's day-to-day spending against a usual week, where it went
+/// (the Month screen's share ring and a row per group), the last eight weeks as one line, the week and
+/// the month against their averages, and what was out of the ordinary; the open card's foot button opens Money. The deck names only the week; the numbers come live from
 /// `spending.json`, so they never sit in the deck file. Amounts open hidden, as everywhere in Money.
 struct WeekMoneyCard: View {
     let card: DeckCard
@@ -12,7 +12,10 @@ struct WeekMoneyCard: View {
     @State private var week: MoneySpending.WeekDetail?
     @State private var loaded = false
     @State private var revealed = false
+    /// The group whose slice the ring lights up, picked by a tap on its row.
+    @State private var picked: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A week already in hand (a render or preview) skips the read; `revealed` opens it with amounts shown.
     init(card: DeckCard, palette: DeckPalette, viewModel: DailyDeckViewModel,
@@ -88,6 +91,9 @@ struct WeekMoneyCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
         }
+        if let groups = week.groups, !groups.isEmpty {
+            whereItWent(groups)
+        }
         if week.trend.count > 1 {
             section("The last \(week.trend.count) weeks")
             MoneyWeekTrendChart(trend: week.trend, usual: week.usual, hidden: hidden, secondary: palette.secondaryInk)
@@ -111,7 +117,8 @@ struct WeekMoneyCard: View {
                            delta: month.usual.map { MoneyWeekCopy.delta(month.pace ?? month.spent, usual: $0, hidden: hidden) })
             }
         }
-        if !week.categories.isEmpty {
+        // A file from before groups were sent: its top categories with their own lines.
+        if week.groups == nil, !week.categories.isEmpty {
             section("Trends by category")
             ForEach(week.categories) { category in
                 rule
@@ -128,6 +135,20 @@ struct WeekMoneyCard: View {
                     viewModel.askAtlas?(odd.question)
                 }
             }
+        }
+    }
+
+    /// The Month screen's share ring, then a row per group; a tap on a row lights up its slice.
+    @ViewBuilder
+    private func whereItWent(_ groups: [MoneySpending.WeekGroup]) -> some View {
+        let total = groups.map(\.spent).reduce(0, +)
+        section("Where it went")
+        MoneyShareRing(slices: MoneySpendingCopy.slices(groups), picked: picked.map { HermexSeries.key(for: $0) })
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+        ForEach(groups) { group in
+            rule
+            groupRow(group, total: total)
         }
     }
 
@@ -162,6 +183,41 @@ struct WeekMoneyCard: View {
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
+    }
+
+    private func groupRow(_ group: MoneySpending.WeekGroup, total: Double) -> some View {
+        let isPicked = picked == group.key
+        return Button {
+            withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { picked = isPicked ? nil : group.key }
+        } label: {
+            HStack(spacing: 10) {
+                MoneySeriesDot(group: group.key)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: group.name)
+                        .font(AppFont.subheadline(weight: .medium))
+                        .foregroundStyle(Color.hxTextPrimary)
+                    Text(verbatim: MoneySpendingCopy.share(group.spent, of: total))
+                        .font(AppFont.caption())
+                        .foregroundStyle(palette.secondaryInk)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: MoneyFormat.amount(group.spent, hidden: hidden))
+                        .font(AppFont.subheadline())
+                        .foregroundStyle(Color.hxTextPrimary)
+                    if let usual = group.usual {
+                        MoneyUsualMark(mark: MoneySpendingCopy.usualMark(group.spent, usual: usual, hidden: hidden))
+                    }
+                }
+                .monospacedDigit()
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.hxPress(.card))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityHint(Text(verbatim: isPicked ? "Shows the biggest slice again" : "Lights up its slice in the ring"))
     }
 
     private func categoryRow(_ category: MoneySpending.WeekCategory, partial: Bool) -> some View {
