@@ -467,7 +467,7 @@
       "title": "Blink Fitness Annual",
       "amount": 189.0,
       "day": "2026-10-06",
-      "detail": "$189.00 on Oct 6 \u00b7 Looks like a renewal",
+      "detail": "$189.00 on Oct 6 · Looks like a renewal",
       "question": "What's the $189.00 Blink Fitness Annual charge on Oct 6?",
       "txns": [
         "fx-card:fx0227"
@@ -2706,6 +2706,20 @@
             "fx-card:fx0254"
           ]
         }
+      ],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 74.68,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 37.25,
+          "usual": 25.06
+        }
       ]
     },
     {
@@ -2850,6 +2864,38 @@
             "fx-card:fx0240",
             "fx-card:fx0244"
           ]
+        }
+      ],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 310.01,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 11.6,
+          "usual": 25.06
+        },
+        {
+          "key": "fun",
+          "name": "Fun",
+          "spent": 6.5,
+          "usual": 38.4
+        },
+        {
+          "key": "travel",
+          "name": "Travel",
+          "spent": 3.0,
+          "usual": 15.0
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 2.49,
+          "usual": 18.2
         }
       ]
     },
@@ -3006,6 +3052,26 @@
           "txns": [
             "fx-card:fx0232"
           ]
+        }
+      ],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 192.15,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 36.86,
+          "usual": 25.06
+        },
+        {
+          "key": "health",
+          "name": "Health",
+          "spent": 15.49,
+          "usual": 22.5
         }
       ]
     },
@@ -3164,6 +3230,32 @@
             "fx-checking:fx0213"
           ]
         }
+      ],
+      "groups": [
+        {
+          "key": "shopping",
+          "name": "Shopping",
+          "spent": 340.65,
+          "usual": 74.72
+        },
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 122.95,
+          "usual": 200.21
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 16.0,
+          "usual": 18.2
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 14.5,
+          "usual": 25.06
+        }
       ]
     },
     {
@@ -3284,7 +3376,33 @@
           "note": "Down 2 weeks in a row"
         }
       ],
-      "odd": []
+      "odd": [],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 100.75,
+          "usual": 200.21
+        },
+        {
+          "key": "shopping",
+          "name": "Shopping",
+          "spent": 79.37,
+          "usual": 74.72
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 22.0,
+          "usual": 18.2
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 11.6,
+          "usual": 25.06
+        }
+      ]
     },
     {
       "start": "2026-09-14",
@@ -3401,7 +3519,27 @@
           "note": "About usual"
         }
       ],
-      "odd": []
+      "odd": [],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 182.27,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 17.4,
+          "usual": 25.06
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 11.8,
+          "usual": 18.2
+        }
+      ]
     },
     {
       "start": "2026-09-07",
@@ -3520,7 +3658,27 @@
           "note": "Up 3 weeks in a row"
         }
       ],
-      "odd": []
+      "odd": [],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 131.41,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 43.26,
+          "usual": 25.06
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 19.49,
+          "usual": 18.2
+        }
+      ]
     },
     {
       "start": "2026-08-31",
@@ -3664,6 +3822,26 @@
           "txns": [
             "fx-card:fx0164"
           ]
+        }
+      ],
+      "groups": [
+        {
+          "key": "food",
+          "name": "Food & drink",
+          "spent": 221.38,
+          "usual": 200.21
+        },
+        {
+          "key": "transport",
+          "name": "Getting around",
+          "spent": 36.73,
+          "usual": 25.06
+        },
+        {
+          "key": "other",
+          "name": "Other",
+          "spent": 4.0,
+          "usual": 18.2
         }
       ]
     }

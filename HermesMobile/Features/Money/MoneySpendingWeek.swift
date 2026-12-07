@@ -2,8 +2,8 @@ import Charts
 import SwiftUI
 
 /// One week of `week_details` in `spending.json` (vault `finance/sync/money_weeks.py`): its day-to-day
-/// spending against a usual week, the bills on top, the eight weeks to it, the month so far, its top
-/// categories and what was out of the ordinary. The Sunday review's money card shows one.
+/// spending against a usual week, the bills on top, every group it spent in, the eight weeks to it,
+/// the month so far, its top categories and what was out of the ordinary. The Sunday review's money card shows one.
 extension MoneySpending {
     struct WeekDetail: Decodable, Equatable, Identifiable {
         let start: String
@@ -19,11 +19,14 @@ extension MoneySpending {
         var trend: [TrendWeek]
         var month: SoFar?
         var categories: [WeekCategory]
+        /// Every day-to-day group the week spent in, biggest first; they add up to `spent`. Nil in a
+        /// file from before groups were sent, which still has `categories`; empty for a week with none.
+        var groups: [WeekGroup]?
         var odd: [Odd]
         var id: String { start }
 
         private enum CodingKeys: String, CodingKey {
-            case start, end, partial, spent, usual, headline, bills, trend, month, categories, odd
+            case start, end, partial, spent, usual, headline, bills, trend, month, categories, groups, odd
         }
 
         init(from decoder: Decoder) throws {
@@ -38,6 +41,7 @@ extension MoneySpending {
             trend = c.lossyArray(TrendWeek.self, .trend)
             month = try? c.decodeIfPresent(SoFar.self, forKey: .month)
             categories = c.lossyArray(WeekCategory.self, .categories)
+            groups = c.contains(.groups) ? c.lossyArray(WeekGroup.self, .groups) : nil
             odd = c.lossyArray(Odd.self, .odd)
         }
     }
@@ -72,6 +76,15 @@ extension MoneySpending {
         var trend: [Double]
         /// "Up 3 weeks in a row", "About usual", "Nothing for 2 weeks, after $341".
         var note: String?
+        var id: String { key }
+    }
+
+    /// One group's day-to-day spending in the week, against a usual week of it.
+    struct WeekGroup: Decodable, Equatable, Identifiable {
+        let key: String
+        var name: String
+        var spent: Double
+        var usual: Double?
         var id: String { key }
     }
 
