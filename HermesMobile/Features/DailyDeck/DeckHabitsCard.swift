@@ -107,6 +107,7 @@ struct DeckHabitsCard: View {
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 44
     /// Bumped when a mark becomes done, for the haptic; a miss or a clear is silent.
     @State private var kept = 0
@@ -185,7 +186,7 @@ struct DeckHabitsCard: View {
                 Text(verbatim: habit.label)
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)  // never cut the name at large text
                     .multilineTextAlignment(.leading)
                 if let text = DeckHabitMarks.streakText(run) {
                     HXChip(paper: paper, label: text, lines: 2).padding(.top, HXSpace.xxs)
