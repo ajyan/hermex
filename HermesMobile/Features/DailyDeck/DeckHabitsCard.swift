@@ -69,6 +69,17 @@ enum DeckHabitMarks {
         days > 0 ? "\(days) \(days == 1 ? "day" : "days") in a row" : nil
     }
 
+    /// "Saturday's plan: ", the label before his words for the day he is marking; "Yesterday's plan: " when the
+    /// day has no name.
+    nonisolated static func planLabel(day: String?) -> String {
+        "\(day ?? "Yesterday")'s plan: "
+    }
+
+    /// The line under the habit grid: "Saturday's plan: Work on the marathon set."
+    nonisolated static func planLine(day: String?, planned: String) -> String {
+        planLabel(day: day) + planned
+    }
+
     /// The row for VoiceOver: the habit, its rule and plan, its run, the week's done days and where yesterday stands.
     static func spoken(_ habit: DeckHabit, states: [String], run: Int, yesterday: String?) -> String {
         let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -87,15 +98,16 @@ enum DeckHabitMarks {
 }
 
 /// The habit card: the week as the tracker's grid (a flexible name column, seven fixed day columns under the
-/// weekday letters), a row per habit in its own paper with its run as a chip under the name. He marks
-/// yesterday himself: a tap for done (again to clear), a hold for Missed. The marks file with the deck as the
-/// answer's `statuses`. Numbers are dots; the run is the one count, since it can outgrow the week's columns.
+/// weekday letters), a row per habit in its own paper with its run as a chip under the name, a hairline between
+/// habits, and yesterday's plan in one line under the week. He marks yesterday himself: a tap for done (again
+/// to clear), a hold for Missed. The marks file with the deck as the answer's `statuses`. Numbers are dots; the run is the one count, since it can outgrow the week's columns.
 struct DeckHabitsCard: View {
     let card: DeckCard
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 44
     /// Bumped when a mark becomes done, for the haptic; a miss or a clear is silent.
     @State private var kept = 0
@@ -112,12 +124,24 @@ struct DeckHabitsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             DeckWeekdayLetters(today: card.habits.first?.days.firstIndex { $0.state == "today" })
                 .padding(.bottom, HXSpace.xxs)
-            ForEach(card.habits) { habit in row(habit) }
+            ForEach(Array(card.habits.enumerated()), id: \.element.id) { offset, habit in
+                if offset > 0 { HXRowDivider() }
+                row(habit)
+            }
         }
         .padding(.top, HXSpace.md)
         .hxSensoryFeedback(.success, trigger: kept)
+        if let planned = card.habits.lazy.compactMap(\.planned).first {
+            // One plan a day: the deck asks about one habit (`ask_habit`), so only that habit carries one.
+            // The label in the body face; only his own words from yesterday's deck in the serif.
+            (Text(verbatim: DeckHabitMarks.planLabel(day: yesterdayName))
+                .font(AppFont.footnote(weight: .semibold)).foregroundStyle(.hxSecondary)
+                + Text(verbatim: planned).font(AppFont.serif(style: .footnote).italic()).foregroundStyle(Color.hxTextPrimary))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, HXSpace.md)
+        }
         if let day = yesterdayName, anyDueYesterday {
-            Text(verbatim: "Tap \(day)'s ring for each one you kept. Hold it for Missed.")
+            Text(verbatim: "Tap \(day)'s ring if you kept it. Hold for Missed.")
                 .font(AppFont.footnote())
                 .foregroundStyle(.hxSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -162,25 +186,14 @@ struct DeckHabitsCard: View {
                 Text(verbatim: habit.label)
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)  // never cut the name at large text
                     .multilineTextAlignment(.leading)
-                if let rule = habit.rule {
-                    Text(verbatim: rule)
-                        .font(AppFont.footnote())
-                        .foregroundStyle(.hxSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let planned = habit.planned {
-                    // The label in the body face; only his own words from yesterday's deck in the serif.
-                    (Text(verbatim: "Planned: ").font(AppFont.footnote(weight: .semibold)).foregroundStyle(.hxSecondary)
-                        + Text(verbatim: planned).font(AppFont.serif(style: .footnote).italic()).foregroundStyle(Color.hxTextPrimary))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 if let text = DeckHabitMarks.streakText(run) {
                     HXChip(paper: paper, label: text, lines: 2).padding(.top, HXSpace.xxs)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, HXSpace.xs)
             .padding(.trailing, HXSpace.sm)
             ForEach(Array(days.enumerated()), id: \.element.date) { offset, day in
                 if offset == index {
@@ -205,14 +218,15 @@ struct DeckHabitsCard: View {
         }
     }
 
-    /// Yesterday's dot, the row's one control: tap for done (again to clear), hold for the menu. Its neighbors
-    /// don't take touches, so its hit area reaches past its 26 pt column to a full 44.
+    /// Yesterday's dot, the row's one control: tap for done (again to clear), hold for the menu, headed by what
+    /// counts as kept when the habit has a rule. Its neighbors don't take touches, so its hit area reaches past
+    /// its 26 pt column to a full 44.
     private func markDot(_ shown: String, habit: DeckHabit, ink: Color) -> some View {
         Menu {
-            Button("Done", systemImage: "checkmark") { mark(habit, "done") }
-            Button("Missed", systemImage: "xmark") { mark(habit, "missed") }
-            if shown == "done" || shown == "missed" {
-                Button("Clear", systemImage: "arrow.uturn.backward") { mark(habit, nil) }
+            if let rule = habit.rule {
+                Section { markButtons(shown, habit: habit) } header: { Text(verbatim: rule) }
+            } else {
+                markButtons(shown, habit: habit)
             }
         } label: {
             DeckDot(state: shown, ink: ink)
@@ -221,6 +235,15 @@ struct DeckHabitsCard: View {
                 .contentShape(Rectangle().inset(by: -(HXSpace.rowCompact - DeckDots.column) / 2))
         } primaryAction: {
             mark(habit, DeckHabitMarks.tap(on: shown))
+        }
+    }
+
+    @ViewBuilder
+    private func markButtons(_ shown: String, habit: DeckHabit) -> some View {
+        Button("Done", systemImage: "checkmark") { mark(habit, "done") }
+        Button("Missed", systemImage: "xmark") { mark(habit, "missed") }
+        if shown == "done" || shown == "missed" {
+            Button("Clear", systemImage: "arrow.uturn.backward") { mark(habit, nil) }
         }
     }
 

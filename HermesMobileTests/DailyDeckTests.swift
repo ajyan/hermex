@@ -4268,6 +4268,14 @@ extension DailyDeckTests {
                        "One focused work hour, none done this week, yesterday missed")
     }
 
+    func testYesterdaysPlanReadsAsOneLineUnderTheWeek() {
+        XCTAssertEqual(DeckHabitMarks.planLine(day: "Saturday", planned: "Work on the marathon set."),
+                       "Saturday's plan: Work on the marathon set.")
+        XCTAssertEqual(DeckHabitMarks.planLine(day: nil, planned: "Meditate at the park"),
+                       "Yesterday's plan: Meditate at the park")
+        XCTAssertEqual(DeckHabitMarks.planLabel(day: "Saturday"), "Saturday's plan: ")
+    }
+
     func testAHabitCarriesItsRuleAndPlanAndAWeekendIsOff() throws {
         let deck = try DailyDeck.decode(#"""
         {"date":"2026-12-07","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-06",
