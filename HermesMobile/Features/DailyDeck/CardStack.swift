@@ -28,6 +28,8 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     /// True from the moment a drag turns horizontal until just after the finger lifts, so a swipe
     /// that began on a button turns the card without also pressing the button.
     @State private var isSwiping = false
+    /// The same, for a card's own taps: `allowsHitTesting` doesn't cancel a press that was already down.
+    @State private var swipeGuard = DeckSwipeGuard()
     /// A finger is down in the page drag. It falls back to false even when the drag is cancelled
     /// (a system gesture, a sheet arriving), which `onEnded` never hears about.
     @GestureState private var isTouching = false
@@ -52,6 +54,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
             }
             .padding(.bottom, Self.peek * 2)
             .contentShape(Rectangle())
+            .environment(\.deckSwipeGuard, swipeGuard)
             .simultaneousGesture(drag(width: width))
             .simultaneousGesture(fan(width: width))
             .accessibilityElement(children: .contain)
@@ -72,6 +75,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                 guard !isTouching, dragAxis != nil else { return }
                 dragAxis = nil
                 isSwiping = false
+                swipeGuard.ended()
                 if droppingID == nil { settle() }
             }
         }
@@ -164,12 +168,16 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                         ? .horizontal : .vertical
                 }
                 guard dragAxis == .horizontal else { return }
-                if !isSwiping { isSwiping = true }
+                if !isSwiping {
+                    isSwiping = true
+                    swipeGuard.began()
+                }
                 guard !reduceMotion else { return }
                 dragX = resisted(value.translation.width)
             }
             .onEnded { value in
                 defer {
+                    swipeGuard.ended()
                     dragAxis = nil
                     // After this touch's own button release has been dropped.
                     if isSwiping { Task { @MainActor in isSwiping = false } }
@@ -322,4 +330,40 @@ enum CardFan {
         let offset = (x - width / 2) / spacing(count: count, width: width)
         return min(max(Int((offset + CGFloat(count - 1) / 2).rounded()), 0), count - 1)
     }
+}
+
+/// What a swipe leaves behind for the card's own taps. A press that began on a button (the Looking
+/// back card's answer, which fills the card's width) can still fire when the finger lifts after
+/// turning the card, opening its sheet just as the card leaves (33f4cfb60a64). A tap that opens
+/// something asks `swallowsTap()` first. A plain class read only in actions, so a swipe never
+/// re-renders the cards.
+final class DeckSwipeGuard {
+    /// Long enough to cover the release of the touch that turned the card; short enough that a
+    /// deliberate tap on the next card still lands.
+    static let settle: TimeInterval = 0.4
+
+    private var isSwiping = false
+    private var endedAt: Date?
+
+    func began() {
+        isSwiping = true
+    }
+
+    func ended(at now: Date = .now) {
+        guard isSwiping else { return }
+        isSwiping = false
+        endedAt = now
+    }
+
+    /// True while a swipe is under way and just after it ends.
+    func swallowsTap(at now: Date = .now) -> Bool {
+        if isSwiping { return true }
+        guard let endedAt else { return false }
+        return now.timeIntervalSince(endedAt) < Self.settle
+    }
+}
+
+extension EnvironmentValues {
+    /// The deck's swipe, for taps on a card in a `CardStack`; nil outside one.
+    @Entry var deckSwipeGuard: DeckSwipeGuard?
 }
