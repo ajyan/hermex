@@ -124,6 +124,7 @@ struct DeckCardView: View {
     /// The goal card's model, whose landed check-ins the close's tracker answers with a haptic.
     @Environment(GoalsHomeViewModel.self) private var goalCheckIns: GoalsHomeViewModel?
     @State private var isWriting = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
     /// What the writing sheet writes: the answer's text, unless the story card asked for its written telling.
     @State private var writing: ReflectionTarget = .text
     /// The sleep card's numbers, shown before rating when asked for.
@@ -180,11 +181,10 @@ struct DeckCardView: View {
                 case .weekLetter: WeekLetterCard(card: card, palette: palette, viewModel: viewModel)
                 default:
                     if card.isStoryPick {
-                        DeckStoryPickCard(card: card, palette: palette, viewModel: viewModel) { isWriting = true }
+                        DeckStoryPickCard(card: card, palette: palette, viewModel: viewModel) { openWriting() }
                     } else if card.isStory {
                         DeckStoryCard(card: card, palette: palette, viewModel: viewModel, isOpen: isOpen) { target in
-                            writing = target
-                            isWriting = true
+                            openWriting(target)
                         }
                     } else if card.isIdea { idea } else if isJobCard { jobReading } else { reading }
                 }
@@ -371,7 +371,7 @@ struct DeckCardView: View {
                 .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         }
         let written = viewModel.answer(for: card)?.text
-        Button { isWriting = true } label: {
+        Button { openWriting() } label: {
             DeckAnswerBoxLabel(text: written, prompt: "Your take", palette: palette)
         }
         .buttonStyle(.chatTactile(.card))
@@ -625,7 +625,7 @@ struct DeckCardView: View {
     @ViewBuilder
     private func reflection(_ invitation: String = "Write a reflection", pinned: Bool = false) -> some View {
         if let text = viewModel.answer(for: card)?.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Button { isWriting = true } label: {
+            Button { openWriting() } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: text)
                         // A weekly review's answers are words he keeps (proud, the lesson).
@@ -650,8 +650,15 @@ struct DeckCardView: View {
         }
     }
 
+    /// Opens the writing sheet, unless the tap is the tail of a swipe that turned the card.
+    private func openWriting(_ target: ReflectionTarget = .text) {
+        guard swipeGuard?.swallowsTap() != true else { return }
+        writing = target
+        isWriting = true
+    }
+
     private func writeButton(_ invitation: String) -> some View {
-        Button { isWriting = true } label: {
+        Button { openWriting() } label: {
             Label { Text(verbatim: invitation) } icon: { Image(systemName: "square.and.pencil") }
         }
         .buttonStyle(.hxPrimary(.large))
@@ -815,7 +822,7 @@ struct DeckCardView: View {
                 .padding(.top, HXSpace.md)
             Group {
                 if let plan = viewModel.answer(for: card)?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !plan.isEmpty {
-                    Button { isWriting = true } label: {
+                    Button { openWriting() } label: {
                         VStack(alignment: .leading, spacing: HXSpace.sm) {
                             Text(verbatim: plan)
                                 .font(AppFont.serif(style: .body))
@@ -831,7 +838,7 @@ struct DeckCardView: View {
                     .buttonStyle(.hxPress(.row))
                     .accessibilityLabel(Text(verbatim: "Today's plan: \(plan). Edit"))
                 } else {
-                    Button { isWriting = true } label: {
+                    Button { openWriting() } label: {
                         Label { Text(verbatim: "Write today's plan") } icon: { Image(systemName: "square.and.pencil") }
                     }
                     .buttonStyle(.hxSecondary)
@@ -1649,6 +1656,7 @@ private struct FollowUpRow: View {
     /// The suggested text as edited here; nil until it is changed. Text sends these words.
     @State private var editedText: String?
     @FocusState private var isEditingText: Bool
+    @Environment(\.deckSwipeGuard) private var swipeGuard
     @Environment(\.openURL) private var openURL
     @Environment(\.openBrainRoute) private var openBrainRoute
 
@@ -1719,7 +1727,7 @@ private struct FollowUpRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
-                .onTapGesture { if preview.editable { isEditingText = true } }
+                .onTapGesture { if preview.editable, swipeGuard?.swallowsTap() != true { isEditingText = true } }
             }
             // Side by side when they fit; stacked at large text sizes.
             ViewThatFits(in: .horizontal) {
@@ -1830,6 +1838,7 @@ private struct AnswerBox: View {
     let prompt: String
     var minHeight: CGFloat = 180
     @FocusState private var isFocused: Bool
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     var body: some View {
         TextField(text: textBinding, axis: .vertical) {
@@ -1842,7 +1851,7 @@ private struct AnswerBox: View {
         .withDictation(textBinding)
         .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
-        .onTapGesture { isFocused = true }
+        .onTapGesture { if swipeGuard?.swallowsTap() != true { isFocused = true } }
     }
 
     private var textBinding: Binding<String> {

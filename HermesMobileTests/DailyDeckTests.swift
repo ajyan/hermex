@@ -4297,3 +4297,27 @@ extension DailyDeckTests {
                        "Midday movement break, none done this week, not due yesterday")
     }
 }
+
+/// A swipe that turns a deck card swallows the press it began on (33f4cfb60a64).
+final class DeckSwipeGuardTests: XCTestCase {
+    func testSwallowsTapsDuringASwipeAndJustAfter() {
+        let swipe = DeckSwipeGuard()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        XCTAssertFalse(swipe.swallowsTap(at: start), "a plain tap opens")
+
+        swipe.began()
+        XCTAssertTrue(swipe.swallowsTap(at: start), "a press that fires mid-swipe is dropped")
+
+        swipe.ended(at: start)
+        XCTAssertTrue(swipe.swallowsTap(at: start.addingTimeInterval(0.1)), "the lift that turned the card is dropped")
+        XCTAssertFalse(swipe.swallowsTap(at: start.addingTimeInterval(DeckSwipeGuard.settle + 0.05)),
+                       "a deliberate tap on the next card lands")
+    }
+
+    func testAVerticalDragNeverStartsTheGuard() {
+        let swipe = DeckSwipeGuard()
+        let now = Date(timeIntervalSinceReferenceDate: 0)
+        swipe.ended(at: now)
+        XCTAssertFalse(swipe.swallowsTap(at: now), "ending without a horizontal swipe leaves taps alone")
+    }
+}
