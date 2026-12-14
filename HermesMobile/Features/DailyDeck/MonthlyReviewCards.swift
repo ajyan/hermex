@@ -74,6 +74,7 @@ struct MonthCoverCard: View {
     @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
     @State private var isEditingTitle = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     private var editedTitle: String? {
         viewModel.answer(for: card)?.text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
@@ -86,7 +87,7 @@ struct MonthCoverCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HXChip(paper: palette.colors, label: [card.month?.name, card.range].compactMap { $0 }.joined(separator: " · "))
                 .padding(.trailing, clearance)
-            Button { isEditingTitle = true } label: {
+            Button { if swipeGuard.allowsTap() { isEditingTitle = true } } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: title)
                         .font(AppFont.display(style: .largeTitle, weight: .bold))

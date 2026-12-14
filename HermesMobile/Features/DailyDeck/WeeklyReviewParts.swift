@@ -62,10 +62,11 @@ struct WeekWordsBox: View {
     let placeholder: String
     let palette: DeckPalette
     let action: () -> Void
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     var body: some View {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        Button(action: action) {
+        Button { if swipeGuard.allowsTap() { action() } } label: {
             VStack(alignment: .leading, spacing: 6) {
                 if let label {
                     Text(verbatim: label)

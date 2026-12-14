@@ -416,10 +416,11 @@ struct DeckPhotoView: View {
     var opensFull: Bool = false
 
     @State private var showsFull = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     var body: some View {
         if opensFull {
-            Button { showsFull = true } label: { framed }
+            Button { if swipeGuard.allowsTap() { showsFull = true } } label: { framed }
                 .buttonStyle(.hxPress(.card))
                 .accessibilityHint(Text(verbatim: "Opens the photo full screen"))
                 .fullScreenCover(isPresented: $showsFull) {
