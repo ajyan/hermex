@@ -199,6 +199,7 @@ struct WeekLetterCard: View {
     @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var isWriting = false
     @State private var revealed = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     var body: some View {
         let letter = viewModel.answer(for: card)?.text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
@@ -242,7 +243,7 @@ struct WeekLetterCard: View {
                 MonthThemes(title: starred.isEmpty ? "What you might want to remember" : "Also from this week", themes: themes, palette: palette, revealed: revealed)
                     .padding(.top, 20)
             }
-            Button { isWriting = true } label: { envelope(letter) }
+            Button { if swipeGuard.allowsTap() { isWriting = true } } label: { envelope(letter) }
                 .buttonStyle(.hxPress(.row))
                 .padding(.top, 22)
                 .accessibilityLabel(Text(verbatim: letter == nil ? "Write the letter" : "Your sealed letter"))

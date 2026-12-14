@@ -379,6 +379,151 @@ final class TurnTraceFlowTests: APIClientTestCase {
         XCTAssertEqual(body["detached"] as? Bool, true)
     }
 
+    // MARK: - Parked stand-ins
+
+    /// A turn the app was killed during left its stand-in on disk; the next launch sends it, marked as left.
+    @MainActor
+    func testStandInFromAnEarlierLaunchIsSentAsLeft() async throws {
+        let recorder = RequestRecorder()
+        let client = makeQueueClient { request in
+            recorder.recordUpload(apiTestBodyData(from: request))
+            return apiTestJSONResponse("", for: request, status: 204)
+        }
+        let standIn = makeStandIn()
+
+        TurnTraceUploader.park(standIn, client: client)
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertTrue(recorder.uploads.isEmpty, "a live turn's stand-in waits for the turn")
+
+        TurnTraceUploader.reset()
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertEqual(recorder.uploads.count, 1)
+        let body = try XCTUnwrap(recorder.uploads.first)
+        XCTAssertEqual(body["traceparent"] as? String, standIn.traceparent)
+        XCTAssertEqual(body["outcome"] as? String, "cancelled")
+        XCTAssertEqual(body["detached"] as? Bool, true)
+
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertEqual(recorder.uploads.count, 1, "a sent stand-in leaves the queue")
+    }
+
+    /// A chat torn down mid-turn releases its turn, and the stand-in goes out with the next retry.
+    @MainActor
+    func testReleasedStandInIsSentWithTheNextRetry() async throws {
+        let recorder = RequestRecorder()
+        let client = makeQueueClient { request in
+            recorder.recordUpload(apiTestBodyData(from: request))
+            return apiTestJSONResponse("", for: request, status: 204)
+        }
+        let standIn = makeStandIn()
+
+        TurnTraceUploader.park(standIn, client: client)
+        TurnTraceUploader.release([standIn.traceparent])
+        await TurnTraceUploader.retryPending(client: client)
+
+        XCTAssertEqual(recorder.uploads.map { $0["traceparent"] as? String }, [standIn.traceparent])
+    }
+
+    /// A chat torn down mid-turn (its view model released, or a server switch) never sees the turn end, so
+    /// the coordinator's teardown lets the stand-in go out with the next retry, to the turn's own server.
+    @MainActor
+    func testCoordinatorTornDownMidTurnLetsItsStandInGo() async throws {
+        let recorder = RequestRecorder()
+        let client = makeQueueClient { request in
+            if request.url?.path == "/api/telemetry/turn" {
+                recorder.recordHost(request.url?.host)
+                recorder.recordUpload(apiTestBodyData(from: request))
+            }
+            return apiTestJSONResponse("", for: request, status: 204)
+        }
+        let trace = TurnTrace(baseURL: URL(string: "https://queue.test")!)
+        var coordinator: ChatStreamCoordinator? = ChatStreamCoordinator(
+            client: client,
+            streamClient: ScriptedSSEStreamingClient(),
+            liveActivityManager: NoLiveActivities(),
+            showsLiveActivityResponseExcerpts: false
+        )
+        coordinator?.start(streamID: "stream-123", turnTrace: trace)
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertTrue(recorder.uploads.isEmpty, "the stand-in waits while its chat holds the turn")
+
+        weak var released = coordinator
+        coordinator = nil
+        XCTAssertNil(released)
+        await TurnTraceUploader.retryPending(client: client)
+
+        XCTAssertEqual(recorder.uploads.count, 1)
+        let body = try XCTUnwrap(recorder.uploads.first)
+        XCTAssertEqual(body["traceparent"] as? String, trace.traceparent)
+        XCTAssertEqual(body["outcome"] as? String, "cancelled")
+        XCTAssertEqual(body["detached"] as? Bool, true)
+        XCTAssertEqual(recorder.hosts, ["queue.test"])
+    }
+
+    /// While the turn streams its stand-in stays on disk unsent; the turn's end replaces it, so exactly one
+    /// upload, the real one, goes out.
+    @MainActor
+    func testLiveTurnSendsOnlyItsRealUpload() async throws {
+        let recorder = RequestRecorder()
+        let uploaded = expectation(description: "turn uploaded")
+        recorder.onUpload = { uploaded.fulfill() }
+        let streamClient = ScriptedSSEStreamingClient(connectionScripts: [[
+            .init(.token("Hi"), lastEventID: "stream-123:1"),
+            .init(.done(DoneStreamEvent())),
+            .init(.streamEnd)
+        ]])
+        let viewModel = try makeViewModel(streamClient: streamClient, recorder: recorder)
+        let client = APIClient(baseURL: URL(string: "https://example.test")!, session: clientSession())
+
+        let didStart = await viewModel.sendMessage("Say hi")
+        XCTAssertTrue(didStart)
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertTrue(recorder.uploads.isEmpty, "the stand-in waits while its turn is live")
+
+        streamClient.playArmedConnectionScript()
+        await fulfillment(of: [uploaded], timeout: 5)
+        await TurnTraceUploader.retryPending(client: client)
+
+        XCTAssertEqual(recorder.uploads.count, 1)
+        XCTAssertEqual(recorder.uploads.first?["traceparent"] as? String, recorder.chatStartTraceparent)
+        XCTAssertEqual(recorder.uploads.first?["outcome"] as? String, "done")
+        XCTAssertEqual(recorder.uploads.first?["detached"] as? Bool, false)
+    }
+
+    /// A finished voice turn held for the call's timings is parked with its marks, so a kill during the call
+    /// still sends them on the next launch.
+    @MainActor
+    func testHeldVoiceUploadSurvivesARelaunch() async throws {
+        let recorder = RequestRecorder()
+        let streamClient = ScriptedSSEStreamingClient(connectionScripts: [[
+            .init(.token("Hi"), lastEventID: "stream-123:1"),
+            .init(.done(DoneStreamEvent())),
+            .init(.streamEnd)
+        ]])
+        let viewModel = try makeViewModel(streamClient: streamClient, recorder: recorder)
+        let client = APIClient(baseURL: URL(string: "https://example.test")!, session: clientSession())
+        viewModel.voiceCallDidChange(isActive: true)
+
+        let didStart = await viewModel.sendVoiceMessage("Say hi")
+        XCTAssertTrue(didStart)
+        streamClient.playArmedConnectionScript()
+        viewModel.noteVoiceTiming(speechEndToAudibleMS: 2840, bargeInMS: nil)
+        await TurnTraceUploader.retryPending(client: client)
+        XCTAssertTrue(recorder.uploads.isEmpty, "the held upload waits for the call")
+
+        TurnTraceUploader.reset()
+        await TurnTraceUploader.retryPending(client: client)
+
+        XCTAssertEqual(recorder.uploads.count, 1)
+        let body = try XCTUnwrap(recorder.uploads.first)
+        XCTAssertEqual(body["traceparent"] as? String, recorder.chatStartTraceparent)
+        XCTAssertEqual(body["outcome"] as? String, "done")
+        XCTAssertEqual(body["voice"] as? Bool, true)
+        XCTAssertEqual(body["speech_end_to_audible_ms"] as? Int, 2840)
+        let marks = try XCTUnwrap(body["marks_ms"] as? [String: Any])
+        XCTAssertNotNil(marks["first_token"] as? Int)
+    }
+
     /// What goes to disk and over the wire is ids, flags and timings: nothing the user or the agent wrote.
     @MainActor
     func testUploadCarriesNoMessageText() async throws {
@@ -428,6 +573,12 @@ final class TurnTraceFlowTests: APIClientTestCase {
         let start = ContinuousClock.now
         let trace = TurnTrace(baseURL: URL(string: "https://example.test")!)
         return trace.upload(outcome: .done, endedAt: start + .milliseconds(5))
+    }
+
+    private func makeStandIn() -> TurnTraceUpload {
+        var trace = TurnTrace(baseURL: URL(string: "https://example.test")!)
+        trace.detached = true
+        return trace.upload(outcome: .cancelled, endedAt: .now)
     }
 
     @MainActor
@@ -533,4 +684,12 @@ private final class LockedFlag: @unchecked Sendable {
         get { lock.withLock { _value } }
         set { lock.withLock { _value = newValue } }
     }
+}
+
+/// The coordinator tests here start a turn without a delegate, so no Live Activity is ever driven.
+private final class NoLiveActivities: AgentLiveActivityManaging {
+    func start(sessionID: String, server: URL, sessionTitle: String, streamID: String?, startedAt: Date) {}
+    func update(_ event: AgentLiveActivityEvent) {}
+    func markStale() {}
+    func end(status: AgentRunActivityStatus, activity: String, errorSummary: String?) {}
 }

@@ -19,6 +19,7 @@ struct WeekCoverCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var isEditingTitle = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
     @State private var noteIsOpen = false
     @State private var showsPhotoPicker = false
     @State private var photoItem: PhotosPickerItem?
@@ -44,7 +45,7 @@ struct WeekCoverCard: View {
                     .padding(.trailing, clearance)
             }
             photoSlot.padding(.top, 14)
-            Button { isEditingTitle = true } label: {
+            Button { if swipeGuard.allowsTap() { isEditingTitle = true } } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: title)
                         .font(AppFont.display(style: .largeTitle, weight: .semibold))

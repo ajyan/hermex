@@ -11,6 +11,7 @@ struct WeekKeepsakesCard: View {
     /// The icon row's height, so the title sits the same under any glyph.
     @ScaledMetric(relativeTo: .title3) private var iconRow: CGFloat = 28
     @State private var isWritingNote = false
+    @Environment(\.deckSwipeGuard) private var swipeGuard
 
     var body: some View {
         let note = viewModel.answer(for: card)?.text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
@@ -31,7 +32,7 @@ struct WeekKeepsakesCard: View {
     }
 
     private func noteTile(_ note: String?) -> some View {
-        Button { isWritingNote = true } label: {
+        Button { if swipeGuard.allowsTap() { isWritingNote = true } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: "envelope")

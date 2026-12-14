@@ -136,10 +136,12 @@ final class ChatStreamCoordinator {
 
     /// The turn `ChatViewModel.sendMessage` started, held until the response ends and then uploaded once.
     /// Reattached and replayed streams never carry one. Not observed: marks change on the token path.
+    /// While held, a "cancelled, left" stand-in waits on disk (`TurnTraceUploader.park`) in case the app
+    /// never sees the end.
     @ObservationIgnored private(set) var turnTrace: TurnTrace?
     /// While a voice call is on, a finished turn's upload waits here for the call's timings of it (when
     /// the reply became audible, any barge-in), which can come after the stream ends. The next turn's
-    /// start or the call's end sends it.
+    /// start or the call's end sends it. It is parked on disk with the timings known so far.
     @ObservationIgnored private var holdsTurnUploadsForVoiceCall = false
     @ObservationIgnored private var heldVoiceUpload: TurnTraceUpload?
     @ObservationIgnored private var voiceAudibleMS: Int?
@@ -231,6 +233,12 @@ final class ChatStreamCoordinator {
         self.ratingPromptState.register(self, server: client.baseURL)
     }
 
+    /// A chat torn down mid-turn never sends the turn, so its parked stand-in goes out with the next retry.
+    deinit {
+        let unsent = [turnTrace?.traceparent, heldVoiceUpload?.traceparent].compactMap { $0 }
+        if !unsent.isEmpty { TurnTraceUploader.release(unsent) }
+    }
+
     func attach(delegate: any ChatStreamCoordinatorDelegate) {
         self.delegate = delegate
     }
@@ -275,6 +283,7 @@ final class ChatStreamCoordinator {
     func noteVoiceTiming(speechEndToAudibleMS: Int?, bargeInMS: Int?) {
         voiceAudibleMS = voiceAudibleMS ?? speechEndToAudibleMS
         voiceBargeInMS = voiceBargeInMS ?? bargeInMS
+        if let upload = heldVoiceUploadWithTimings { parkUpload(upload) }
     }
 
     func isTerminalFenceActiveForTesting() -> Bool {
@@ -310,6 +319,9 @@ final class ChatStreamCoordinator {
             sendHeldVoiceUpload()
             abandonTurnTrace()
             turnTrace = newTrace
+            var standIn = newTrace
+            standIn.detached = true
+            parkUpload(standIn.upload(outcome: .cancelled, endedAt: .now))
         } else {
             turnTrace?.reconnects += 1
         }
@@ -1219,6 +1231,7 @@ final class ChatStreamCoordinator {
         let upload = trace.upload(outcome: outcome, endedAt: .now)
         if holdsTurnUploadsForVoiceCall {
             heldVoiceUpload = upload
+            if let held = heldVoiceUploadWithTimings { parkUpload(held) }
         } else {
             sendUpload(upload)
         }
@@ -1239,12 +1252,17 @@ final class ChatStreamCoordinator {
             voiceAudibleMS = nil
             voiceBargeInMS = nil
         }
-        guard var upload = heldVoiceUpload else { return }
+        guard let upload = heldVoiceUploadWithTimings else { return }
         heldVoiceUpload = nil
+        sendUpload(upload)
+    }
+
+    private var heldVoiceUploadWithTimings: TurnTraceUpload? {
+        guard var upload = heldVoiceUpload else { return nil }
         upload.voice = true
         upload.speechEndToAudibleMs = voiceAudibleMS
         upload.bargeInMs = voiceBargeInMS
-        sendUpload(upload)
+        return upload
     }
 
     /// A chat opening or returning to the foreground sends the turn uploads this server never received.
@@ -1257,6 +1275,10 @@ final class ChatStreamCoordinator {
     private func sendUpload(_ upload: TurnTraceUpload) {
         let client = client
         Task(priority: .utility) { await TurnTraceUploader.send(upload, client: client) }
+    }
+
+    private func parkUpload(_ upload: TurnTraceUpload) {
+        TurnTraceUploader.park(upload, client: client)
     }
 
     /// Records the run's span once. `completeCurrentResponse` already cleared
