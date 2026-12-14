@@ -367,3 +367,10 @@ extension EnvironmentValues {
     /// The deck's swipe, for taps on a card in a `CardStack`; nil outside one.
     @Entry var deckSwipeGuard: DeckSwipeGuard?
 }
+
+extension Optional where Wrapped == DeckSwipeGuard {
+    /// A tap on a card may act: no swipe is swallowing it. Always true outside a `CardStack` (Brain's pages).
+    func allowsTap(at now: Date = .now) -> Bool {
+        self?.swallowsTap(at: now) != true
+    }
+}

@@ -4320,4 +4320,31 @@ final class DeckSwipeGuardTests: XCTestCase {
         swipe.ended(at: now)
         XCTAssertFalse(swipe.swallowsTap(at: now), "ending without a horizontal swipe leaves taps alone")
     }
+
+    func testTheSettleWindowCoversTheLiftNotTheNextTap() {
+        let swipe: DeckSwipeGuard? = DeckSwipeGuard()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        swipe?.began()
+        swipe?.ended(at: start)
+        XCTAssertFalse(swipe.allowsTap(at: start.addingTimeInterval(0.2)), "the turning touch's release is dropped")
+        XCTAssertTrue(swipe.allowsTap(at: start.addingTimeInterval(0.5)), "a tap on the next card lands")
+    }
+
+    func testEachSwipeRestartsTheWindow() {
+        let swipe: DeckSwipeGuard? = DeckSwipeGuard()
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        swipe?.began()
+        swipe?.ended(at: start)
+        swipe?.began()
+        XCTAssertFalse(swipe.allowsTap(at: start.addingTimeInterval(5)), "a second swipe under way swallows its press")
+        swipe?.ended(at: start.addingTimeInterval(5))
+        XCTAssertFalse(swipe.allowsTap(at: start.addingTimeInterval(5.2)))
+        XCTAssertTrue(swipe.allowsTap(at: start.addingTimeInterval(5.5)))
+    }
+
+    func testOutsideACardStackEveryTapLands() {
+        // Brain's memory page shows the same photo and answer boxes with no stack above them.
+        XCTAssertNil(EnvironmentValues().deckSwipeGuard)
+        XCTAssertTrue(EnvironmentValues().deckSwipeGuard.allowsTap())
+    }
 }

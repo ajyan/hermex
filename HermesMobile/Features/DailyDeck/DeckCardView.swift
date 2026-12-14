@@ -509,6 +509,8 @@ struct DeckCardView: View {
                 DeckPhotoView(photo: photo, server: viewModel.server, paper: palette.colors,
                               load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true)
                 ChoiceButton(title: "Not this one", isSelected: false) {
+                    // A swipe that hid a photo for good is worse than one that flashed a sheet.
+                    guard swipeGuard.allowsTap() else { return }
                     Task { await viewModel.setPhotoHidden(true, on: card) }
                 }
                 .accessibilityHint(Text(verbatim: "Hides this photo for good"))
@@ -652,7 +654,7 @@ struct DeckCardView: View {
 
     /// Opens the writing sheet, unless the tap is the tail of a swipe that turned the card.
     private func openWriting(_ target: ReflectionTarget = .text) {
-        guard swipeGuard?.swallowsTap() != true else { return }
+        guard swipeGuard.allowsTap() else { return }
         writing = target
         isWriting = true
     }
@@ -1727,7 +1729,7 @@ private struct FollowUpRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
-                .onTapGesture { if preview.editable, swipeGuard?.swallowsTap() != true { isEditingText = true } }
+                .onTapGesture { if preview.editable, swipeGuard.allowsTap() { isEditingText = true } }
             }
             // Side by side when they fit; stacked at large text sizes.
             ViewThatFits(in: .horizontal) {
@@ -1851,7 +1853,7 @@ private struct AnswerBox: View {
         .withDictation(textBinding)
         .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
-        .onTapGesture { if swipeGuard?.swallowsTap() != true { isFocused = true } }
+        .onTapGesture { if swipeGuard.allowsTap() { isFocused = true } }
     }
 
     private var textBinding: Binding<String> {
