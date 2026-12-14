@@ -1,11 +1,12 @@
 import SwiftUI
 
-// A review card's sources as drawers (DESIGN.md § Screens, The deck): his own words, his
-// advisors' read and his saved quotes each show a title, how many, and a two-line taste, and
-// open in place. A card reads on one screen and the rest is a tap away.
+// A review card's sources as drawers (DESIGN.md § Screens, The deck): his own words and his
+// advisors' read each show a title, how many, and a two-line taste, and open in place. A card reads on one screen and the rest is a tap away. A section short enough to
+// read whole (his saved quotes) uses the same block with `collapsible: false`: no chevron, no tap.
 
 /// One drawer on a review card: a wash block with a header (a leading mark, a title and a count
-/// or name), a short peek while shut, and its content when open.
+/// or name), a short peek while shut, and its content when open. Not collapsible, it is a fixed
+/// section: the header is plain text and the content always shows.
 struct ReviewDrawer<Lead: View, Peek: View, Content: View>: View {
     let title: String
     /// Beside the title: how many it holds ("4"), or who else ("+2 advisors").
@@ -15,6 +16,8 @@ struct ReviewDrawer<Lead: View, Peek: View, Content: View>: View {
     let palette: DeckPalette
     /// Whether the drawer is open when the card first shows.
     var startsOpen = false
+    /// False for a fixed section: no chevron, no tap, the content always open and no peek.
+    var collapsible = true
     @ViewBuilder var lead: () -> Lead
     @ViewBuilder var peek: () -> Peek
     @ViewBuilder var content: () -> Content
@@ -24,39 +27,39 @@ struct ReviewDrawer<Lead: View, Peek: View, Content: View>: View {
     @State private var chosen: Bool?
     @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = ReviewDrawerMark.size
 
-    private var isOpen: Bool { chosen ?? startsOpen }
+    private var isOpen: Bool { Self.showsContent(collapsible: collapsible, chosen: chosen, startsOpen: startsOpen) }
+
+    /// Whether the content shows: always for a fixed section, else his last tap or `startsOpen`.
+    nonisolated static func showsContent(collapsible: Bool, chosen: Bool?, startsOpen: Bool) -> Bool {
+        !collapsible || (chosen ?? startsOpen)
+    }
+
+    private var spokenTitle: String { [title, spokenNote ?? note].compactMap { $0 }.joined(separator: ", ") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { chosen = !isOpen }
-            } label: {
-                HStack(spacing: HXSpace.sm) {
-                    lead()
-                    Text(verbatim: title)
-                        .font(AppFont.subheadline(weight: .semibold))
-                        .foregroundStyle(palette.ink)
-                        .multilineTextAlignment(.leading)
-                    if let note {
-                        Text(verbatim: note)
-                            .font(AppFont.caption(weight: .medium))
-                            .foregroundStyle(palette.secondaryInk)
-                            .monospacedDigit()
-                            .lineLimit(1)
+            if collapsible {
+                Button {
+                    withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { chosen = !isOpen }
+                } label: {
+                    header {
+                        Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                            .font(AppFont.caption(weight: .semibold))
+                            .foregroundStyle(palette.ink)
+                            .accessibilityHidden(true)
                     }
-                    Spacer(minLength: HXSpace.sm)
-                    Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                        .font(AppFont.caption(weight: .semibold))
-                        .foregroundStyle(palette.ink)
-                        .accessibilityHidden(true)
+                    .contentShape(Rectangle())
                 }
-                .frame(minHeight: HXSpace.rowCompact + 4)
-                .contentShape(Rectangle())
+                .buttonStyle(.hxPress(.row))
+                .accessibilityLabel(Text(verbatim: spokenTitle))
+                .accessibilityValue(Text(verbatim: isOpen ? "Expanded" : "Collapsed"))
+                .accessibilityAddTraits(.isHeader)
+            } else {
+                header { EmptyView() }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text(verbatim: spokenTitle))
+                    .accessibilityAddTraits(.isHeader)
             }
-            .buttonStyle(.hxPress(.row))
-            .accessibilityLabel(Text(verbatim: [title, spokenNote ?? note].compactMap { $0 }.joined(separator: ", ")))
-            .accessibilityValue(Text(verbatim: isOpen ? "Expanded" : "Collapsed"))
-            .accessibilityAddTraits(.isHeader)
 
             if isOpen {
                 content()
@@ -74,6 +77,27 @@ struct ReviewDrawer<Lead: View, Peek: View, Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+    }
+
+    /// The mark, title and note, then `trailing` (the chevron, when it opens and shuts).
+    private func header<Trailing: View>(@ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: HXSpace.sm) {
+            lead()
+            Text(verbatim: title)
+                .font(AppFont.subheadline(weight: .semibold))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.leading)
+            if let note {
+                Text(verbatim: note)
+                    .font(AppFont.caption(weight: .medium))
+                    .foregroundStyle(palette.secondaryInk)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            Spacer(minLength: HXSpace.sm)
+            trailing()
+        }
+        .frame(minHeight: HXSpace.rowCompact + 4)
     }
 }
 

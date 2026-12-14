@@ -246,4 +246,29 @@ final class DesignSystemTests: XCTestCase {
     func testOnlyTwoOfHisWordsShowBeforeShowMore() {
         XCTAssertEqual(MonthSnippets.shownFirst, 2)
     }
+
+    func testASavedQuoteOpensOnOneMarkWhateverItAlreadyHas() {
+        XCTAssertEqual(MonthLibrary.quoted("plain words"), "\u{201C}plain words\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("  \u{201C}already wrapped\u{201D} "), "\u{201C}already wrapped\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("\"straight marks\""), "\u{201C}straight marks\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("\u{2018}single marks\u{2019}"), "\u{201C}single marks\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("\u{201C}opened and never closed"), "\u{201C}opened and never closed\u{201D}")
+        // The 12-13 weekly review: a quote that opens on a quote of its own keeps it, as single marks.
+        XCTAssertEqual(MonthLibrary.quoted("\u{201C}a thousand people on the other side of the screen\u{201D} paid to keep you there"),
+                       "\u{201C}\u{2018}a thousand people on the other side of the screen\u{2019} paid to keep you there\u{201D}")
+        // Two quotes side by side are not one wrapped quote.
+        XCTAssertEqual(MonthLibrary.quoted("\u{201C}one\u{201D} and \u{201C}two\u{201D}"),
+                       "\u{201C}\u{2018}one\u{2019} and \u{2018}two\u{2019}\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("don't stop"), "\u{201C}don't stop\u{201D}")
+        XCTAssertEqual(MonthLibrary.quoted("   "), "\u{201C}\u{201D}")
+    }
+
+    func testAFixedSectionAlwaysShowsItsContent() {
+        typealias Drawer = ReviewDrawer<EmptyView, EmptyView, EmptyView>
+        XCTAssertTrue(Drawer.showsContent(collapsible: false, chosen: nil, startsOpen: false))
+        XCTAssertTrue(Drawer.showsContent(collapsible: false, chosen: false, startsOpen: false))
+        XCTAssertFalse(Drawer.showsContent(collapsible: true, chosen: nil, startsOpen: false))
+        XCTAssertTrue(Drawer.showsContent(collapsible: true, chosen: nil, startsOpen: true))
+        XCTAssertFalse(Drawer.showsContent(collapsible: true, chosen: false, startsOpen: true))
+    }
 }
