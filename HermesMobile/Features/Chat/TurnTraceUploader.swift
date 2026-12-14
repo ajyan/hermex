@@ -1,11 +1,17 @@
 import CryptoKit
 import Foundation
+import os
 
 /// Posts a turn's timings to `/api/telemetry/turn`. Each upload is first written to a small per-server
 /// queue on disk and removed once the server answers, so a turn that ends offline, or just before the app
 /// is killed, still reaches the server: `retryPending` sends what is left the next time a chat opens or
 /// returns to the foreground, and every successful upload drains the rest. Errors never surface. A server
 /// that answers 404 (no such route) gets no further uploads this launch and its queue is dropped.
+///
+/// A turn is also parked here when it starts, as a stand-in that reads "cancelled, left", so a turn the app
+/// never sees end (killed in the background, chat torn down, a call cut off) still reaches the server.
+/// The stand-in waits while its turn is live in this launch; `send` swaps in the real upload. One from an
+/// earlier launch, or whose chat has gone (`release`), is sent as is.
 @MainActor
 enum TurnTraceUploader {
     /// Off under XCTest so the many tests that send a message through a mocked server don't each see
@@ -21,21 +27,43 @@ enum TurnTraceUploader {
 
     private static var unsupported: Set<String> = []
     private static var draining: Set<String> = []
+    /// Made once per process, so a stand-in left by an earlier launch is known to be an orphan.
+    private static var launchID = UUID()
+    /// Traceparents of turns still held by a chat in this launch; their stand-ins are not sent. Locked so a
+    /// chat's `deinit`, which may run off the main actor, can release its turns at once.
+    private nonisolated static let live = OSAllocatedUnfairLock(initialState: Set<String>())
 
+    /// `parked` and `launch` are absent in entries written before stand-ins existed.
     private struct Pending: Codable {
         let queuedAt: Date
         let upload: TurnTraceUpload
+        var parked: Bool?
+        var launch: UUID?
     }
 
     private enum Result { case sent, rejected, unsupported, failed }
 
+    /// Queues the turn's real upload in place of its stand-in, if any, and sends the queue.
     static func send(_ upload: TurnTraceUpload, client: APIClient, now: Date = .now) async {
         let server = client.baseURL.absoluteString
+        live.withLock { _ = $0.remove(upload.traceparent) }
         guard isEnabled, !unsupported.contains(server) else { return }
-        var queue = load(server, now: now)
-        queue.append(Pending(queuedAt: now, upload: upload))
-        save(Array(queue.suffix(maxPending)), server: server)
+        enqueue(Pending(queuedAt: now, upload: upload), server: server, now: now)
         await drain(client: client, now: now)
+    }
+
+    /// Writes a live turn's stand-in to disk, replacing an earlier one for the same turn. Nothing is sent:
+    /// it goes out only if the turn is never sent (a later launch, or after `release`).
+    static func park(_ upload: TurnTraceUpload, client: APIClient, now: Date = .now) {
+        let server = client.baseURL.absoluteString
+        guard isEnabled, !unsupported.contains(server) else { return }
+        live.withLock { _ = $0.insert(upload.traceparent) }
+        enqueue(Pending(queuedAt: now, upload: upload, parked: true, launch: launchID), server: server, now: now)
+    }
+
+    /// The chat holding these turns is gone without sending them: their stand-ins go out with the next retry.
+    nonisolated static func release(_ traceparents: [String]) {
+        live.withLock { $0.subtract(traceparents) }
     }
 
     /// Sends this server's queued uploads, oldest first, stopping at the first one the server can't take now.
@@ -48,7 +76,7 @@ enum TurnTraceUploader {
         let server = client.baseURL.absoluteString
         guard draining.insert(server).inserted else { return }
         defer { draining.remove(server) }
-        while let next = load(server, now: now).first {
+        while let next = load(server, now: now).first(where: isSendable) {
             switch await post(next.upload, client: client) {
             case .sent, .rejected:
                 // Uploads queued while this one was in flight are on disk; drop only the one just settled.
@@ -61,6 +89,16 @@ enum TurnTraceUploader {
                 return
             }
         }
+    }
+
+    private static func isSendable(_ entry: Pending) -> Bool {
+        entry.parked != true || entry.launch != launchID || !live.withLock { $0.contains(entry.upload.traceparent) }
+    }
+
+    private static func enqueue(_ entry: Pending, server: String, now: Date) {
+        var queue = load(server, now: now).filter { $0.upload.traceparent != entry.upload.traceparent }
+        queue.append(entry)
+        save(Array(queue.suffix(maxPending)), server: server)
     }
 
     /// A 4xx other than 404 means the server will never take this body, so it is dropped like a success.
@@ -100,9 +138,11 @@ enum TurnTraceUploader {
         try? JSONEncoder().encode(queue).write(to: url, options: .atomic)
     }
 
-    /// For tests: forget which servers lack the route.
+    /// For tests: start over as if the app had just launched.
     static func reset() {
         unsupported.removeAll()
         draining.removeAll()
+        live.withLock { $0.removeAll() }
+        launchID = UUID()
     }
 }
