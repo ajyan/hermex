@@ -538,7 +538,7 @@ struct BrainReaderContent: View {
                         .environment(\.openURL, brainLinks)
                 }
                 if !linkCards.isEmpty {
-                    BrainLinkCardsRow(refs: linkCards)
+                    BrainLinkCardsRow(refs: linkCards, paper: page.item.module.paper)
                 }
                 // No sideways swipe here: code blocks and tables scroll sideways, and the pager
                 // and its list already move through the hub.
@@ -748,14 +748,20 @@ struct BrainReaderContent: View {
 
     @ViewBuilder
     private var journalPaging: some View {
-        if page.item.module == .journal, page.prev != nil || page.next != nil {
+        // A journal day pages by day; a retro in Us by retro (the Us page has neither).
+        let unit: String? = switch page.item.module {
+        case .journal: "day"
+        case .us: "retro"
+        default: nil
+        }
+        if let unit, page.prev != nil || page.next != nil {
             HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                 if let prev = page.prev {
-                    pagingLink(prev, text: "‹ \(title(of: prev))", label: "Previous day, \(title(of: prev))")
+                    pagingLink(prev, text: "‹ \(title(of: prev))", label: "Previous \(unit), \(title(of: prev))")
                 }
                 Spacer(minLength: 0)
                 if let next = page.next {
-                    pagingLink(next, text: "\(title(of: next)) ›", label: "Next day, \(title(of: next))")
+                    pagingLink(next, text: "\(title(of: next)) ›", label: "Next \(unit), \(title(of: next))")
                         .multilineTextAlignment(.trailing)
                 }
             }

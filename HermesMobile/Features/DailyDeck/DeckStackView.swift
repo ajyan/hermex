@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The Daily Deck's cards in a `CardStack`, plus what the deck adds to it: "Not for Me"
 /// drops a card out of the stack with an Undo toast, and its sheet takes the reason; pulling
-/// up past a card's end opens Send feedback on it, with the card's ✓/✗ rows.
+/// up past a card's end opens Send feedback on it, with the card's ✓/✗ rows (on the Us card, its
+/// "Not for Me" sheet, which also votes More like this).
 struct DeckStackView: View {
     let viewModel: DailyDeckViewModel
     /// The card whose "Not for Me" sheet is open; set by the toolbar menu.
@@ -35,10 +36,17 @@ struct DeckStackView: View {
             pages: viewModel.visiblePages,
             index: Binding(get: { viewModel.index }, set: { viewModel.index = $0 }),
             droppingID: droppingID,
-            tilt: { Self.tilt(ofID: $0.id) }
+            tilt: { Self.tilt(ofID: $0.id) },
+            // A neutral card's light is its ink, never the opener's amber.
+            glow: { DeckPalette.of($0, inV2Weekly: viewModel.isSealedWeekly).cardRole.titleColor },
+            // The card sits 12 points down in its seat (`DeckPageView`'s own padding).
+            mark: { size in
+                let mark = DeckPageView.mark(in: size)
+                return CGPoint(x: mark.x, y: mark.y + 12)
+            }
         ) { page, contentOpacity in
             DeckPageView(page: page, viewModel: viewModel, file: file,
-                         feedback: availability?.isAvailable == true ? { openFeedback(on: page) } : nil,
+                         feedback: availability?.isAvailable == true || page.isUs ? { openFeedback(on: page) } : nil,
                          contentOpacity: contentOpacity)
         } edge: { page in
             // Far down the stack only the card's paper shows, peeking out askew.
@@ -53,6 +61,8 @@ struct DeckStackView: View {
         // keyboard inset left over from AnswerBox would otherwise shrink the whole stack.
         .ignoresSafeArea(ignoresKeyboard ? .keyboard : [], edges: .bottom)
         .overlay(alignment: .bottom) { toast }
+        // A written answer landed: its sheet closed with new words.
+        .hxSensoryFeedback(.success, trigger: viewModel.landing.count)
         .sheet(item: $feedbackCard, onDismiss: applyPendingFeedback) { card in
             DeckFeedbackSheet(card: card, viewModel: viewModel) { feedback in
                 pendingFeedback = (card, feedback)
@@ -80,6 +90,11 @@ struct DeckStackView: View {
     }
 
     private func openFeedback(on page: DeckPage) {
+        // The Us card's feedback is about its question (vote, swap, tweak), so its swipe opens that sheet.
+        if case .card(let card) = page, card.isUs {
+            feedbackCard = card
+            return
+        }
         var ratings: [FeedbackRating] = []
         var styleCard: DeckCard?
         if case .card(let card) = page {
@@ -101,6 +116,7 @@ struct DeckStackView: View {
     private func applyPendingFeedback() {
         guard let (card, feedback) = pendingFeedback else { return }
         pendingFeedback = nil
+        guard feedback.dismissesCard else { return viewModel.vote(card, feedback: feedback) }
         guard !reduceMotion else {
             withAnimation(HXMotion.crossfade) { viewModel.dismiss(card, feedback: feedback) }
             return

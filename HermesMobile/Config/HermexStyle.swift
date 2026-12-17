@@ -38,6 +38,9 @@ extension EnvironmentValues {
     /// The paper a glow surface is drawn in, so controls inside it (decision buttons, submit)
     /// take its hue instead of black or the accent. `nil` on the app's own surfaces.
     @Entry var hxPaper: HermexPaper?
+    /// True inside a card opened full screen (`opensAsFullCard`), whose cover sits over the
+    /// navigation stack: content there must not push a screen.
+    @Entry var hxIsOpenCard = false
 }
 
 /// Supporting text (DESIGN.md § Papers, `secondaryInk`): the paper's secondary ink inside a glow
@@ -122,6 +125,9 @@ extension HermexPaper {
     static let prep = HermexPaper.orchid
     /// The Brief's Tell a story card, speaking practice: violet, kin to Lessons and Feedback (things he learns from).
     static let story = HermexPaper.notes
+    /// Us: the Brief's daily card about Alex and the two of them, and Brain › Us (the Us page, the retros).
+    /// Rose, its own kind: never Letters' advisor blue or Looking back's dusk.
+    static let us = HermexPaper.rose
 
     static func forTool(_ kind: ToolCallSummaryFormatter.Kind) -> HermexPaper {
         // Every tool step is Atlas's own machinery, so all wear one paper; the chip's symbol and label say what ran.
@@ -449,6 +455,8 @@ struct HXChip<Trailing: View>: View {
     /// Lines the label may wrap to before it truncates. One line truncates in the middle; more
     /// wrap at word boundaries, for chips that hold a phrase.
     var lines = 1
+    /// On a card of another paper: the wash is laid over `hxSurface`, so the two hues don't mix (DESIGN.md § Surfaces).
+    var isOnAnotherPaper = false
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -469,13 +477,14 @@ struct HXChip<Trailing: View>: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(paper.wash, in: Capsule())
+        .background(isOnAnotherPaper ? Color.hxSurface : Color.clear, in: Capsule())
         .overlay(Capsule().strokeBorder(paper.edge, lineWidth: 0.5))
     }
 }
 
 extension HXChip where Trailing == EmptyView {
-    init(paper: HermexPaper, symbol: String? = nil, label: String, lines: Int = 1) {
-        self.init(paper: paper, symbol: symbol, label: label, lines: lines) { EmptyView() }
+    init(paper: HermexPaper, symbol: String? = nil, label: String, lines: Int = 1, isOnAnotherPaper: Bool = false) {
+        self.init(paper: paper, symbol: symbol, label: label, lines: lines, isOnAnotherPaper: isOnAnotherPaper) { EmptyView() }
     }
 }
 
@@ -582,19 +591,23 @@ extension View {
     /// to fill the screen in its role's fill, showing `full`, under a close button and `title`,
     /// with `action` pinned at the foot. Controls inside the card keep their taps, and a touch
     /// that moves (a swipe) never opens it. The action runs once the card has closed.
+    /// `seed` names the card's own stars for the light it opens with (DESIGN.md § Light), so the
+    /// open card keeps the sky it has in its stack.
     func opensAsFullCard<Full: View>(
         _ role: HXCardRole,
         title: String? = nil,
+        seed: String? = nil,
         action: HXCardAction? = nil,
         @ViewBuilder full: @escaping () -> Full
     ) -> some View {
-        modifier(OpensAsFullCard(role: role, title: title, action: action, full: full))
+        modifier(OpensAsFullCard(role: role, title: title, seed: seed, action: action, full: full))
     }
 }
 
 private struct OpensAsFullCard<Full: View>: ViewModifier {
     let role: HXCardRole
     let title: String?
+    let seed: String?
     let action: HXCardAction?
     let full: () -> Full
 
@@ -602,21 +615,31 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
     @State private var isOpen = false
     /// The foot button's action, run after the cover is gone so a push lands on the stack.
     @State private var pending: HXCardAction?
+    /// Where the card was touched to open it, on the screen: the open card's light leaves from here.
+    @State private var touch: CGPoint?
 
     private static var sourceID: String { "card" }
 
     func body(content: Content) -> some View {
+        // Read here, not only in the cover's closure, so the cover is built with this tap's point.
+        let touched = touch
         content
             .matchedTransitionSource(id: Self.sourceID, in: zoom) { source in
                 source.clipShape(role.shape)
             }
             .contentShape(role.shape)
-            .onTapGesture { isOpen = true }
-            .accessibilityAction(named: Text(verbatim: "Open Card")) { isOpen = true }
+            .onTapGesture(coordinateSpace: .global) { location in
+                touch = location
+                isOpen = true
+            }
+            .accessibilityAction(named: Text(verbatim: "Open Card")) {
+                touch = nil
+                isOpen = true
+            }
             .fullScreenCover(isPresented: $isOpen, onDismiss: runPending) {
                 // The open card closes itself through `dismiss`, so closing never depends on this
                 // card's state surviving while the cover is up.
-                HXFullCard(role: role, title: title, action: action.map { action in
+                HXFullCard(role: role, title: title, seed: seed ?? title ?? "card", touch: touched, action: action.map { action in
                     HXCardAction(title: action.title) { pending = action }
                 }, content: full)
                 .navigationTransition(.zoom(sourceID: Self.sourceID, in: zoom))
@@ -632,24 +655,39 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
 
 /// A card opened to fill the screen: its role's fill edge to edge, a glass close button and the
 /// title above the content, and the primary action at the foot. Swiping down also closes it.
+/// As it opens, one shell of light leaves the point that was touched (DESIGN.md § Light).
 private struct HXFullCard<Content: View>: View {
     let role: HXCardRole
     let title: String?
+    /// Names the card's own stars.
+    let seed: String
+    /// Where the card was touched to open it, on the screen; nil when it opened another way.
+    let touch: CGPoint?
     /// Sets up what runs once the card has closed; the foot button then closes it.
     let action: HXCardAction?
     @ViewBuilder let content: () -> Content
 
     @Environment(\.dismiss) private var dismiss
+    @State private var hasOpened = false
 
     var body: some View {
         content()
+            .environment(\.hxIsOpenCard, true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .safeAreaInset(edge: .top, spacing: 0) { header }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let action { foot(action) }
             }
             .foregroundStyle(role.titleColor)
-            .background(role.fill.ignoresSafeArea())
+            .background {
+                // Edge to edge, so the screen's points are the light's own.
+                Color.clear
+                    .hxWake(hasOpened, seed: seed,
+                            from: { touch ?? CGPoint(x: $0.width / 2, y: $0.height / 3) }, color: role.titleColor)
+                    .background(role.fill)
+                    .ignoresSafeArea()
+            }
+            .onAppear { hasOpened = true }
     }
 
     private var header: some View {

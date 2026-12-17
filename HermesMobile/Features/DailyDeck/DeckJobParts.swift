@@ -6,13 +6,13 @@ import SwiftUI
 
 extension DeckCard {
     /// An act card's kind label after its symbol: the palette's name, then what this one is
-    /// ("Check-in · Roger Federer", "Letter to her · 80 days to go", "Looking back · Stony Brook",
+    /// ("Check-in · Roger Federer", "Letter to her · 80 days to go", "Looking back · Stony Brook", "Us · Seeing her",
     /// "A year ago · Tue, Oct 28, 2025"). An idea card's is `DeckIdea.kindLine`.
     func kindLabel(_ palette: DeckPalette, advisor: String? = nil) -> String {
         let detail: String?
         if isLetter {
             detail = self.lines.first
-        } else if isPast || isFuture {
+        } else if isPast || isFuture || isUs {
             detail = self.title
         } else if isStory {
             // "Tell a story · Fall 2003": the reason names the time; the title is the age.
@@ -506,20 +506,34 @@ struct DeckThreadView: View {
                     .font(AppFont.footnote(weight: .semibold))
                     .foregroundStyle(palette.secondaryInk)
             }
-            Text(verbatim: DeckCard.quoted(thread.quote))
-                .font(AppFont.serif(style: .body))
-                .italic()
-                .lineSpacing(3)
-                .foregroundStyle(Color.hxTextPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            if let at = thread.at, !at.isEmpty {
-                Text(verbatim: at)
-                    .font(AppFont.footnote())
-                    .foregroundStyle(palette.secondaryInk)
+            if thread.lines.isEmpty {
+                quote(thread.quote, at: thread.at)
+            } else {
+                // A Thread card: each line with its own date, so then reads against now.
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(thread.lines, id: \.self) { line in
+                        VStack(alignment: .leading, spacing: HXSpace.xs) { quote(line.quote, at: line.at) }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func quote(_ text: String, at: String?) -> some View {
+        Text(verbatim: DeckCard.quoted(text))
+            .font(AppFont.serif(style: .body))
+            .italic()
+            .lineSpacing(3)
+            .foregroundStyle(Color.hxTextPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+        if let at, !at.isEmpty {
+            Text(verbatim: at)
+                .font(AppFont.footnote())
+                .foregroundStyle(palette.secondaryInk)
+        }
     }
 }
