@@ -222,12 +222,21 @@ struct BrainReviewView: View {
         return CardStack(
             pages: viewModel.reviewPages,
             index: $viewModel.reviewIndex,
-            tilt: { DeckStackView.tilt(ofID: $0.id) }
+            tilt: { DeckStackView.tilt(ofID: $0.id) },
+            // The summary is neutral and has no wake, so no light gathers on it.
+            glow: { if case .bite(let bite) = $0 { bite.paper.glow } else { nil } },
+            // A bite sits 12 points down in its seat (`BrainDeckCard`'s own padding).
+            mark: { size in
+                let mark = BrainDeckCard<EmptyView>.mark(in: size)
+                return CGPoint(x: mark.x, y: mark.y + 12)
+            }
         ) { page, contentOpacity in
             switch page {
             case .bite(let bite):
                 BrainBiteCard(bite: bite, text: viewModel.biteTexts[bite.id] ?? BrainBiteText(bite: bite),
-                              open: { push(Self.route(bite)) }, contentOpacity: contentOpacity)
+                              open: { push(Self.route(bite)) }, contentOpacity: contentOpacity,
+                              isOnTop: viewModel.reviewPages.indices.contains(viewModel.reviewIndex)
+                                  && viewModel.reviewPages[viewModel.reviewIndex].id == page.id)
             case .summary:
                 BrainReviewSummaryCard(bites: bites, titles: titles, hasMore: viewModel.home.hasMore,
                                        failed: viewModel.dealMoreFailed,
@@ -300,7 +309,13 @@ struct BrainDeckCard<Content: View>: View {
     /// The card opened to fill the screen: its words without the card's own surface, and
     /// `open` as the foot button instead of the footer row.
     var isOpen = false
+    /// In a stack: the card's id (its own stars) and whether it is the top card, so it wakes once
+    /// as it comes on top (DESIGN.md § Light). Nil outside a stack.
+    var stacked: (id: String, isOnTop: Bool)?
     @ViewBuilder let content: () -> Content
+
+    /// Where the card's light gathers and leaves from: its top trailing corner.
+    static func mark(in size: CGSize) -> CGPoint { CGPoint(x: size.width - 29, y: 29) }
 
     var body: some View {
         let words = VStack(spacing: 0) {
@@ -332,12 +347,13 @@ struct BrainDeckCard<Content: View>: View {
         } else {
             words
                 .tint(.accentColor) // design-drift: allow links in a bite stay Nous blue, as on the open card
+                .hxWake(stacked?.isOnTop ?? false, seed: stacked?.id ?? footer, from: Self.mark(in:), color: paper.glow) { _, isOnTop in isOnTop }
                 .hxCardSurface(.glow(paper), clipsContent: true)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: accessibilityLabel))
                 .accessibilityValue(Text(verbatim: accessibilityValue))
                 // A tap opens the card itself; its foot button then opens the page.
-                .opensAsFullCard(.glow(paper), action: open.map { HXCardAction(title: footer, perform: $0) }) {
+                .opensAsFullCard(.glow(paper), seed: stacked?.id, action: open.map { HXCardAction(title: footer, perform: $0) }) {
                     BrainDeckCard(paper: paper, footer: footer, open: open, accessibilityLabel: accessibilityLabel,
                                   accessibilityValue: accessibilityValue, footnote: footnote, isOpen: true,
                                   content: content)
@@ -360,10 +376,13 @@ struct BrainBiteCard: View {
     let open: () -> Void
     /// Cards under the top one show only their paper; their words fade in as they rise.
     var contentOpacity: Double = 1
+    /// The top card of the review stack.
+    var isOnTop = false
 
     var body: some View {
         BrainDeckCard(paper: bite.paper, footer: BrainBiteCopy.open(bite), open: open,
-                      accessibilityLabel: accessibilityLabel, contentOpacity: contentOpacity) {
+                      accessibilityLabel: accessibilityLabel, contentOpacity: contentOpacity,
+                      stacked: (bite.id, isOnTop)) {
             reading
         }
     }

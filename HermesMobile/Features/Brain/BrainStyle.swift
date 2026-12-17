@@ -203,6 +203,8 @@ extension BrainModuleID {
         case .letters: .advisor
         // Photo stories live in the Brain, like the shelf's Memories.
         case .memories: .knowledge
+        // The Us page and the retros wear the Daily Deck's Us card paper.
+        case .us: .us
         }
     }
 
@@ -216,6 +218,7 @@ extension BrainModuleID {
         case .highlights: "Highlight"
         case .letters: "Letter"
         case .memories: "Memory"
+        case .us: "Retro"
         }
     }
 
@@ -229,6 +232,7 @@ extension BrainModuleID {
         case .highlights: "quote.opening"
         case .letters: "heart"
         case .memories: "photo"
+        case .us: "heart.text.square"
         }
     }
 }
@@ -380,7 +384,7 @@ struct BrainListPlaceholder: View {
         switch module {
         case .articles, .highlights: cards
         case .journal: month
-        case .people, .wiki, .letters, .memories: rows
+        case .people, .wiki, .letters, .memories, .us: rows
         }
     }
 
@@ -411,7 +415,7 @@ struct BrainListPlaceholder: View {
             Circle()
                 .fill(Color(.tertiarySystemFill))
                 .frame(width: BrainStyle.thumbnailSize, height: BrainStyle.thumbnailSize)
-        case .letters:
+        case .letters, .us:
             BrainModuleIcon(systemName: module.symbolName)
         default:
             EmptyView()

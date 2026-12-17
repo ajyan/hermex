@@ -116,26 +116,51 @@ struct BrainTrail: View {
 }
 
 /// The pages this page links to, as a sideways row of small glow cards in each kind's paper.
+/// The first time the row shows, the page's light reaches them (DESIGN.md § Light): one spark
+/// crosses the row from its heading and the cards arrive in order behind it, then it is still.
 struct BrainLinkCardsRow: View {
     let refs: [BrainRef]
+    /// The paper of the page these links leave, for its spark; the first link's when not given.
+    var paper: HermexPaper?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The page's light has reached the row. Set once, so coming back to the page replays nothing.
+    @State private var isLit = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Links to", count: refs.count)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: HXSpace.sm) {
-                    ForEach(refs, id: \.id) { ref in
+                    ForEach(Array(refs.enumerated()), id: \.element.id) { position, ref in
                         NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
                             BrainLinkCard(ref: ref)
                                 .zoomSource(for: .brainRoute(.page(ref.module, ref.id)), cornerRadius: HXRadius.md)
                         }
                         .buttonStyle(.chatTactile(.card))
+                        .opacity(isLit ? 1 : 0)
+                        // Only the cards on screen take turns; the ones a scroll brings in are simply there.
+                        .animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: Double(min(position, 3)) * HXMotion.rowStagger),
+                                   value: isLit)
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollClipDisabled()
+            .overlay {
+                GeometryReader { proxy in
+                    HXSparkFlight(progress: isLit ? 1 : 0, from: CGPoint(x: HXSpace.sm, y: 0),
+                                  to: CGPoint(x: proxy.size.width - HXSpace.sm, y: 0),
+                                  color: (paper ?? refs.first?.module.paper)?.glow ?? .hxTextSecondary)
+                        .animation(HXMotion.spark(reduceMotion: reduceMotion), value: isLit)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        // When the row is on screen, not when the page loads with it below the fold.
+        .onScrollVisibilityChange(threshold: 0.5) { isVisible in
+            if isVisible { isLit = true }
         }
     }
 }

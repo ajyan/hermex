@@ -2,9 +2,14 @@ import SwiftUI
 
 /// A swipeable stack of cards: swipe left for the next card, right to pull the previous
 /// one back on top. Only the top two cards render content; the third is a bare edge
-/// peeking out underneath. Press and hold to fan the whole deck out, slide across it to
-/// pick a card, and let go to jump there (`CardFan`). Under Reduce Motion the cards stay
-/// put while dragging and crossfade on commit, and the fan opens without moving.
+/// peeking out underneath, and the rest wait unseen so every card travels when the deck
+/// fans. The page turns the moment the finger lifts (`index` changes then, while the old card
+/// is still flying off), so the haptic, the pips and the new card's wake all answer the release.
+/// Press and hold to fan the whole deck out, slide across it to pick a card, and let go to
+/// jump there (`CardFan`). Light follows the hand (DESIGN.md § Light): during a swipe the mark of
+/// the card coming to the top gathers light as it nears, and each fanned card's mark lights
+/// above it, with a brighter light that hops to the pick. Under Reduce Motion the cards stay put while
+/// dragging and crossfade on commit, the fan opens without moving, and no spark plays.
 /// Callers own the horizontal padding and anything drawn over the stack.
 struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     let pages: [Page]
@@ -12,6 +17,11 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     /// The page animating out of the stack (Not for Me); nil otherwise.
     var droppingID: Page.ID? = nil
     let tilt: (Page) -> Double
+    /// The color of a card's light: its paper's glow, or its ink on a neutral card. Nil for a
+    /// card that gives off none (it has no wake of its own).
+    let glow: (Page) -> Color?
+    /// Where a card's light gathers, in a seat of the given size: its top trailing corner unless told otherwise.
+    var mark: (CGSize) -> CGPoint = { CGPoint(x: $0.width - 29, y: 29) }
     /// Called again on every frame of a drag, with only `contentOpacity` changing (on the card under the
     /// top one): keep what it returns cheap to rebuild, its words behind inputs that compare equal
     /// (`DeckPageView` wraps them in an equatable view).
@@ -39,6 +49,11 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     @State private var hold: Task<Void, Never>?
     /// The touch moved before the hold fired, so it is a swipe or a scroll, not a hold.
     @State private var holdMoved = false
+    /// The card still flying off after its page was turned; nil once it has gone.
+    @State private var leavingID: Page.ID?
+    /// Counts fly-offs, so one that was cut short by the next touch never finishes late. A plain
+    /// class read only in actions: it is current the moment it changes and never redraws the stack.
+    @State private var flights = FlightCounter()
 
     /// How far past the edge a card flies, as a multiple of the stack's width.
     private static var fly: CGFloat { 1.4 }
@@ -51,6 +66,10 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                 ForEach(layers(width: width)) { layer in
                     cardView(layer, width: width, height: proxy.size.height)
                 }
+            }
+            .overlay(alignment: .topLeading) {
+                light(size: CGSize(width: width, height: max(proxy.size.height - Self.peek * 2, 1)),
+                      stackHeight: proxy.size.height)
             }
             .padding(.bottom, Self.peek * 2)
             .contentShape(Rectangle())
@@ -95,12 +114,19 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
         /// 0 is the top card; each level below sits a little lower and smaller.
         let depth: CGFloat
         let x: CGFloat
+        /// Already swiped past: waiting off the left edge, unseen.
+        var isAway = false
         /// Where the card sits in the fanned deck; nil while stacked.
         var fan: CardFan.Spot? = nil
         var id: Page.ID { page.id }
     }
 
-    /// The cards to draw, top first. While the top card travels toward next (or drops),
+    private var leavingPosition: Int? {
+        guard let leavingID else { return nil }
+        return pages.firstIndex { $0.id == leavingID }
+    }
+
+    /// Every card, in deck order. While the top card travels toward next (or drops),
     /// the ones under it rise by the same fraction, so committing never jumps.
     private func layers(width: CGFloat) -> [Layer] {
         guard pages.indices.contains(index) else { return [] }
@@ -110,46 +136,41 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                       fan: CardFan.spot(of: position, count: pages.count, width: width, picked: fanPick))
             }
         }
-        let travel = width * 0.6
-        let top: Layer, rise: CGFloat, firstBelow: Int
-        if dragX > 0, index > 0 {
-            // Pulling the previous card back in from the left, over the current one.
-            let incoming = min(0, -Self.fly * width + dragX * Self.fly)
-            top = Layer(page: pages[index - 1], depth: 0, x: incoming)
-            rise = min(-incoming / travel, 1)
-            firstBelow = index
-        } else {
-            top = Layer(page: pages[index], depth: 0, x: dragX)
-            rise = droppingID == nil ? min(max(-dragX / travel, 0), 1) : 1
-            firstBelow = index + 1
+        // Under Reduce Motion nothing travels: a card that is away waits in place, unseen, and a turn is a crossfade.
+        return CardDeal.seats(count: pages.count, index: index, leaving: leavingPosition, dragX: dragX,
+                              width: width, isDropping: droppingID != nil, fly: reduceMotion ? 0 : Self.fly).map { seat in
+            Layer(page: pages[seat.position], depth: seat.depth, x: seat.x, isAway: seat.isAway)
         }
-        let below = (firstBelow..<min(firstBelow + 2, pages.count)).enumerated().map { offset, position in
-            Layer(page: pages[position], depth: CGFloat(offset + 1) - rise, x: 0)
-        }
-        return [top] + below
     }
 
     @ViewBuilder
     private func cardView(_ layer: Layer, width: CGFloat, height: CGFloat) -> some View {
-        let isTop = layer.fan == nil && layer.depth == 0 && layer.page.id == currentID
+        let isTop = layer.fan == nil && !layer.isAway && layer.depth == 0 && layer.page.id == currentID
         let dropping = layer.page.id == droppingID
         let fan = layer.fan
+        // Below the third card the deck is one edge thick: deeper cards wait behind it, unseen.
+        let depth = min(max(layer.depth, 0), 2)
         Group {
             // Fanned, only the picked card shows its words; the rest are bare paper.
-            if fan?.isPicked ?? (layer.depth < 1.5) {
+            if fan?.isPicked ?? (layer.depth < 1.5 && !layer.isAway) {
                 card(layer.page, fan == nil ? max(0, 1 - Double(layer.depth) * 1.6) : 1)
-            } else {
+            } else if fan != nil || (!layer.isAway && layer.depth < 3) {
                 edge(layer.page)
+            } else {
+                // Unseen until the deck fans: nothing to build on each frame of a drag.
+                Color.clear
             }
         }
-        .scaleEffect(fan?.scale ?? (1 - 0.04 * max(layer.depth, 0)) * (dropping ? 0.85 : 1), anchor: .bottom)
+        .scaleEffect(fan?.scale ?? (1 - 0.04 * depth) * (dropping ? 0.85 : 1), anchor: .bottom)
         // Cards under the top one sit a little askew, like a real deck; they straighten as they rise.
-        .rotationEffect(.degrees(fan?.degrees ?? tilt(layer.page) * min(max(layer.depth, 0), 1)))
+        .rotationEffect(.degrees(fan?.degrees ?? tilt(layer.page) * min(depth, 1)))
         .offset(x: fan?.x ?? layer.x,
-                y: fan.map { $0.y - height * CardFan.rise } ?? Self.peek * max(layer.depth, 0) + (dropping ? 140 : 0))
+                y: fan.map { $0.y - height * CardFan.rise } ?? Self.peek * depth + (dropping ? 140 : 0))
         .rotationEffect(.degrees(Double(layer.x / width) * 12), anchor: .bottom)
-        .opacity(dropping ? 0 : 1)
-        .zIndex(fan?.zIndex ?? -Double(layer.depth))
+        .opacity(dropping ? 0 : fan != nil ? 1 : layer.isAway ? 0 : Double(min(max(3 - layer.depth, 0), 1)))
+        // A card that has gone stays over the stack, so one sent away in code (a button's Next, a
+        // crossfade under Reduce Motion) fades out over the card that replaces it.
+        .zIndex(fan?.zIndex ?? (layer.isAway ? 1 : -Double(layer.depth)))
         .allowsHitTesting(isTop && !isSwiping)
         .accessibilityHidden(!isTop)
         .transition(.opacity)
@@ -171,6 +192,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                 if !isSwiping {
                     isSwiping = true
                     swipeGuard.began()
+                    finishLeaving()
                 }
                 guard !reduceMotion else { return }
                 dragX = resisted(value.translation.width)
@@ -214,6 +236,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
                     hold = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(400))
                         guard !Task.isCancelled, !holdMoved else { return }
+                        finishLeaving()
                         withAnimation(HXMotion.card(reduceMotion: reduceMotion)) {
                             dragX = 0
                             fanPick = index
@@ -239,19 +262,39 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
         return atEnd ? x * 0.2 : x
     }
 
+    /// Turns the page now and lets the old card fly off after it: `index` moves at the release,
+    /// and the card that was on top keeps its place in the hand until it has gone.
     private func advance(width: CGFloat) {
         guard index < pages.count - 1 else { return settle() }
         guard !reduceMotion else {
             withAnimation(HXMotion.crossfade) { index += 1 }
             return
         }
+        finishLeaving()
+        let flight = flights.count
+        withoutAnimation {
+            leavingID = pages[index].id
+            index += 1
+        }
         withAnimation(HXMotion.card(reduceMotion: reduceMotion)) {
             dragX = -Self.fly * width
         } completion: {
+            // A swipe that began mid-flight already put the card away.
+            guard flight == flights.count else { return }
             withoutAnimation {
-                index += 1
+                leavingID = nil
                 dragX = 0
             }
+        }
+    }
+
+    /// Puts a card that is still flying off away at once, so the next gesture starts from rest.
+    private func finishLeaving() {
+        flights.count += 1
+        guard leavingID != nil else { return }
+        withoutAnimation {
+            leavingID = nil
+            dragX = 0
         }
     }
 
@@ -262,6 +305,7 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
             withAnimation(HXMotion.crossfade) { index -= 1 }
             return
         }
+        finishLeaving()
         let incoming = min(0, -Self.fly * width + max(dragX, 0) * Self.fly)
         withoutAnimation {
             index -= 1
@@ -271,7 +315,133 @@ struct CardStack<Page: Identifiable, Card: View, Edge: View>: View {
     }
 
     private func settle() {
+        // A card still flying off has gone, not come back.
+        finishLeaving()
         withAnimation(HXMotion.card(reduceMotion: reduceMotion)) { dragX = 0 }
+    }
+
+    // MARK: Light
+
+    /// The stack's light, over the cards: the fan's marks while fanned, the light gathering on the
+    /// next card's mark while a card is in the hand, and nothing at rest. At release the gathered
+    /// light is gone and the new card's wake leaves from the same point.
+    @ViewBuilder
+    private func light(size: CGSize, stackHeight: CGFloat) -> some View {
+        if let fanPick {
+            ZStack(alignment: .topLeading) {
+                ForEach(pages.indices, id: \.self) { position in
+                    Circle()
+                        .fill((glow(pages[position]) ?? .hxTextSecondary).opacity(0.55))
+                        .frame(width: 5, height: 5)
+                        .position(fanMark(position, picked: fanPick, size: size, stackHeight: stackHeight))
+                }
+                if pages.indices.contains(fanPick) {
+                    HXSpark(color: glow(pages[fanPick]) ?? .hxTextSecondary, size: 8)
+                        .position(fanMark(fanPick, picked: fanPick, size: size, stackHeight: stackHeight))
+                        .animation(HXMotion.spark(reduceMotion: reduceMotion), value: fanPick)
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        } else if !reduceMotion, dragX != 0, droppingID == nil,
+                  let gathering = CardDeal.gathering(count: pages.count, index: index, leaving: leavingPosition, dragX: dragX,
+                                                     size: size, mark: mark(size), fly: Self.fly, peek: Self.peek),
+                  let color = glow(pages[gathering.position]) {
+            HXSpark(color: color)
+                .scaleEffect(0.5 + gathering.strength * 0.7)
+                .opacity(gathering.strength)
+                .position(gathering.point)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func fanMark(_ position: Int, picked: Int, size: CGSize, stackHeight: CGFloat) -> CGPoint {
+        CardFan.mark(of: CardFan.spot(of: position, count: pages.count, width: size.width, picked: picked),
+                     size: size, stackHeight: stackHeight)
+    }
+}
+
+/// Where each page of a `CardStack` sits while it is stacked, and where a swipe's light gathers.
+/// Pure geometry, so the stack's promises (a turn never jumps, every card has a seat) are tests.
+enum CardDeal {
+    struct Seat: Equatable {
+        let position: Int
+        /// 0 is the top card; each level below sits a little lower and smaller.
+        let depth: CGFloat
+        let x: CGFloat
+        /// Already swiped past: off the left edge, unseen.
+        let isAway: Bool
+    }
+
+    /// One seat per page, in deck order. `leaving` is the page still flying off after `index`
+    /// moved past it; it keeps the top seat until it has gone, so the turn looks the same the
+    /// frame before and the frame after the release.
+    static func seats(count: Int, index: Int, leaving: Int?, dragX: CGFloat, width: CGFloat,
+                      isDropping: Bool, fly: CGFloat) -> [Seat] {
+        let hand = hand(count: count, index: index, leaving: leaving, dragX: dragX, width: width,
+                        isDropping: isDropping, fly: fly)
+        return (0..<count).map { position in
+            if position == hand.top {
+                Seat(position: position, depth: 0, x: hand.x, isAway: false)
+            } else if position < hand.top {
+                Seat(position: position, depth: 0, x: -fly * width, isAway: true)
+            } else {
+                Seat(position: position, depth: CGFloat(position - hand.firstBelow + 1) - hand.rise, x: 0, isAway: false)
+            }
+        }
+    }
+
+    /// The card in the hand: which page it is, how far it has moved, and how far the cards under
+    /// it have risen (0...1).
+    private static func hand(count: Int, index: Int, leaving: Int?, dragX: CGFloat, width: CGFloat,
+                             isDropping: Bool, fly: CGFloat) -> (top: Int, x: CGFloat, rise: CGFloat, firstBelow: Int) {
+        let travel = width * 0.6
+        if let leaving, leaving >= 0, leaving < count {
+            return (leaving, dragX, min(max(-dragX / travel, 0), 1), leaving + 1)
+        }
+        if dragX > 0, index > 0 {
+            // Pulling the previous card back in from the left, over the current one.
+            let incoming = min(0, -fly * width + dragX * fly)
+            return (index - 1, incoming, min(-incoming / travel, 1), index)
+        }
+        return (index, dragX, isDropping ? 1 : min(max(-dragX / travel, 0), 1), index + 1)
+    }
+
+    struct Gathering: Equatable {
+        /// The page coming to the top.
+        let position: Int
+        /// 0 when the swipe starts, 1 when the card is all the way up.
+        let strength: CGFloat
+        /// Its mark, in the stack's points.
+        let point: CGPoint
+    }
+
+    /// The light on the mark of the card a swipe is bringing to the top: the one rising from
+    /// under the hand, or the previous one coming back in from the left. It gathers as the card
+    /// nears, and is gone once the finger lifts (`leaving`); nil when the swipe leads to no card.
+    /// `mark` is where a card's light sits, in the card's own points.
+    static func gathering(count: Int, index: Int, leaving: Int?, dragX: CGFloat, size: CGSize, mark: CGPoint,
+                          fly: CGFloat, peek: CGFloat) -> Gathering? {
+        guard leaving == nil else { return nil }
+        let hand = hand(count: count, index: index, leaving: nil, dragX: dragX, width: size.width,
+                        isDropping: false, fly: fly)
+        if dragX > 0 {
+            // Pulling the previous card back: it turns about its bottom edge as it comes, and its mark with it.
+            guard index > 0 else { return nil }
+            let angle = Double(hand.x / size.width) * 12 * .pi / 180
+            let dx = mark.x + hand.x - size.width / 2, dy = mark.y - size.height
+            let point = CGPoint(x: size.width / 2 + dx * cos(angle) - dy * sin(angle),
+                                y: size.height + dx * sin(angle) + dy * cos(angle))
+            // As far along as the same pull would have brought the next card up.
+            return Gathering(position: hand.top, strength: min(dragX / (size.width * 0.6), 1), point: point)
+        }
+        guard hand.firstBelow < count, hand.rise > 0 else { return nil }
+        return Gathering(position: hand.firstBelow, strength: hand.rise,
+                         point: CGPoint(x: mark.x, y: mark.y + peek * (1 - hand.rise)))
     }
 }
 
@@ -280,6 +450,11 @@ func withoutAnimation(_ change: () -> Void) {
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction, change)
+}
+
+/// Counts a `CardStack`'s fly-offs.
+final class FlightCounter {
+    var count = 0
 }
 
 /// Where each card sits while a `CardStack` is fanned out, and which card a finger over the
@@ -322,6 +497,16 @@ enum CardFan {
             zIndex: isPicked ? Double(count) : Double(position),
             isPicked: isPicked
         )
+    }
+
+    /// Where a fanned card's light sits: just above the middle of its top edge. `size` is a
+    /// card's size in the stack and `stackHeight` the stack's own height.
+    static func mark(of spot: Spot, size: CGSize, stackHeight: CGFloat) -> CGPoint {
+        // The card shrinks toward its bottom edge, turns about its middle, then moves to its spot.
+        let fromMiddle = size.height * (0.5 - spot.scale) - 9
+        let angle = spot.degrees * .pi / 180
+        return CGPoint(x: size.width / 2 - fromMiddle * sin(angle) + spot.x,
+                       y: size.height / 2 + fromMiddle * cos(angle) + spot.y - stackHeight * rise)
     }
 
     /// The card under a finger at `x`, in the stack's coordinates, clamped to the deck.

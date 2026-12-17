@@ -725,6 +725,51 @@ final class WorkoutCoachTests: XCTestCase {
         XCTAssertNil(lift(vm, facePull).sets[0].left)
     }
 
+    func testStoppingShortWithRepsToSpareNudgesTheNextSetToTheTop() async throws {
+        let (vm, _) = try await coached()
+        vm.open(exercise: curl) // hammer curl: 10–12, three sets, no coach, so leave 1
+        vm.setReps(10, exercise: curl, set: 0)
+        vm.toggle(exercise: curl, set: 0)
+        XCTAssertNil(after(vm, curl).nudge, "nothing to say before he answers")
+        XCTAssertEqual(after(vm, curl).next, "Next, set 2: 10 reps.", "his 10 carried down")
+
+        vm.setRepsLeft(2)
+        XCTAssertEqual(after(vm, curl).nudge, "2 left at 10 reps. Take set 2 to 12.")
+        XCTAssertNil(after(vm, curl).next, "the nudge says what the next set is")
+        XCTAssertEqual(lift(vm, curl).sets.map(\.reps), [10, 12, 12], "the carried 10s go back to the goal")
+        vm.setRepsLeft(3)
+        XCTAssertEqual(after(vm, curl).nudge, "3+ left at 10 reps. Take set 2 to 12.")
+        vm.setRepsLeft(1)
+        XCTAssertNil(after(vm, curl).nudge, "one left is what he was asked to leave")
+        XCTAssertEqual(after(vm, curl).next, "Next, set 2: 12 reps.")
+
+        // At the top of the range there is nothing to chase, however much was left.
+        vm.toggle(exercise: curl, set: 1)
+        vm.setRepsLeft(3)
+        XCTAssertNil(after(vm, curl).nudge)
+
+        // The last set folds the card when answered, so it never nudges.
+        vm.setReps(10, exercise: curl, set: 2)
+        vm.toggle(exercise: curl, set: 2)
+        vm.setRepsLeft(3)
+        XCTAssertEqual(lift(vm, curl).sets[2].left, 3)
+        XCTAssertNil(WorkoutCoach.nudge(lift(vm, curl), set: 2))
+    }
+
+    func testAGuardedLiftNudgesOnlyPastTheRepsItLeaves() async throws {
+        let (vm, _) = try await coached()
+        vm.open(exercise: pullUps) // goals 8/7/6/6, the coach says leave 2
+        vm.setReps(6, exercise: pullUps, set: 0)
+        vm.toggle(exercise: pullUps, set: 0)
+        vm.setRepsLeft(2)
+        XCTAssertNil(after(vm, pullUps).nudge, "two left is the plan on a guarded lift")
+        XCTAssertEqual(lift(vm, pullUps).sets.map(\.reps), [6, 7, 6, 6], "no nudge, nothing restored")
+        vm.setRepsLeft(3)
+        XCTAssertEqual(after(vm, pullUps).nudge, "3+ left at 6 reps. Take set 2 to 7, leave 2.", "the next set's own goal")
+        XCTAssertEqual(lift(vm, pullUps).sets.map(\.reps), [6, 7, 6, 6],
+                       "sets 3 and 4 were already at their goal of 6")
+    }
+
     // MARK: Copy
 
     func testNextSetLine() throws {

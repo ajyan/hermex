@@ -4,7 +4,7 @@ import SwiftUI
 /// The Brain home's pure decisions, kept out of the view so they can be tested.
 enum BrainHomeLayout {
     /// Browse's order. Modules the server adds later follow in its order.
-    static let order: [BrainModuleID] = [.people, .wiki, .articles, .highlights, .journal, .letters]
+    static let order: [BrainModuleID] = [.people, .wiki, .articles, .highlights, .journal, .letters, .us]
 
     static func ordered(_ modules: [BrainModule]) -> [BrainModule] {
         modules.enumerated().sorted { lhs, rhs in
