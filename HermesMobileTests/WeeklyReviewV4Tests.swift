@@ -93,4 +93,37 @@ final class WeeklyReviewV4Tests: XCTestCase {
         XCTAssertEqual(DeckPalette.of(cards[6]).colors, .advisor, "the letter is to a person")
         XCTAssertTrue(cards.allSatisfy { $0.chapterLabel == nil })
     }
+
+    // MARK: v5
+
+    /// The v5 review's own shapes: a pattern card and the one values card.
+    private static let v5JSON = """
+    {"version": 5, "date": "2026-12-13", "kind": "weekly", "wrapped": true,
+     "cards": [
+      {"id": "pattern-1", "type": "month_question", "title": "Slowing down to prepare", "color": "dusk",
+       "lines": ["Pattern 1 of 2"], "body": "You kept choosing a few small things.", "question": "What comes first next week?",
+       "month": {"snippets": [{"day": "Dec 9", "text": "One thing at a time."}]}},
+      {"id": "values", "type": "week_values", "title": "How you lived them", "color": "dusk", "lines": ["Your values"],
+       "month": {"days_in_month": 7, "values": [
+         {"id": "present", "name": "Was present", "read": "Calm at dinner.", "snippets": []},
+         {"id": "dad", "name": "Becoming a dad", "read": "Six letters.", "days": [1, 2, 4], "stat_label": "letters to her",
+          "snippets": [{"day": "Dec 10", "text": "I love you already."}]},
+         {"name": "no id"}]}}
+     ]}
+    """
+
+    func testV5PatternAndValuesDecode() throws {
+        let cards = try DailyDeck.decode(Self.v5JSON).cards
+        XCTAssertEqual(cards.map(\.type), [.monthQuestion, .weekValues])
+        XCTAssertEqual(cards[0].lines, ["Pattern 1 of 2"])
+        XCTAssertEqual(cards[0].body, "You kept choosing a few small things.")
+        let rows = try XCTUnwrap(cards[1].month?.values)
+        XCTAssertEqual(rows.map(\.id), ["present", "dad"], "a row without an id is dropped")
+        XCTAssertEqual(rows[1].days, [1, 2, 4])
+        XCTAssertEqual(rows[1].statLabel, "letters to her")
+        XCTAssertEqual(rows[1].snippets.first?.text, "I love you already.")
+        XCTAssertTrue(rows[0].snippets.isEmpty)
+        XCTAssertEqual(DeckPalette.of(cards[1]).colors, HermexPaper.dusk)
+        XCTAssertFalse(cards[1].takesFeedback)
+    }
 }

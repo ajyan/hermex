@@ -804,7 +804,7 @@ struct MonthQuestionCard: View {
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.trailing, clearance)
-                    .padding(.bottom, 18)
+                    .padding(.bottom, WeekLastIntentionCard.nonBlank(card.body) == nil ? 18 : 10)
                     .accessibilityAddTraits(.isHeader)
             }
             // A weekly pattern's one line on what kept showing up.
@@ -813,7 +813,6 @@ struct MonthQuestionCard: View {
                     .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, -8)
                     .padding(.bottom, 20)
             }
             if month?.inputFirst == true {
