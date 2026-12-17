@@ -185,30 +185,27 @@ struct MonthHighlights: View {
     }
 }
 
-/// "From your second brain": quotes and highlights he saved that speak to the card, each in the
-/// saved-words serif with where it's from. A drawer whose taste is the first quote.
+/// "From your second brain": quotes and highlights he saved that speak to the card, each whole in
+/// the saved-words serif (the size of "In your words") with where it's from. A fixed section, not
+/// a drawer: there are only ever a few, and he reads them in full.
 struct MonthLibrary: View {
     let quotes: [DeckMonth.LibraryQuote]
     let palette: DeckPalette
 
     var body: some View {
         ReviewDrawer(title: "From your second brain", note: "\(quotes.count)",
-                     spokenNote: quotes.count == 1 ? "1 quote" : "\(quotes.count) quotes", palette: palette) {
+                     spokenNote: quotes.count == 1 ? "1 quote" : "\(quotes.count) quotes", palette: palette,
+                     collapsible: false) {
             ReviewDrawerMark(symbol: "books.vertical", palette: palette)
         } peek: {
-            if let first = quotes.first {
-                Text(verbatim: "\u{201C}\(first.text)\u{201D}")
-                    .font(AppFont.serif(style: .subheadline).italic())
-                    .foregroundStyle(Color.hxTextPrimary)
-                    .lineLimit(2)
-            }
+            EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(quotes.enumerated()), id: \.offset) { index, quote in
                     if index > 0 { WeekHairline(palette: palette) }
                     VStack(alignment: .leading, spacing: HXSpace.xs) {
-                        Text(verbatim: "\u{201C}\(quote.text)\u{201D}")
-                            .font(AppFont.serif(style: .body).italic())
+                        Text(verbatim: Self.quoted(quote.text))
+                            .font(AppFont.serif(style: .body))
                             .foregroundStyle(Color.hxTextPrimary)
                             .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -222,6 +219,55 @@ struct MonthLibrary: View {
                 }
             }
         }
+    }
+
+    /// `text` in one pair of curly quotes. Marks that already wrap the whole text are dropped, and
+    /// a quote inside it turns single (“‘a thousand people…’ paid to keep you there”), so it never
+    /// opens on two marks. Blank text gives an empty pair.
+    nonisolated static func quoted(_ text: String) -> String {
+        let doubles: Set<Character> = ["\"", "\u{201C}", "\u{201D}"]
+        var body = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let marks = body.filter { doubles.contains($0) }.count
+        if marks == 1, let first = body.first, doubles.contains(first) {
+            body = body.dropFirst() // opened and never closed
+        } else if marks == 1, let last = body.last, doubles.contains(last) {
+            body = body.dropLast() // closed and never opened
+        } else if body.count >= 2, let first = body.first, let last = body.last,
+                  doubles.contains(first), doubles.contains(last), balanced(body.dropFirst().dropLast()) {
+            body = body.dropFirst().dropLast()
+        } else if body.count >= 2, let first = body.first, let last = body.last,
+                  "\u{2018}'".contains(first), "\u{2019}'".contains(last), marks == 0 {
+            body = body.dropFirst().dropLast()
+        }
+        var inner = ""
+        for character in body {
+            switch character {
+            case "\u{201C}": inner.append("\u{2018}")
+            case "\u{201D}": inner.append("\u{2019}")
+            case "\"":
+                let opens = inner.last.map { $0.isWhitespace || "([{".contains($0) } ?? true
+                inner.append(opens ? "\u{2018}" : "\u{2019}")
+            default: inner.append(character)
+            }
+        }
+        return "\u{201C}\(inner.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}"
+    }
+
+    /// Whether every quote mark in `text` closes one it opened, so the marks around it wrap it whole.
+    private nonisolated static func balanced(_ text: Substring) -> Bool {
+        var depth = 0
+        var straightOpen = false
+        for character in text {
+            switch character {
+            case "\u{201C}": depth += 1
+            case "\u{201D}":
+                depth -= 1
+                if depth < 0 { return false }
+            case "\"": straightOpen.toggle()
+            default: break
+            }
+        }
+        return depth == 0 && !straightOpen
     }
 }
 
@@ -410,7 +456,7 @@ struct ReviewBodyWeek: View {
                 BodyWeekDots(title: "Yoga", subtitle: week.yogaLabel, states: week.yoga, closed: true)
             }
             if let active = week.active {
-                BakiRule()
+                HulcherRule()
                 BodyActivePips(active: active)
             }
         }
@@ -430,7 +476,7 @@ struct ReviewBodyMonth: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !month.weeks.isEmpty { weeks }
-            if !month.weeks.isEmpty, !month.rows.isEmpty { BakiRule() }
+            if !month.weeks.isEmpty, !month.rows.isEmpty { HulcherRule() }
             if !month.rows.isEmpty {
                 MonthCalendarGrid(rows: month.rows, firstWeekday: firstWeekday, daysInMonth: daysInMonth,
                                   revealed: revealed, paper: paper)
@@ -749,6 +795,8 @@ struct MonthQuestionCard: View {
         let month = card.month
         let answer = viewModel.answer(for: card)?.text ?? ""
         VStack(alignment: .leading, spacing: 0) {
+            // A weekly pattern names where it sits ("Pattern 1 of 2") above its title.
+            if let kicker = card.lines.first { WeekKicker(text: kicker, palette: palette) }
             if let title = card.title {
                 // The same header as the month's insight and sleep cards.
                 Text(verbatim: title)
@@ -756,8 +804,16 @@ struct MonthQuestionCard: View {
                     .foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.trailing, clearance)
-                    .padding(.bottom, 18)
+                    .padding(.bottom, WeekLastIntentionCard.nonBlank(card.body) == nil ? 18 : 10)
                     .accessibilityAddTraits(.isHeader)
+            }
+            // A weekly pattern's one line on what kept showing up.
+            if let line = WeekLastIntentionCard.nonBlank(card.body) {
+                Text(verbatim: line)
+                    .font(AppFont.body())
+                    .foregroundStyle(Color.hxTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 20)
             }
             if month?.inputFirst == true {
                 answerBlock(answer).padding(.bottom, 24)
@@ -807,7 +863,10 @@ struct MonthQuestionCard: View {
 
     private func answerBlock(_ answer: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            WeekCardHeading(title: card.question ?? "", palette: palette)
+            // A question that is already the card's title isn't asked twice.
+            if let question = card.question, question != card.title {
+                WeekCardHeading(title: question, palette: palette)
+            }
             WeekWordsBox(text: answer, placeholder: "In your words", palette: palette) { isEditing = true }
         }
     }

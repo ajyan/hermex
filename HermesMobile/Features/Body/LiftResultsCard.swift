@@ -4,7 +4,7 @@ import SwiftUI
 /// ring when it was done short of it, and an empty ring when it wasn't done (a separator ring on a
 /// neutral card, the paper's edge on a glow or wash card, where a separator would vanish). The lift-by-lift
 /// results draw all three; Body home's lift rows get a yes or no per set from the server, so
-/// theirs are filled or a glow ring. Baki's focus and watching pips are the same three marks;
+/// theirs are filled or a glow ring. Hulcher's focus and watching pips are the same three marks;
 /// the focus pips beside a cue are 8 pt.
 struct BodySetPip: View {
     let state: LiftPip

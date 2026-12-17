@@ -162,7 +162,7 @@ final class DailyDeckViewModel {
     private let mandarin: (any MandarinPracticeClient)?
     /// Each day's Mandarin practice, kept while this screen lives so a sheet and the card share it.
     @ObservationIgnored private var mandarinPractices: [String: MandarinPractice] = [:]
-    /// Baki's proposals on the Sunday training card: Use and Not now go to the Body API.
+    /// Hulcher's proposals on the Sunday training card: Use and Not now go to the Body API.
     let training: WeekTrainingModel
     /// Starts a chat with these words, from a card that asks Atlas (the money card's rows); nil does nothing.
     @ObservationIgnored var askAtlas: ((String) -> Void)?
@@ -886,6 +886,11 @@ final class DailyDeckViewModel {
             notes[id] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
             answer.notes = notes.isEmpty ? nil : notes
         }
+    }
+
+    /// The habit card's start time for today's plan, "HH:mm"; nil clears it.
+    func setTime(_ time: String?, for card: DeckCard) {
+        update(card) { $0.time = time }
     }
 
     /// A Tell a story card's written telling, in place of a recording. The words go where a recording's go

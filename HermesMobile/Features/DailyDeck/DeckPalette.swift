@@ -78,7 +78,7 @@ struct DeckPalette: Equatable {
     static let past = DeckPalette(.knowledge, symbol: "clock.arrow.circlepath", name: "A year ago", shortName: "A year ago")
     /// A past journal entry picked for the week's question: the journal's paper, named for the journal.
     static let journal = DeckPalette(.knowledge, symbol: "book.pages", name: "Your journal", shortName: "Journal")
-    /// Baki's Sunday training card, on the Body paper.
+    /// Hulcher's Sunday training card, on the Body paper.
     static let money = DeckPalette(.money, symbol: "cart", name: "Money", shortName: "Money")
     static let training = DeckPalette(.training, symbol: "figure.strengthtraining.traditional", name: "Training", shortName: "Training")
     static let sleep = DeckPalette(.training, symbol: "moon.zzz", name: "Sleep", shortName: "Sleep")
@@ -142,6 +142,7 @@ struct DeckPalette: Equatable {
         case .weekHeld: ("checkmark.seal", "Did it hold?")
         case .weekPlan: ("scope", "Next week's intention")
         case .weekLetter: ("envelope", "A letter to next year")
+        case .weekValues: ("heart.circle", "Your values")
         case .value: ("heart.circle", "Value")
         case .prompt: ("pencil.line", "Reflect")
         case .close: ("checkmark.seal", "Close")
@@ -185,7 +186,7 @@ struct DeckPalette: Equatable {
         case .cover, .lastIntention, .value, .intention, .keepsakes: return .week
         case .training: return .training
         case .weekMoney: return .money
-        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter:
+        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter, .weekValues:
             return month(card)
         case .item, .unknown:
             switch card.itemKind {

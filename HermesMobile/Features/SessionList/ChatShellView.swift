@@ -785,7 +785,7 @@ struct ChatShellView: View {
     }
 
     /// Starts a new chat with these words in the composer and keeps the screens it came from one tap away
-    /// ("Back to Meals"). Every module's Ask Atlas, Ask Baki and New goal comes through here.
+    /// ("Back to Meals"). Every module's Ask Atlas, Ask Hulcher and New goal comes through here.
     private func askAtlas(_ words: String) {
         viewModel.invalidateSessionOpening()
         navigation.select(PendingNewChatRoute(initialDraft: words), returningTo: navigation.path)

@@ -6,7 +6,7 @@ private func bodyIsCancellation(_ error: Error) -> Bool {
 }
 
 /// Body home: the next workout, the week, last night's sleep, the lifts, recent sessions, and
-/// Baki's pending proposals.
+/// Hulcher's pending proposals.
 @MainActor
 @Observable
 final class BodyHomeViewModel {
@@ -15,7 +15,7 @@ final class BodyHomeViewModel {
     private(set) var decideError: String?
     /// Proposal ids with a decision in flight; further taps on them are ignored.
     private(set) var deciding: Set<String> = []
-    /// Baki's note on the newest finished workout, for his card. Nil until it loads, and when he
+    /// Hulcher's note on the newest finished workout, for his card. Nil until it loads, and when he
     /// hasn't written one.
     private(set) var latestNote: BodyLatestNote?
     /// A yoga session is being logged or taken back; further taps wait for it.
@@ -24,7 +24,7 @@ final class BodyHomeViewModel {
     private(set) var activityError: String?
     /// Goes up each time the server takes a logged session, for the success haptic.
     private(set) var landedLogs = 0
-    /// The first read for Baki's note has answered (with a note, without one, or failed), so his card
+    /// The first read for Hulcher's note has answered (with a note, without one, or failed), so his card
     /// can say what's there instead of standing in for it.
     private(set) var noteLoaded = false
 
@@ -56,7 +56,7 @@ final class BodyHomeViewModel {
         }
     }
 
-    /// Reads the newest session for Baki's note. Home doesn't carry it, and a note is written a
+    /// Reads the newest session for Hulcher's note. Home doesn't carry it, and a note is written a
     /// little after its workout, so a session with none yet is read again on the next load. A
     /// failed read leaves the note as it was.
     private func loadLatestNote(_ newest: BodySessionSummary?, token: Int) async {
@@ -206,10 +206,10 @@ enum BodyHomeCopy {
         return display.string(from: date)
     }
 
-    /// Baki's card on Body home: "Baki · after Pull, Mon, Nov 9"; just "Baki" with no note to date.
-    static func bakiKicker(_ latest: BodyLatestNote?) -> String {
-        guard let latest else { return "Baki" }
-        return "Baki · after \(latest.session.label), \(sessionDate(latest.session.date))"
+    /// Hulcher's card on Body home: "Hulcher · after Pull, Mon, Nov 9"; just "Hulcher" with no note to date.
+    static func hulcherKicker(_ latest: BodyLatestNote?) -> String {
+        guard let latest else { return "Hulcher" }
+        return "Hulcher · after \(latest.session.label), \(sessionDate(latest.session.date))"
     }
 
     /// "52 min" or "1 h 18 min", or nil for a workout with no length worth showing: no start, or
@@ -367,7 +367,7 @@ enum BodyHomeCopy {
     }()
 }
 
-/// Baki's note with the workout it is about.
+/// Hulcher's note with the workout it is about.
 struct BodyLatestNote: Equatable {
     let session: BodySessionSummary
     let note: BodyCoachNote

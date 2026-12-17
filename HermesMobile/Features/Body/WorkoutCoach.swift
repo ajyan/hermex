@@ -1,6 +1,6 @@
 import Foundation
 
-// The rules and words behind Baki's coaching on the live workout, Body home and the Form page:
+// The rules and words behind Hulcher's coaching on the live workout, Body home and the Form page:
 // what the body check takes out and says, how an adjustment applies and undoes, which questions
 // follow a set, and how his pips read. Everything here is a pure function of the workout
 // document, so the view model stays thin and the tests need no screen.
@@ -15,6 +15,9 @@ struct WorkoutAfterSet: Equatable {
     var answer: Int?
     /// "Next, set 3: 5 reps, leave 2."
     var next: String?
+    /// In place of `next` when the set stopped short of its goal with reps to spare:
+    /// "2 left at 10 reps. Take set 3 to 12."
+    var nudge: String?
     /// The coach's question once every work set is done, and the answer so far.
     var focusAsk: String?
     var focusAnswer: BodyFocusAnswer?
@@ -23,7 +26,7 @@ struct WorkoutAfterSet: Equatable {
     var isEmpty: Bool { question == nil && focusAsk == nil && praise == nil }
 }
 
-/// One of Baki's adjustments on the workout screen: still a question, or taken and showing its
+/// One of Hulcher's adjustments on the workout screen: still a question, or taken and showing its
 /// `done` line (with Undo while the app can still put things back).
 struct WorkoutAdjustmentRow: Equatable, Identifiable {
     enum State: Equatable { case asking, done(canUndo: Bool) }
@@ -77,7 +80,7 @@ enum WorkoutCoach {
         return out
     }
 
-    /// The line the banner becomes once he has named a sore area: "Lower back at 2. Baki will keep
+    /// The line the banner becomes once he has named a sore area: "Lower back at 2. Hulcher will keep
     /// an eye on it."; at 4 or more the lifts that are out and why; at 7 or more, the rest-day line.
     /// `removed` are the lifts' names; `removedCount` covers a resumed workout, which knows only
     /// how many are out; `loaded` is whether any lift in the session loads the area.
@@ -93,7 +96,7 @@ enum WorkoutCoach {
         } else if score >= removeAt, !loaded {
             line = "\(area.title) at \(score). Nothing today loads your \(area.phrase)."
         } else {
-            line = "\(area.title) at \(score). Baki will keep an eye on it."
+            line = "\(area.title) at \(score). Hulcher will keep an eye on it."
         }
         if score >= restAt {
             line += " At \(score), today is better as a rest day. If it isn't easing in a few days, see a physio."
@@ -186,9 +189,9 @@ enum WorkoutCoach {
 
     // MARK: The cue
 
-    /// The cue block's kicker: "Baki · focus" under a pace focus, "Baki · your cue" otherwise.
+    /// The cue block's kicker: "Hulcher · focus" under a pace focus, "Hulcher · your cue" otherwise.
     static func cueKicker(_ coach: BodyCoach) -> String {
-        coach.isPace ? "Baki · focus" : "Baki · your cue"
+        coach.isPace ? "Hulcher · focus" : "Hulcher · your cue"
     }
 
     /// The line under the cue: the plan when there is one, else "Leave 2 in the tank."
@@ -243,7 +246,8 @@ enum WorkoutCoach {
            asksRepsLeft(lift) {
             after.question = "Set \(WorkoutCopy.tag(lift, set: asked)): how many more could you have done?"
             after.answer = lift.sets[asked].left
-            after.next = nextLine(lift)
+            after.nudge = nudge(lift, set: asked)
+            after.next = after.nudge == nil ? nextLine(lift) : nil
         }
         if isComplete(lift) {
             if asksFocus(lift) {
@@ -269,6 +273,23 @@ enum WorkoutCoach {
         if let reps = lift.sets[next].reps { parts.append("\(reps) \(reps == 1 ? "rep" : "reps")") }
         if let leave = lift.coach?.leave { parts.append("leave \(leave)") }
         return parts.isEmpty ? "Next, set \(number)." : "Next, set \(number): \(parts.joined(separator: ", "))."
+    }
+
+    /// "2 left at 10 reps. Take set 3 to 12." when work set `s` stopped below its goal with more reps
+    /// left than the coach asks to leave (1 unless his `leave` says more), and a work set remains:
+    /// the weight only goes up once every set reaches the top of the range. The last set says
+    /// nothing, since answering it folds the card.
+    static func nudge(_ lift: BodyExercise, set s: Int) -> String? {
+        guard asksRepsLeft(lift), lift.sets.indices.contains(s), lift.sets[s].kind == .work, lift.sets[s].done,
+              let left = lift.sets[s].left, left > (lift.coach?.leave ?? 1),
+              let reps = lift.sets[s].reps, let index = WorkoutCopy.workIndex(lift, set: s),
+              let goal = LiftResults.goal(lift, set: index), reps < goal,
+              let next = lift.sets.firstIndex(where: { $0.kind == .work && !$0.done }),
+              let nextIndex = WorkoutCopy.workIndex(lift, set: next),
+              let nextGoal = LiftResults.goal(lift, set: nextIndex)
+        else { return nil }
+        let leave = lift.coach?.leave.map { ", leave \($0)" } ?? ""
+        return "\(left >= 3 ? "3+" : "\(left)") left at \(reps) reps. Take set \(nextIndex + 1) to \(nextGoal)\(leave)."
     }
 
     /// One line once every work set is done and at least one reached its goal (the lift results'

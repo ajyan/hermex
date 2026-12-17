@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Baki's suggestion, drawn the same wherever one waits for an answer, with the same three actions:
+/// Hulcher's suggestion, drawn the same wherever one waits for an answer, with the same three actions:
 /// Use, Not now, and Ask (a new chat about it). `.card` is the training-paper card on the finish
 /// screen (`BodyProposalCards`): the change as its title, a Why list, and the rule that raised it.
-/// `.compact` sits inside another card (Baki's card on Body home, the Sunday review's training card):
+/// `.compact` sits inside another card (Hulcher's card on Body home, the Sunday review's training card):
 /// the change and its reasons, in that card's `paper`. `ask` is nil where no chat can open, which
 /// hides Ask; `canDecide` false (a review without the Body API) leaves the buttons off.
 struct CoachProposalCard: View {
@@ -22,7 +22,7 @@ struct CoachProposalCard: View {
         }
 
         func accessibilityLabel(_ title: String) -> String {
-            self == .ask ? "Ask Baki about: \(title)" : "\(label): \(title)"
+            self == .ask ? "Ask Hulcher about: \(title)" : "\(label): \(title)"
         }
     }
 
@@ -35,7 +35,7 @@ struct CoachProposalCard: View {
     var paper: HermexPaper = .training
     var isBusy = false
     var canDecide = true
-    /// False inside a card that already names Baki and the change as its kicker and title (Needs you).
+    /// False inside a card that already names Hulcher and the change as its kicker and title (Needs you).
     var showsHeading = true
     let use: () -> Void
     let notNow: () -> Void
@@ -52,7 +52,7 @@ struct CoachProposalCard: View {
 
     private var card: some View {
         HXCard(.glow(paper), spacing: 10) {
-            BodyCoachKicker(text: "Baki suggests")
+            BodyCoachKicker(text: "Hulcher suggests")
         } content: {
             Text(verbatim: proposal.title)
                 .font(AppFont.display(style: .title2, weight: .bold))
@@ -74,7 +74,7 @@ struct CoachProposalCard: View {
     private var compact: some View {
         VStack(alignment: .leading, spacing: 6) {
             if showsHeading {
-                Text(verbatim: "Baki suggests")
+                Text(verbatim: "Hulcher suggests")
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(paper.glow)
                 Text(verbatim: proposal.title)
@@ -147,9 +147,9 @@ extension View {
     func bodyPrimaryHeight() -> some View { frame(minHeight: 32) }
 }
 
-/// Baki's note as he wrote it: the headline in the training glow, then his paragraphs. It sits on
+/// Hulcher's note as he wrote it: the headline in the training glow, then his paragraphs. It sits on
 /// his wash card on Body home, the finish screen and a past session.
-struct BakiNoteText: View {
+struct HulcherNoteText: View {
     let note: BodyCoachNote
 
     var body: some View {
@@ -170,11 +170,11 @@ struct BakiNoteText: View {
     }
 }
 
-/// The last row of Baki's card: opens a new chat with `draft` in the composer. Draws nothing when
+/// The last row of Hulcher's card: opens a new chat with `draft` in the composer. Draws nothing when
 /// no chat can open.
-struct BakiAskRow: View {
-    var title = "Ask Baki"
-    var draft = BodyAskBaki.draft
+struct HulcherAskRow: View {
+    var title = "Ask Hulcher"
+    var draft = BodyAskHulcher.draft
     @Environment(\.openDraftChat) private var openDraftChat
 
     var body: some View {
@@ -191,13 +191,13 @@ struct BakiAskRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.chatTactile(.card))
-            .accessibilityHint(Text(verbatim: "Starts a chat with Baki"))
+            .accessibilityHint(Text(verbatim: "Starts a chat with Hulcher"))
         }
     }
 }
 
-/// The hairline between the parts of Baki's card.
-struct BakiRule: View {
+/// The hairline between the parts of Hulcher's card.
+struct HulcherRule: View {
     @Environment(\.hxPaper) private var paper
 
     var body: some View {
@@ -216,19 +216,19 @@ struct BodyChevron: View {
     }
 }
 
-/// What "Ask Baki" starts a chat with: the composer is filled in, never sent.
-enum BodyAskBaki {
-    /// The general opener: "Baki, ".
-    static let draft = "Baki, "
+/// What "Ask Hulcher" starts a chat with: the composer is filled in, never sent.
+enum BodyAskHulcher {
+    /// The general opener: "Hulcher, ".
+    static let draft = "Hulcher, "
 
-    /// An opener about one proposal: `Baki, about "Strict press: 70 lb for 3 × 8": `.
-    static func draft(about title: String) -> String { "Baki, about \"\(title)\": " }
+    /// An opener about one proposal: `Hulcher, about "Strict press: 70 lb for 3 × 8": `.
+    static func draft(about title: String) -> String { "Hulcher, about \"\(title)\": " }
 
-    /// An opener about one workout: `Baki, about Pull on Mon, Nov 9: `.
-    static func draft(aboutSession label: String, date: String) -> String { "Baki, about \(label) on \(date): " }
+    /// An opener about one workout: `Hulcher, about Pull on Mon, Nov 9: `.
+    static func draft(aboutSession label: String, date: String) -> String { "Hulcher, about \(label) on \(date): " }
 }
 
-/// Baki's pending proposals as cards, one after another. Use and Not now go to `decide`; Ask opens
+/// Hulcher's pending proposals as cards, one after another. Use and Not now go to `decide`; Ask opens
 /// a new chat with the composer filled in, and is left off when no chat can open.
 struct BodyProposalCards: View {
     let proposals: [BodyProposal]
@@ -247,7 +247,7 @@ struct BodyProposalCards: View {
                         proposal: proposal, isBusy: deciding.contains(proposal.id),
                         use: { decide(proposal, true) }, notNow: { decide(proposal, false) },
                         ask: openDraftChat.isAvailable
-                            ? { openDraftChat(BodyAskBaki.draft(about: proposal.title)) } : nil)
+                            ? { openDraftChat(BodyAskHulcher.draft(about: proposal.title)) } : nil)
                 }
                 if let error {
                     Text(verbatim: error)

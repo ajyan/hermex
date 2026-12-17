@@ -11,8 +11,8 @@ enum DeckDots {
 }
 
 /// One dot. `ink` is the card's ink; a done day is filled, today ringed, yesterday waiting on its check-in
-/// ringed with a plus, a missed day a faint ring, a skipped day a faint fill, a day ahead dashed, a day it
-/// isn't due a small mark.
+/// ringed with a plus, a habit kept only at its minimum half filled, a missed day a faint ring, a skipped day a
+/// faint fill, a day ahead dashed, a day it isn't due a small mark.
 struct DeckDot: View {
     let state: String
     let ink: Color
@@ -31,6 +31,11 @@ struct DeckDot: View {
                 // mark); static grids and the widget draw it without one, so nothing moves there. A fade under
                 // Reduce Motion, for a transaction that still animates then (`panel`'s crossfade).
                 Circle().fill(ink)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+            case "min":
+                // The habit card's minimum: kept, but only the small version, so half the dot is filled.
+                Circle().strokeBorder(ink, lineWidth: 1.75)
+                Circle().fill(ink).mask(HStack(spacing: 0) { Rectangle(); Color.clear })
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             case "skip":
                 Circle().fill(ink.opacity(0.35))

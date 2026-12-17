@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Baki's coaching on the live workout: the offers above the lifts (the body check and his
+// Hulcher's coaching on the live workout: the offers above the lifts (the body check and his
 // adjustments, in the rough-night banner's style), the cue inside the open lift's card, and what
 // the card asks after each set. Rows are `Equatable` on their data and act through the view
 // model, like the rest of the workout screen.
@@ -8,7 +8,7 @@ import SwiftUI
 // MARK: - Offers
 
 /// An offer above the lifts: a symbol and headline in the training glow, a line under it, and its
-/// controls. The rough-night and morning-hinge offers, the body check and Baki's adjustments.
+/// controls. The rough-night and morning-hinge offers, the body check and Hulcher's adjustments.
 struct WorkoutOfferBanner<Actions: View>: View {
     let symbol: String
     let title: String
@@ -214,7 +214,7 @@ struct WorkoutBodyCheckBanner: View {
     }
 }
 
-/// One of Baki's adjustments: his question with its two answers, then the `done` line with Undo.
+/// One of Hulcher's adjustments: his question with its two answers, then the `done` line with Undo.
 struct WorkoutAdjustmentBanner: View, Equatable {
     let row: WorkoutAdjustmentRow
     let viewModel: WorkoutViewModel
@@ -267,7 +267,7 @@ struct WorkoutFormLink: View {
     }
 }
 
-/// Baki's cue in the open lift's card, between its scheme and its sets: who is speaking and the
+/// Hulcher's cue in the open lift's card, between its scheme and its sets: who is speaking and the
 /// focus pips, the cue, his plan (or how many to leave in the tank), and the link to the Form
 /// page, beside the slot the lift's diagram will fill. A retired cue leaves only the link.
 struct WorkoutCueBlock: View {
@@ -282,13 +282,13 @@ struct WorkoutCueBlock: View {
                 WorkoutFormLink(liftName: lift.name, open: openForm)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    BakiRule()
+                    HulcherRule()
                     HStack(alignment: .center, spacing: 10) {
                         words(coach).frame(maxWidth: .infinity, alignment: .leading)
                         CueDiagramSlot(liftID: lift.id)
                     }
                     .padding(.top, 10)
-                    BakiRule()
+                    HulcherRule()
                 }
             }
         }
@@ -330,7 +330,7 @@ struct WorkoutPairCues: View {
         let coached = lifts.filter { $0.coach != nil }
         if !coached.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                if leadingRule { BakiRule() }
+                if leadingRule { HulcherRule() }
                 ForEach(coached) { lift in
                     HStack(alignment: .center, spacing: 10) {
                         Text(verbatim: WorkoutCoach.pairedCue(lift))
@@ -341,7 +341,7 @@ struct WorkoutPairCues: View {
                         WorkoutFormLink(liftName: lift.name) { openForm(lift.id) }
                     }
                 }
-                BakiRule()
+                HulcherRule()
             }
         }
     }
@@ -368,7 +368,7 @@ struct WorkoutEffortRow: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            BakiRule()
+            HulcherRule()
             if let name = after.name {
                 Text(verbatim: name)
                     .font(AppFont.caption(weight: .semibold))
@@ -386,7 +386,12 @@ struct WorkoutEffortRow: View, Equatable {
                         .accessibilityAddTraits(after.answer == choice.value ? .isSelected : [])
                     }
                 }
-                if let next = after.next {
+                if let nudge = after.nudge {
+                    Text(verbatim: nudge)
+                        .font(AppFont.footnote(weight: .semibold))
+                        .foregroundStyle(paper.glow)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let next = after.next {
                     Text(verbatim: next)
                         .font(AppFont.footnote())
                         .foregroundStyle(.hxSecondary)

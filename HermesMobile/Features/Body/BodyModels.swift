@@ -215,7 +215,7 @@ struct BodyLastSet: Codable, Hashable, Sendable {
 /// One lift in a workout. `weightLabel` and `up` come from the server's prescription (a bump
 /// is already applied); `last` is what he did last time; `repsLeft` is his answer to "how many
 /// more could you have done?" on a big lift. `hinge` marks a lift the morning offer can move.
-/// `coach` is Baki's cue for the lift and `focusCheck` his answer to its question (`yes`, `mostly`
+/// `coach` is Hulcher's cue for the lift and `focusCheck` his answer to its question (`yes`, `mostly`
 /// or `no`); `loads` names the body areas the lift loads. All three are nil from a server without them.
 struct BodyExercise: Codable, Hashable, Sendable, Identifiable {
     let id: String
@@ -354,7 +354,7 @@ struct BodyHurt: Codable, Hashable, Sendable {
     }
 }
 
-/// Baki's note after a finished workout, written by the model a little after the save.
+/// Hulcher's note after a finished workout, written by the model a little after the save.
 struct BodyCoachNote: Codable, Hashable, Sendable {
     var headline: String
     var body: [String]
@@ -393,7 +393,7 @@ struct BodySession: Codable, Hashable, Sendable, Identifiable {
     var note: String?
     /// Every "Something hurt" tapped during the workout, oldest first.
     var hurts: [BodyHurt] = []
-    /// What Baki offered to change today, and his answer to each by its id (`use` or `keep`).
+    /// What Hulcher offered to change today, and his answer to each by its id (`use` or `keep`).
     var adjustments: [BodyAdjustment]?
     var adjustmentAnswers: [String: String]?
     /// His answer to "How's your body today?" before the first set.
@@ -552,7 +552,7 @@ struct BodyProposalChange: Decodable, Hashable, Sendable {
     }
 }
 
-/// One of Baki's suggestions. `kind` is `reset`, `swap`, `deload` or `pain`; `status` is
+/// One of Hulcher's suggestions. `kind` is `reset`, `swap`, `deload` or `pain`; `status` is
 /// `pending`, `accepted` or `skipped`. `why` is a list of short bullets.
 struct BodyProposal: Decodable, Hashable, Sendable, Identifiable {
     let id: String
@@ -871,7 +871,7 @@ struct BodyHome: Decodable, Hashable, Sendable {
     let changes: [BodyChange]
     /// Rotation days with no finished session in 10 or more days.
     let gaps: [String]
-    /// The patterns Baki is watching, for his card.
+    /// The patterns Hulcher is watching, for his card.
     let watching: [BodyWatching]
 
     private enum CodingKeys: String, CodingKey {

@@ -27,7 +27,7 @@ final class WorkoutViewModel {
     private(set) var effortPrompt: Int?
     /// The work set he just ticked, by its `uid`: the one "how many more could you have done?" is about.
     private(set) var askedSet: UUID?
-    /// The body check, Baki's adjustments, and what their Undo needs. Changed only by the methods in
+    /// The body check, Hulcher's adjustments, and what their Undo needs. Changed only by the methods in
     /// WorkoutViewModel+Coach.swift.
     var coach = WorkoutCoachState()
     private(set) var saveStatus: SaveStatus = .saved
@@ -343,8 +343,21 @@ final class WorkoutViewModel {
         mutate { session in
             session.exercises[e].sets[s].left = value
             if isLast, session.exercises[e].big { session.exercises[e].repsLeft = value }
+            Self.restoreGoals(in: &session.exercises[e], after: s)
         }
         advanceIfAnswered(e)
+    }
+
+    /// When set `s` earns the coach's nudge ("Take set 3 to 12."), the later unticked work sets that
+    /// still carry its short count go back to their goals, so the next set reads what the nudge says.
+    private static func restoreGoals(in lift: inout BodyExercise, after s: Int) {
+        guard WorkoutCoach.nudge(lift, set: s) != nil, let short = lift.sets[s].reps else { return }
+        for i in lift.sets.indices where i > s && lift.sets[i].kind == .work && !lift.sets[i].done
+            && lift.sets[i].reps == short {
+            if let index = WorkoutCopy.workIndex(lift, set: i), let goal = LiftResults.goal(lift, set: index) {
+                lift.sets[i].reps = goal
+            }
+        }
     }
 
     /// Answers the coach's focus question on a finished lift (`focus_check`, saved beside the lift's
@@ -464,7 +477,7 @@ final class WorkoutViewModel {
         var order = before.enumerated()
             .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
             .map(\.element)
-        // A lift Baki's adjustment moved up after the hinge move stays moved.
+        // A lift Hulcher's adjustment moved up after the hinge move stays moved.
         if let session { order = WorkoutCoach.reapplyingUsedMoves(order, in: session) }
         mutate { session in
             session.exercises = order

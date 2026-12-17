@@ -70,7 +70,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         /// The weekly review's cards (`WeeklyReviewModels.swift`): the cover of moments, last week's
         /// intention, one card per value, next week's intention, and the note to the future.
         case cover, lastIntention, value, intention, keepsakes
-        /// The Sunday review's training card: Baki's read of the week's lifting and his proposals.
+        /// The Sunday review's training card: Hulcher's read of the week's lifting and his proposals.
         case training
         /// The Sunday review's money card: the week's spending, read live from `spending.json` (`WeekMoneyCard`).
         case weekMoney
@@ -79,7 +79,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case monthCover, monthWeeks, monthDots, monthInsight, monthSleep, monthQuestion
         /// The weekly review's own cards in the monthly format (`WeeklyWrappedCards.swift`): did last week's
         /// intention hold, and next week's intention as Atlas proposes it.
-        case weekHeld, weekPlan, weekLetter
+        case weekHeld, weekPlan, weekLetter, weekValues
         case unknown(String)
 
         init(_ raw: String) {
@@ -115,6 +115,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case "week_held": self = .weekHeld
             case "week_plan": self = .weekPlan
             case "week_letter": self = .weekLetter
+            case "week_values": self = .weekValues
             default: self = .unknown(raw)
             }
         }
@@ -274,7 +275,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case .prompt, .reflect, .item, .unknown: true
         case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .dinner, .habits, .section, .close, .front: false
         case .cover, .lastIntention, .value, .intention, .keepsakes, .training, .weekMoney: false
-        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter: false
+        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter, .weekValues: false
         }
     }
 
@@ -341,7 +342,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let variant: DeckVariant?
         /// A weekly card's chapter ("remember", "reflect", "values", "steer"); the cover and close have none.
         let chapter: String?
-        /// A training card's headline, its short bullets, and Baki's proposals for next week.
+        /// A training card's headline, its short bullets, and Hulcher's proposals for next week.
         let headline: String?
         let bullets: [String]
         let proposals: [BodyProposal]
@@ -396,6 +397,12 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let habits: [DeckHabit]
         let habitsDay: String?
         let hardHour: DeckHardHour?
+        /// The habit card's reasons a miss can give (wire `reasons`), the start times it offers for today's plan
+        /// (`times`), the habit the plan is for (`ask_habit`), and that habit's small version today (`ask_minimum`).
+        let habitReasons: [String]
+        let startTimes: [String]
+        let askHabit: String?
+        let askMinimum: String?
         /// The season front a card belongs to ("ai", "fatherhood", "living-well", "relationships", or "tail"
         /// for "Also"); on a `front` divider, the front it opens.
         let front: String?
@@ -438,6 +445,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let linked: DeckThread?
         /// The idea a writing card's prompt builds on (wire `from_idea`), for its "From today's idea" chip.
         let fromIdea: DeckFromIdea?
+        /// A Thread card's closest save (wire `saved`), for its "You saved" chip.
+        let saved: DeckSaved?
         /// An idea card's take on its source, in a sentence or two; older decks have only the `gist`.
         let take: String?
         /// Whether an idea card was written from a summary, with none of the source's own text on hand (wire
@@ -455,10 +464,12 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case chapter, weekNumber, range, noteFromPast, headline, bullets, proposals, weekStart, stats
             case piece, learned, variant, date, options, returns, techniques, tellings, front, fronts, frontReason, weekRows, yesterdayOne
             case todayAction = "today"
-            case habits, hardHour
+            case habits, hardHour, askHabit, askMinimum
+            case habitReasons = "reasons"
+            case startTimes = "times"
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
-            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, dateLabel, month
+            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, saved, dateLabel, month
             case take, summary, sourceText, calendar, photo
             case valueID = "value"
             case itemKind = "kind"
@@ -564,6 +575,10 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             habits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
             habitsDay = (try? c.decodeIfPresent(String.self, forKey: .habitsDay)).flatMap { $0.isEmpty ? nil : $0 }
             hardHour = try? c.decodeIfPresent(DeckHardHour.self, forKey: .hardHour)
+            habitReasons = ((try? c.decodeIfPresent([String].self, forKey: .habitReasons)) ?? []).filter { !$0.isEmpty }
+            startTimes = ((try? c.decodeIfPresent([String].self, forKey: .startTimes)) ?? []).filter { DeckClock.minutes($0) != nil }
+            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { $0.isEmpty ? nil : $0 }
+            askMinimum = (try? c.decodeIfPresent(String.self, forKey: .askMinimum)).flatMap { $0.isEmpty ? nil : $0 }
             act = (try? c.decodeIfPresent(String.self, forKey: .act)).flatMap { $0.isEmpty ? nil : $0 }
             headlineTags = ((try? c.decodeIfPresent([Lossy<DeckTag>].self, forKey: .tags)) ?? []).compactMap(\.value)
             calendar = (try? c.decodeIfPresent(DeckDayCalendar.self, forKey: .calendar)).flatMap { $0.isEmpty ? nil : $0 }
@@ -575,6 +590,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             thread = (try? c.decodeIfPresent(DeckThread.self, forKey: .thread)).flatMap { $0.quote.isEmpty ? nil : $0 }
             linked = (try? c.decodeIfPresent(DeckThread.self, forKey: .linked)).flatMap { $0.quote.isEmpty ? nil : $0 }
             fromIdea = (try? c.decodeIfPresent(DeckFromIdea.self, forKey: .fromIdea)).flatMap { $0.title.isEmpty ? nil : $0 }
+            saved = (try? c.decodeIfPresent(DeckSaved.self, forKey: .saved)).flatMap { $0.title.isEmpty ? nil : $0 }
             take = Self.nonEmpty(try? c.decodeIfPresent(String.self, forKey: .take))
             photo = (try? c.decodeIfPresent(DeckPhoto.self, forKey: .photo)).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
             isFromSummary = (try? c.decodeIfPresent(Bool.self, forKey: .summary))
@@ -675,6 +691,32 @@ struct DeckThread: Decodable, Equatable {
     let label: String?
     let quote: String
     let at: String?
+    /// A Thread card's lines, each with its own date (vault `threads.py`), shown in place of `quote` and `at`, which
+    /// stay for older builds. Empty on every other thread.
+    var lines: [Line] = []
+
+    struct Line: Decodable, Equatable, Hashable {
+        let quote: String
+        let at: String?
+    }
+}
+
+extension DeckThread {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try? c.decodeIfPresent(String.self, forKey: .label)
+        quote = try c.decode(String.self, forKey: .quote)
+        at = try? c.decodeIfPresent(String.self, forKey: .at)
+        lines = ((try? c.decodeIfPresent([Lossy<Line>].self, forKey: .lines)) ?? []).compactMap(\.value)
+            .filter { !$0.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private enum CodingKeys: String, CodingKey { case label, quote, at, lines }
+}
+
+/// What a Thread card's topic connects to in what he saved (vault `threads.py`), for its "You saved" chip.
+struct DeckSaved: Decodable, Equatable {
+    let title: String
 }
 
 /// Last night from the user's watch, already written by the brief: `headline` is hours against need
@@ -1092,11 +1134,13 @@ struct DeckAnswer: Codable, Equatable {
     var notes: [String: String]?
     var lists: [String: [String]]?
     var statuses: [String: String]?
+    /// The habit card's start time for today's plan, "HH:mm"; nil for none.
+    var time: String?
 
     /// Nothing typed or chosen. Text counts as typed, spaces too, so a field bound to it keeps a
     /// leading space while editing; filing trims, and a blank text files as none.
     var isEmpty: Bool {
-        (text?.isEmpty ?? true) && action == nil && rating == nil && question == nil && returns == nil && feedback == nil
+        (text?.isEmpty ?? true) && action == nil && rating == nil && question == nil && returns == nil && feedback == nil && time == nil
             && !hasTags && !hasWeeklyFields
     }
 
@@ -1121,7 +1165,7 @@ struct DeckAnswer: Codable, Equatable {
         // The week's divider holds a question choice and a note, never an answer.
         if card.type == .section { return false }
         if let action, card.actions.first(where: { $0.id == action })?.takesText == true { return hasText }
-        return hasText || action != nil || rating != nil || hasTags || hasWeeklyFields
+        return hasText || action != nil || rating != nil || hasTags || hasWeeklyFields || time != nil
     }
 
     /// Whether this says something worth filing: an answer, or feedback on the card. On the week's
@@ -1562,7 +1606,7 @@ struct DeckCardText: Equatable {
         case .monthQuestion:
             lead = card.question
             leadIsQuestion = true
-        case .weekHeld, .weekPlan, .weekLetter:
+        case .weekHeld, .weekPlan, .weekLetter, .weekValues:
             lead = card.title
         case .lastIntention:
             lead = card.text

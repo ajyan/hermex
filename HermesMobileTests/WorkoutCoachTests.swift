@@ -45,7 +45,7 @@ private final class FakeCoachClient: BodyDataClient, @unchecked Sendable {
     func pickCue(lift: String, index: Int) async throws -> BodyForm { throw URLError(.unsupportedURL) }
 }
 
-/// The synthetic prescriptions in `Fixtures/Body/`, as a server with Baki's coaching sends them:
+/// The synthetic prescriptions in `Fixtures/Body/`, as a server with Hulcher's coaching sends them:
 /// every lift says what it `loads`, and tests add a `coach`, `adjustments` or a saved answer.
 private enum CoachFixture {
     static let lowerBack = ["goblet-squat", "db-rdl", "split-squat"]
@@ -112,7 +112,7 @@ private enum CoachFixture {
 
 // MARK: - Decoding
 
-/// Everything Baki's coaching adds to the wire is optional: present it decodes, absent nothing
+/// Everything Hulcher's coaching adds to the wire is optional: present it decodes, absent nothing
 /// changes, and a value this build doesn't know never fails a document.
 final class BodyCoachModelsTests: XCTestCase {
     func testAbsentFieldsLeaveTodaysDocuments() throws {
@@ -273,7 +273,7 @@ final class BodyCoachModelsTests: XCTestCase {
 
 // MARK: - The workout
 
-/// Baki's coaching on the live workout: the body check, his adjustments, reps left after every
+/// Hulcher's coaching on the live workout: the body check, his adjustments, reps left after every
 /// set, the focus question, and the words the card shows.
 @MainActor
 final class WorkoutCoachTests: XCTestCase {
@@ -337,7 +337,7 @@ final class WorkoutCoachTests: XCTestCase {
             object["body_check"] = ["area": "shoulders", "score": 2, "removed": [String]()] as [String: Any]
         }
         XCTAssertEqual(answered.coach.bodyCheckBanner, .done)
-        XCTAssertEqual(answered.bodyCheckLine, "Shoulders at 2. Baki will keep an eye on it.")
+        XCTAssertEqual(answered.bodyCheckLine, "Shoulders at 2. Hulcher will keep an eye on it.")
         XCTAssertEqual(answered.bodyCheckAction, .change)
 
         let (allGood, _) = try await workout("prescription-legs.json") { object in
@@ -364,14 +364,14 @@ final class WorkoutCoachTests: XCTestCase {
         XCTAssertEqual(vm.coach.bodyCheckBanner, .done)
         XCTAssertEqual(vm.session?.bodyCheck, BodyDayCheck(area: .lowerBack, score: 2))
         XCTAssertEqual(vm.session?.exercises.count, 10)
-        XCTAssertEqual(vm.bodyCheckLine, "Lower back at 2. Baki will keep an eye on it.")
+        XCTAssertEqual(vm.bodyCheckLine, "Lower back at 2. Hulcher will keep an eye on it.")
         XCTAssertEqual(vm.bodyCheckAction, .change)
 
         vm.changeBodyCheck()
         XCTAssertEqual(vm.coach.bodyCheckBanner, .asking)
         XCTAssertEqual(vm.session?.bodyCheck?.score, 2, "the saved answer stays until he gives a new one")
         vm.answerBodyCheck(area: .shoulders, score: 3)
-        XCTAssertEqual(vm.bodyCheckLine, "Shoulders at 3. Baki will keep an eye on it.")
+        XCTAssertEqual(vm.bodyCheckLine, "Shoulders at 3. Hulcher will keep an eye on it.")
     }
 
     func testFourOrMoreTakesOutTheLiftsThatLoadTheArea() async throws {
@@ -397,7 +397,7 @@ final class WorkoutCoachTests: XCTestCase {
                                  "split-squat", "sl-glute-bridge", "pallof-press", "wall-sit"],
                        "they return in their places")
         XCTAssertEqual(vm.session?.bodyCheck, BodyDayCheck(area: .lowerBack, score: 4), "the area and score stay")
-        XCTAssertEqual(vm.bodyCheckLine, "Lower back at 4. Baki will keep an eye on it.")
+        XCTAssertEqual(vm.bodyCheckLine, "Lower back at 4. Hulcher will keep an eye on it.")
         XCTAssertEqual(vm.bodyCheckAction, .change)
         XCTAssertEqual(vm.hingeBanner, .asking, "the hinge offer comes back with its lift")
         XCTAssertEqual(vm.hingeNames, ["DB Romanian deadlift"])
@@ -433,7 +433,7 @@ final class WorkoutCoachTests: XCTestCase {
     func testBodyCheckCopy() {
         let names = ["DB Romanian deadlift", "Goblet squat", "Suitcase carry"]
         XCTAssertEqual(WorkoutCoach.bodyCheckLine(area: .lowerBack, score: 2, removed: [], loaded: true),
-                       "Lower back at 2. Baki will keep an eye on it.")
+                       "Lower back at 2. Hulcher will keep an eye on it.")
         XCTAssertEqual(WorkoutCoach.bodyCheckLine(area: .lowerBack, score: 4, removed: names, loaded: false),
                        "Lower back at 4: DB Romanian deadlift, Goblet squat and Suitcase carry are out today. "
                         + "They load your lower back.")
@@ -576,7 +576,7 @@ final class WorkoutCoachTests: XCTestCase {
         XCTAssertEqual(kept.adjustmentRows, [])
     }
 
-    func testUndoingTheHingeMoveKeepsALiftBakiMovedUp() async throws {
+    func testUndoingTheHingeMoveKeepsALiftHulcherMovedUp() async throws {
         let (vm, _) = try await workout("prescription-legs.json") { object in
             object["adjustments"] = [[
                 "id": "move-up:sl-glute-bridge", "kind": "move_up", "lift": "sl-glute-bridge", "after": "goblet-squat",
@@ -725,6 +725,51 @@ final class WorkoutCoachTests: XCTestCase {
         XCTAssertNil(lift(vm, facePull).sets[0].left)
     }
 
+    func testStoppingShortWithRepsToSpareNudgesTheNextSetToTheTop() async throws {
+        let (vm, _) = try await coached()
+        vm.open(exercise: curl) // hammer curl: 10–12, three sets, no coach, so leave 1
+        vm.setReps(10, exercise: curl, set: 0)
+        vm.toggle(exercise: curl, set: 0)
+        XCTAssertNil(after(vm, curl).nudge, "nothing to say before he answers")
+        XCTAssertEqual(after(vm, curl).next, "Next, set 2: 10 reps.", "his 10 carried down")
+
+        vm.setRepsLeft(2)
+        XCTAssertEqual(after(vm, curl).nudge, "2 left at 10 reps. Take set 2 to 12.")
+        XCTAssertNil(after(vm, curl).next, "the nudge says what the next set is")
+        XCTAssertEqual(lift(vm, curl).sets.map(\.reps), [10, 12, 12], "the carried 10s go back to the goal")
+        vm.setRepsLeft(3)
+        XCTAssertEqual(after(vm, curl).nudge, "3+ left at 10 reps. Take set 2 to 12.")
+        vm.setRepsLeft(1)
+        XCTAssertNil(after(vm, curl).nudge, "one left is what he was asked to leave")
+        XCTAssertEqual(after(vm, curl).next, "Next, set 2: 12 reps.")
+
+        // At the top of the range there is nothing to chase, however much was left.
+        vm.toggle(exercise: curl, set: 1)
+        vm.setRepsLeft(3)
+        XCTAssertNil(after(vm, curl).nudge)
+
+        // The last set folds the card when answered, so it never nudges.
+        vm.setReps(10, exercise: curl, set: 2)
+        vm.toggle(exercise: curl, set: 2)
+        vm.setRepsLeft(3)
+        XCTAssertEqual(lift(vm, curl).sets[2].left, 3)
+        XCTAssertNil(WorkoutCoach.nudge(lift(vm, curl), set: 2))
+    }
+
+    func testAGuardedLiftNudgesOnlyPastTheRepsItLeaves() async throws {
+        let (vm, _) = try await coached()
+        vm.open(exercise: pullUps) // goals 8/7/6/6, the coach says leave 2
+        vm.setReps(6, exercise: pullUps, set: 0)
+        vm.toggle(exercise: pullUps, set: 0)
+        vm.setRepsLeft(2)
+        XCTAssertNil(after(vm, pullUps).nudge, "two left is the plan on a guarded lift")
+        XCTAssertEqual(lift(vm, pullUps).sets.map(\.reps), [6, 7, 6, 6], "no nudge, nothing restored")
+        vm.setRepsLeft(3)
+        XCTAssertEqual(after(vm, pullUps).nudge, "3+ left at 6 reps. Take set 2 to 7, leave 2.", "the next set's own goal")
+        XCTAssertEqual(lift(vm, pullUps).sets.map(\.reps), [6, 7, 6, 6],
+                       "sets 3 and 4 were already at their goal of 6")
+    }
+
     // MARK: Copy
 
     func testNextSetLine() throws {
@@ -772,8 +817,8 @@ final class WorkoutCoachTests: XCTestCase {
         }
         let pace = try XCTUnwrap(prescription.exercises[pullUps].coach)
         var cue = try XCTUnwrap(prescription.exercises[facePull].coach)
-        XCTAssertEqual(WorkoutCoach.cueKicker(pace), "Baki · focus")
-        XCTAssertEqual(WorkoutCoach.cueKicker(cue), "Baki · your cue")
+        XCTAssertEqual(WorkoutCoach.cueKicker(pace), "Hulcher · focus")
+        XCTAssertEqual(WorkoutCoach.cueKicker(cue), "Hulcher · your cue")
         XCTAssertEqual(WorkoutCoach.cueLine(pace), "Stop set 1 at 7 with two left. Going to 9 last time cost you sets 2 to 4.")
         XCTAssertEqual(WorkoutCoach.cueLine(cue), "Leave 1 in the tank.")
         cue.leave = nil
