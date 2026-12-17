@@ -419,7 +419,7 @@ struct BrainCitationChips: View {
                         .zoomSource(for: citation.destination)
                         .contentShape(.interaction, Capsule().inset(by: -7))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hxPress(.capsule))
                 .accessibilityLabel(Text(verbatim: "\(citation.title), \(citation.module.defaultTitle)"))
                 .accessibilityHint(Text("Opens the Brain page"))
             }

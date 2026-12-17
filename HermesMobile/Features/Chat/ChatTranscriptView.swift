@@ -122,15 +122,27 @@ struct ChatTranscriptView: View {
     /// What the call that just ended saved; shown under the last turn until the next message.
     var callReceipt: CallReceipt? = nil
 
-    /// The skeleton crossfades into the transcript (or the empty or failed state) once,
-    /// on `swap`. Keyed on a Bool that is false whenever any message is on screen, so
-    /// appends, streaming, and scrolling never run inside this animation. Only leaving
-    /// the skeleton animates: the load starts after the first frame, and fading the empty
-    /// state into the skeleton would draw out that frame.
+    /// The skeleton crossfades into the transcript (or the empty or failed state), and the
+    /// greeting into the first message, once, on `swap`. Keyed on which state shows, which
+    /// stays `.transcript` whenever any message is on screen, so appends, streaming, and
+    /// scrolling never run inside this animation. Arriving at the skeleton snaps: the load
+    /// starts after the first frame, and fading the empty state into the skeleton would
+    /// draw out that frame.
     var body: some View {
-        let showsSkeleton = isLoading && messages.isEmpty
+        let phase = statePhase
         stateContent
-            .animation(showsSkeleton ? nil : HXMotion.swap(reduceMotion: reduceMotion), value: showsSkeleton)
+            .animation(phase == .skeleton ? nil : HXMotion.swap(reduceMotion: reduceMotion), value: phase)
+    }
+
+    /// Which branch of `stateContent` shows.
+    private enum StatePhase {
+        case skeleton, failed, greeting, transcript
+    }
+
+    private var statePhase: StatePhase {
+        guard messages.isEmpty else { return .transcript }
+        if isLoading { return .skeleton }
+        return errorMessage == nil ? .greeting : .failed
     }
 
     @ViewBuilder

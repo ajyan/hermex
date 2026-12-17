@@ -137,6 +137,9 @@ final class ComposerVoiceNoteRecorder {
     private func startRecording() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
+        // iOS mutes haptics while the mic records unless the session allows them; the mic's
+        // own going-live tap needs this.
+        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         didActivateSession = true
 
@@ -196,9 +199,12 @@ final class ComposerVoiceNoteRecorder {
         ticker = timer
     }
 
+    /// Publishes whole seconds only: the bar shows `m:ss` and the cap is a whole number of
+    /// seconds, and each write redraws the composer that owns this recorder.
     private func tick() {
         guard let recorder, recorder.isRecording else { return }
-        elapsed = recorder.currentTime
+        let seconds = recorder.currentTime.rounded(.down)
+        if seconds != elapsed { elapsed = seconds }
     }
 
     private func stopTicker() {

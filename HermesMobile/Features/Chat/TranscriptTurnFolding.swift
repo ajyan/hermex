@@ -260,7 +260,7 @@ struct TranscriptTurnFoldRowView: View {
                     .frame(height: 0.5)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .accessibilityLabel(fold.label.title)
         .accessibilityValue(isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
         .accessibilityHint(
