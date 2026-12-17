@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import XCTest
 import Foundation
 import AVFoundation
@@ -4222,13 +4223,11 @@ extension DailyDeckTests {
         let card = try XCTUnwrap(deck.cards.first)
         XCTAssertEqual(card.type, .habits)
         XCTAssertEqual(card.habitsDay, "2026-12-02")
-        XCTAssertEqual(card.hardHour, DeckHardHour(text: "When it is 9, I plug my phone in."))
+        XCTAssertEqual(card.hardHour, DeckHardHour(text: "When it is 9, I plug my phone in.", time: "20:30"))
         XCTAssertEqual(card.habits.map(\.id), ["focus", "move"], "a habit with no id is left out, not the card")
         XCTAssertEqual(card.habits[0].days.map(\.state), ["done", "done", "ask", "today"])
-        XCTAssertEqual(card.habits[0].streak, 2)
         XCTAssertEqual(card.habits[0].habitPaper, HermexPaper.named("quote"))
         XCTAssertEqual(card.habits[1].habitPaper, .plain, "amber means waiting on you, never a habit")
-        XCTAssertEqual(card.habits[1].streak, 0)
         XCTAssertTrue(DeckPalette.of(card).isNeutralCard)
         XCTAssertFalse(card.takesFeedback)
     }
@@ -4244,28 +4243,16 @@ extension DailyDeckTests {
         XCTAssertNil(DeckHabitMarks.tap(on: "done"), "a second tap clears; a miss is only ever said from the menu")
     }
 
-    func testAHabitStreakCountsHisMarkOnYesterday() {
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: nil), 2, "the run shows before he marks")
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "done"), 3)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "missed"), 0)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "done"), 3, "a deck rebuilt after filing already counts it")
-        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "missed"), 0)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 0, deckState: "missed", marked: "done"), 1)
-        XCTAssertEqual(DeckHabitMarks.streakText(1), "1 day in a row")
-        XCTAssertEqual(DeckHabitMarks.streakText(5), "5 days in a row")
-        XCTAssertNil(DeckHabitMarks.streakText(0))
-    }
-
     func testAHabitRowSpeaksItsWeekAndYesterday() throws {
         let deck = try DailyDeck.decode(#"""
         {"date":"2026-12-03","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-02",
           "habits":[{"id":"focus","label":"One focused work hour","streak":2,"days":[]}]}]}
         """#)
         let habit = try XCTUnwrap(deck.cards.first?.habits.first)
-        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["done", "done", "ask", "today"], run: 2, yesterday: "ask"),
-                       "One focused work hour, 2 days in a row, done Monday, Tuesday, yesterday not marked yet")
-        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], run: 0, yesterday: "missed"),
-                       "One focused work hour, none done this week, yesterday missed")
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["done", "min", "ask", "today"], yesterday: "ask"),
+                       "One focused work hour, done Monday, minimum Tuesday, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], yesterday: "missed", todayCounts: true),
+                       "One focused work hour, today counts, none done this week, yesterday missed")
     }
 
     func testYesterdaysPlanReadsAsOneLineUnderTheWeek() {
@@ -4291,10 +4278,135 @@ extension DailyDeckTests {
         XCTAssertEqual(card.habits[0].planned, "Meditate at the park")
         XCTAssertNil(card.habits[1].rule, "an empty rule is no rule")
         XCTAssertNil(card.habits[1].planned)
-        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[0], states: ["ask"], run: 3, yesterday: "ask"),
-                       "One focused hour, An hour of one thing, planned: Meditate at the park, 3 days in a row, none done this week, yesterday not marked yet")
-        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[1], states: ["off"], run: 0, yesterday: "off"),
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[0], states: ["ask"], yesterday: "ask"),
+                       "One focused hour, An hour of one thing, planned: Meditate at the park, none done this week, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[1], states: ["off"], yesterday: "off"),
                        "Midday movement break, none done this week, not due yesterday")
+    }
+
+    private func habitsV2Deck(date: String = "2026-12-17") throws -> DailyDeck {
+        try DailyDeck.decode(#"""
+        {"date":"\#(date)","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-16",
+          "question":"What's today's focused hour for?","ask_habit":"focus","ask_minimum":"15 minutes on the one task",
+          "times":["09:00","13:00","nope","20:00"],"reasons":["Tired","No plan",""],
+          "hard_hour":{"text":"When it is 9, I plug my phone in.","time":"20:30"},
+          "habits":[
+            {"id":"focus","label":"One focused hour","minimum":"15 minutes","rule":"Deep work",
+             "days":[{"date":"2026-12-16","state":"ask"},{"date":"2026-12-17","state":"today"}]},
+            {"id":"move","label":"Midday break","remind":"12:30","remind_days":"weekdays","rule":"A stretch at lunch",
+             "minimum":"A 2-minute stretch","days":[{"date":"2026-12-16","state":"ask"},{"date":"2026-12-17","state":"today"}]},
+            {"id":"read","label":"Read a chapter","remind":"9pm","days":[{"date":"2026-12-16","state":"missed"},{"date":"2026-12-17","state":"off"}]}]}]}
+        """#)
+    }
+
+    func testHabitCardV2DecodesTheMinimumRemindersReasonsAndTimes() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertEqual(card.habits[0].minimum, "15 minutes")
+        XCTAssertEqual(card.habits[1].remind, "12:30")
+        XCTAssertEqual(card.habits[1].remindDays, "weekdays")
+        XCTAssertNil(card.habits[2].remind, "a reminder that isn't HH:mm is none")
+        XCTAssertEqual(card.habitReasons, ["Tired", "No plan"])
+        XCTAssertEqual(card.startTimes, ["09:00", "13:00", "20:00"], "a time that isn't one is dropped")
+        XCTAssertEqual(card.askHabit, "focus")
+        XCTAssertEqual(card.askMinimum, "15 minutes on the one task")
+        XCTAssertEqual(card.hardHour?.time, "20:30")
+    }
+
+    func testAMissMakesTodayCountOnlyWhenTheHabitIsDueToday() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertTrue(DeckHabitMarks.todayCounts(card.habits[0], shown: "missed"))
+        XCTAssertFalse(DeckHabitMarks.todayCounts(card.habits[0], shown: "min"), "the minimum kept it")
+        XCTAssertFalse(DeckHabitMarks.todayCounts(card.habits[2], shown: "missed"), "not due today, so nothing counts today")
+        XCTAssertEqual(DeckHabitMarks.tap(on: "min"), "done", "a tap on a half dot makes it whole")
+    }
+
+    func testTheHabitCardsLinesSayWhatToDo() {
+        XCTAssertEqual(DeckHabitMarks.hint(day: "Wednesday", anyMinimum: true),
+                       "Tap Wednesday's ring if you kept it. Hold for Minimum or Missed. A half dot is the minimum.")
+        XCTAssertEqual(DeckHabitMarks.hint(day: "Wednesday", anyMinimum: false),
+                       "Tap Wednesday's ring if you kept it. Hold for Missed.")
+        XCTAssertEqual(DeckHabitMarks.planNote(missedDay: "Wednesday", time: "13:00", minimum: "15 minutes on the one task"),
+                       "Wednesday slipped, so today counts. 15 minutes on the one task is enough.")
+        XCTAssertEqual(DeckHabitMarks.planNote(missedDay: nil, time: nil, minimum: "A short walk"),
+                       "On a hard day, a short walk counts.")
+        XCTAssertNil(DeckHabitMarks.planNote(missedDay: nil, time: nil, minimum: nil))
+        XCTAssertTrue(DeckHabitMarks.planNote(missedDay: nil, time: "13:00", minimum: nil)?.hasPrefix("One reminder at ") == true)
+    }
+
+    func testDeckClockReadsOnlyRealTimesAndStepsOtherPastTheOffered() throws {
+        XCTAssertEqual(DeckClock.minutes("13:05"), 13 * 60 + 5)
+        for bad in ["25:00", "9:00", "12:60", "noon", ""] { XCTAssertNil(DeckClock.minutes(bad), bad) }
+        XCTAssertEqual(DeckClock.text(minutes: 9 * 60 + 30), "09:30")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let noonish = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12, minute: 10)))
+        XCTAssertEqual(DeckClock.nextHour(after: noonish, avoiding: ["09:00"], calendar: calendar), "13:00")
+        XCTAssertEqual(DeckClock.nextHour(after: noonish, avoiding: ["13:00", "13:30"], calendar: calendar), "14:00")
+    }
+
+    func testHabitRemindersPlanTodaysStartTheFixedOnesAndTheHardHour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let morning = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 7, minute: 40)))
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        var answer = DeckAnswer(card: "habits")
+        answer.time = "13:00"
+        answer.text = " Draft the block "
+        let planned = HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-17", now: morning, calendar: calendar)
+        let start = try XCTUnwrap(planned.first { $0.kind == "start" })
+        XCTAssertEqual(start.id, "habits.start.2026-12-17")
+        XCTAssertEqual(start.title, "One focused hour")
+        XCTAssertEqual(start.body, "Draft the block On a hard day, 15 minutes on the one task counts.")
+        XCTAssertEqual(start.components.hour, 13)
+        XCTAssertFalse(start.repeats)
+        let fixed = planned.filter { $0.kind == "remind" }
+        XCTAssertEqual(fixed.map(\.id), (2...6).map { "habits.remind.move.\($0)" }, "weekdays only")
+        XCTAssertEqual(fixed.first?.body, "A stretch at lunch. Or just: a 2-minute stretch.")
+        XCTAssertTrue(fixed.allSatisfy { $0.repeats && $0.components.hour == 12 && $0.components.minute == 30 })
+        let hard = try XCTUnwrap(planned.first { $0.kind == "hardHour" })
+        XCTAssertEqual(hard.components.hour, 20)
+        XCTAssertEqual(hard.body, "When it is 9, I plug my phone in.")
+
+        let afternoon = try XCTUnwrap(calendar.date(byAdding: .hour, value: 7, to: morning))
+        XCTAssertNil(HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-17", now: afternoon, calendar: calendar)
+            .first { $0.kind == "start" }, "a start time already past schedules nothing")
+        XCTAssertTrue(HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-16", now: morning, calendar: calendar).isEmpty,
+                      "an old deck from the journal never replaces today's reminders")
+    }
+
+    func testAStartReminderStartsSixtyOnATapFifteenOnJustFifteenAndNothingElse() {
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: UNNotificationDefaultActionIdentifier), 60)
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: HabitReminders.start60Action), 60)
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: HabitReminders.start15Action), 15)
+        XCTAssertNil(HabitReminders.minutes(kind: "start", action: HabitReminders.laterAction))
+        XCTAssertNil(HabitReminders.minutes(kind: "start", action: UNNotificationDismissActionIdentifier))
+        XCTAssertNil(HabitReminders.minutes(kind: "remind", action: UNNotificationDefaultActionIdentifier),
+                     "a fixed reminder's tap only opens the app")
+        XCTAssertTrue(HabitReminders.isHabit(["habits": "start"]))
+        XCTAssertFalse(HabitReminders.isHabit(["dailyBrief": true]))
+    }
+
+    func testTheTimerWearsTheHabitsOwnPaperNeverTheOpener() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertEqual(HabitReminders.paperName(card.habits[0]), "plain", "no paper named is plain, as on the card")
+        let named = try DailyDeck.decode(#"""
+        {"date":"2026-12-17","kind":"morning","cards":[{"id":"habits","type":"habits","habits":[
+          {"id":"a","label":"A","paper":"opener","days":[]},{"id":"b","label":"B","paper":"mandarin","days":[]}]}]}
+        """#).cards[0].habits
+        XCTAssertEqual(HabitReminders.paperName(named[0]), "plain")
+        XCTAssertEqual(HabitReminders.paperName(named[1]), "mandarin")
+    }
+
+    func testAStartTimeAloneAnswersTheHabitCardAndFiles() throws {
+        let deck = try habitsV2Deck()
+        let card = try XCTUnwrap(deck.cards.first)
+        var answer = DeckAnswer(card: "habits")
+        XCTAssertFalse(answer.isAnswer(for: card))
+        answer.time = "13:00"
+        XCTAssertFalse(answer.isEmpty)
+        XCTAssertTrue(answer.isAnswer(for: card))
+        let payload = DeckAnswersPayload(deck: deck, answers: ["habits": answer], completedAt: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(payload.answers.first?.time, "13:00")
     }
 }
 

@@ -888,6 +888,11 @@ final class DailyDeckViewModel {
         }
     }
 
+    /// The habit card's start time for today's plan, "HH:mm"; nil clears it.
+    func setTime(_ time: String?, for card: DeckCard) {
+        update(card) { $0.time = time }
+    }
+
     /// A Tell a story card's written telling, in place of a recording. The words go where a recording's go
     /// (`notes["transcript"]`, which the vault files under the day's story's Transcript, `recorded: false`), and
     /// `statuses["told"] = "written"` tells the card to show them in place of a video. Emptied, both clear.
