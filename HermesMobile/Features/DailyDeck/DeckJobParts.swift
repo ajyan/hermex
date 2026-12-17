@@ -506,20 +506,34 @@ struct DeckThreadView: View {
                     .font(AppFont.footnote(weight: .semibold))
                     .foregroundStyle(palette.secondaryInk)
             }
-            Text(verbatim: DeckCard.quoted(thread.quote))
-                .font(AppFont.serif(style: .body))
-                .italic()
-                .lineSpacing(3)
-                .foregroundStyle(Color.hxTextPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            if let at = thread.at, !at.isEmpty {
-                Text(verbatim: at)
-                    .font(AppFont.footnote())
-                    .foregroundStyle(palette.secondaryInk)
+            if thread.lines.isEmpty {
+                quote(thread.quote, at: thread.at)
+            } else {
+                // A Thread card: each line with its own date, so then reads against now.
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(thread.lines, id: \.self) { line in
+                        VStack(alignment: .leading, spacing: HXSpace.xs) { quote(line.quote, at: line.at) }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func quote(_ text: String, at: String?) -> some View {
+        Text(verbatim: DeckCard.quoted(text))
+            .font(AppFont.serif(style: .body))
+            .italic()
+            .lineSpacing(3)
+            .foregroundStyle(Color.hxTextPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+        if let at, !at.isEmpty {
+            Text(verbatim: at)
+                .font(AppFont.footnote())
+                .foregroundStyle(palette.secondaryInk)
+        }
     }
 }

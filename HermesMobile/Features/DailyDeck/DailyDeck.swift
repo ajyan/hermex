@@ -433,6 +433,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let linked: DeckThread?
         /// The idea a writing card's prompt builds on (wire `from_idea`), for its "From today's idea" chip.
         let fromIdea: DeckFromIdea?
+        /// A Thread card's closest save (wire `saved`), for its "You saved" chip.
+        let saved: DeckSaved?
         /// An idea card's take on its source, in a sentence or two; older decks have only the `gist`.
         let take: String?
         /// Whether an idea card was written from a summary, with none of the source's own text on hand (wire
@@ -453,7 +455,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case habits, hardHour
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
-            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, dateLabel, month
+            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, saved, dateLabel, month
             case take, summary, sourceText, calendar, photo
             case valueID = "value"
             case itemKind = "kind"
@@ -570,6 +572,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             thread = (try? c.decodeIfPresent(DeckThread.self, forKey: .thread)).flatMap { $0.quote.isEmpty ? nil : $0 }
             linked = (try? c.decodeIfPresent(DeckThread.self, forKey: .linked)).flatMap { $0.quote.isEmpty ? nil : $0 }
             fromIdea = (try? c.decodeIfPresent(DeckFromIdea.self, forKey: .fromIdea)).flatMap { $0.title.isEmpty ? nil : $0 }
+            saved = (try? c.decodeIfPresent(DeckSaved.self, forKey: .saved)).flatMap { $0.title.isEmpty ? nil : $0 }
             take = Self.nonEmpty(try? c.decodeIfPresent(String.self, forKey: .take))
             photo = (try? c.decodeIfPresent(DeckPhoto.self, forKey: .photo)).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
             isFromSummary = (try? c.decodeIfPresent(Bool.self, forKey: .summary))
@@ -670,6 +673,32 @@ struct DeckThread: Decodable, Equatable {
     let label: String?
     let quote: String
     let at: String?
+    /// A Thread card's lines, each with its own date (vault `threads.py`), shown in place of `quote` and `at`, which
+    /// stay for older builds. Empty on every other thread.
+    var lines: [Line] = []
+
+    struct Line: Decodable, Equatable, Hashable {
+        let quote: String
+        let at: String?
+    }
+}
+
+extension DeckThread {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try? c.decodeIfPresent(String.self, forKey: .label)
+        quote = try c.decode(String.self, forKey: .quote)
+        at = try? c.decodeIfPresent(String.self, forKey: .at)
+        lines = ((try? c.decodeIfPresent([Lossy<Line>].self, forKey: .lines)) ?? []).compactMap(\.value)
+            .filter { !$0.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private enum CodingKeys: String, CodingKey { case label, quote, at, lines }
+}
+
+/// What a Thread card's topic connects to in what he saved (vault `threads.py`), for its "You saved" chip.
+struct DeckSaved: Decodable, Equatable {
+    let title: String
 }
 
 /// Last night from the user's watch, already written by the brief: `headline` is hours against need
