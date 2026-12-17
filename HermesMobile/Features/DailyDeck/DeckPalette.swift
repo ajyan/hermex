@@ -18,6 +18,14 @@ struct DeckPalette: Equatable {
     /// Supporting text on the card (a kind line, a small label, where a quote is from), at full strength: the
     /// paper's `secondaryInk` on a glow card, `hxTextSecondary` on a neutral one. Never the ink faded.
     var secondaryInk: Color { isNeutralCard ? .hxTextSecondary : colors.secondaryInk }
+
+    /// A card's headline: in the card's hue while it is short (ink on a neutral card), in ink once
+    /// it runs long, because a long question in a hue is slower to read (DESIGN.md § Type). The
+    /// kicker, chips and button still carry the color.
+    func headline(for text: String) -> Color { Self.isLongHeadline(text) ? .hxTextPrimary : cardRole.titleColor }
+
+    /// Longer than about two lines of a card's title at the default text size.
+    static func isLongHeadline(_ text: String) -> Bool { text.count > 56 }
     /// Text on an `ink`-filled button.
     var onInk: Color { colors.onGlow }
     /// The kind's mark, drawn faintly in the card's corner.

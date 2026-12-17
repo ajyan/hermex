@@ -29,7 +29,7 @@ struct WeekCardHeading: View {
     var body: some View {
         Text(verbatim: title)
             .font(AppFont.display(style: .title2, weight: .semibold))
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(palette.headline(for: title))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, clearance)
             .accessibilityAddTraits(.isHeader)

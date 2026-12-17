@@ -313,6 +313,7 @@ struct DeckCardView: View {
         if !card.isMandarin, !text.leadIsQuestion, let question = viewModel.question(for: card) {
             Text(verbatim: question)
                 .font(AppFont.display(style: .title3, weight: .semibold))
+                .foregroundStyle(palette.headline(for: question))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 28)
                 .id(question)
@@ -355,6 +356,7 @@ struct DeckCardView: View {
         if let sentence = idea.sentence {
             Text(card.markdown(sentence))
                 .font(AppFont.display(style: .title2, weight: .bold))
+                .foregroundStyle(palette.headline(for: sentence))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -366,6 +368,7 @@ struct DeckCardView: View {
         if let question = viewModel.question(for: card) {
             Text(verbatim: question)
                 .font(AppFont.display(style: .headline, weight: .semibold))
+                .foregroundStyle(palette.headline(for: question))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)
                 .id(question)
@@ -433,6 +436,7 @@ struct DeckCardView: View {
         if let title {
             Text(card.markdown(title))
                 .font(isYearAgo ? AppFont.serif(style: .title2) : AppFont.display(style: .title2, weight: .bold))
+                .foregroundStyle(palette.headline(for: title))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -459,6 +463,7 @@ struct DeckCardView: View {
             if let question {
                 Text(verbatim: question)
                     .font(AppFont.display(style: .headline, weight: .semibold))
+                    .foregroundStyle(palette.headline(for: question))
                     .fixedSize(horizontal: false, vertical: true)
                     .id(question)
                     .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
@@ -736,6 +741,7 @@ struct DeckCardView: View {
         let rating = viewModel.answer(for: card)?.rating
         Text(verbatim: card.question ?? "How did you sleep?")
             .font(AppFont.display(style: .title2, weight: .semibold))
+            .foregroundStyle(palette.headline(for: card.question ?? ""))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 30)
         FlowRow(spacing: 8) {
@@ -789,6 +795,7 @@ struct DeckCardView: View {
         let answer = viewModel.answer(for: card)
         Text(verbatim: card.question ?? "What was last night's dinner?")
             .font(AppFont.display(style: .title2, weight: .semibold))
+            .foregroundStyle(palette.headline(for: card.question ?? ""))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 30)
         FlowRow(spacing: 8) {
@@ -934,7 +941,9 @@ struct DeckCardView: View {
     /// Under the close's "What Atlas learned" a learned rule drops its "Learned:" (`underHeading`).
     private func learnedRow(_ rule: DeckLearned, underHeading: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: underHeading && rule.isLearned ? rule.text : rule.line).font(AppFont.footnote())
+            // A rule is a sentence to read, not a label: body size, in ink.
+            Text(verbatim: underHeading && rule.isLearned ? rule.text : rule.line).font(AppFont.body())
+                .foregroundStyle(Color.hxTextPrimary)
             if rule.offersUndo {
                 let undone = viewModel.signals.undo.contains(rule.id)
                 Button {
@@ -1260,7 +1269,7 @@ struct DeckCardView: View {
         }
         VStack(alignment: .leading, spacing: 10) {
             if learned.isEmpty {
-                Text(verbatim: "Nothing new since yesterday.").font(card.weekRows.isEmpty ? AppFont.body() : AppFont.footnote())
+                Text(verbatim: "Nothing new since yesterday.").font(AppFont.body())
             }
             ForEach(learned) { rule in
                 learnedRow(rule, underHeading: true)
@@ -1738,6 +1747,7 @@ private struct FollowUpRow: View {
             }
             Text(verbatim: card.title ?? (isPage ? palette.name : "Follow-up"))
                 .font(isPage ? AppFont.display(style: .title2, weight: .semibold) : AppFont.headline())
+                .foregroundStyle(isPage ? palette.headline(for: card.title ?? "") : Color.hxTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, isPage ? 24 : 0)
                 .padding(.bottom, isPage ? 6 : 0)

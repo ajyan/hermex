@@ -62,7 +62,7 @@ Each paper is one hue rendered as a glow that adapts to the appearance:
 | `notes` | `#E6DCFF` / `#33197A` | `#5B3FC4` / `#B39DFF` | File attachments and file rows, Feedback, Lessons |
 | `video` | `#D2F0F4` / `#0B4650` | `#0E6D7A` / `#5CCFE0` | Body, Sleep |
 | `past` | `#FFEFC2` / `#4E3A00` | `#7A5C00` / `#E8C55A` | Money |
-| `advisor` | `#E4EEF6` / `#14324A` | `#2E5878` / `#9DBEDD` | Check-in, Letter to her, From your people |
+| `advisor` | `#DCE8F8` / `#0F2E4D` | `#175782` / `#82C8F7` | Check-in, Letter to her, From your people |
 | `plain` | `#F4F0E8` / `#2A2A28` | `#5E5646` / `#D6CDBB` | Follow-ups, Atlas's own cards, every tool step |
 | `mandarin` | `#FFDDD6` / `#5E1A0E` | `#B03A22` / `#FF9C85` | Mandarin practice |
 | `orchid` | `#F3DDFB` / `#45105A` | `#8A2BB0` / `#DDA2F2` | Interview prep, everywhere, and the Brief's Daily Ask and search cards (the job search) |
@@ -142,7 +142,7 @@ One voice, three faces, all Dynamic Type through `AppFont`:
 
 No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size control (a round button, a media control) keeps a fixed point size, since a growing glyph would break the control.
 
-**Roles.** Use the role, not a size. Display is semibold everywhere; bold is not used. `.hxText(_:)` applies a role's font and color in one call (`HXTextRole`: `rowTitle`, `rowSubtitle`, `meta`, `sectionCaption`, `screenTitle`, `readerTitle`, `quote`).
+**Roles.** Use the role, not a size. Display is semibold; the one bold is a Brief card's lead sentence (an idea, a story's title). `.hxText(_:)` applies a role's font and color in one call (`HXTextRole`: `rowTitle`, `rowSubtitle`, `meta`, `sectionCaption`, `screenTitle`, `readerTitle`, `quote`).
 
 | Role | Font |
 |---|---|
@@ -151,8 +151,11 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 | Section header | `AppFont.display(.subheadline)` |
 | Row title | `AppFont.body()`; `.subheadline(.semibold)` in a dense card |
 | Row detail, metadata | `AppFont.subheadline()` or `.footnote()` in `.hxSecondary` |
+| A sentence to read on a card (a learned rule, an answer played back) | `AppFont.body()`; footnote is for labels and notes, never for a sentence you read |
 | Kicker, chip, trailing note | `AppFont.caption(.medium)` |
 | Button | `AppFont.body(.semibold)` |
+
+**A card's headline** (its title or its question, on the card and in the writing sheet) is in the card's hue while it is short, and in `hxTextPrimary` once it runs past about two lines (`DeckPalette.headline(for:)`): a long question in a hue is slower to read, and in dark a pastel headline and the pale button fight for the eye. The kicker, chips and button still carry the color.
 
 ## Controls
 
