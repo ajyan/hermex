@@ -70,7 +70,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         /// The weekly review's cards (`WeeklyReviewModels.swift`): the cover of moments, last week's
         /// intention, one card per value, next week's intention, and the note to the future.
         case cover, lastIntention, value, intention, keepsakes
-        /// The Sunday review's training card: Baki's read of the week's lifting and his proposals.
+        /// The Sunday review's training card: Hulcher's read of the week's lifting and his proposals.
         case training
         /// The Sunday review's money card: the week's spending, read live from `spending.json` (`WeekMoneyCard`).
         case weekMoney
@@ -336,7 +336,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let variant: DeckVariant?
         /// A weekly card's chapter ("remember", "reflect", "values", "steer"); the cover and close have none.
         let chapter: String?
-        /// A training card's headline, its short bullets, and Baki's proposals for next week.
+        /// A training card's headline, its short bullets, and Hulcher's proposals for next week.
         let headline: String?
         let bullets: [String]
         let proposals: [BodyProposal]

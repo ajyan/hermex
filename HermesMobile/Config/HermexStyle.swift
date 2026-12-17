@@ -110,7 +110,7 @@ extension HermexPaper {
     static let feedback = HermexPaper.notes
     /// Meals: the Daily Brief's dinner and week-of-dinners cards.
     static let meal = HermexPaper.reading
-    /// Body: workouts, lifts, and Baki's notes and proposals (the reviews' Body value card wears the
+    /// Body: workouts, lifts, and Hulcher's notes and proposals (the reviews' Body value card wears the
     /// review's paper, like every value card). Cyan,
     /// since a teal read as Brain's mint beside it in the drawer.
     static let training = HermexPaper.video
@@ -308,7 +308,7 @@ extension HXCard where Kicker == EmptyView, Footer == EmptyView {
 
 /// The "Needs you" slot on a module home (DESIGN.md § Module home): one thing waiting on him, as a
 /// request card under the screen's Now card. `kicker` names who asks when it isn't Atlas
-/// ("Needs you · Baki"). Its buttons take the request paper through `\.hxPaper`.
+/// ("Needs you · Hulcher"). Its buttons take the request paper through `\.hxPaper`.
 struct HXNeedsYouCard<Content: View>: View {
     var kicker = "Needs you"
     var title: String?

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The live workout (board 2C), pushed as `.bodyWorkout(day)`, or as `.bodyReopen(id)` for a saved
-/// workout opened again: the body check, the rough-night and morning-hinge offers and Baki's
+/// workout opened again: the body check, the rough-night and morning-hinge offers and Hulcher's
 /// adjustments, then every lift in order. The
 /// open lift is a glow card with its sets; done lifts fold to their reps and upcoming ones to
 /// their prescription. Ticking a lift's last set opens the next. Changes save as he goes; leaving

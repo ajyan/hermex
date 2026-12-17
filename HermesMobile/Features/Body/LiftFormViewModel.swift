@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// A lift's Form page: its cue card from the lift's detail, and picking which cue Baki uses. A
+/// A lift's Form page: its cue card from the lift's detail, and picking which cue Hulcher uses. A
 /// pick shows at once and goes back to the old cue if the server doesn't take it.
 @MainActor
 @Observable
@@ -52,7 +52,7 @@ final class LiftFormViewModel {
         }
     }
 
-    /// Makes cue `index` the one Baki uses. The card shows it at once; the server's answer replaces
+    /// Makes cue `index` the one Hulcher uses. The card shows it at once; the server's answer replaces
     /// the form, and a failure puts the old cue back.
     func pick(_ index: Int) async {
         guard picking == nil, var lift, let before = lift.form, before.cues.indices.contains(index),

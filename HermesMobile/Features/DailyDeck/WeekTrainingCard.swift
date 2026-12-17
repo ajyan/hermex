@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// Baki's proposals on the Sunday review's training card. A decision hides the proposal at once and
+/// Hulcher's proposals on the Sunday review's training card. A decision hides the proposal at once and
 /// brings it back, with a note, if the Body API doesn't take it. It lives on the deck's view model, so
 /// a card the stack redraws keeps what was decided. Without a client the proposals are read-only.
 @MainActor
@@ -55,7 +55,7 @@ final class WeekTrainingModel {
     }
 }
 
-/// The Sunday review's training card: Baki's headline, the week's lifting in numbers (pounds lifted, time, the
+/// The Sunday review's training card: Hulcher's headline, the week's lifting in numbers (pounds lifted, time, the
 /// lifts that went up; e28ba62e11a9), his one line, then each proposal as a compact `CoachProposalCard` (Use,
 /// Not now). The days trained and active minutes stay on the Body value card, drawn once. A card from before
 /// the numbers keeps its bullets. Its kind label stands in for the corner mark, as on the deck's other act cards.
@@ -67,7 +67,7 @@ struct WeekTrainingCard: View {
     var body: some View {
         let proposals = model.visible(card.proposals)
         VStack(alignment: .leading, spacing: 0) {
-            DeckKindLabel(symbol: palette.symbol, text: "Baki · this week", ink: palette.secondaryInk)
+            DeckKindLabel(symbol: palette.symbol, text: "Hulcher · this week", ink: palette.secondaryInk)
             Text(verbatim: card.headline ?? card.title ?? "The week's training")
                 .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(palette.ink)
@@ -135,7 +135,7 @@ struct WeekTrainingCard: View {
         }
     }
 
-    /// Baki's proposal as Body home and the finish screen draw it, in this card's paper.
+    /// Hulcher's proposal as Body home and the finish screen draw it, in this card's paper.
     private func row(_ proposal: BodyProposal) -> some View {
         CoachProposalCard(
             proposal: proposal, style: .compact, paper: palette.colors,

@@ -162,7 +162,7 @@ final class DailyDeckViewModel {
     private let mandarin: (any MandarinPracticeClient)?
     /// Each day's Mandarin practice, kept while this screen lives so a sheet and the card share it.
     @ObservationIgnored private var mandarinPractices: [String: MandarinPractice] = [:]
-    /// Baki's proposals on the Sunday training card: Use and Not now go to the Body API.
+    /// Hulcher's proposals on the Sunday training card: Use and Not now go to the Body API.
     let training: WeekTrainingModel
     /// Starts a chat with these words, from a card that asks Atlas (the money card's rows); nil does nothing.
     @ObservationIgnored var askAtlas: ((String) -> Void)?

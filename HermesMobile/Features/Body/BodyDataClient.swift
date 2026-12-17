@@ -2,7 +2,7 @@ import Foundation
 
 /// The Body API on this user's `hermes-webui` fork (`api/vault_body.py`, over the vault's
 /// `tools/gym.py`): home, today's prescription, saving and finishing a workout, history, a lift's
-/// detail, the plan, Baki's proposals, the sleep history, and picking a lift's cue. Stock upstream
+/// detail, the plan, Hulcher's proposals, the sleep history, and picking a lift's cue. Stock upstream
 /// servers answer 404, which screens treat as "no Body on this server".
 protocol BodyDataClient: Sendable {
     func home() async throws -> BodyHome
@@ -18,11 +18,11 @@ protocol BodyDataClient: Sendable {
     func lift(id: String) async throws -> BodyLift
     func plan() async throws -> BodyPlan
     func savePlan(_ plan: BodyPlan) async throws -> BodyPlan
-    /// Accepts or skips one of Baki's proposals and returns it as decided.
+    /// Accepts or skips one of Hulcher's proposals and returns it as decided.
     func decide(proposalID: String, accept: Bool) async throws -> BodyProposal
     /// The Sleep screen's history, or nil when the server has none (404).
     func sleepHistory() async throws -> SleepHistory?
-    /// Makes cue `index` the one Baki uses on a lift and returns its new form card. `lift` is the
+    /// Makes cue `index` the one Hulcher uses on a lift and returns its new form card. `lift` is the
     /// cue card's key (`form.lift`), which on an alternate week is not the lift's own id.
     func pickCue(lift: String, index: Int) async throws -> BodyForm
     /// Logs something he did with no watch on (a yoga video), dated today, and returns home as it
