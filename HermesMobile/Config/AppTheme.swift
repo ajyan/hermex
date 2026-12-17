@@ -493,6 +493,35 @@ enum ChatWorkingRowPolicy {
         }
         return activeRunStartedAt
     }
+
+    /// The tail row's own start date: the run's, or nil while the newest thing in the turn is
+    /// reply text (words are arriving, or were the last thing to arrive), so the working mark
+    /// rests while Atlas writes (DESIGN.md § States, Working). Anything newer than that text
+    /// brings the row back: a tool call that started or finished after it
+    /// (`hasToolActivitySinceReplyText`), a tool result, a new empty reply. The scrolled-away
+    /// pill keeps counting from `startedAt` for the whole run.
+    static func tailRowStartedAt(
+        runStartedAt: Date?,
+        messages: [ChatMessage],
+        hasToolActivitySinceReplyText: Bool
+    ) -> Date? {
+        guard let runStartedAt else { return nil }
+        if !hasToolActivitySinceReplyText, replyTextIsNewest(in: messages) { return nil }
+        return runStartedAt
+    }
+
+    /// Whether the newest message of the latest turn is reply text. Reads back from the tail
+    /// past the rows that are not part of the turn's work (the app's own `/btw` answers and
+    /// notices, a steering hint) and judges the first message it meets, so it never leaves the
+    /// turn: reply words say yes; a tool result, an empty reply, or the user message that
+    /// opened the turn say no.
+    static func replyTextIsNewest(in messages: [ChatMessage]) -> Bool {
+        for message in messages.reversed() {
+            if message.role?.hasPrefix("local_") == true || message.isSteerMessage { continue }
+            return message.role == "assistant" && message.content?.contains(where: { !$0.isWhitespace }) == true
+        }
+        return false
+    }
 }
 
 enum ChatWorkingElapsedFormatter {

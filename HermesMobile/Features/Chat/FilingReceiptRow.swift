@@ -131,7 +131,7 @@ struct FilingReceiptRow: View {
             .frame(minHeight: 26)
             .contentShape(.interaction, Rectangle().inset(by: -9))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .foregroundStyle(Color.accentColor)
         .disabled(isUndoing)
         .accessibilityLabel(Text("Undo filing"))
@@ -157,7 +157,7 @@ struct FiledPageChip: View {
                     .zoomSource(for: ShellPushDestination.brainRoute(route))
                     .contentShape(.interaction, Capsule().inset(by: -7))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.capsule))
             .accessibilityLabel(Text(verbatim: "\(page.label), \(page.kind.name)"))
             .accessibilityHint(Text("Opens the page"))
         } else {

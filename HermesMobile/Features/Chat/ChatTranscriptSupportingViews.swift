@@ -948,6 +948,8 @@ final class ChatVerticalScrollAxisGuardView: UIView {
 struct ChatWorkingRowView: View {
     let startedAt: Date
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: HXSpace.sm) {
             HXWorkingMark()
@@ -963,7 +965,10 @@ struct ChatWorkingRowView: View {
             }
         }
         .padding(.vertical, HXSpace.sm)
-        .transition(.opacity)
+        // Fades in like a fresh reply row and leaves at once, so it never lingers over the
+        // reply's first line. The curve rides on the transition; the rows around it never
+        // animate their layout. Reduce Motion snaps.
+        .transition(HXMotion.freshRowTransition(isUserRow: false, reduceMotion: reduceMotion))
     }
 }
 

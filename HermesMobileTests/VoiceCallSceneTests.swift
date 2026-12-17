@@ -22,6 +22,29 @@ final class VoiceCallSceneTests: XCTestCase {
         XCTAssertEqual(base(.ended(nil)), .idle)
     }
 
+    func testACallIsConnectedOncePastConnectingAndUntilItEnds() {
+        // An opening turn takes the call from connecting straight to thinking.
+        for state in [VoiceCallState.listening, .thinking, .speaking, .awaitingApproval("rm"), .reconnecting] {
+            XCTAssertTrue(state.isConnected, "\(state)")
+        }
+        for state in [VoiceCallState.idle, .connecting, .ended(nil), .ended("Lost connection")] {
+            XCTAssertFalse(state.isConnected, "\(state)")
+        }
+    }
+
+    func testOnlyAHangUpOrACleanEndOfAConnectedCallIsNotAnError() {
+        func isError(connected: Bool, failed: Bool = false, hungUp: Bool = false) -> Bool {
+            VoiceCallEndFeedback.isError(everConnected: connected, failed: failed, userHungUp: hungUp)
+        }
+        XCTAssertFalse(isError(connected: true, hungUp: true))
+        XCTAssertFalse(isError(connected: true), "The system's call controls ended a live call")
+        XCTAssertTrue(isError(connected: true, failed: true), "A dropped call")
+        XCTAssertTrue(isError(connected: false), "A start that failed without saying why")
+        XCTAssertTrue(isError(connected: false, failed: true))
+        XCTAssertFalse(isError(connected: false, hungUp: true), "Cancelling while it connects is a hang-up")
+        XCTAssertTrue(isError(connected: true, failed: true, hungUp: true))
+    }
+
     func testReplyLandsFirstAndACutOffWins() {
         func resolved(_ base: VoiceCallScenePhase, now: TimeInterval) -> VoiceCallScenePhase {
             .resolved(base: base, now: now, convergeUntil: 10, interruptUntil: 5)

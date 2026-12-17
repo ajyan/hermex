@@ -291,6 +291,53 @@ final class ChatTranscriptDisplaySettingsTests: XCTestCase {
         ))
     }
 
+    func testTailRowRestsOnlyWhileReplyTextIsTheNewestThingInTheTurn() {
+        let startedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        func message(_ role: String, _ content: String, displayKind: String? = nil) -> ChatMessage {
+            ChatMessage(role: role, content: content, timestamp: nil, messageId: nil, displayKind: displayKind)
+        }
+        func tailRow(_ messages: [ChatMessage], toolActivitySinceText: Bool = false) -> Date? {
+            ChatWorkingRowPolicy.tailRowStartedAt(
+                runStartedAt: startedAt,
+                messages: messages,
+                hasToolActivitySinceReplyText: toolActivitySinceText
+            )
+        }
+        let opened = [message("user", "First"), message("assistant", "An earlier reply"), message("user", "Next")]
+        let words = opened + [message("assistant", "On it")]
+
+        XCTAssertEqual(tailRow(opened), startedAt, "The last turn's words are not this turn's")
+        XCTAssertEqual(tailRow(opened + [message("assistant", " \n")]), startedAt, "An empty streaming reply has no words yet")
+
+        XCTAssertNil(tailRow(words), "Words are arriving")
+        XCTAssertEqual(tailRow(words, toolActivitySinceText: true), startedAt, "A tool call after the words brings the row back")
+        XCTAssertNil(tailRow(opened + [message("assistant", "On it\n\nDone")]), "More words rest it again")
+
+        XCTAssertEqual(tailRow(words + [message("tool", "output")]), startedAt, "A tool result is newer than the words")
+        XCTAssertEqual(
+            tailRow(words + [message("tool", "output"), message("assistant", "")]),
+            startedAt,
+            "So is a new, still empty reply"
+        )
+        XCTAssertNil(tailRow(words + [message("tool", "output"), message("assistant", "Done")]))
+
+        let btwAnswer = message("local_assistant", "**BTW** What time is it?\n\nNoon.")
+        XCTAssertEqual(tailRow(opened + [btwAnswer]), startedAt, "A /btw answer is not the reply")
+        XCTAssertEqual(tailRow(opened + [message("assistant", ""), btwAnswer]), startedAt)
+        XCTAssertNil(tailRow(words + [btwAnswer]), "Nor is it newer work: the reply above it is still the newest")
+        XCTAssertNil(
+            tailRow(words + [message("user", "Faster", displayKind: "steer")]),
+            "A steering hint rides inside the turn"
+        )
+
+        XCTAssertNil(
+            ChatWorkingRowPolicy.tailRowStartedAt(
+                runStartedAt: nil, messages: opened, hasToolActivitySinceReplyText: true
+            ),
+            "No run, no row"
+        )
+    }
+
     func testWorkingElapsedLabelUsesCompactUnits() {
         let startedAt = Date(timeIntervalSince1970: 1_700_000_000)
 

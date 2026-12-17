@@ -203,7 +203,7 @@ struct SessionInteractiveRow: View {
                 searchExcerpt: viewModel.searchExcerpt(for: session, searchText: searchText)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .overlay(alignment: .trailing) {
             if viewModel.isSummarizing(session) {
                 ProgressView()
