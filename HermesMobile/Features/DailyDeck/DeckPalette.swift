@@ -140,6 +140,7 @@ struct DeckPalette: Equatable {
         case .weekHeld: ("checkmark.seal", "Did it hold?")
         case .weekPlan: ("scope", "Next week's intention")
         case .weekLetter: ("envelope", "A letter to next year")
+        case .weekValues: ("heart.circle", "Your values")
         case .value: ("heart.circle", "Value")
         case .prompt: ("pencil.line", "Reflect")
         case .close: ("checkmark.seal", "Close")
@@ -182,7 +183,7 @@ struct DeckPalette: Equatable {
         case .cover, .lastIntention, .value, .intention, .keepsakes: return .week
         case .training: return .training
         case .weekMoney: return .money
-        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter:
+        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter, .weekValues:
             return month(card)
         case .item, .unknown:
             switch card.itemKind {

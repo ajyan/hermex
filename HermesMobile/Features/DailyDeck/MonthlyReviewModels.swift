@@ -56,6 +56,32 @@ struct DeckMonth: Decodable, Equatable {
     let themes: [Theme]
     /// Quotes and highlights he saved in his second brain that speak to the card.
     let library: [LibraryQuote]
+    /// The weekly values card: one row per value, scored 1-10, each with a line on the week and his words.
+    let values: [ValueRow]
+
+    struct ValueRow: Decodable, Equatable, Identifiable {
+        let id: String
+        let name: String
+        /// One line on how the week went for this value.
+        let read: String?
+        /// At most one of his own entries that shows it.
+        let snippets: [Snippet]
+        /// Becoming a dad's letter days (1 Monday ... 7 Sunday) and what they count.
+        let days: [Int]
+        let statLabel: String?
+
+        private enum CodingKeys: String, CodingKey { case id, name, read, snippets, days, statLabel }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? id
+            read = try? c.decodeIfPresent(String.self, forKey: .read)
+            snippets = ((try? c.decodeIfPresent([Lossy<Snippet>].self, forKey: .snippets)) ?? []).compactMap(\.value)
+            days = (try? c.decodeIfPresent([Int].self, forKey: .days)) ?? []
+            statLabel = try? c.decodeIfPresent(String.self, forKey: .statLabel)
+        }
+    }
 
     struct Total: Decodable, Equatable {
         let value: Int
@@ -240,7 +266,7 @@ struct DeckMonth: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case name, totals, weeks, firstWeekday, daysInMonth, rows, pips, symbol, stat, days
         case marked, weekScores, year, months, snippets, advisors, tiles, sleep, themes, library
-        case dayLines, labels, scored, inputFirst, held, proposal, bodyWeek, bodyMonth
+        case dayLines, labels, scored, inputFirst, held, proposal, bodyWeek, bodyMonth, values
     }
 
     init(from decoder: Decoder) throws {
@@ -268,6 +294,7 @@ struct DeckMonth: Decodable, Equatable {
         sleep = try? c.decodeIfPresent(Sleep.self, forKey: .sleep)
         themes = list(.themes)
         library = list(.library)
+        values = list(.values)
         dayLines = list(.dayLines)
         labels = (try? c.decodeIfPresent([String].self, forKey: .labels)) ?? []
         scored = try? c.decodeIfPresent(Bool.self, forKey: .scored)

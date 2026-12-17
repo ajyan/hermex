@@ -307,3 +307,98 @@ struct WeekLetterCard: View {
         .contentShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
     }
 }
+
+/// How he lived his values this week: one row per value with the week's line on it and a 1–10 score
+/// (`scores[valueID]`). A row with his words behind it opens to show them, and Becoming a dad's row also
+/// shows the days he wrote to her. Replaces v4's five value cards.
+struct WeekValuesCard: View {
+    let card: DeckCard
+    let palette: DeckPalette
+    let viewModel: DailyDeckViewModel
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        let scores = viewModel.answer(for: card)?.scores ?? [:]
+        VStack(alignment: .leading, spacing: 0) {
+            WeekKicker(text: card.lines.first ?? "Your values", palette: palette)
+            WeekCardHeading(title: card.title ?? "How you lived them", palette: palette)
+                .padding(.bottom, 6)
+            ForEach(card.month?.values ?? []) { row in
+                VStack(alignment: .leading, spacing: 8) {
+                    WeekScoreRow(title: row.name, score: scores[row.id], palette: palette) {
+                        viewModel.setScore(row.id, $0, for: card)
+                    }
+                    if let read = WeekLastIntentionCard.nonBlank(row.read) {
+                        Text(verbatim: read)
+                            .font(AppFont.footnote())
+                            .foregroundStyle(Color.hxTextPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !row.snippets.isEmpty || !row.days.isEmpty { words(row) }
+                }
+                .padding(.vertical, 12)
+                .overlay(alignment: .top) { Rectangle().fill(Color.hxSeparator).frame(height: 0.5) }
+            }
+        }
+        .monthReveal(card, viewModel, $revealed)
+    }
+
+    /// The row's evidence, folded: a "Your words" toggle that opens to the letters strip and the quote.
+    @ViewBuilder
+    private func words(_ row: DeckMonth.ValueRow) -> some View {
+        let isOpen = open.contains(row.id)
+        Button {
+            withAnimation(HXMotion.pop(reduceMotion: reduceMotion)) {
+                if isOpen { open.remove(row.id) } else { open.insert(row.id) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: row.snippets.isEmpty ? (row.statLabel ?? "This week") : "Your words")
+                    .font(AppFont.footnote(weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(AppFont.caption2(weight: .bold))
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .foregroundStyle(palette.ink)
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.hxPress(.row))
+        .accessibilityLabel(Text(verbatim: "\(row.name): your words"))
+        .accessibilityValue(Text(verbatim: isOpen ? "Open" : "Closed"))
+        if isOpen {
+            VStack(alignment: .leading, spacing: 8) {
+                if !row.days.isEmpty {
+                    HStack(spacing: 8) {
+                        MonthDayStrip(days: Set(row.days), marked: [], count: card.month?.daysInMonth ?? 7,
+                                      revealed: true, paper: palette.colors)
+                        if let label = row.statLabel {
+                            Text(verbatim: "\(row.days.count) \(label)")
+                                .font(AppFont.caption(weight: .medium))
+                                .foregroundStyle(palette.secondaryInk)
+                        }
+                    }
+                }
+                ForEach(Array(row.snippets.enumerated()), id: \.offset) { _, snippet in
+                    Text(verbatim: "\u{201C}\(snippet.text)\u{201D}")
+                        .font(AppFont.serif(style: .subheadline))
+                        .foregroundStyle(Color.hxTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let day = snippet.day {
+                        Text(verbatim: day)
+                            .font(AppFont.caption(weight: .medium))
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            .transition(.opacity)
+        }
+    }
+}

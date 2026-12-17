@@ -795,6 +795,8 @@ struct MonthQuestionCard: View {
         let month = card.month
         let answer = viewModel.answer(for: card)?.text ?? ""
         VStack(alignment: .leading, spacing: 0) {
+            // A weekly pattern names where it sits ("Pattern 1 of 2") above its title.
+            if let kicker = card.lines.first { WeekKicker(text: kicker, palette: palette) }
             if let title = card.title {
                 // The same header as the month's insight and sleep cards.
                 Text(verbatim: title)
@@ -804,6 +806,15 @@ struct MonthQuestionCard: View {
                     .padding(.trailing, clearance)
                     .padding(.bottom, 18)
                     .accessibilityAddTraits(.isHeader)
+            }
+            // A weekly pattern's one line on what kept showing up.
+            if let line = WeekLastIntentionCard.nonBlank(card.body) {
+                Text(verbatim: line)
+                    .font(AppFont.body())
+                    .foregroundStyle(Color.hxTextPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, -8)
+                    .padding(.bottom, 20)
             }
             if month?.inputFirst == true {
                 answerBlock(answer).padding(.bottom, 24)
@@ -853,7 +864,10 @@ struct MonthQuestionCard: View {
 
     private func answerBlock(_ answer: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            WeekCardHeading(title: card.question ?? "", palette: palette)
+            // A question that is already the card's title isn't asked twice.
+            if let question = card.question, question != card.title {
+                WeekCardHeading(title: question, palette: palette)
+            }
             WeekWordsBox(text: answer, placeholder: "In your words", palette: palette) { isEditing = true }
         }
     }
