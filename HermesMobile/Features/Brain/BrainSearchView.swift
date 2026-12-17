@@ -29,6 +29,7 @@ struct BrainSearchView: View {
             )
         }
         .brainListStyle()
+        .brainSearchMotion(viewModel)
         .hxNavigationTitle(module.defaultTitle)
         .searchable(
             text: $viewModel.query,
@@ -73,29 +74,45 @@ struct BrainSearchResults: View {
         trimmed(query).count >= 2
     }
 
+    /// What the list holds for a query: its rows, decided apart from the view so they can be tested.
+    enum Content: Equatable {
+        /// A query too short to search, or nothing asked yet.
+        case none
+        case failed
+        /// The spinner row: a search with no results on screen to keep.
+        case searching
+        case noMatches
+        /// The matching groups. While the next search runs they hold still and `searchingIn` names the
+        /// group whose header carries the searching mark (the first); there is no spinner row, which
+        /// would push every result down a line on each keystroke.
+        case groups([BrainSearchGroup], searchingIn: BrainModuleID?)
+    }
+
+    static func content(query: String, result: BrainSearchResult?, isSearching: Bool, didFail: Bool) -> Content {
+        guard isActive(query) else { return .none }
+        if didFail { return .failed }
+        guard let result else { return isSearching ? .searching : .none }
+        let groups = result.groups.filter { !$0.items.isEmpty }
+        if groups.isEmpty { return isSearching ? .searching : .noMatches }
+        return .groups(groups, searchingIn: isSearching ? groups.first?.module : nil)
+    }
+
     var body: some View {
-        if Self.isActive(query) {
-            if didFail {
-                HXFailedView(title: "Couldn't search", message: "Check your connection.", style: .inline, retry: onRetry)
-                    .brainListRow()
-            } else if let result {
-                let groups = result.groups.filter { !$0.items.isEmpty }
-                if groups.isEmpty {
-                    if isSearching {
-                        progressRow
-                    } else {
-                        ContentUnavailableView.search(text: Self.trimmed(query))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-                } else {
-                    if isSearching { progressRow }
-                    ForEach(groups, id: \.module) { group in
-                        section(for: group)
-                    }
-                }
-            } else if isSearching {
-                progressRow
+        switch Self.content(query: query, result: result, isSearching: isSearching, didFail: didFail) {
+        case .none:
+            EmptyView()
+        case .failed:
+            HXFailedView(title: "Couldn't search", message: "Check your connection.", style: .inline, retry: onRetry)
+                .brainListRow()
+        case .searching:
+            progressRow
+        case .noMatches:
+            ContentUnavailableView.search(text: Self.trimmed(query))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+        case .groups(let groups, let searchingIn):
+            ForEach(groups, id: \.module) { group in
+                section(for: group, showsProgress: group.module == searchingIn)
             }
         }
     }
@@ -109,11 +126,13 @@ struct BrainSearchResults: View {
             .listRowBackground(Color.clear)
     }
 
-    private func section(for group: BrainSearchGroup) -> some View {
+    private func section(for group: BrainSearchGroup, showsProgress: Bool) -> some View {
         Section {
+            // The server sends each page once per module, so a hit's route is its row's alone.
             ForEach(group.items, id: \.id) { ref in
                 NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
                     BrainSearchResultRow(ref: ref)
+                        .brainZoomSource(.page(ref.module, ref.id))
                 }
                 .brainListRow()
             }
@@ -125,6 +144,7 @@ struct BrainSearchResults: View {
                         .font(AppFont.subheadline())
                         .foregroundStyle(Color.accentColor)
                         .frame(minHeight: HXSpace.rowCompact)
+                        .brainZoomSource(.searchAll(group.module, query: Self.trimmed(query)))
                 }
                 .brainListRow()
             }
@@ -134,7 +154,37 @@ struct BrainSearchResults: View {
                 count: group.total
             )
             .textCase(nil)
+            // An overlay, so the mark coming and going never changes the header's height.
+            .overlay(alignment: .trailing) {
+                if showsProgress {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text(verbatim: "Searching"))
+                        .transition(.opacity)
+                }
+            }
         }
+    }
+}
+
+extension View {
+    /// A search list's motion: one `swap` for the whole result set as a search lands (rows added and
+    /// removed), and `quickState` for the searching mark coming and going. Rows never stagger while he
+    /// types. Put it on the `List` that holds `BrainSearchResults`, since a list animates its own row changes.
+    func brainSearchMotion(_ viewModel: BrainSearchViewModel) -> some View {
+        modifier(BrainSearchMotion(result: viewModel.result, isSearching: viewModel.isSearching))
+    }
+}
+
+private struct BrainSearchMotion: ViewModifier {
+    let result: BrainSearchResult?
+    let isSearching: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(HXMotion.swap(reduceMotion: reduceMotion), value: result)
+            .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: isSearching)
     }
 }
 

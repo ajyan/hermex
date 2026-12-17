@@ -164,6 +164,8 @@ struct BrainShelfCard: View {
                 NavigationLink(value: ShellPushDestination.brainRoute(route)) {
                     // A secondary button in the card's own paper, like "Open the diagram".
                     HXChip(paper: paper, symbol: card.sourceModule?.symbolName, label: card.sourceLabel)
+                        // A chip, so no corner radius: the zoom would clip it away.
+                        .brainZoomSource(route, owns: card.zoomsSource, cornerRadius: nil)
                         .frame(minHeight: HXSpace.rowCompact)
                         .contentShape(Rectangle())
                 }

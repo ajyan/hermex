@@ -12,6 +12,23 @@ struct BrainReaderPageLayout {
     let backlinks: [BrainRef]
     let unlinkedRefs: [BrainRef]
     let unlinkedTotal: Int
+    /// Further reading's two sections: the page's sources, then pages that share its tags.
+    let furtherSources: [BrainRef]
+    let furtherTagged: [BrainRef]
+    /// Which row each page on this screen zooms out of, top to bottom (`ZoomSection`).
+    let zoom: BrainZoomClaims
+
+    /// The reader's sections that open pages, as `zoom` names them.
+    enum ZoomSection {
+        static let linkCards = "links"
+        static let trail = "trail"
+        static let hubPages = "hub"
+        static let backlinks = "backlinks"
+        static let unlinked = "unlinked"
+        static let sources = "sources"
+        static let tagged = "tagged"
+        static let paging = "paging"
+    }
 
     init(page: BrainPage, person: BrainPersonPage?) {
         hubPages = BrainConnectionsLayout.hubPages(page)
@@ -24,6 +41,42 @@ struct BrainReaderPageLayout {
             ?? (refs: page.unlinked, total: page.unlinkedCount)
         unlinkedRefs = unlinked.refs
         unlinkedTotal = unlinked.total
+        (furtherSources, furtherTagged) = BrainReaderLayout.furtherGroups(page.further)
+        zoom = Self.zoomClaims(page: page, hubPages: hubPages, linkCards: linkCards, backlinks: backlinks,
+                               unlinked: unlinkedRefs, sources: furtherSources, tagged: furtherTagged)
+    }
+
+    /// One zoom source per page the reader links to. The link cards always carry theirs, so they claim
+    /// first; then the trail's hub, the hub's own pages, the mentions, Further reading and a journal
+    /// day's neighbours, in reading order. The backlinks under "Show all" claim last: until it is
+    /// tapped they aren't on screen, so a page among them that a later section also shows opens from
+    /// that section's row.
+    private static func zoomClaims(page: BrainPage, hubPages: [BrainRef], linkCards: [BrainRef], backlinks: [BrainRef],
+                                   unlinked: [BrainRef], sources: [BrainRef], tagged: [BrainRef]) -> BrainZoomClaims {
+        var claims = BrainZoomClaims()
+        func claim(_ refs: [BrainRef], _ section: String) {
+            for (row, ref) in refs.enumerated() { claims.claim(.page(ref.module, ref.id), section: section, row: row) }
+        }
+        claim(linkCards, ZoomSection.linkCards)
+        if let hub = page.hub?.ref { claims.claim(.page(hub.module, hub.id), section: ZoomSection.trail) }
+        for (row, ref) in hubPages.enumerated() {
+            claims.claim(.pageInHub(ref.module, ref.id, hub: page.item.id), section: ZoomSection.hubPages, row: row)
+        }
+        let shownBacklinks = BrainReaderLayout.backlinkPreviewCount
+        claim(Array(backlinks.prefix(shownBacklinks)), ZoomSection.backlinks)
+        claim(unlinked, ZoomSection.unlinked)
+        claim(sources, ZoomSection.sources)
+        claim(tagged, ZoomSection.tagged)
+        if page.item.module == .journal {
+            // Row 0 is the previous day, row 1 the next.
+            for (row, ref) in [page.prev, page.next].enumerated() {
+                if let ref { claims.claim(.page(ref.module, ref.id), section: ZoomSection.paging, row: row) }
+            }
+        }
+        for (row, ref) in backlinks.enumerated().dropFirst(shownBacklinks) {
+            claims.claim(.page(ref.module, ref.id), section: ZoomSection.backlinks, row: row)
+        }
+        return claims
     }
 }
 
@@ -155,14 +208,12 @@ struct BrainReaderView: View {
     @State private var pendingStep: Int?
     @State private var stepFailed = false
     /// The step that failed, so the pager can try it again.
-    @State private var failedMove: (target: BrainRef, edge: Edge)?
+    @State private var failedMove: (target: BrainRef, hub: String, edge: Edge)?
     /// A person page's Log sheet, and the Messages sheet its Text button opens.
     @State private var showsLog = false
     @State private var texting: DeckMessage?
     /// A text Messages reported sent that couldn't be logged: its words, for Try again.
     @State private var unloggedText: String?
-    /// Bumped by each logged catch-up or saved facts edit; plays the success haptic.
-    @State private var loggedCount = 0
     /// A person page's Edit facts sheet, and the state of the Undo its save offers.
     @State private var showsFacts = false
     @State private var isUndoingFacts = false
@@ -200,6 +251,8 @@ struct BrainReaderView: View {
         content
             .hxLoadSwap(viewModel.state.phase)
             .id(viewModel.id)
+            // A pager or journal step: the next page slides in from the side it sits on (`move`); under
+            // Reduce Motion it snaps.
             .transition(reduceMotion ? .opacity : .asymmetric(
                 insertion: .move(edge: stepEdge).combined(with: .opacity), removal: .opacity))
             // The saved copy before the first frame, so the zoom into the page lands on it.
@@ -234,14 +287,13 @@ struct BrainReaderView: View {
                     BrainPersonFactsSheet(name: viewModel.page?.item.title ?? "them", facts: facts) { change in
                         factsUndoFailure = nil
                         try await viewModel.saveFacts(change)
-                        loggedCount += 1
                     }
                 }
             }
             .sheet(isPresented: $showsLog) {
+                // Returns as the server takes the note, so the sheet is gone when its row lands on the page.
                 BrainPersonLogSheet(name: viewModel.page?.item.title ?? "them") { text in
                     _ = try await viewModel.logCatchUp(text, kind: .note)
-                    loggedCount += 1
                 }
             }
             .sheet(item: $texting) { message in
@@ -259,7 +311,9 @@ struct BrainReaderView: View {
             } message: {
                 Text(verbatim: "Your text went out, but the server didn't record it on their page.")
             }
-            .hxSensoryFeedback(.success, trigger: loggedCount)
+            // As the server takes a catch-up or a facts edit, never on the tap. A pager step swaps the
+            // view model, so only a count that grew plays.
+            .hxSensoryFeedback(.success, trigger: viewModel.landedWrites) { old, new in new > old }
             .sheet(isPresented: $showsHubPages) {
                 if let hub = viewModel.page?.hub {
                     BrainHubPagesSheet(hub: hub, currentID: viewModel.id, onPick: jump)
@@ -278,7 +332,11 @@ struct BrainReaderView: View {
                 try? await labels.load(feature: key.feature, item: key.item)
             }
             .hxSensoryFeedback(.error, trigger: failedSteps)
-            .onDisappear { stepTask?.cancel() }
+            // A cancelled step never reaches its own end, so its spinner is cleared here.
+            .onDisappear {
+                stepTask?.cancel()
+                pendingStep = nil
+            }
     }
 
     private var labelsAvailable: Bool { availability?.labelsAvailable == true }
@@ -320,7 +378,6 @@ struct BrainReaderView: View {
         do {
             _ = try await viewModel.logCatchUp(words, kind: .texted)
             unloggedText = nil
-            loggedCount += 1
         } catch {
             unloggedText = words
         }
@@ -333,36 +390,47 @@ struct BrainReaderView: View {
         guard let hub = viewModel.page?.hub,
               let target = direction < 0 ? hub.prev : hub.next
         else { return }
-        move(to: target, in: hub, from: direction < 0 ? .leading : .trailing)
+        move(to: target, hub: hub.ref.id, from: direction < 0 ? .leading : .trailing)
+    }
+
+    /// Moves to the previous (-1) or next (+1) journal day in place, as the pager moves through a hub:
+    /// the day slides in from the side it sits on, and Back still returns to where the reader came from.
+    private func stepJournal(_ direction: Int) {
+        guard let page = viewModel.page, let target = direction < 0 ? page.prev : page.next else { return }
+        move(to: target, hub: nil, from: direction < 0 ? .leading : .trailing)
     }
 
     /// Moves to a page picked from the hub's list, sliding in from the side it sits on.
     private func jump(to target: BrainRef) {
         guard let hub = viewModel.page?.hub else { return }
         let before = (hub.pages.firstIndex { $0.id == target.id } ?? 0) < (hub.index ?? 0)
-        move(to: target, in: hub, from: before ? .leading : .trailing)
+        move(to: target, hub: hub.ref.id, from: before ? .leading : .trailing)
     }
 
     /// Tries the step that failed again.
     private func retry() {
-        guard let failedMove, let hub = viewModel.page?.hub else { return }
-        move(to: failedMove.target, in: hub, from: failedMove.edge)
+        guard let failedMove else { return }
+        move(to: failedMove.target, hub: failedMove.hub, from: failedMove.edge)
     }
 
-    private func move(to target: BrainRef, in hub: BrainHubContext, from edge: Edge) {
+    /// Swaps the reader to `target` once it has loaded: a hub's page (`hub` is the hub's id) or a
+    /// journal day (no hub). A hub step that can't load says so on the pager; a journal day that can't
+    /// is pushed instead, so its own screen says why and offers Try again.
+    private func move(to target: BrainRef, hub: String?, from edge: Edge) {
         let current = viewModel
         stepTask?.cancel()
         pendingStep = edge == .leading ? -1 : 1
         stepFailed = false
         failedMove = nil
         stepTask = Task {
-            let next = await current.loadedSibling(module: target.module, id: target.id, hub: hub.ref.id)
+            let next = await current.loadedSibling(module: target.module, id: target.id, hub: hub)
             guard !Task.isCancelled else { return }
             pendingStep = nil
             guard let next else {
+                guard let hub else { return push(.page(target.module, target.id)) }
                 failedSteps += 1
                 stepFailed = true
-                failedMove = (target, edge)
+                failedMove = (target, hub, edge)
                 return
             }
             stepEdge = edge
@@ -403,7 +471,9 @@ struct BrainReaderView: View {
                     ? { showsFacts = true } : nil,
                 photo: page.photo.map { photo in
                     BrainPagePhoto(photo: photo, server: server) { [viewModel] in await viewModel.photoData(id: $0) }
-                }
+                },
+                pendingStep: pendingStep,
+                onJournalStep: stepJournal
             )
             .refreshable { await viewModel.load() }
         }
@@ -429,6 +499,10 @@ struct BrainReaderContent: View {
     var onEditFacts: (() -> Void)?
     /// A story page's photo, under its title; nil on every other page.
     var photo: BrainPagePhoto?
+    /// The journal step being loaded (-1 or +1); its link shows a spinner meanwhile.
+    var pendingStep: Int?
+    /// Moves to the previous (-1) or next (+1) journal day in place; nil pushes the day instead.
+    var onJournalStep: ((Int) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Built once per page load, by the view model: a structured person page's header, chips,
     /// Catch up, About and timeline, its words already parsed.
@@ -456,9 +530,12 @@ struct BrainReaderContent: View {
 
     init(page: BrainPage, person: BrainPersonPage?, layout: BrainReaderPageLayout, isShowingCachedCopy: Bool,
          isMissing: Bool = false, push: @escaping (BrainRoute) -> Void, rating: BrainPageRating? = nil,
-         focusIdea: Int? = nil, onEditFacts: (() -> Void)? = nil, photo: BrainPagePhoto? = nil) {
+         focusIdea: Int? = nil, onEditFacts: (() -> Void)? = nil, photo: BrainPagePhoto? = nil,
+         pendingStep: Int? = nil, onJournalStep: ((Int) -> Void)? = nil) {
         self.onEditFacts = onEditFacts
         self.photo = photo
+        self.pendingStep = pendingStep
+        self.onJournalStep = onJournalStep
         self.page = page
         self.isShowingCachedCopy = isShowingCachedCopy
         self.isMissing = isMissing
@@ -491,7 +568,9 @@ struct BrainReaderContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: HXSpace.xl) {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
-                    BrainTrail(hub: page.hub?.ref)
+                    BrainTrail(hub: page.hub?.ref, zoomsHub: page.hub.map { hub in
+                        layout.zoom.owns(.page(hub.ref.module, hub.ref.id), section: BrainReaderPageLayout.ZoomSection.trail)
+                    } ?? false)
                     if let person {
                         BrainPersonCardView(item: page.item, facts: [], subtitle: person.layout.subtitle)
                         if !person.layout.rhythm.isEmpty {
@@ -688,7 +767,9 @@ struct BrainReaderContent: View {
                 paper: page.item.module.paper,
                 showAllTitle: BrainReaderLayout.hasMoreBacklinks(backlinks, expanded: showsAllBacklinks)
                     ? BrainReaderLayout.showAllTitle(backlinks.count) : nil,
-                onShowAll: { showsAllBacklinks = true }
+                onShowAll: { withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAllBacklinks = true } },
+                zoom: layout.zoom,
+                zoomSection: BrainReaderPageLayout.ZoomSection.backlinks
             )
         }
     }
@@ -702,7 +783,9 @@ struct BrainReaderContent: View {
                 count: unlinkedTotal,
                 refs: unlinkedRefs,
                 paper: page.item.module.paper,
-                footer: BrainConnectionsLayout.cappedFooter(shown: unlinkedRefs.count, total: unlinkedTotal)
+                footer: BrainConnectionsLayout.cappedFooter(shown: unlinkedRefs.count, total: unlinkedTotal),
+                zoom: layout.zoom,
+                zoomSection: BrainReaderPageLayout.ZoomSection.unlinked
             )
         }
     }
@@ -715,9 +798,10 @@ struct BrainReaderContent: View {
             // A hub inside another hub: its pager walks the parent, so its own list says which.
             title: page.hub == nil ? "In this hub" : "Pages under this one",
             count: hubPages.count,
-            rows: shown.map { BrainReaderRefSection.Row(ref: $0, subtitle: $0.snippet) },
+            rows: refRows(shown, section: BrainReaderPageLayout.ZoomSection.hubPages, subtitle: \.snippet,
+                          route: { .pageInHub($0.module, $0.id, hub: page.item.id) }),
             showAllTitle: hubPages.count > shown.count ? BrainReaderLayout.showAllTitle(hubPages.count) : nil,
-            onShowAll: { showsAllHubPages = true },
+            onShowAll: { withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAllHubPages = true } },
             route: { .pageInHub($0.module, $0.id, hub: page.item.id) },
             // Every row is a wiki page, so a kind tile would only repeat itself.
             showsIcons: false
@@ -729,20 +813,28 @@ struct BrainReaderContent: View {
     /// with the tags it shares, so every row says why it's here.
     @ViewBuilder
     private var furtherReading: some View {
-        let groups = BrainReaderLayout.furtherGroups(page.further)
-        if !groups.sources.isEmpty {
+        if !layout.furtherSources.isEmpty {
             BrainReaderRefSection(
                 title: "Sources",
-                count: groups.sources.count,
-                rows: groups.sources.map { BrainReaderRefSection.Row(ref: $0, subtitle: $0.snippet) }
+                count: layout.furtherSources.count,
+                rows: refRows(layout.furtherSources, section: BrainReaderPageLayout.ZoomSection.sources, subtitle: \.snippet)
             )
         }
-        if !groups.tagged.isEmpty {
+        if !layout.furtherTagged.isEmpty {
             BrainReaderRefSection(
                 title: "Also tagged",
-                count: groups.tagged.count,
-                rows: groups.tagged.map { BrainReaderRefSection.Row(ref: $0, subtitle: $0.reason) }
+                count: layout.furtherTagged.count,
+                rows: refRows(layout.furtherTagged, section: BrainReaderPageLayout.ZoomSection.tagged, subtitle: \.reason)
             )
+        }
+    }
+
+    /// A section's rows, each marked as its page's zoom source where it holds the claim.
+    private func refRows(_ refs: [BrainRef], section: String, subtitle: KeyPath<BrainRef, String>,
+                         route: (BrainRef) -> BrainRoute = { .page($0.module, $0.id) }) -> [BrainReaderRefSection.Row] {
+        refs.enumerated().map { row, ref in
+            BrainReaderRefSection.Row(ref: ref, subtitle: ref[keyPath: subtitle],
+                                      zooms: layout.zoom.owns(route(ref), section: section, row: row))
         }
     }
 
@@ -757,11 +849,11 @@ struct BrainReaderContent: View {
         if let unit, page.prev != nil || page.next != nil {
             HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
                 if let prev = page.prev {
-                    pagingLink(prev, text: "‹ \(title(of: prev))", label: "Previous \(unit), \(title(of: prev))")
+                    pagingLink(prev, step: -1, text: "‹ \(title(of: prev))", label: "Previous \(unit), \(title(of: prev))")
                 }
                 Spacer(minLength: 0)
                 if let next = page.next {
-                    pagingLink(next, text: "\(title(of: next)) ›", label: "Next \(unit), \(title(of: next))")
+                    pagingLink(next, step: 1, text: "\(title(of: next)) ›", label: "Next \(unit), \(title(of: next))")
                         .multilineTextAlignment(.trailing)
                 }
             }
@@ -772,14 +864,34 @@ struct BrainReaderContent: View {
         ref.title.isEmpty ? ref.id : ref.title
     }
 
-    private func pagingLink(_ ref: BrainRef, text: String, label: String) -> some View {
-        NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
+    /// A neighbouring journal day. It turns the page in place (`onJournalStep`), the day sliding in
+    /// from its side; without a stepper it pushes the day, zooming out of the link. A link that turns
+    /// the page is no zoom source: after a step, the link back names the day this reader was opened on,
+    /// which is the id the reader itself shrinks into on Back.
+    @ViewBuilder
+    private func pagingLink(_ ref: BrainRef, step: Int, text: String, label: String) -> some View {
+        let route = BrainRoute.page(ref.module, ref.id)
+        let words = HStack(spacing: HXSpace.xs) {
+            // The spinner sits on the link's inner side, so the day's name doesn't move.
+            if pendingStep == step, step > 0 { ProgressView().controlSize(.small) }
             Text(verbatim: text)
                 .font(AppFont.subheadline())
                 .foregroundStyle(Color.accentColor)
                 .lineLimit(2)
-                .frame(minHeight: HXSpace.rowCompact)
-                .contentShape(Rectangle())
+            if pendingStep == step, step < 0 { ProgressView().controlSize(.small) }
+        }
+        .frame(minHeight: HXSpace.rowCompact)
+        .contentShape(Rectangle())
+        // A text link, so no corner radius; a source only when the day is pushed.
+        .brainZoomSource(route, owns: onJournalStep == nil
+                            && layout.zoom.owns(route, section: BrainReaderPageLayout.ZoomSection.paging, row: step < 0 ? 0 : 1),
+                         cornerRadius: nil)
+        Group {
+            if let onJournalStep {
+                Button { onJournalStep(step) } label: { words }
+            } else {
+                NavigationLink(value: ShellPushDestination.brainRoute(route)) { words }
+            }
         }
         .buttonStyle(.hxPress(.row))
         .accessibilityLabel(Text(verbatim: label))
@@ -792,6 +904,8 @@ struct BrainReaderRefSection: View {
     struct Row {
         let ref: BrainRef
         let subtitle: String
+        /// Whether this row is where its page opens from (`BrainZoomClaims`).
+        var zooms = false
     }
 
     let title: String
@@ -807,6 +921,7 @@ struct BrainReaderRefSection: View {
     var showsIcons = true
     /// The separator starts where the row's text does (thumbnail plus spacing).
     @ScaledMetric(relativeTo: .body) private var separatorInset = BrainStyle.searchThumbnailSize + HXSpace.md
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -814,17 +929,22 @@ struct BrainReaderRefSection: View {
             VStack(spacing: 0) {
                 // A section's rows never reorder ("Show all" only appends), so position is a stable id.
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 { separator }
-                    NavigationLink(value: ShellPushDestination.brainRoute(route(row.ref))) {
-                        HStack(spacing: HXSpace.sm) {
-                            BrainSearchResultRow(ref: row.ref, subtitle: row.subtitle, showsLeading: showsIcons)
-                            Image(systemName: "chevron.right")
-                                .font(AppFont.caption().weight(.semibold))
-                                .foregroundStyle(Color.hxTextSecondary)
-                                .accessibilityHidden(true)
+                    Group {
+                        if index > 0 { separator }
+                        NavigationLink(value: ShellPushDestination.brainRoute(route(row.ref))) {
+                            HStack(spacing: HXSpace.sm) {
+                                BrainSearchResultRow(ref: row.ref, subtitle: row.subtitle, showsLeading: showsIcons)
+                                Image(systemName: "chevron.right")
+                                    .font(AppFont.caption().weight(.semibold))
+                                    .foregroundStyle(.hxSecondary)
+                                    .accessibilityHidden(true)
+                            }
+                            .brainZoomSource(route(row.ref), owns: row.zooms)
                         }
+                        .buttonStyle(.hxPress(.row))
                     }
-                    .buttonStyle(.hxPress(.row))
+                    // "Show all" opens the rest in place (the caller's `disclosure` transaction).
+                    .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
                 }
                 if let showAllTitle {
                     separator

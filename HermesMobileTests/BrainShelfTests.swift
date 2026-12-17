@@ -326,6 +326,18 @@ final class BrainShelfTests: XCTestCase {
         XCTAssertEqual(bare.kicker, "Nov 1, 2026")
     }
 
+    func testTwoTakesOnOneIdeaShareOneZoomSource() {
+        let idea = BrainShelfSource(module: .wiki, id: "wiki/sources/small-tools.md", title: "Small tools")
+        let cards = BrainShelfLayout.cards(BrainShelf(entries: [
+            BrainShelfEntry(id: "takes/2026-W45.md", date: "2026-11-06", text: "Second thoughts.", source: idea),
+            BrainShelfEntry(id: "takes/2026-W45.md", date: "2026-11-04", text: "First take.", source: idea),
+            BrainShelfEntry(id: "takes/2026-W44.md", date: "2026-10-29", text: "No page for this one."),
+        ]), kind: .takes)
+        XCTAssertEqual(cards.map(\.source), [cards[0].source, cards[0].source, nil])
+        XCTAssertNotNil(cards[0].source)
+        XCTAssertEqual(cards.map(\.zoomsSource), [true, false, false], "the page grows from the first chip that opens it")
+    }
+
     func testCardIdentityHoldsWhenIdsRepeat() {
         let twin = BrainShelfEntry(id: "takes/2026-W45.md", date: "2026-11-04", text: "Same file, same day.")
         let cards = BrainShelfLayout.cards(BrainShelf(entries: [twin, twin, twin]), kind: .takes)
