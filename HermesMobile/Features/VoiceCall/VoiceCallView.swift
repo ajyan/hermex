@@ -241,7 +241,7 @@ struct VoiceCallView: View {
     /// The close paths overlap (a Close button, then its sheet's dismissal); report once.
     @State private var didReport = false
     @State private var levels = VoiceCallAudioLevels()
-    /// When the call first started listening, for the call timer.
+    /// When the call first got past connecting, for the call timer and the connect haptic.
     @State private var connectedAt: Date?
     @AppStorage(VoiceCallSettings.usesServerVoiceKey) private var usesServerVoice = false
     /// The cloud's slot in screen coordinates; the full-screen starfield is centered on it.
@@ -256,6 +256,8 @@ struct VoiceCallView: View {
     @State private var feed = VoiceCallReplyFeed()
     /// Start call was tapped on a call that waits for it.
     @State private var isStartApproved = false
+    /// End was tapped on this call, so its ending is a hang-up even before it connected.
+    @State private var userHungUp = false
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -288,11 +290,40 @@ struct VoiceCallView: View {
         earlierTurnMS = turnMS
         controller = nil
         connectedAt = nil
+        userHungUp = false
         Task { await startCall() }
     }
 
     var body: some View {
-        presentations(callEvents(screen))
+        presentations(callHaptics(callEvents(screen)))
+    }
+
+    /// The call's lifetime in the hand, each as the call reports it: connecting, hanging up
+    /// or dropping, and mute (from this screen or the system's call controls). Its own layer
+    /// so `presentations` stays inside the compiler's type-checking budget.
+    private func callHaptics(_ content: some View) -> some View {
+        let isConnected = connectedAt != nil
+        let isMuted: Bool? = controller?.isMuted
+        return content
+            .hxSensoryFeedback(.success, trigger: isConnected) { _, connected in connected }
+            .hxSensoryFeedback(trigger: isEnded) { _, ended in endFeedback(ended: ended) }
+            .hxSensoryFeedback(trigger: isMuted) { old, new in muteFeedback(from: old, to: new) }
+    }
+
+    /// A hang-up lands as an impact; a call that dropped, failed to start, or ended before it
+    /// ever connected lands as an error, unless the user was the one who ended it.
+    private func endFeedback(ended: Bool) -> SensoryFeedback? {
+        guard ended else { return nil }
+        return VoiceCallEndFeedback.isError(
+            everConnected: connectedAt != nil,
+            failed: controller?.failure != nil || controller?.startError != nil,
+            userHungUp: userHungUp
+        ) ? .error : .impact(weight: .medium)
+    }
+
+    /// A call starting over swaps the controller, which is not a mute.
+    private func muteFeedback(from old: Bool?, to new: Bool?) -> SensoryFeedback? {
+        old != nil && new != nil ? .selection : nil
     }
 
     private var screen: some View {
@@ -311,21 +342,19 @@ struct VoiceCallView: View {
             .padding(.top, 24)
             .padding(.bottom, 16)
 
-            if let prompt = chat.approvalPrompt {
-                ApprovalRequestOverlay(
-                    prompt: prompt,
-                    isResponding: chat.isRespondingToApproval,
-                    errorMessage: chat.approvalErrorMessage,
-                    onChoice: { choice in
-                        controller?.approvalAnsweredOnScreen()
-                        Task { _ = await chat.respondToApproval(choice) }
-                    },
-                    onSkipAll: {
-                        controller?.approvalAnsweredOnScreen()
-                        Task { _ = await chat.skipApprovalsForCurrentSession() }
-                    }
-                )
-            }
+            ApprovalRequestPresentation(
+                prompt: chat.approvalPrompt,
+                isResponding: chat.isRespondingToApproval,
+                errorMessage: chat.approvalErrorMessage,
+                onChoice: { choice in
+                    controller?.approvalAnsweredOnScreen()
+                    Task { _ = await chat.respondToApproval(choice) }
+                },
+                onSkipAll: {
+                    controller?.approvalAnsweredOnScreen()
+                    Task { _ = await chat.skipApprovalsForCurrentSession() }
+                }
+            )
         }
         // A call is an immersive, dark surface in either appearance, like the Phone app.
         .preferredColorScheme(.dark)
@@ -356,7 +385,9 @@ struct VoiceCallView: View {
             }
             .onChange(of: controller?.state) { old, state in
                 if let old, let state { scene.stateChanged(from: old, to: state) }
-                if state == .listening, connectedAt == nil {
+                // Past connecting and not ended. A call that opens with a turn goes from
+                // connecting straight to thinking, so listening alone would miss it.
+                if connectedAt == nil, let state, state.isConnected {
                     connectedAt = .now
                     openingTurnSent = true
                 }
@@ -589,32 +620,22 @@ struct VoiceCallView: View {
 
             Spacer()
 
-            CallControl(title: isMuted ? "Unmute" : "Mute", isOn: isMuted) {
-                Button {
-                    controller?.setMuted(!isMuted)
-                } label: {
-                    Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel(isMuted ? LocalizedStringKey("Unmute") : "Mute")
+            CallControl(title: isMuted ? "Unmute" : "Mute", isOn: isMuted, action: {
+                controller?.setMuted(!isMuted)
+            }) {
+                Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
 
             Spacer()
 
-            CallControl(title: "End", tint: .hxDanger) {
-                Button {
-                    if let controller { controller.end() } else { onClose() }
-                } label: {
-                    Image(systemName: "phone.down.fill")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel("End")
+            CallControl(title: "End", tint: .hxDanger, action: {
+                userHungUp = true
+                if let controller { controller.end() } else { onClose() }
+            }) {
+                Image(systemName: "phone.down.fill")
             }
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, 8)
     }
 
@@ -680,6 +701,25 @@ struct VoiceCallView: View {
         }
         .padding(24)
         .presentationDetents([.medium])
+    }
+}
+
+extension VoiceCallState {
+    /// The call is up: past connecting and not ended.
+    var isConnected: Bool {
+        switch self {
+        case .idle, .connecting, .ended: false
+        case .listening, .thinking, .speaking, .awaitingApproval, .reconnecting: true
+        }
+    }
+}
+
+/// Which haptic a call's ending gets.
+enum VoiceCallEndFeedback {
+    /// An error unless the user hung up or a connected call ended without a failure.
+    static func isError(everConnected: Bool, failed: Bool, userHungUp: Bool) -> Bool {
+        if failed { return true }
+        return !everConnected && !userHungUp
     }
 }
 

@@ -36,7 +36,7 @@ struct DeckWritingSheet: View {
             VStack(alignment: .leading, spacing: HXSpace.xs) {
                 Text(verbatim: title)
                     .font(AppFont.display(style: .title3, weight: .semibold))
-                    .foregroundStyle(palette.ink)
+                    .foregroundStyle(palette.headline(for: title))
                 if let subtitle {
                     Text(verbatim: subtitle)
                         .font(AppFont.subheadline())

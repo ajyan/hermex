@@ -43,6 +43,8 @@ struct ComposerVoiceControlButton: View {
     @ViewBuilder var body: some View {
         if supportsVoiceNotes {
             label
+                // The hold gesture is not a button, so it dims itself when disabled.
+                .opacity(isDisabled && !isRecordingVoiceNote ? 0.4 : 1)
                 .gesture(pressGesture)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction {
@@ -61,21 +63,40 @@ struct ComposerVoiceControlButton: View {
             } label: {
                 label
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.icon))
             .disabled(isDisabled)
         }
     }
 
     private var label: some View {
         Image(systemName: symbolName)
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             .font(.system(size: 18, weight: .regular)) // design-drift: allow (SF Symbol in a fixed-size control)
             .frame(width: 44, height: 44)
             .foregroundStyle(isListening || isRecordingVoiceNote ? Color.hxDanger : color)
             .scaleEffect(reduceMotion ? 1 : (isRecordingVoiceNote ? 1.3 : 1))
             .animation(HXMotion.pop(reduceMotion: reduceMotion), value: isRecordingVoiceNote)
+            // The hold gesture is not a button, so it wears the shared icon press by hand.
+            .scaleEffect(reduceMotion || !showsPress ? 1 : HXPressStyle.Variant.icon.pressedScale)
+            .opacity(showsPress ? HXPressStyle.Variant.icon.pressedOpacity : 1)
+            .animation(
+                HXMotion.press(duration: HXPressStyle.Variant.icon.duration, reduceMotion: reduceMotion),
+                value: showsPress
+            )
+            // The glyph swap needs a transaction to play in.
+            .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: symbolName)
             .contentShape(Circle())
-            .opacity(isDisabled && !isRecordingVoiceNote ? 0.4 : 1)
             .accessibilityLabel(accessibilityLabel)
+            // The mic going live and going quiet, as the recognizer or recorder reports it, not
+            // on the tap.
+            .hxSensoryFeedback(trigger: isListening || isRecordingVoiceNote) { _, isLive in
+                .impact(weight: isLive ? .medium : .light)
+            }
+    }
+
+    /// A finger down on the hold gesture, before it becomes a recording.
+    private var showsPress: Bool {
+        isPressing && !isDisabled && !isRecordingVoiceNote
     }
 
     private var symbolName: String {

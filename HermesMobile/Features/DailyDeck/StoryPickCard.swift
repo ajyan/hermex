@@ -86,6 +86,7 @@ struct DeckStoryPickCard: View {
             DeckKindLabel(symbol: palette.symbol, text: card.reason ?? palette.name, ink: palette.secondaryInk)
             Text(verbatim: card.title ?? "Keep your best telling")
                 .font(AppFont.display(style: .title2, weight: .bold))
+                .foregroundStyle(palette.headline(for: card.title ?? ""))
                 .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
             columns.padding(.top, 16)

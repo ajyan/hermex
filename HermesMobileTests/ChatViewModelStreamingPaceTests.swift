@@ -27,6 +27,50 @@ final class ChatViewModelStreamingPaceTests: XCTestCase {
         XCTAssertEqual(firstVisible, burst, "a burst must land on the first tick, not drain word by word")
     }
 
+    /// The working row rests while words are the turn's newest activity and comes back for
+    /// tool work that follows them, in the order the events arrive.
+    @MainActor
+    func testWorkingRowFollowsWhetherWordsOrToolWorkCameLast() async throws {
+        let streamClient = PacingSpySSEStreamingClient()
+        let ticks = ManualRevealTicks()
+        let viewModel = try makeViewModel(streamClient: streamClient, revealTick: ticks.tick)
+        let startedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        func showsWorkingRow() -> Bool {
+            ChatWorkingRowPolicy.tailRowStartedAt(
+                runStartedAt: startedAt,
+                messages: viewModel.messages,
+                hasToolActivitySinceReplyText: viewModel.hasToolActivitySinceReplyText
+            ) != nil
+        }
+        func tool(_ type: String) -> ToolStreamEvent {
+            ToolStreamEvent(
+                eventType: type, name: "read_file", preview: nil, args: nil,
+                duration: nil, isError: false, stableID: "call-1"
+            )
+        }
+
+        let didStart = await viewModel.sendMessage("Stream a reply")
+        XCTAssertTrue(didStart)
+        XCTAssertTrue(showsWorkingRow(), "Nothing said yet")
+
+        _ = viewModel.appendLocalAssistantMessage("**BTW** What time is it?\n\nNoon.")
+        XCTAssertTrue(showsWorkingRow(), "A /btw answer is not the reply")
+
+        streamClient.emit(.token("On it. "))
+        await waitForTickRequest(ticks, 1)
+        ticks.fire()
+        _ = await nextAssistantContent(of: viewModel)
+        XCTAssertFalse(showsWorkingRow(), "Words arrived")
+
+        streamClient.emit(.toolStarted(tool("tool.started")))
+        XCTAssertTrue(showsWorkingRow(), "A tool call after the words")
+        streamClient.emit(.toolCompleted(tool("tool.completed")))
+        XCTAssertTrue(showsWorkingRow(), "Between tools, with nothing new said")
+
+        streamClient.emit(.token("Done. "))
+        XCTAssertFalse(showsWorkingRow(), "More words")
+    }
+
     @MainActor
     func testHeldFragmentShowsOnTheNextTick() async throws {
         let streamClient = PacingSpySSEStreamingClient()

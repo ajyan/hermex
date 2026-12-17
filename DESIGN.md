@@ -62,7 +62,7 @@ Each paper is one hue rendered as a glow that adapts to the appearance:
 | `notes` | `#E6DCFF` / `#33197A` | `#5B3FC4` / `#B39DFF` | File attachments and file rows, Feedback, Lessons |
 | `video` | `#D2F0F4` / `#0B4650` | `#0E6D7A` / `#5CCFE0` | Body, Sleep |
 | `past` | `#FFEFC2` / `#4E3A00` | `#7A5C00` / `#E8C55A` | Money |
-| `advisor` | `#E4EEF6` / `#14324A` | `#2E5878` / `#9DBEDD` | Check-in, Letter to her, From your people |
+| `advisor` | `#DCE8F8` / `#0F2E4D` | `#175782` / `#82C8F7` | Check-in, Letter to her, From your people |
 | `plain` | `#F4F0E8` / `#2A2A28` | `#5E5646` / `#D6CDBB` | Follow-ups, Atlas's own cards, every tool step |
 | `mandarin` | `#FFDDD6` / `#5E1A0E` | `#B03A22` / `#FF9C85` | Mandarin practice |
 | `orchid` | `#F3DDFB` / `#45105A` | `#8A2BB0` / `#DDA2F2` | Interview prep, everywhere, and the Brief's Daily Ask and search cards (the job search) |
@@ -144,7 +144,7 @@ One voice, three faces, all Dynamic Type through `AppFont`:
 
 No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size control (a round button, a media control) keeps a fixed point size, since a growing glyph would break the control.
 
-**Roles.** Use the role, not a size. Display is semibold everywhere; bold is not used. `.hxText(_:)` applies a role's font and color in one call (`HXTextRole`: `rowTitle`, `rowSubtitle`, `meta`, `sectionCaption`, `screenTitle`, `readerTitle`, `quote`).
+**Roles.** Use the role, not a size. Display is semibold; the one bold is a Brief card's lead sentence (an idea, a story's title). `.hxText(_:)` applies a role's font and color in one call (`HXTextRole`: `rowTitle`, `rowSubtitle`, `meta`, `sectionCaption`, `screenTitle`, `readerTitle`, `quote`).
 
 | Role | Font |
 |---|---|
@@ -153,8 +153,11 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 | Section header | `AppFont.display(.subheadline)` |
 | Row title | `AppFont.body()`; `.subheadline(.semibold)` in a dense card |
 | Row detail, metadata | `AppFont.subheadline()` or `.footnote()` in `.hxSecondary` |
+| A sentence to read on a card (a learned rule, an answer played back) | `AppFont.body()`; footnote is for labels and notes, never for a sentence you read |
 | Kicker, chip, trailing note | `AppFont.caption(.medium)` |
 | Button | `AppFont.body(.semibold)` |
+
+**A card's headline** (its title or its question, on the card and in the writing sheet) is in the card's hue while it is short, and in `hxTextPrimary` once it runs past about two lines (`DeckPalette.headline(for:)`): a long question in a hue is slower to read, and in dark a pastel headline and the pale button fight for the eye. The kicker, chips and button still carry the color.
 
 ## Controls
 
@@ -192,7 +195,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Loading.** Cache first, then the network in place. Only a cold open shows a placeholder (`HXModuleHomePlaceholder`, `HXPlaceholderLines`), shaped like what will arrive. The swap is `.hxLoadSwap(phase)`. A bare spinner is for a control that is busy, never for a screen.
 - **Empty** (`HXEmptyState`). A symbol in the place's glow, one line saying what would be here, and the one action that fills it. An empty list never repeats "nothing" per row.
 - **Failed** (`HXFailedView`). What couldn't load, why, and **Try again**.
-- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
+- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While the newest thing in a turn is not reply text (it rests while words arrive, and returns when a tool runs after them): Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
 
 ## Motion
 

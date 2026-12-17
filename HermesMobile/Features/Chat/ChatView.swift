@@ -797,32 +797,29 @@ struct ChatView: View {
 
     /// Extracted from `body` so the view's single chained expression stays
     /// inside the compiler's type-checking budget.
-    @ViewBuilder
     private var approvalOverlay: some View {
-        if let approvalPrompt = viewModel.approvalPrompt {
-            ApprovalRequestOverlay(
-                prompt: approvalPrompt,
-                isResponding: viewModel.isRespondingToApproval,
-                errorMessage: viewModel.approvalErrorMessage,
-                onChoice: { choice in
-                    Task {
-                        let didRespond = await viewModel.respondToApproval(choice)
-                        if didRespond {
-                            ChatHaptics.approvalSubmitted(choice, isEnabled: isHapticsEnabled)
-                        }
-                    }
-                },
-                onSkipAll: {
-                    Task {
-                        let didSkip = await viewModel.skipApprovalsForCurrentSession()
-                        if didSkip {
-                            ChatHaptics.approvalBypassEnabled(isEnabled: isHapticsEnabled)
-                        }
+        ApprovalRequestPresentation(
+            prompt: viewModel.approvalPrompt,
+            isResponding: viewModel.isRespondingToApproval,
+            errorMessage: viewModel.approvalErrorMessage,
+            onChoice: { choice in
+                Task {
+                    let didRespond = await viewModel.respondToApproval(choice)
+                    if didRespond {
+                        ChatHaptics.approvalSubmitted(choice, isEnabled: isHapticsEnabled)
                     }
                 }
-            )
-            .zIndex(10)
-        }
+            },
+            onSkipAll: {
+                Task {
+                    let didSkip = await viewModel.skipApprovalsForCurrentSession()
+                    if didSkip {
+                        ChatHaptics.approvalBypassEnabled(isEnabled: isHapticsEnabled)
+                    }
+                }
+            }
+        )
+        .zIndex(10)
     }
 
     /// The chat scaffold: layout, title, and push presence. `body` is built in
@@ -842,7 +839,9 @@ struct ChatView: View {
                         ChatOfflineCacheBanner()
                     }
 
-                    listenPlaybackBar
+                    // Its own scope: the playback clock ticks five times a second and
+                    // would otherwise redraw this whole screen with it.
+                    ChatObservationScope { listenPlaybackBar }
 
                     // The transcript reads the streaming state (messages, live
                     // tool calls, tokens per second) in its own scope, so a
@@ -1684,7 +1683,11 @@ struct ChatView: View {
             clarificationPromptID: viewModel.clarificationPrompt?.id,
             hidesRunStatusAccessibility: activeRunStatusPresentation != nil,
             showsThinkingAndToolCards: showsThinkingAndToolCards,
-            workingRowStartedAt: workingRowStartedAt,
+            workingRowStartedAt: ChatWorkingRowPolicy.tailRowStartedAt(
+                runStartedAt: workingRowStartedAt,
+                messages: viewModel.messages,
+                hasToolActivitySinceReplyText: viewModel.hasToolActivitySinceReplyText
+            ),
             showsScrollToBottomButton: showsScrollToBottomButton,
             shouldFollowLatestMessage: shouldFollowLatestMessage,
             isDisclosureSettling: isDisclosureSettling,

@@ -342,7 +342,7 @@ struct WeekValuesCard: View {
                     }
                     if let read = WeekLastIntentionCard.nonBlank(row.read) {
                         Text(verbatim: read)
-                            .font(AppFont.footnote())
+                            .font(AppFont.body())
                             .foregroundStyle(Color.hxTextPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }

@@ -108,6 +108,7 @@ struct DeckStoryCard: View {
             if let title = card.title {
                 Text(verbatim: title)
                     .font(AppFont.display(style: .title2, weight: .bold))
+                    .foregroundStyle(palette.headline(for: title))
                     .padding(.top, 14)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -169,7 +170,7 @@ struct DeckStoryCard: View {
             }
             if let how = technique?.how {
                 Text(verbatim: [technique?.why.map { $0.prefix(1).uppercased() + $0.dropFirst() }, how].compactMap { $0 }.joined(separator: " · "))
-                    .font(AppFont.footnote())
+                    .font(AppFont.body())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
