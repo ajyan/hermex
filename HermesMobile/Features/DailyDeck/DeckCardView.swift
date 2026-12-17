@@ -179,6 +179,7 @@ struct DeckCardView: View {
                 case .weekHeld: WeekHeldCard(card: card, palette: palette, viewModel: viewModel)
                 case .weekPlan: WeekPlanCard(card: card, palette: palette, viewModel: viewModel)
                 case .weekLetter: WeekLetterCard(card: card, palette: palette, viewModel: viewModel)
+                case .weekValues: WeekValuesCard(card: card, palette: palette, viewModel: viewModel)
                 default:
                     if card.isStoryPick {
                         DeckStoryPickCard(card: card, palette: palette, viewModel: viewModel) { openWriting() }

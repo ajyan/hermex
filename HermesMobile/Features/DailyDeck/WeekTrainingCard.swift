@@ -67,7 +67,7 @@ struct WeekTrainingCard: View {
     var body: some View {
         let proposals = model.visible(card.proposals)
         VStack(alignment: .leading, spacing: 0) {
-            DeckKindLabel(symbol: palette.symbol, text: "Hulcher · this week", ink: palette.secondaryInk)
+            DeckKindLabel(symbol: palette.symbol, text: "Training · this week", ink: palette.secondaryInk)
             Text(verbatim: card.headline ?? card.title ?? "The week's training")
                 .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(palette.ink)

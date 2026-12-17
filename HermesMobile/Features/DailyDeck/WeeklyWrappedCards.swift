@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The weekly review's own cards in the monthly format: did last week's intention hold, and next week's
-// intention as Atlas proposes it. The rest of the weekly deck reuses the monthly cards.
+// The weekly review's own cards in the monthly format: the values card (v5), and v4's did last week's
+// intention hold, next week's intention and the letter. The rest of the weekly deck reuses the monthly cards.
 
 /// Did it hold: last week's intention, the week's proof and his words about it, a coach's read, then
 /// Held / Partly / Didn't (`statuses["held"]`). On Partly or Didn't, what got in the way, tapped from
@@ -305,5 +305,109 @@ struct WeekLetterCard: View {
         .frame(maxWidth: .infinity)
         .glowSurface(palette.colors, cornerRadius: HXRadius.lg, opaque: true)
         .contentShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
+    }
+}
+
+/// How he lived his values this week: one row per value with the week's line on it and a 1–10 score
+/// (`scores[valueID]`). A row with his words behind it opens to show them, and Becoming a dad's row also
+/// shows the days he wrote to her. Replaces v4's five value cards.
+struct WeekValuesCard: View {
+    let card: DeckCard
+    let palette: DeckPalette
+    let viewModel: DailyDeckViewModel
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
+    @State private var revealed = false
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        let scores = viewModel.answer(for: card)?.scores ?? [:]
+        let rows = card.month?.values ?? []
+        VStack(alignment: .leading, spacing: 0) {
+            WeekKicker(text: card.lines.first ?? "Your values", palette: palette)
+            // The same header as the review's other cards.
+            Text(verbatim: card.title ?? "How you lived them")
+                .font(AppFont.display(style: .largeTitle, weight: .bold))
+                .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, clearance)
+                .padding(.bottom, HXSpace.sm)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                if index > 0 { WeekHairline(palette: palette) }
+                VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    WeekScoreRow(title: row.name, score: scores[row.id], palette: palette) {
+                        viewModel.setScore(row.id, $0, for: card)
+                    }
+                    if let read = WeekLastIntentionCard.nonBlank(row.read) {
+                        Text(verbatim: read)
+                            .font(AppFont.footnote())
+                            .foregroundStyle(Color.hxTextPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !row.snippets.isEmpty || !row.days.isEmpty { words(row) }
+                }
+                .padding(.vertical, HXSpace.md)
+                .opacity(revealed ? 1 : 0)
+                .animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: 0.15 + Double(index) * HXMotion.rowStagger),
+                           value: revealed)
+            }
+        }
+        .monthReveal(card, viewModel, $revealed)
+    }
+
+    /// The row's evidence, folded: a toggle that opens to the letters strip and the quote.
+    @ViewBuilder
+    private func words(_ row: DeckMonth.ValueRow) -> some View {
+        let isOpen = open.contains(row.id)
+        let label = row.snippets.isEmpty ? "This week" : "Your words"
+        Button {
+            withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+                if isOpen { open.remove(row.id) } else { open.insert(row.id) }
+            }
+        } label: {
+            HStack(spacing: HXSpace.xs) {
+                Text(verbatim: label)
+                    .font(AppFont.footnote(weight: .semibold))
+                Image(systemName: "chevron.down")
+                    .font(AppFont.caption2(weight: .bold))
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .foregroundStyle(palette.ink)
+            .frame(minHeight: HXSpace.rowCompact)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.hxPress(.row))
+        .accessibilityLabel(Text(verbatim: "\(row.name): \(label)"))
+        .accessibilityValue(Text(verbatim: isOpen ? "Expanded" : "Collapsed"))
+        if isOpen {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                if !row.days.isEmpty {
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
+                        Text(verbatim: "\(row.days.count) \(row.statLabel ?? (row.days.count == 1 ? "day" : "days"))")
+                            .font(AppFont.caption(weight: .medium))
+                            .foregroundStyle(palette.secondaryInk)
+                        MonthDayStrip(days: Set(row.days), marked: [], count: card.month?.daysInMonth ?? 7,
+                                      revealed: true, paper: palette.colors)
+                    }
+                }
+                ForEach(Array(row.snippets.enumerated()), id: \.offset) { _, snippet in
+                    Text(verbatim: "\u{201C}\(snippet.text)\u{201D}")
+                        .font(AppFont.serif(style: .subheadline))
+                        .foregroundStyle(Color.hxTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let day = snippet.day {
+                        Text(verbatim: day)
+                            .font(AppFont.caption(weight: .medium))
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
+        }
     }
 }

@@ -79,7 +79,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case monthCover, monthWeeks, monthDots, monthInsight, monthSleep, monthQuestion
         /// The weekly review's own cards in the monthly format (`WeeklyWrappedCards.swift`): did last week's
         /// intention hold, and next week's intention as Atlas proposes it.
-        case weekHeld, weekPlan, weekLetter
+        case weekHeld, weekPlan, weekLetter, weekValues
         case unknown(String)
 
         init(_ raw: String) {
@@ -115,6 +115,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case "week_held": self = .weekHeld
             case "week_plan": self = .weekPlan
             case "week_letter": self = .weekLetter
+            case "week_values": self = .weekValues
             default: self = .unknown(raw)
             }
         }
@@ -268,7 +269,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case .prompt, .reflect, .item, .unknown: true
         case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .dinner, .habits, .section, .close, .front: false
         case .cover, .lastIntention, .value, .intention, .keepsakes, .training, .weekMoney: false
-        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter: false
+        case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter, .weekValues: false
         }
     }
 
@@ -1528,7 +1529,7 @@ struct DeckCardText: Equatable {
         case .monthQuestion:
             lead = card.question
             leadIsQuestion = true
-        case .weekHeld, .weekPlan, .weekLetter:
+        case .weekHeld, .weekPlan, .weekLetter, .weekValues:
             lead = card.title
         case .lastIntention:
             lead = card.text
