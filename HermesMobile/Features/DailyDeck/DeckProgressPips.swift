@@ -3,8 +3,9 @@ import SwiftUI
 /// Where you are in the deck and what is answered (DESIGN.md § Screens, The deck): one pip per
 /// page under the header. The page on top is a short bar in its card's ink, an answered page a
 /// filled dot, and the rest hairline dots. It is a picture of the header's "3 of 10", so
-/// VoiceOver skips it.
-struct DeckProgressPips: View {
+/// VoiceOver skips it. Equal while its pips, the page on top and the ink are, so it is drawn again only
+/// when one of them changes (use it `.equatable()`).
+struct DeckProgressPips: View, Equatable {
     struct Pip: Identifiable, Equatable {
         let id: String
         let isAnswered: Bool
@@ -19,6 +20,10 @@ struct DeckProgressPips: View {
 
     private static let dot: CGFloat = 6
     private static let bar: CGFloat = 18
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pips == rhs.pips && lhs.index == rhs.index && lhs.ink == rhs.ink
+    }
 
     var body: some View {
         HStack(spacing: HXSpace.xs) {

@@ -107,6 +107,13 @@ final class DailyDeckViewModel {
     /// What decides which pages show, apart from `answers`, so typing an answer never redraws the stack.
     private(set) var visibility = DeckVisibility()
     private(set) var filing: DailyDeckFilingState = .idle
+    /// Filings the server's filer took, counted as each one lands: the close card's success haptic plays from
+    /// it (DESIGN.md § Motion, Haptics), never from the tap, and not when the filing was only handed to the
+    /// agent as a message.
+    private(set) var landedFilings = 0
+    /// One-time entrances already played on the deck on screen (the close's ring and its lit mark), so a card
+    /// that comes back shows them as they ended. Read only as a card is built, so it is not observed.
+    @ObservationIgnored private var playedEntrances: Set<String> = []
     private(set) var sessionID: String?
     /// The deck on screen is this device's saved copy, shown because the server couldn't be reached.
     private(set) var isOfflineCopy = false
@@ -420,6 +427,22 @@ final class DailyDeckViewModel {
         guard filing != .filing, lastRead.map({ now().timeIntervalSince($0) >= Self.revalidateAfter }) ?? true else { return }
         await read(inPlace: true)
     }
+
+    /// The screen's first frame: this device's copy of the deck, when it kept one, so an open with something
+    /// saved never shows the placeholder (DESIGN.md § States, Loading). Call it before the first `appeared()`,
+    /// which then reads the deck again in place. Does nothing once anything has loaded.
+    func showKeptCopy() {
+        guard state == .idle else { return }
+        _ = openDeviceCopy(offline: false)
+    }
+
+    /// Whether `name`'s one-time entrance has played on the deck on screen.
+    func hasPlayedEntrance(_ name: String) -> Bool { playedEntrances.contains(entranceKey(name)) }
+
+    /// Records `name`'s entrance as played, so the card coming back doesn't play it again.
+    func playedEntrance(_ name: String) { playedEntrances.insert(entranceKey(name)) }
+
+    private func entranceKey(_ name: String) -> String { "\(date)|\(kind)|\(name)" }
 
     /// Finds the brief's folder, then opens the deck for `date` (today on first load). A deck this device
     /// kept (today's brief, once read) shows at once and is read again in place; any other shows the placeholder.
@@ -1645,7 +1668,7 @@ final class DailyDeckViewModel {
             do {
                 let sessionID = try await startSession(
                     message: try payload.message(refiling: refiling), title: Self.sessionTitle(for: date, kind: kind), workspace: workspace)
-                markFiled(sent, sentSignals, date: date, kind: kind, confirmed: false, note: nil)
+                markFiled(sent, sentSignals, date: date, kind: kind, confirmed: false, note: nil, file: try? payload.fileContent())
                 return .openSession(sessionID)
             } catch {
                 filing = .failed(error.localizedDescription)
@@ -1661,7 +1684,7 @@ final class DailyDeckViewModel {
             summary: Self.trimmed(filed.summary),
             failures: (filed.ran ?? []).filter { $0.ok == false }.map { step in
                 [step.step, step.error].compactMap { $0 }.joined(separator: ": ")
-            }))
+            }), file: try? payload.fileContent())
         let steps = (filed.agentSteps ?? []).compactMap(Self.trimmed)
         guard !steps.isEmpty else { return .filed }
         do {
@@ -1680,10 +1703,16 @@ final class DailyDeckViewModel {
 
     /// Records `sent` as filed for its deck; `confirmed` when the server's filer did it (a seal's
     /// record now exists). The draft is cleared only if it still matches what was sent, so edits
-    /// made while filing stay unsent; another deck on screen is left alone.
+    /// made while filing stay unsent; another deck on screen is left alone. `file` is the answers file as
+    /// sent: this device's copy of the deck takes it, so the brief reopens filed (`showKeptCopy`) and not as
+    /// the unfiled deck it was when last read.
     private func markFiled(_ sent: [String: DeckAnswer], _ sentSignals: DeckSignals, date: String, kind: String,
-                           confirmed: Bool, note: DailyDeckFiledNote?) {
+                           confirmed: Bool, note: DailyDeckFiledNote?, file: String?) {
         saveDraft()  // edits made while filing count as unsent
+        if let file, var copy = store.deckCopy(for: server, date: date, kind: kind) {
+            copy.answers = file
+            store.setDeckCopy(copy, for: server)
+        }
         if store.answers(for: server, date: date, kind: kind) == sent {
             store.setAnswers([:], for: server, date: date, kind: kind)
         }
@@ -1691,6 +1720,7 @@ final class DailyDeckViewModel {
             store.setSignals(DeckSignals(), for: server, date: date, kind: kind)
         }
         filing = .idle
+        if confirmed { landedFilings += 1 }
         guard date == self.date, kind == self.kind else { return }
         filedAnswers = sent
         filedSignals = sentSignals

@@ -52,7 +52,8 @@ struct WeekHeldCard: View {
             HStack(spacing: 8) {
                 ForEach(Self.answers, id: \.0) { id, label in
                     ChoiceButton(title: label, isSelected: held == id) {
-                        withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
+                        // Partly and Didn't open "What got in the way?" under the chips.
+                        withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
                             viewModel.setStatus("held", held == id ? nil : id, for: card)
                         }
                     }

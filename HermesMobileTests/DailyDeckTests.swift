@@ -2754,6 +2754,157 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertFalse(fresh.isAwaitingLiveRead)
     }
 
+    // MARK: - Motion
+
+    /// The close card's success haptic plays from this counter: once per filing the server took.
+    @MainActor
+    func testOnlyAFilingTheServerTookCountsAsLanded() async {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.filer = .success(BriefFileResponse(ok: false, error: "journal locked"))
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        viewModel.setText("Ship it.", for: viewModel.cards[1])
+
+        _ = await viewModel.file()
+        XCTAssertEqual(viewModel.landedFilings, 0, "a filing the server refused lands nothing")
+
+        client.filer = .failure(BriefFileError(message: "Filing failed: bad kind"))
+        _ = await viewModel.file()
+        XCTAssertEqual(viewModel.landedFilings, 0, "a filing that failed lands nothing")
+
+        client.filer = .success(nil)
+        let handedOff = await viewModel.file()
+        XCTAssertEqual(handedOff, .openSession("new-2"), "no filer on the server: the agent files it from a message")
+        XCTAssertTrue(viewModel.isFiled)
+        XCTAssertEqual(viewModel.landedFilings, 0, "a message sent is not a filing landed")
+
+        viewModel.setText("Ship it today.", for: viewModel.cards[1])
+        client.filer = .success(BriefFileResponse(ok: true, summary: "Filed."))
+        let result = await viewModel.file()
+        XCTAssertEqual(result, .filed)
+        XCTAssertEqual(viewModel.landedFilings, 1)
+    }
+
+    /// A brief this device kept is on screen before anything is awaited, so the screen's first frame is the
+    /// deck and not the placeholder; a day it hasn't kept stays idle for the load to show the placeholder.
+    @MainActor
+    func testAKeptBriefShowsBeforeTheFirstRead() async {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        let cold = makeViewModel(client)
+        cold.showKeptCopy()
+        XCTAssertEqual(cold.state, .idle, "nothing kept yet: the load shows the placeholder")
+        await cold.load()
+
+        let viewModel = makeViewModel(client)
+        viewModel.showKeptCopy()
+        XCTAssertEqual(viewModel.state, .ready)
+        XCTAssertEqual(viewModel.cards.first?.title, "Sun, Oct 4")
+        XCTAssertTrue(viewModel.isAwaitingLiveRead, "the server's deck is still to be read")
+        XCTAssertFalse(viewModel.canFile, "filing waits for that read")
+
+        let seen = StateLog()
+        client.readGate = { await MainActor.run { seen.states.append(viewModel.state) } }
+        await viewModel.appeared()
+        XCTAssertEqual(seen.states.first, .ready, "the read happens under the deck")
+        XCTAssertFalse(seen.states.contains(.loading))
+        XCTAssertFalse(viewModel.isAwaitingLiveRead)
+        XCTAssertTrue(viewModel.canFile)
+    }
+
+    /// Filing writes the answers into this device's copy, so the brief reopens filed with its answers, and the
+    /// server's read then changes nothing on screen.
+    @MainActor
+    func testAFiledBriefReopensFiledFromItsKeptCopy() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.filer = .success(BriefFileResponse(ok: true, summary: "Filed."))
+        let first = makeViewModel(client)
+        await first.load()
+        first.setText("Ship it.", for: first.cards[1])
+        let filed = await first.file()
+        XCTAssertEqual(filed, .filed)
+
+        // The server as the filing left it: the answers file beside the deck.
+        let after = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json", "2026-10-04.morning.answers.json"],
+                                            deck: Self.deckJSON)
+        after.files[DailyDeckPaths.answers(date: "2026-10-04", kind: "morning")] =
+            try XCTUnwrap(client.fileRequests.first).answers.fileContent()
+        let viewModel = makeViewModel(after)
+        viewModel.showKeptCopy()
+
+        XCTAssertEqual(viewModel.state, .ready)
+        XCTAssertTrue(viewModel.isFiled, "the first frame is the filed deck")
+        XCTAssertFalse(viewModel.hasChanges)
+        XCTAssertEqual(viewModel.answer(for: viewModel.cards[1])?.text, "Ship it.")
+        let shown = viewModel.answers
+
+        let seen = StateLog()
+        after.readGate = { await MainActor.run { seen.states.append(viewModel.state) } }
+        await viewModel.appeared()
+        XCTAssertEqual(seen.states.first, .ready)
+        XCTAssertFalse(viewModel.isAwaitingLiveRead, "the server's deck was read")
+        XCTAssertTrue(viewModel.isFiled)
+        XCTAssertFalse(viewModel.hasChanges)
+        XCTAssertEqual(viewModel.answers, shown, "the read changes nothing on screen")
+    }
+
+    /// The selection haptic answers a chip's own tap flipping it in the same update, either way, and nothing else.
+    func testAChoiceTicksOnlyWhenItsOwnTapFlipsIt() {
+        let resting = ChoicePick(taps: 0, isSelected: false)
+        XCTAssertTrue(ChoicePick.isPick(from: resting, to: ChoicePick(taps: 1, isSelected: true)), "a tap that picks")
+        XCTAssertTrue(ChoicePick.isPick(from: ChoicePick(taps: 1, isSelected: true), to: ChoicePick(taps: 2, isSelected: false)),
+                      "a tap that clears")
+        XCTAssertFalse(ChoicePick.isPick(from: resting, to: ChoicePick(taps: 1, isSelected: false)), "a tap that changes nothing")
+        // That tap leaves nothing armed: the flip that follows on its own is silent.
+        XCTAssertFalse(ChoicePick.isPick(from: ChoicePick(taps: 1, isSelected: false), to: ChoicePick(taps: 1, isSelected: true)),
+                       "a flip from a save answering, typing or a read")
+        XCTAssertFalse(ChoicePick.isPick(from: ChoicePick(taps: 1, isSelected: true), to: ChoicePick(taps: 1, isSelected: false)),
+                       "the neighbor a pick clears")
+    }
+
+    /// The close's ring draws once per deck: the card coming back finds it played, another deck doesn't.
+    @MainActor
+    func testAnEntrancePlaysOncePerDeck() async {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json", "2026-10-03.morning.json"],
+                                             deck: Self.deckJSON)
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        XCTAssertFalse(viewModel.hasPlayedEntrance(MonthCloseHero.entrance))
+
+        viewModel.playedEntrance(MonthCloseHero.entrance)
+        XCTAssertTrue(viewModel.hasPlayedEntrance(MonthCloseHero.entrance))
+        XCTAssertFalse(viewModel.hasPlayedEntrance("another"))
+
+        await viewModel.show(date: "2026-10-03")
+        XCTAssertFalse(viewModel.hasPlayedEntrance(MonthCloseHero.entrance), "another deck plays its own")
+        await viewModel.show(date: "2026-10-04")
+        XCTAssertTrue(viewModel.hasPlayedEntrance(MonthCloseHero.entrance), "coming back doesn't replay it")
+    }
+
+    /// The pips row is drawn again only when a pip, the page on top or the ink changes.
+    @MainActor
+    func testProgressPipsCompareEqualUntilAPipOrThePageChanges() {
+        let pips = [DeckProgressPips.Pip(id: "a", isAnswered: false), DeckProgressPips.Pip(id: "b", isAnswered: false)]
+        let row = DeckProgressPips(pips: pips, index: 0, ink: .hxTextPrimary)
+        XCTAssertEqual(row, DeckProgressPips(pips: pips, index: 0, ink: .hxTextPrimary))
+        XCTAssertNotEqual(row, DeckProgressPips(pips: pips, index: 1, ink: .hxTextPrimary))
+        XCTAssertNotEqual(row, DeckProgressPips(pips: pips, index: 0, ink: .hxTextSecondary))
+        let answered = [DeckProgressPips.Pip(id: "a", isAnswered: true), pips[1]]
+        XCTAssertNotEqual(row, DeckProgressPips(pips: answered, index: 0, ink: .hxTextPrimary))
+    }
+
+    /// Pips that fill together land one after another from the first new one; the rest don't wait.
+    func testPipsThatFillTogetherLandOneAfterAnother() {
+        XCTAssertEqual(DeckPips.landingDelay(of: 2, from: 2), 0, "the first to fill lands at once")
+        XCTAssertEqual(DeckPips.landingDelay(of: 3, from: 2), HXMotion.dotStagger, accuracy: 0.0001)
+        XCTAssertEqual(DeckPips.landingDelay(of: 4, from: 2), HXMotion.dotStagger * 2, accuracy: 0.0001)
+        XCTAssertEqual(DeckPips.landingDelay(of: 0, from: 2), 0, "a pip that was filled already doesn't move")
+        XCTAssertEqual(DeckPips.landingDelay(of: 1, from: 3), 0, "a pip that empties doesn't wait")
+    }
+
     func testAHabitsSupportingInkIsNeverTheGlowFaded() {
         XCTAssertEqual(DeckPalette.book.secondaryInk, HermexPaper.knowledge.secondaryInk)
         XCTAssertEqual(DeckPalette.opener.secondaryInk, Color.hxTextSecondary, "a neutral card's supporting text is neutral")

@@ -737,7 +737,8 @@ struct DeckCardView: View {
         FlowRow(spacing: 8) {
             ForEach(Array(card.scale.enumerated()), id: \.offset) { index, label in
                 ChoiceButton(title: label, isSelected: rating == index + 1) {
-                    withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { viewModel.rate(index + 1, for: card) }
+                    // The first rating opens last night's numbers under the chips.
+                    withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.rate(index + 1, for: card) }
                 }
             }
         }
@@ -760,7 +761,7 @@ struct DeckCardView: View {
             if rating != nil || showsNumbers {
                 SleepNumbers(sleep: numbers, palette: palette) { showsSleepHistory = true }
                     .padding(.top, 26)
-                    .transition(.opacity)
+                    .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
             } else {
                 Button {
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsNumbers = true }
@@ -790,20 +791,24 @@ struct DeckCardView: View {
         FlowRow(spacing: 8) {
             ForEach(card.options) { option in
                 ChoiceButton(title: option.label, isSelected: answer?.action == option.id) {
-                    withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { viewModel.pick(option.id, for: card) }
+                    // The pick opens "Make it again?" under the chips, or closes it.
+                    withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.pick(option.id, for: card) }
                 }
             }
         }
         .padding(.top, 18)
         if let pick = answer?.action, pick != "out" {
-            Text(verbatim: "Make it again?")
-                .font(AppFont.subheadline(weight: .semibold))
-                .padding(.top, 20)
-            HStack(spacing: 8) {
-                ChoiceButton(title: "Yes", isSelected: answer?.rating == 2) { viewModel.rate(2, for: card) }
-                ChoiceButton(title: "Not really", isSelected: answer?.rating == 1) { viewModel.rate(1, for: card) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: "Make it again?")
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .padding(.top, 20)
+                HStack(spacing: 8) {
+                    ChoiceButton(title: "Yes", isSelected: answer?.rating == 2) { viewModel.rate(2, for: card) }
+                    ChoiceButton(title: "Not really", isSelected: answer?.rating == 1) { viewModel.rate(1, for: card) }
+                }
+                .padding(.top, 10)
             }
-            .padding(.top, 10)
+            .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
         }
         reflection(answer?.action == "other" ? "What did you make?" : "Add a cooking note").padding(.top, 24)
         DeckFootnote(card: card, palette: palette)
@@ -1220,9 +1225,25 @@ struct DeckCardView: View {
         }
     }
 
-    @ViewBuilder
+    /// Where the close card is with filing, without the answers behind it: the swap between these plays once
+    /// per change, and typing on another card never animates the close.
+    private enum ClosePhase { case open, filing, failed, filed }
+
+    private var closePhase: ClosePhase {
+        switch viewModel.filing {
+        case .filing: .filing
+        case .failed: .failed
+        case .idle: viewModel.isFiled && !viewModel.hasChanges ? .filed : .open
+        }
+    }
+
     private var close: some View {
-        if showsKindLabel { jobClose } else { plainClose }
+        Group {
+            if showsKindLabel { jobClose } else { plainClose }
+        }
+        // Filing's end is one swap: the button and its progress leave as the filed mark arrives, and what
+        // sits under them moves up with it. An edit after filing swaps them back the same way.
+        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: closePhase)
     }
 
     /// A deck by job's close. With the week's rows it is the habit tracker: "This week" over the grid (the day
@@ -1288,7 +1309,9 @@ struct DeckCardView: View {
             // The month's close: the year with this month lit, then filing, without the daily close's lines.
             MonthCloseHero(month: month, title: viewModel.cards.first?.title, palette: palette,
                            answered: count, filed: filed, isOnTop: viewModel.currentCardID == card.id,
-                           stars: viewModel.cards.first.flatMap { viewModel.answer(for: $0)?.lists?["stars"]?.count } ?? 0)
+                           stars: viewModel.cards.first.flatMap { viewModel.answer(for: $0)?.lists?["stars"]?.count } ?? 0,
+                           hasPlayed: viewModel.hasPlayedEntrance(MonthCloseHero.entrance),
+                           onPlayed: { [viewModel] in viewModel.playedEntrance(MonthCloseHero.entrance) })
             if case .failed(let message) = viewModel.filing {
                 Text(verbatim: message).font(AppFont.footnote()).foregroundStyle(Color.hxDanger).padding(.top, 12)
             }
@@ -1329,7 +1352,7 @@ struct DeckCardView: View {
             .font(AppFont.body(weight: .semibold))
             .foregroundStyle(Color.hxTextPrimary)
             .padding(.top, HXSpace.lg)
-            .transition(.opacity)
+            .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         } else {
             Text(verbatim: viewModel.isFiled
                  ? (seal ? "Sealing again replaces this week's page with these answers."
@@ -1343,6 +1366,7 @@ struct DeckCardView: View {
                 .foregroundStyle(Color.hxTextPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
+                .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         }
         if filed, let failures = viewModel.filedNote?.failures, !failures.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
@@ -1382,10 +1406,11 @@ struct DeckCardView: View {
             .buttonStyle(.hxPrimary(.large))
             .disabled(!viewModel.canFile || !viewModel.hasChanges)
             .padding(.top, 28)
+            .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         }
-        // Filing landed: the morning's last act.
+        // Filing landed: the morning's last act, played as the server takes it.
         Color.clear.frame(height: 0)
-            .hxSensoryFeedback(.success, trigger: viewModel.filing) { old, new in old == .filing && new == .idle }
+            .hxSensoryFeedback(.success, trigger: viewModel.landedFilings)
         if let labelQueue {
             RateRecentCardsLink(queue: labelQueue, palette: palette)
                 .padding(.top, 8)
@@ -1937,9 +1962,15 @@ struct ChoiceButton: View {
     let action: () -> Void
 
     @Environment(\.hxPaper) private var paper
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Taps on this chip, so a pick can be told from a flip that came from somewhere else (`ChoicePick`).
+    @State private var taps = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            taps += 1
+            action()
+        } label: {
             HStack(spacing: 4) {
                 if let symbol {
                     Image(systemName: symbol)
@@ -1961,9 +1992,15 @@ struct ChoiceButton: View {
                                             lineWidth: paper == nil ? 1 : 0.5))
             .frame(minHeight: minHitHeight)
             .contentShape(Rectangle())
+            // The pick itself: the fill and the words change on `quickState` wherever the chip is used, so a
+            // call site wraps its action in an animation only for what else the pick moves.
+            .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: isSelected)
         }
         .buttonStyle(.hxPress(.capsule))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .hxSensoryFeedback(.selection, trigger: ChoicePick(taps: taps, isSelected: isSelected)) { old, new in
+            ChoicePick.isPick(from: old, to: new)
+        }
     }
 
     private var foreground: Color {
@@ -1974,6 +2011,19 @@ struct ChoiceButton: View {
     private var fill: Color {
         guard let paper else { return isSelected ? .accentColor : .hxSurface }
         return isSelected ? paper.glow : paper.wash
+    }
+}
+
+/// What a `ChoiceButton` is between two updates: how often it has been tapped, and whether it is picked.
+/// A pick, which the selection haptic answers, is the chip's own tap flipping it there and then: both change
+/// in the one update. A tap that changes nothing arms nothing, and a flip that arrives on its own (a save
+/// answering, words typed into a field, a deck read, the neighbor a pick clears) is silent.
+struct ChoicePick: Equatable {
+    var taps: Int
+    var isSelected: Bool
+
+    static func isPick(from old: Self, to new: Self) -> Bool {
+        old.taps != new.taps && old.isSelected != new.isSelected
     }
 }
 

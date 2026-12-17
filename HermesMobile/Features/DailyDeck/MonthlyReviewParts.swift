@@ -875,7 +875,9 @@ struct MonthQuestionCard: View {
 // MARK: Close
 
 /// The month's close: the year as a ring of twelve months, drawn round to this one, which lights up
-/// with its title in the middle; then how many answers wait to be filed.
+/// with its title in the middle; then how many answers wait to be filed. The ring draws and its mark lands
+/// once per deck, when he first reaches the close: the card coming back (the stack keeps only its top cards,
+/// and the open card is a second copy) shows them as they ended.
 struct MonthCloseHero: View {
     let month: DeckMonth
     let title: String?
@@ -886,10 +888,20 @@ struct MonthCloseHero: View {
     let isOnTop: Bool
     /// Moments he starred this week (the weekly cover's `lists["stars"]`).
     var stars = 0
+    /// The entrance already played on this deck (`DailyDeckViewModel.hasPlayedEntrance`).
+    var hasPlayed = false
+    /// Called as the entrance starts, so the deck remembers it.
+    var onPlayed: () -> Void = {}
+
+    /// The entrance's name in the deck's record of played entrances.
+    static let entrance = "close.ring"
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var ring: CGFloat = 250
+    /// The ring is drawn round to this month, with the title in its middle.
     @State private var drawn = false
+    /// This month's mark is lit.
+    @State private var landed = false
 
     private var current: Int? { month.months.lastIndex { $0.title != nil } }
 
@@ -919,13 +931,13 @@ struct MonthCloseHero: View {
                     ZStack {
                         if isCurrent {
                             Circle().fill(palette.colors.wash).frame(width: 40, height: 40)
-                                .scaleEffect(drawn ? 1 : 0.2)
+                                .scaleEffect(landed ? 1 : 0.2)
                         }
                         Circle()
                             .fill(item.title != nil ? palette.ink : palette.paper)
                             .overlay(Circle().strokeBorder(palette.ink.opacity(item.title != nil ? 0 : 0.35), lineWidth: 1))
                             .frame(width: isCurrent ? 16 : (count > 12 ? 6 : 9), height: isCurrent ? 16 : (count > 12 ? 6 : 9))
-                            .scaleEffect(isCurrent && !drawn ? 0.2 : 1)
+                            .scaleEffect(isCurrent && !landed ? 0.2 : 1)
                     }
                     .offset(x: cos(angle.radians) * r, y: sin(angle.radians) * r)
                     // A ring of weeks labels only the first week of each month.
@@ -964,9 +976,21 @@ struct MonthCloseHero: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .onAppear {
+        .onChange(of: isOnTop, initial: true) {
             guard !drawn else { return }
-            withAnimation(HXMotion.draw(reduceMotion: reduceMotion, delay: 0.25)) { drawn = true }
+            if hasPlayed {
+                withoutAnimation {
+                    drawn = true
+                    landed = true
+                }
+            } else if isOnTop {
+                onPlayed()
+                withAnimation(HXMotion.draw(reduceMotion: reduceMotion, delay: HXMotion.settle)) { drawn = true }
+                // The mark lands once the ring has reached it.
+                withAnimation(HXMotion.pop(reduceMotion: reduceMotion, delay: HXMotion.settle + HXMotion.drawDuration)) {
+                    landed = true
+                }
+            }
         }
     }
 }

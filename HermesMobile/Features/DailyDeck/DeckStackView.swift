@@ -52,7 +52,15 @@ struct DeckStackView: View {
         // The deck's cards never hold a text field (only the follow-ups page does), so a
         // keyboard inset left over from AnswerBox would otherwise shrink the whole stack.
         .ignoresSafeArea(ignoresKeyboard ? .keyboard : [], edges: .bottom)
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) {
+            // The toast arrives and leaves on `panel` whatever moved the card: a drop commits with animations
+            // off, and Undo brings the card back on `card`.
+            ZStack { toast }
+                .transaction(value: viewModel.lastDismissal?.card.id) { transaction in
+                    transaction.animation = HXMotion.panel(reduceMotion: reduceMotion)
+                    transaction.disablesAnimations = false
+                }
+        }
         .sheet(item: $feedbackCard, onDismiss: applyPendingFeedback) { card in
             DeckFeedbackSheet(card: card, viewModel: viewModel) { feedback in
                 pendingFeedback = (card, feedback)

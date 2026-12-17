@@ -165,9 +165,7 @@ private struct DeckWeekGridRow: View {
         let count = max(row.target, done)
         let column = DeckWeekGridLayout.pipColumn(pips: count, addsOne: checkIn.live != nil)
         return HStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { index in
-                DeckDot(state: index < done ? "done" : "missed", ink: row.habitPaper.glow, column: column)
-            }
+            DeckPips(done: done, count: count, ink: row.habitPaper.glow, column: column)
             checkIn.addButton(column: column)
         }
         .accessibilityElement(children: .contain)
