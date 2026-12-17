@@ -29,6 +29,8 @@ protocol DailyDeckDataClient: Sendable {
     func deleteWeekPhoto(weekEnding: String) async throws
     /// Drafts the Sunday review's intention from its answers so far; an empty draft when the model can't.
     func draftIntention(date: String, answers: DeckAnswersPayload) async throws -> WeekIntentionDraft
+    /// The Brain pages an answer touches. Read-only.
+    func connections(text: String, date: String) async throws -> [BrainRef]
     /// The Goals server's today, sent as `as_of` with a week confirm.
     func goalsToday() async throws -> String
     /// Confirms a goal's commitments for a week (`POST /api/goals/week`).
@@ -45,6 +47,7 @@ extension DailyDeckDataClient {
     func unkeepStory(date: String) async throws { throw APIError.http(statusCode: 404, body: nil) }
     func photoData(id: String) async throws -> Data { throw APIError.http(statusCode: 404, body: nil) }
     func setPhotoHidden(id: String, _ hide: Bool) async throws { throw APIError.http(statusCode: 404, body: nil) }
+    func connections(text: String, date: String) async throws -> [BrainRef] { throw APIError.http(statusCode: 404, body: nil) }
 }
 
 enum DailyDeckState: Equatable {
@@ -104,6 +107,18 @@ final class DailyDeckViewModel {
     private(set) var answers: [String: DeckAnswer] = [:] {
         didSet { syncVisibility() }
     }
+    /// The card being written in the sheet, as it stood when the sheet opened: its words and its
+    /// pip stay that way until the sheet closes, so the answer lands once, in view.
+    private(set) var writingHold: DeckWritingHold?
+    /// The newest answer to land (a writing sheet closed with new words): the success haptic
+    /// counts these, and the card's seal pops for the one that just landed.
+    private(set) var landing = DeckLanding()
+    /// The Brain pages each written answer touches, by card id, and when they were found.
+    private(set) var connections: [String: DeckConnections] = [:]
+    /// The lookup in flight per card; a newer answer's replaces it.
+    @ObservationIgnored private var connectionLookups: [String: Task<Void, Never>] = [:]
+    /// The server answered 404 for the connects route: it has none, so no landing asks again.
+    @ObservationIgnored private var connectionsUnavailable = false
     /// What decides which pages show, apart from `answers`, so typing an answer never redraws the stack.
     private(set) var visibility = DeckVisibility()
     private(set) var filing: DailyDeckFilingState = .idle
@@ -239,7 +254,7 @@ final class DailyDeckViewModel {
 
     /// Updates `visibility` only when it changes, so its readers redraw only then.
     private func syncVisibility() {
-        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback == nil ? nil : $0.key }),
+        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback?.dismissesCard == true ? $0.key : nil }),
                                   weekVariant: Self.shownWeekVariant(cards: cards, answers: answers))
         if next != visibility { visibility = next }
     }
@@ -532,6 +547,8 @@ final class DailyDeckViewModel {
         if !inPlace {
             lastDismissal = nil
             resetIntention()
+            // Card ids repeat from day to day, so nothing held or found for one deck may show on another.
+            forgetLandings()
         }
         state = .ready
     }
@@ -826,6 +843,75 @@ final class DailyDeckViewModel {
         update(card) { $0.text = text }
     }
 
+    // MARK: Landing a written answer
+
+    /// The writing sheet opened on `card`.
+    func beginWriting(_ card: DeckCard) {
+        writingHold = DeckWritingHold(card: card.id, text: answers[card.id]?.text,
+                                      wasAnswered: answers[card.id]?.isAnswer(for: card) == true)
+    }
+
+    /// The words `card` shows: the ones it had when its sheet opened, until the sheet closes.
+    func shownText(for card: DeckCard) -> String? {
+        if let writingHold, writingHold.card == card.id { return writingHold.text }
+        return answers[card.id]?.text
+    }
+
+    /// Whether `card` counts as answered on screen: as it stood when its sheet opened, until the sheet closes.
+    func showsAnswered(_ card: DeckCard) -> Bool {
+        if let writingHold, writingHold.card == card.id { return writingHold.wasAnswered }
+        return answers[card.id]?.isAnswer(for: card) == true
+    }
+
+    /// The writing sheet closed. New words land (true): the haptic's count goes up, the seal pops,
+    /// and the server is asked what they connect to. Unchanged or emptied words land nothing.
+    @discardableResult
+    func endWriting(_ card: DeckCard, now: Date = Date()) -> Bool {
+        guard let hold = writingHold, hold.card == card.id else { return false }
+        writingHold = nil
+        let old = Self.landed(hold.text), new = Self.landed(answers[card.id]?.text)
+        guard new != old else { return false }
+        connectionLookups[card.id]?.cancel()
+        connectionLookups[card.id] = nil
+        connections[card.id] = nil
+        guard !new.isEmpty else { return false }
+        landing.land(card.id, at: now)
+        findConnections(for: card, text: new)
+        return true
+    }
+
+    /// Drops the hold, the lookups and what they found: another deck is on screen.
+    private func forgetLandings() {
+        writingHold = nil
+        connectionLookups.values.forEach { $0.cancel() }
+        connectionLookups = [:]
+        if !connections.isEmpty { connections = [:] }
+    }
+
+    private static func landed(_ text: String?) -> String {
+        (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Asks the server what `text` touches. Only the newest answer's lookup may write, and only
+    /// while those words are still the answer; a server without the route shows nothing.
+    private func findConnections(for card: DeckCard, text: String) {
+        guard !connectionsUnavailable else { return }
+        let client = client, date = date, kind = kind
+        connectionLookups[card.id] = Task { [weak self] in
+            let answer = await Result { try await client.connections(text: text, date: date) }
+            guard !Task.isCancelled, let self, self.date == date, self.kind == kind else { return }
+            self.connectionLookups[card.id] = nil
+            if case .failure(APIError.http(statusCode: 404, _)) = answer { self.connectionsUnavailable = true }
+            // While the sheet is open again the card still shows the landed words, so they are what counts.
+            guard Self.landed(self.shownText(for: card)) == text else { return }
+            let found = ((try? answer.get()) ?? []).filter { !$0.id.isEmpty }
+            self.connections[card.id] = found.isEmpty ? nil : DeckConnections(pages: found, at: Date())
+        }
+    }
+
+    /// The lookup for `card`'s newest answer, for tests to wait on.
+    func connectionLookup(for card: DeckCard) -> Task<Void, Never>? { connectionLookups[card.id] }
+
     /// Rates a sleep card (1-based into its scale); tapping the chosen rating again clears it.
     func rate(_ rating: Int, for card: DeckCard) {
         update(card) { $0.rating = $0.rating == rating ? nil : rating }
@@ -886,6 +972,11 @@ final class DailyDeckViewModel {
             notes[id] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
             answer.notes = notes.isEmpty ? nil : notes
         }
+    }
+
+    /// The habit card's start time for today's plan, "HH:mm"; nil clears it.
+    func setTime(_ time: String?, for card: DeckCard) {
+        update(card) { $0.time = time }
     }
 
     /// A Tell a story card's written telling, in place of a recording. The words go where a recording's go
@@ -1105,12 +1196,22 @@ final class DailyDeckViewModel {
 
     /// Marks a card "Not for Me": it leaves the deck and its feedback is filed with the answers.
     func dismiss(_ card: DeckCard, feedback: DeckFeedback) {
+        lastDismissal = (card, answers[card.id])
+        update(card) { $0.feedback = Self.tidied(feedback) }
+        index = min(index, max(visiblePages.count - 1, 0))
+    }
+
+    /// Records feedback that keeps the card (More like this): filed with the answers, the card stays to
+    /// answer. Nil takes the vote back.
+    func vote(_ card: DeckCard, feedback: DeckFeedback?) {
+        update(card) { $0.feedback = feedback.map(Self.tidied) }
+    }
+
+    private static func tidied(_ feedback: DeckFeedback) -> DeckFeedback {
         var feedback = feedback
         feedback.note = feedback.note?.trimmingCharacters(in: .whitespacesAndNewlines)
         if feedback.note?.isEmpty == true { feedback.note = nil }
-        lastDismissal = (card, answers[card.id])
-        update(card) { $0.feedback = feedback }
-        index = min(index, max(visiblePages.count - 1, 0))
+        return feedback
     }
 
     /// Puts the last dismissed card back where it was and shows it.
@@ -1126,7 +1227,7 @@ final class DailyDeckViewModel {
     /// Brings back every card marked "Not for Me" on this deck, dropping their feedback.
     func restoreSkipped() {
         lastDismissal = nil
-        for card in cards where answers[card.id]?.feedback != nil {
+        for card in cards where answers[card.id]?.feedback?.dismissesCard == true {
             update(card) { $0.feedback = nil }
         }
     }
@@ -1786,6 +1887,10 @@ struct APIClientDailyDeckAdapter: DailyDeckDataClient {
         try await apiClient.draftIntention(date: date, answers: answers)
     }
 
+    func connections(text: String, date: String) async throws -> [BrainRef] {
+        try await apiClient.briefConnections(text: text, date: date)
+    }
+
     func goalsToday() async throws -> String {
         try await APIClientGoalsAdapter(apiClient: apiClient).home().today
     }
@@ -1798,4 +1903,45 @@ struct APIClientDailyDeckAdapter: DailyDeckDataClient {
 private struct DailyDeckSendError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+/// A card as it stood when its writing sheet opened (`DailyDeckViewModel.beginWriting`).
+struct DeckWritingHold: Equatable {
+    let card: String
+    let text: String?
+    let wasAnswered: Bool
+}
+
+/// The newest written answer to land: how many have, which card, and when.
+struct DeckLanding: Equatable {
+    var count = 0
+    var card: String?
+    var at: Date?
+    /// How many answers have landed on each card, so a card's seal pops again for its own next one only.
+    private(set) var perCard: [String: Int] = [:]
+
+    mutating func land(_ card: String, at: Date) {
+        count += 1
+        self.card = card
+        self.at = at
+        perCard[card, default: 0] += 1
+    }
+
+    /// Whether `card`'s answer landed within the last moment, so its seal pops rather than simply being there.
+    func isFresh(for card: String, now: Date = Date()) -> Bool {
+        guard self.card == card, let at else { return false }
+        return now.timeIntervalSince(at) < DeckConnections.freshness
+    }
+}
+
+/// The Brain pages a written answer touches, nearest first, and when the server found them.
+struct DeckConnections: Equatable {
+    /// How long after arriving something still counts as just arrived, so it lights up once and
+    /// is simply there when its card is drawn again.
+    static let freshness: TimeInterval = 1.5
+
+    let pages: [BrainRef]
+    let at: Date
+
+    func isFresh(now: Date = Date()) -> Bool { now.timeIntervalSince(at) < Self.freshness }
 }

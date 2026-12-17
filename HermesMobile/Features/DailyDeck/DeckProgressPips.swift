@@ -51,7 +51,7 @@ extension DailyDeckViewModel {
             case .card(let card): cards = [card]
             case .followUps(let all): cards = all
             }
-            let isAnswered = cards.contains { answers[$0.id]?.isAnswer(for: $0) == true }
+            let isAnswered = cards.contains { showsAnswered($0) }
             return DeckProgressPips.Pip(id: page.id, isAnswered: isAnswered)
         }
     }

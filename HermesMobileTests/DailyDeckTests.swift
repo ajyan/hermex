@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import XCTest
 import Foundation
 import AVFoundation
@@ -735,6 +736,27 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(cards["letter"]?.contextFrom, "Brené Brown")
         XCTAssertNil(cards["letter"]?.thread)
         XCTAssertNil(cards["advisor"]?.contextFrom, "a blank speaker is no speaker")
+    }
+
+    func testThreadCardDecodesDatedLinesAndItsSave() throws {
+        let json = """
+        {"id": "past", "type": "prompt", "kind": "past", "title": "Letting go of needing to impress",
+         "question": "What did you stop doing?", "reason": "Looking back · A thread", "files_to": "past",
+         "ref": {"topic": "thread", "subject": "impress"}, "context": "You keep returning to it.",
+         "thread": {"label": "In your words", "quote": "“Then.”\\n\\n“Now.”", "at": "Sep 13, 2024, Dec 12, 2026",
+                    "lines": [{"quote": "Then.", "at": "Sep 13, 2024 · Journal"}, {"quote": " ", "at": "x"},
+                              {"at": "no quote"}, {"quote": "Now.", "at": "Dec 12, 2026 · Letter to her"}]},
+         "saved": {"title": "Talk to Yourself Like a Buddhist", "path": "wiki/sources/a.md"}}
+        """
+        let card = try JSONDecoder().decode(DeckCard.self, from: Data(json.utf8))
+        XCTAssertEqual(card.thread?.lines, [DeckThread.Line(quote: "Then.", at: "Sep 13, 2024 · Journal"),
+                                            DeckThread.Line(quote: "Now.", at: "Dec 12, 2026 · Letter to her")],
+                       "a blank or quoteless line drops alone")
+        XCTAssertEqual(card.saved, DeckSaved(title: "Talk to Yourself Like a Buddhist"))
+        XCTAssertEqual(DeckPalette.of(card).name, "Looking back")
+        let plain = try JSONDecoder().decode(DeckCard.self, from: Data(#"{"id": "a", "type": "prompt", "thread": {"quote": "Hi."}}"#.utf8))
+        XCTAssertEqual(plain.thread, DeckThread(label: nil, quote: "Hi.", at: nil), "a thread without lines decodes as before")
+        XCTAssertNil(plain.saved)
     }
 
     func testJobDeckDecodesItsNewFields() throws {
@@ -2234,6 +2256,225 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(viewModel.signals.usage["book"]?.seconds, 40)
     }
 
+    // MARK: Landing a written answer
+
+    @MainActor
+    func testWordsTypedInTheSheetDoNotShowOnTheCardUntilItCloses() async throws {
+        let viewModel = try await loadedViewModel(Self.deckJSON)
+        let card = viewModel.cards[1]
+        let pip = { viewModel.progressPips.first { $0.id == viewModel.visiblePages[1].id }?.isAnswered }
+        XCTAssertEqual(viewModel.visiblePages[1].id, DeckPage.card(card).id)
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertEqual(viewModel.answer(for: card)?.text, "Ship it today.", "the words are kept as they are typed")
+        XCTAssertNil(viewModel.shownText(for: card), "but the card behind the sheet stays as it was")
+        XCTAssertEqual(pip(), false)
+        XCTAssertEqual(viewModel.landing.count, 0)
+
+        XCTAssertTrue(viewModel.endWriting(card))
+        XCTAssertEqual(viewModel.shownText(for: card), "Ship it today.")
+        XCTAssertEqual(pip(), true)
+        XCTAssertEqual(viewModel.landing.count, 1)
+        XCTAssertEqual(viewModel.landing.card, card.id)
+    }
+
+    @MainActor
+    func testClosingTheSheetWithNothingNewLandsNothing() async throws {
+        let viewModel = try await loadedViewModel(Self.deckJSON)
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        XCTAssertFalse(viewModel.endWriting(card), "opened and closed")
+
+        viewModel.setText("Ship it.", for: card)
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it. ", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "only a trailing space")
+
+        viewModel.beginWriting(card)
+        viewModel.setText("", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "emptied: nothing lands")
+        XCTAssertEqual(viewModel.landing.count, 0)
+        XCTAssertFalse(viewModel.endWriting(card), "a second close has nothing to end")
+    }
+
+    @MainActor
+    func testALandedAnswerAsksWhatItConnectsToOnce() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+
+        viewModel.beginWriting(card)
+        viewModel.setText(" Ship it today. ", for: card)
+        XCTAssertTrue(client.connectionRequests.isEmpty, "typing asks nothing")
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+
+        XCTAssertEqual(client.connectionRequests.map(\.text), ["Ship it today."])
+        XCTAssertEqual(client.connectionRequests.first?.date, "2026-10-04")
+        XCTAssertEqual(viewModel.connections[card.id]?.pages.map(\.id), ["wiki/shipping.md"])
+    }
+
+    @MainActor
+    func testConnectionsForWordsThatHaveSinceChangedAreDropped() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        let (held, release) = AsyncStream<Void>.makeStream()
+        client.connectionsGate = { for await _ in held { break } }
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        let lookup = viewModel.connectionLookup(for: card)
+        // He edits the answer while the lookup is out.
+        viewModel.setText("Rest today.", for: card)
+        release.yield()
+        await lookup?.value
+
+        XCTAssertNil(viewModel.connections[card.id], "an answer never wears another answer's connections")
+    }
+
+    @MainActor
+    func testAServerWithoutTheRouteShowsNoConnectionsAndIsAskedOnce() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertTrue(viewModel.endWriting(card), "the answer still lands")
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertNil(viewModel.connections[card.id])
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it tomorrow.", for: card)
+        XCTAssertTrue(viewModel.endWriting(card))
+        XCTAssertNil(viewModel.connectionLookup(for: card), "a server that said 404 isn't asked again")
+        XCTAssertEqual(client.connectionRequests.count, 1)
+    }
+
+    @MainActor
+    func testANewAnswerDropsTheOldConnectionsAndCountsOnItsOwnCard() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping"),
+                                             BrainRef(module: .wiki, id: "", title: "No page")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1], other = viewModel.cards[3]
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertEqual(viewModel.connections[card.id]?.pages.map(\.id), ["wiki/shipping.md"], "a page with no id is dropped")
+
+        // He opens the sheet again: the lookup's words are still what the card shows.
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today, then rest.", for: card)
+        XCTAssertNotNil(viewModel.connections[card.id], "typing leaves the card as it was")
+        viewModel.endWriting(card)
+        XCTAssertNil(viewModel.connections[card.id], "new words: the old connections are gone until theirs come")
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertEqual(client.connectionRequests.map(\.text), ["Ship it today.", "Ship it today, then rest."])
+
+        viewModel.beginWriting(other)
+        viewModel.setText("Still true.", for: other)
+        viewModel.endWriting(other)
+        XCTAssertEqual(viewModel.landing.perCard[card.id], 2, "another card's landing never replays this card's seal")
+        XCTAssertEqual(viewModel.landing.perCard[other.id], 1)
+        XCTAssertEqual(viewModel.landing.count, 3)
+
+        viewModel.beginWriting(card)
+        viewModel.setText("", for: card)
+        viewModel.endWriting(card)
+        XCTAssertNil(viewModel.connections[card.id], "a cleared answer connects to nothing")
+    }
+
+    @MainActor
+    func testConnectionsThatComeBackWhileTheSheetIsOpenAgainAreKept() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        let (held, release) = AsyncStream<Void>.makeStream()
+        client.connectionsGate = { for await _ in held { break } }
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        let lookup = viewModel.connectionLookup(for: card)
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today!", for: card)
+        release.yield()
+        await lookup?.value
+        XCTAssertNotNil(viewModel.connections[card.id], "the card still shows the landed words")
+
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "back to the landed words: nothing new")
+        XCTAssertNotNil(viewModel.connections[card.id])
+    }
+
+    @MainActor
+    func testAnotherDaysDeckNeverWearsThisDaysHoldOrConnections() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-03.morning.json", "2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertNotNil(viewModel.connections[card.id])
+        viewModel.beginWriting(card)
+
+        await viewModel.show(date: "2026-10-03")
+
+        XCTAssertNil(viewModel.connections[card.id], "the same card id on another day")
+        XCTAssertNil(viewModel.writingHold)
+        XCTAssertFalse(viewModel.endWriting(card), "the other day's sheet lands nothing here")
+    }
+
+    func testConnectionsDecodeTolerantly() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let json = #"{"connections": [{"module": "wiki", "id": "wiki/a.md", "title": "A", "tags": ["x"], "extra": 1},"# +
+            #"{"module": "a-module-from-the-future", "id": "x"}, 7, {"module": "people", "id": "crm/contacts/B.md"}], "more": true}"#
+        let decoded = try decoder.decode(BriefConnections.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.connections.map(\.id), ["wiki/a.md", "crm/contacts/B.md"])
+        XCTAssertEqual(try decoder.decode(BriefConnections.self, from: Data("{}".utf8)).connections, [])
+    }
+
+    func testTwoPagesWithOneTitleShowAsOneConnection() throws {
+        let json = #"{"connections": [{"module": "people", "id": "crm/contacts/Sam Lee.md", "title": "Sam Lee"},"# +
+            #"{"module": "wiki", "id": "wiki/sam-lee.md", "title": "sam lee"}, {"module": "wiki", "id": "wiki/b.md", "title": "B"}]}"#
+        let decoded = try JSONDecoder().decode(BriefConnections.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.connections.map(\.id), ["crm/contacts/Sam Lee.md", "wiki/b.md"], "the nearer page keeps the name")
+    }
+
+    func testOnlyAJustLandedAnswerOrJustFoundConnectionsLightUp() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let landing = DeckLanding(count: 1, card: "a", at: now)
+        XCTAssertTrue(landing.isFresh(for: "a", now: now.addingTimeInterval(0.5)))
+        XCTAssertFalse(landing.isFresh(for: "b", now: now), "another card's landing")
+        XCTAssertFalse(landing.isFresh(for: "a", now: now.addingTimeInterval(10)), "drawn again later, it is simply there")
+        let found = DeckConnections(pages: [], at: now)
+        XCTAssertTrue(found.isFresh(now: now.addingTimeInterval(1)))
+        XCTAssertFalse(found.isFresh(now: now.addingTimeInterval(10)))
+    }
+
     @MainActor
     private func loadedViewModel(_ json: String) async throws -> DailyDeckViewModel {
         store.setWorkspace("/vault", for: server)
@@ -3086,6 +3327,18 @@ final class ScriptedDailyDeckClient: DailyDeckDataClient, @unchecked Sendable {
     }
 
     func goalsToday() async throws -> String { try serverToday.get() }
+
+    /// The connects route's answer; a 404 (the default) is a server without it.
+    var connectionsAnswer: Result<[BrainRef], Error> = .failure(APIError.http(statusCode: 404, body: nil))
+    /// Runs inside `connections` before it answers, to hold a lookup in flight.
+    var connectionsGate: (@Sendable () async -> Void)?
+    private(set) var connectionRequests: [(text: String, date: String)] = []
+
+    func connections(text: String, date: String) async throws -> [BrainRef] {
+        connectionRequests.append((text, date))
+        await connectionsGate?()
+        return try connectionsAnswer.get()
+    }
 
     func confirmWeek(_ request: GoalWeekRequest) async throws {
         weekRequests.append(request)
@@ -4222,13 +4475,11 @@ extension DailyDeckTests {
         let card = try XCTUnwrap(deck.cards.first)
         XCTAssertEqual(card.type, .habits)
         XCTAssertEqual(card.habitsDay, "2026-12-02")
-        XCTAssertEqual(card.hardHour, DeckHardHour(text: "When it is 9, I plug my phone in."))
+        XCTAssertEqual(card.hardHour, DeckHardHour(text: "When it is 9, I plug my phone in.", time: "20:30"))
         XCTAssertEqual(card.habits.map(\.id), ["focus", "move"], "a habit with no id is left out, not the card")
         XCTAssertEqual(card.habits[0].days.map(\.state), ["done", "done", "ask", "today"])
-        XCTAssertEqual(card.habits[0].streak, 2)
         XCTAssertEqual(card.habits[0].habitPaper, HermexPaper.named("quote"))
         XCTAssertEqual(card.habits[1].habitPaper, .plain, "amber means waiting on you, never a habit")
-        XCTAssertEqual(card.habits[1].streak, 0)
         XCTAssertTrue(DeckPalette.of(card).isNeutralCard)
         XCTAssertFalse(card.takesFeedback)
     }
@@ -4244,28 +4495,16 @@ extension DailyDeckTests {
         XCTAssertNil(DeckHabitMarks.tap(on: "done"), "a second tap clears; a miss is only ever said from the menu")
     }
 
-    func testAHabitStreakCountsHisMarkOnYesterday() {
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: nil), 2, "the run shows before he marks")
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "done"), 3)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 2, deckState: "ask", marked: "missed"), 0)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "done"), 3, "a deck rebuilt after filing already counts it")
-        XCTAssertEqual(DeckHabitMarks.streak(built: 3, deckState: "done", marked: "missed"), 0)
-        XCTAssertEqual(DeckHabitMarks.streak(built: 0, deckState: "missed", marked: "done"), 1)
-        XCTAssertEqual(DeckHabitMarks.streakText(1), "1 day in a row")
-        XCTAssertEqual(DeckHabitMarks.streakText(5), "5 days in a row")
-        XCTAssertNil(DeckHabitMarks.streakText(0))
-    }
-
     func testAHabitRowSpeaksItsWeekAndYesterday() throws {
         let deck = try DailyDeck.decode(#"""
         {"date":"2026-12-03","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-02",
           "habits":[{"id":"focus","label":"One focused work hour","streak":2,"days":[]}]}]}
         """#)
         let habit = try XCTUnwrap(deck.cards.first?.habits.first)
-        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["done", "done", "ask", "today"], run: 2, yesterday: "ask"),
-                       "One focused work hour, 2 days in a row, done Monday, Tuesday, yesterday not marked yet")
-        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], run: 0, yesterday: "missed"),
-                       "One focused work hour, none done this week, yesterday missed")
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["done", "min", "ask", "today"], yesterday: "ask"),
+                       "One focused work hour, done Monday, minimum Tuesday, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(habit, states: ["missed", "missed", "missed"], yesterday: "missed", todayCounts: true),
+                       "One focused work hour, today counts, none done this week, yesterday missed")
     }
 
     func testYesterdaysPlanReadsAsOneLineUnderTheWeek() {
@@ -4291,10 +4530,135 @@ extension DailyDeckTests {
         XCTAssertEqual(card.habits[0].planned, "Meditate at the park")
         XCTAssertNil(card.habits[1].rule, "an empty rule is no rule")
         XCTAssertNil(card.habits[1].planned)
-        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[0], states: ["ask"], run: 3, yesterday: "ask"),
-                       "One focused hour, An hour of one thing, planned: Meditate at the park, 3 days in a row, none done this week, yesterday not marked yet")
-        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[1], states: ["off"], run: 0, yesterday: "off"),
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[0], states: ["ask"], yesterday: "ask"),
+                       "One focused hour, An hour of one thing, planned: Meditate at the park, none done this week, yesterday not marked yet")
+        XCTAssertEqual(DeckHabitMarks.spoken(card.habits[1], states: ["off"], yesterday: "off"),
                        "Midday movement break, none done this week, not due yesterday")
+    }
+
+    private func habitsV2Deck(date: String = "2026-12-17") throws -> DailyDeck {
+        try DailyDeck.decode(#"""
+        {"date":"\#(date)","kind":"morning","cards":[{"id":"habits","type":"habits","yesterday":"2026-12-16",
+          "question":"What's today's focused hour for?","ask_habit":"focus","ask_minimum":"15 minutes on the one task",
+          "times":["09:00","13:00","nope","20:00"],"reasons":["Tired","No plan",""],
+          "hard_hour":{"text":"When it is 9, I plug my phone in.","time":"20:30"},
+          "habits":[
+            {"id":"focus","label":"One focused hour","minimum":"15 minutes","rule":"Deep work",
+             "days":[{"date":"2026-12-16","state":"ask"},{"date":"2026-12-17","state":"today"}]},
+            {"id":"move","label":"Midday break","remind":"12:30","remind_days":"weekdays","rule":"A stretch at lunch",
+             "minimum":"A 2-minute stretch","days":[{"date":"2026-12-16","state":"ask"},{"date":"2026-12-17","state":"today"}]},
+            {"id":"read","label":"Read a chapter","remind":"9pm","days":[{"date":"2026-12-16","state":"missed"},{"date":"2026-12-17","state":"off"}]}]}]}
+        """#)
+    }
+
+    func testHabitCardV2DecodesTheMinimumRemindersReasonsAndTimes() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertEqual(card.habits[0].minimum, "15 minutes")
+        XCTAssertEqual(card.habits[1].remind, "12:30")
+        XCTAssertEqual(card.habits[1].remindDays, "weekdays")
+        XCTAssertNil(card.habits[2].remind, "a reminder that isn't HH:mm is none")
+        XCTAssertEqual(card.habitReasons, ["Tired", "No plan"])
+        XCTAssertEqual(card.startTimes, ["09:00", "13:00", "20:00"], "a time that isn't one is dropped")
+        XCTAssertEqual(card.askHabit, "focus")
+        XCTAssertEqual(card.askMinimum, "15 minutes on the one task")
+        XCTAssertEqual(card.hardHour?.time, "20:30")
+    }
+
+    func testAMissMakesTodayCountOnlyWhenTheHabitIsDueToday() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertTrue(DeckHabitMarks.todayCounts(card.habits[0], shown: "missed"))
+        XCTAssertFalse(DeckHabitMarks.todayCounts(card.habits[0], shown: "min"), "the minimum kept it")
+        XCTAssertFalse(DeckHabitMarks.todayCounts(card.habits[2], shown: "missed"), "not due today, so nothing counts today")
+        XCTAssertEqual(DeckHabitMarks.tap(on: "min"), "done", "a tap on a half dot makes it whole")
+    }
+
+    func testTheHabitCardsLinesSayWhatToDo() {
+        XCTAssertEqual(DeckHabitMarks.hint(day: "Wednesday", anyMinimum: true),
+                       "Tap Wednesday's ring if you kept it. Hold for Minimum or Missed. A half dot is the minimum.")
+        XCTAssertEqual(DeckHabitMarks.hint(day: "Wednesday", anyMinimum: false),
+                       "Tap Wednesday's ring if you kept it. Hold for Missed.")
+        XCTAssertEqual(DeckHabitMarks.planNote(missedDay: "Wednesday", time: "13:00", minimum: "15 minutes on the one task"),
+                       "Wednesday slipped, so today counts. 15 minutes on the one task is enough.")
+        XCTAssertEqual(DeckHabitMarks.planNote(missedDay: nil, time: nil, minimum: "A short walk"),
+                       "On a hard day, a short walk counts.")
+        XCTAssertNil(DeckHabitMarks.planNote(missedDay: nil, time: nil, minimum: nil))
+        XCTAssertTrue(DeckHabitMarks.planNote(missedDay: nil, time: "13:00", minimum: nil)?.hasPrefix("One reminder at ") == true)
+    }
+
+    func testDeckClockReadsOnlyRealTimesAndStepsOtherPastTheOffered() throws {
+        XCTAssertEqual(DeckClock.minutes("13:05"), 13 * 60 + 5)
+        for bad in ["25:00", "9:00", "12:60", "noon", ""] { XCTAssertNil(DeckClock.minutes(bad), bad) }
+        XCTAssertEqual(DeckClock.text(minutes: 9 * 60 + 30), "09:30")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let noonish = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12, minute: 10)))
+        XCTAssertEqual(DeckClock.nextHour(after: noonish, avoiding: ["09:00"], calendar: calendar), "13:00")
+        XCTAssertEqual(DeckClock.nextHour(after: noonish, avoiding: ["13:00", "13:30"], calendar: calendar), "14:00")
+    }
+
+    func testHabitRemindersPlanTodaysStartTheFixedOnesAndTheHardHour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let morning = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 7, minute: 40)))
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        var answer = DeckAnswer(card: "habits")
+        answer.time = "13:00"
+        answer.text = " Draft the block "
+        let planned = HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-17", now: morning, calendar: calendar)
+        let start = try XCTUnwrap(planned.first { $0.kind == "start" })
+        XCTAssertEqual(start.id, "habits.start.2026-12-17")
+        XCTAssertEqual(start.title, "One focused hour")
+        XCTAssertEqual(start.body, "Draft the block On a hard day, 15 minutes on the one task counts.")
+        XCTAssertEqual(start.components.hour, 13)
+        XCTAssertFalse(start.repeats)
+        let fixed = planned.filter { $0.kind == "remind" }
+        XCTAssertEqual(fixed.map(\.id), (2...6).map { "habits.remind.move.\($0)" }, "weekdays only")
+        XCTAssertEqual(fixed.first?.body, "A stretch at lunch. Or just: a 2-minute stretch.")
+        XCTAssertTrue(fixed.allSatisfy { $0.repeats && $0.components.hour == 12 && $0.components.minute == 30 })
+        let hard = try XCTUnwrap(planned.first { $0.kind == "hardHour" })
+        XCTAssertEqual(hard.components.hour, 20)
+        XCTAssertEqual(hard.body, "When it is 9, I plug my phone in.")
+
+        let afternoon = try XCTUnwrap(calendar.date(byAdding: .hour, value: 7, to: morning))
+        XCTAssertNil(HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-17", now: afternoon, calendar: calendar)
+            .first { $0.kind == "start" }, "a start time already past schedules nothing")
+        XCTAssertTrue(HabitReminders.plan(card: card, answer: answer, deckDate: "2026-12-16", now: morning, calendar: calendar).isEmpty,
+                      "an old deck from the journal never replaces today's reminders")
+    }
+
+    func testAStartReminderStartsSixtyOnATapFifteenOnJustFifteenAndNothingElse() {
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: UNNotificationDefaultActionIdentifier), 60)
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: HabitReminders.start60Action), 60)
+        XCTAssertEqual(HabitReminders.minutes(kind: "start", action: HabitReminders.start15Action), 15)
+        XCTAssertNil(HabitReminders.minutes(kind: "start", action: HabitReminders.laterAction))
+        XCTAssertNil(HabitReminders.minutes(kind: "start", action: UNNotificationDismissActionIdentifier))
+        XCTAssertNil(HabitReminders.minutes(kind: "remind", action: UNNotificationDefaultActionIdentifier),
+                     "a fixed reminder's tap only opens the app")
+        XCTAssertTrue(HabitReminders.isHabit(["habits": "start"]))
+        XCTAssertFalse(HabitReminders.isHabit(["dailyBrief": true]))
+    }
+
+    func testTheTimerWearsTheHabitsOwnPaperNeverTheOpener() throws {
+        let card = try XCTUnwrap(try habitsV2Deck().cards.first)
+        XCTAssertEqual(HabitReminders.paperName(card.habits[0]), "plain", "no paper named is plain, as on the card")
+        let named = try DailyDeck.decode(#"""
+        {"date":"2026-12-17","kind":"morning","cards":[{"id":"habits","type":"habits","habits":[
+          {"id":"a","label":"A","paper":"opener","days":[]},{"id":"b","label":"B","paper":"mandarin","days":[]}]}]}
+        """#).cards[0].habits
+        XCTAssertEqual(HabitReminders.paperName(named[0]), "plain")
+        XCTAssertEqual(HabitReminders.paperName(named[1]), "mandarin")
+    }
+
+    func testAStartTimeAloneAnswersTheHabitCardAndFiles() throws {
+        let deck = try habitsV2Deck()
+        let card = try XCTUnwrap(deck.cards.first)
+        var answer = DeckAnswer(card: "habits")
+        XCTAssertFalse(answer.isAnswer(for: card))
+        answer.time = "13:00"
+        XCTAssertFalse(answer.isEmpty)
+        XCTAssertTrue(answer.isAnswer(for: card))
+        let payload = DeckAnswersPayload(deck: deck, answers: ["habits": answer], completedAt: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(payload.answers.first?.time, "13:00")
     }
 }
 

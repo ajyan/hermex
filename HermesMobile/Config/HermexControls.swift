@@ -291,29 +291,34 @@ extension ButtonStyle where Self == HXButtonStyle {
 
 // MARK: - Working
 
-/// Atlas at work (DESIGN.md § States, Working): a dot in the control color with one soft ring
-/// that leaves it every 1.6 s, for as long as a turn has produced no words. The ring is a
-/// repeating Core Animation, so nothing around it redraws. Reduce Motion holds it still.
+/// Atlas at work (DESIGN.md § States, Working): three stars in the control color, with light
+/// hopping from one to the next every 1.6 s for as long as a turn has produced no words. Each
+/// star flares and fades on its own repeating Core Animation, a third of the clock apart, so
+/// nothing around the mark redraws. Reduce Motion holds the three stars still.
 struct HXWorkingMark: View {
     var size: CGFloat = 8
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isPulsing = false
+    @State private var isFading = false
+
+    /// The stars' places around the mark's middle, as shares of its reach: top, then clockwise.
+    private static let stars: [UnitPoint] = [UnitPoint(x: 0, y: -1), UnitPoint(x: 0.87, y: 0.5), UnitPoint(x: -0.87, y: 0.5)]
 
     var body: some View {
-        Circle()
-            .fill(Color.accentColor)
-            .frame(width: size, height: size)
-            .background {
+        ZStack {
+            ForEach(Self.stars.indices, id: \.self) { star in
                 Circle()
                     .fill(Color.accentColor)
-                    .scaleEffect(isPulsing ? 2.6 : 1)
-                    .opacity(isPulsing ? 0 : 0.45)
-                    .animation(HXMotion.breathe(reduceMotion: reduceMotion), value: isPulsing)
+                    .frame(width: size * 0.56, height: size * 0.56)
+                    .scaleEffect(isFading ? 0.8 : 1.25)
+                    .opacity(isFading ? 0.3 : 1)
+                    .animation(HXMotion.breathe(reduceMotion: reduceMotion, step: star, of: Self.stars.count), value: isFading)
+                    .offset(x: Self.stars[star].x * size * 0.82, y: Self.stars[star].y * size * 0.82)
             }
-            .frame(width: size * 2.6, height: size * 2.6)
-            .onAppear { isPulsing = !reduceMotion }
-            .accessibilityHidden(true)
+        }
+        .frame(width: size * 2.6, height: size * 2.6)
+        .onAppear { isFading = !reduceMotion }
+        .accessibilityHidden(true)
     }
 }
 
