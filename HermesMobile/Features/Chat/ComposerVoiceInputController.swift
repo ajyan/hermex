@@ -690,6 +690,9 @@ final class ComposerVoiceInputController {
             mode: ComposerVoiceAudioSessionConfiguration.mode,
             options: ComposerVoiceAudioSessionConfiguration.options
         )
+        // iOS mutes haptics while the mic records unless the session allows them; the mic's
+        // own going-live tap needs this.
+        try? audioSession.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
         activatedAudioSessionForRecording = true
         logger.info(
@@ -1365,6 +1368,8 @@ private final class ComposerServerAudioRecorder: NSObject, ComposerServerRecordi
             try session.setCategory(ComposerVoiceAudioSessionConfiguration.category,
                                     mode: ComposerVoiceAudioSessionConfiguration.mode,
                                     options: ComposerVoiceAudioSessionConfiguration.options)
+            // As in `startRecognition`: let the mic's going-live haptic play while it records.
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             ownsAudioSession = true
             try ComposerVoiceInputStartPolicy.validateAudioSessionInput(

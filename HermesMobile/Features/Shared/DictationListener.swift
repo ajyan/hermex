@@ -282,6 +282,8 @@ final class AnalyzerDictationListener: DictationListening {
             mode: ComposerVoiceAudioSessionConfiguration.mode,
             options: ComposerVoiceAudioSessionConfiguration.options
         )
+        // As in `ComposerVoiceInputController`: let the mic's going-live haptic play while it records.
+        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         let engine = AVAudioEngine()
         let input = engine.inputNode

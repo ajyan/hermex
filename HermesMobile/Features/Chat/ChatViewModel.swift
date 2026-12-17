@@ -390,6 +390,11 @@ final class ChatViewModel {
         compressionReferenceCard = card
     }
     private(set) var liveToolCalls: [ToolCall] = []
+    /// True from a tool call starting or finishing until the reply next gains words: the
+    /// turn's newest activity is tool work, so the working row shows again
+    /// (`ChatWorkingRowPolicy.tailRowStartedAt`). Follows events as they arrive, not the
+    /// reveal tick, so text still held back never reads as newer than a tool that followed it.
+    private(set) var hasToolActivitySinceReplyText = false
     /// The notes and people the server gave the agent for the current run (`context_sources`),
     /// read by the call screen. Cleared when a turn is sent.
     private(set) var liveContextSources: [ContextSourcesStreamEvent.Source] = []
@@ -5048,6 +5053,9 @@ final class ChatViewModel {
         setCompletedToolCallGroups(snapshot.completedToolCallGroups)
         completedReasoningGroups = snapshot.completedReasoningGroups
         liveToolCalls = snapshot.liveToolCalls
+        // The snapshot does not say whether its tools came before or after the reply's
+        // words; show the working row until the next words settle it.
+        noteReplyActivity(isToolWork: !snapshot.liveToolCalls.isEmpty)
         liveReasoningText = snapshot.liveReasoningText
         streamingAssistantMessageID = merge.streamingAssistantMessageID ?? snapshot.streamingAssistantMessageID
         toolCallAnchorMessageID = Self.remappedAnchorMessageID(
@@ -5275,11 +5283,19 @@ final class ChatViewModel {
                 turnTps: existing.turnTps,
                 filed: existing.filed
             )
+            noteReplyActivity(isToolWork: false)
             scheduleStreamingScrollTrigger()
             return true
         }
 
         return appendAssistantToken(text)
+    }
+
+    /// Records whether the turn's newest activity is tool work or reply words. Writes only on
+    /// a change, so a stream of tokens does not notify observers once per token.
+    private func noteReplyActivity(isToolWork: Bool) {
+        guard hasToolActivitySinceReplyText != isToolWork else { return }
+        hasToolActivitySinceReplyText = isToolWork
     }
 
     private func applyCompletedStreamSession(_ completedSession: SessionDetail) {
@@ -5699,6 +5715,7 @@ final class ChatViewModel {
         guard !remainder.isEmpty else { return false }
 
         pendingAssistantText += remainder
+        if remainder.contains(where: { !$0.isWhitespace }) { noteReplyActivity(isToolWork: false) }
         scheduleStreamingContentFlush()
         // Replayed text is catch-up, not new work: reattaching to a running
         // stream must not pulse for every token that already happened.
@@ -6577,12 +6594,16 @@ extension ChatViewModel: ChatStreamCoordinatorDelegate {
 
     @discardableResult
     func streamCoordinatorAppendToolCall(_ payload: ToolStreamEvent) -> Bool {
-        appendToolCall(payload)
+        let didAppend = appendToolCall(payload)
+        if didAppend { noteReplyActivity(isToolWork: true) }
+        return didAppend
     }
 
     @discardableResult
     func streamCoordinatorCompleteToolCall(_ payload: ToolStreamEvent) -> Bool {
-        completeToolCall(payload)
+        let didComplete = completeToolCall(payload)
+        if didComplete { noteReplyActivity(isToolWork: true) }
+        return didComplete
     }
 
     func streamCoordinatorApplyContextSources(_ payload: ContextSourcesStreamEvent) {

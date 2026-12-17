@@ -91,6 +91,9 @@ final class CallSystemBridge: NSObject, CallSystemBridging, CXProviderDelegate {
             let session = AVAudioSession.sharedInstance()
             do {
                 try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP, .defaultToSpeaker])
+                // iOS mutes haptics while the mic is live unless the session allows them; the
+                // call's connect, mute, turn and hang-up haptics need this.
+                try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             } catch {
                 action.fail()
                 finishActivation(throwing: error)

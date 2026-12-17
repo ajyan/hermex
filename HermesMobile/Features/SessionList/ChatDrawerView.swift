@@ -97,6 +97,10 @@ struct ChatDrawerView<ServerMenu: View>: View {
                 )
             }
             .listStyle(.plain)
+            // Search taking over the list, and giving it back: rows added and removed, on
+            // `swap`. Keyed on whether a search is on, so only opening and closing a search
+            // animates, never each keystroke's matches.
+            .animation(HXMotion.swap(reduceMotion: reduceMotion), value: isSearching)
             // On the List itself: a refresh action set higher up is inherited by
             // every ScrollView below it.
             .refreshable { await refresh() }
@@ -365,7 +369,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .padding(.horizontal, 20)
         .accessibilityHint("Opens Settings. Long press to switch servers.")
         .contextMenu { serverMenu() }

@@ -1,6 +1,42 @@
 import SwiftUI
 import UIKit
 
+/// Shows the approval card over a screen while `prompt` is set. The dim fades in place and the
+/// card rises from the bottom on `panel`; Reduce Motion crossfades both. They are siblings so
+/// each takes its own transition.
+struct ApprovalRequestPresentation: View {
+    let prompt: ApprovalPromptState?
+    let isResponding: Bool
+    let errorMessage: String?
+    let onChoice: (ApprovalChoice) -> Void
+    let onSkipAll: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let prompt {
+                Color.black.opacity(0.38) // design-drift: allow (the modal dim, unchanged; no scrim token yet)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+
+                ApprovalRequestOverlay(
+                    prompt: prompt,
+                    isResponding: isResponding,
+                    errorMessage: errorMessage,
+                    onChoice: onChoice,
+                    onSkipAll: onSkipAll
+                )
+                .transition(HXMotion.bottomOverlayTransition(reduceMotion: reduceMotion))
+            }
+        }
+        .animation(HXMotion.panel(reduceMotion: reduceMotion), value: prompt != nil)
+        // While it leaves, taps go to the screen under it and its buttons are dead.
+        .allowsHitTesting(prompt != nil)
+    }
+}
+
+/// The approval card itself; `ApprovalRequestPresentation` puts it over a screen.
 struct ApprovalRequestOverlay: View {
     let prompt: ApprovalPromptState
     let isResponding: Bool
@@ -15,17 +51,12 @@ struct ApprovalRequestOverlay: View {
     static let alwaysAllowExplainedKey = "approvals.alwaysAllowExplained"
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.38)
-                .ignoresSafeArea()
-
-            // Scrolls only when the card is taller than the screen (large text,
-            // landscape), so every button stays reachable.
-            ViewThatFits(in: .vertical) {
-                card
-                ScrollView {
-                    card.padding(.vertical, 18)
-                }
+        // Scrolls only when the card is taller than the screen (large text,
+        // landscape), so every button stays reachable.
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView {
+                card.padding(.vertical, 18)
             }
         }
         .accessibilityElement(children: .contain)

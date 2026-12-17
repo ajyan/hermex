@@ -186,7 +186,7 @@ struct ToolActivityGroupView: View {
                 .frame(minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
         .forcedLeftToRight()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -213,7 +213,7 @@ struct ToolActivityGroupView: View {
             .frame(minHeight: TranscriptLogRowMetrics.minimumHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.row))
     }
 }
 
