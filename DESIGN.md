@@ -176,6 +176,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Request card** (`HXNeedsYouCard`, `.glowSurface(.request, …)`): anything waiting on the user.
 - **Card foot.** A card's main action is pinned to the foot of the card, under a hairline on the card's own paper, so it is at the same height on every card and the words scroll above it. The deck's writing cards do this (`DeckCardView`'s `foot`).
 - **Supporting text** on any card is `.foregroundStyle(.hxSecondary)`.
+- **A chip on a card of another paper is opaque** (`HXChip(isOnAnotherPaper: true)`): its wash is laid over `hxSurface`, because a 16% tint over another hue mixes to mud (a green idea chip on the advisor's blue card). On a neutral surface, or on a card of its own paper, a chip stays a plain wash.
 
 ## Screens
 
@@ -189,7 +190,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Loading.** Cache first, then the network in place. Only a cold open shows a placeholder (`HXModuleHomePlaceholder`, `HXPlaceholderLines`), shaped like what will arrive. The swap is `.hxLoadSwap(phase)`. A bare spinner is for a control that is busy, never for a screen.
 - **Empty** (`HXEmptyState`). A symbol in the place's glow, one line saying what would be here, and the one action that fills it. An empty list never repeats "nothing" per row.
 - **Failed** (`HXFailedView`). What couldn't load, why, and **Try again**.
-- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark breathing in the control color beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
+- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
 
 ## Motion
 
@@ -200,7 +201,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 1. **Answer.** A press responds within a frame (`press`).
 2. **Connect.** A thing that opens grows from where it was tapped and returns there (`.zoomSource`); a surface arrives from the edge it lives on and leaves the same way (`panel`). Only one surface moves at a time: the drawer finishes closing before a screen pushes.
 3. **Keep the place.** Content that changes in place swaps without moving the things around it (`swap`, `disclosure`).
-4. **Show life.** Reserved for three moments: a deck card in the hand (`card`), a mark landing (`pop`), and Atlas at work (`HXWorkingMark`). Nothing else is expressive.
+4. **Show life.** Reserved for four moments: a deck card in the hand (`card`), a mark landing (`pop`), Atlas at work (`HXWorkingMark`), and light answering something that happened to a card (§ Light). Nothing else is expressive.
 
 | Curve | Timing | Use |
 |---|---|---|
@@ -211,15 +212,17 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `scroll` | easeOut 0.2 s | Scrolling to a row in code: the latest message, last night, the current exercise |
 | `swap` | smooth 0.25 s | Content replaced in place: the next page, a new question, a refreshed chart, list rows added or removed |
 | `panel` | smooth 0.3 s | A surface arriving or leaving: the drawer, a toast, an opened card, a picker over the composer |
-| `card` | spring 0.4 s, bounce 0.15 | A deck card moving: swiped, flown off, pulled back, settled, fanned, dropped |
+| `card` | spring 0.4 s, bounce 0.15 | A deck card moving: swiped, flown off, pulled back, settled, fanned, dropped. The page turns as the finger lifts, while the old card is still flying, so the pips, the haptic and the new card's wake answer the release |
 | `reveal` | easeOut 0.35 s | A row or tile arriving as its card comes on top; lists stagger by `rowStagger` (0.08 s) |
 | `pop` | spring 0.4 s, bounce 0.3 | A mark landing: a dot filling (staggered by `dotStagger`, 0.025 s), a star, a seal, a bot's reaction |
 | `draw` | easeInOut 1.2 s | A number counting up or a ring drawing itself, once |
-| `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve |
+| `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve; each of the mark's three stars starts a third of the clock after the last |
+| `wake` | easeOut 1.1 s | One shell of light crossing a card's stars (`.hxWake`): a card coming on top, a card opening |
+| `spark` | smooth 0.4 s | A point of light crossing from one thing to another (`HXSparkFlight`), or hopping between the fan's marks |
 
 `clarificationToggle` (easeOut 0.22 s, the keyboard's clock) and the transcript's row transitions stay chat-only.
 
-**Reduce Motion.** Every curve takes `reduceMotion` and returns `nil`, so the change snaps, never a shorter ease. The one exception is `panel`, which returns `HXMotion.crossfade` (easeInOut 0.2 s), because a surface appearing must still read as a change. The deck uses the same crossfade to turn a page instead of flying a card, and its fan opens and closes without moving. Movement transitions (`bottomOverlayTransition`, `disclosureTransition`) become a plain fade, and `replaceTransition` (one piece of content replacing another in place: a card's front and back, a question and its answer) is a blur crossfade that becomes a plain fade.
+**Reduce Motion.** Every curve takes `reduceMotion` and returns `nil`, so the change snaps, never a shorter ease. The one exception is `panel`, which returns `HXMotion.crossfade` (easeInOut 0.2 s), because a surface appearing must still read as a change. The deck uses the same crossfade to turn a page instead of flying a card, and its fan opens and closes without moving. No light plays (§ Light): a wake, a spark and the swipe's gathering light are skipped, and what they would have lit is simply there. Movement transitions (`bottomOverlayTransition`, `disclosureTransition`) become a plain fade, and `replaceTransition` (one piece of content replacing another in place: a card's front and back, a question and its answer) is a blur crossfade that becomes a plain fade.
 
 **Loading.** Cache first, then the network in place: a screen with something saved shows it and refreshes under it, and only a cold open shows a placeholder (§ Components, Loading placeholder). The swap from placeholder to content, or to a failure, is `.hxLoadSwap(phase)` on the screen's state switch: one crossfade on `swap`, keyed on which branch shows (loading, loaded, failed), never on the payload, so a refresh that brings new data doesn't fade the screen. A section that arrives late uses it too, keyed on whether the section is there. A change that lands after a server write goes inside an animated transaction keyed on the one value that changed (Meals' Tonight on `tonightLogged`, a day's dot on its state), so a `DeckDot` landing or a `numericText` roll actually plays; a `contentTransition` with no transaction does nothing.
 
@@ -236,7 +239,29 @@ A live chip fades in as its call arrives (off for replays and under Reduce Motio
 - **The bot face** (`BotFaceMotion`) plays short scripted bits (a glance, a blink, a hop; 0.5–1.6 s each) at 60 fps, idle ones every 4–9 s while the face is on screen, so a bot reads as present. Between bits nothing redraws. Reduce Motion skips the bits and holds the face still.
 - **A cue diagram** (`CueDiagramView`) redraws at up to 60 fps for the three reps it plays when it appears or is tapped, 12 s in all, then rests on the start pose and nothing redraws; the holds inside a rep don't redraw either. The rep's timing (hold, ease to the end of the effort, hold, ease back; 4 s) is part of the drawing, so it is not an `HXMotion` curve. Reduce Motion shows the end of the effort, still.
 
-- **Atlas at work** (`HXWorkingMark`): one soft pulse every 1.6 s while a turn has not produced words. It stops the moment words arrive. Reduce Motion holds it still.
+- **Atlas at work** (`HXWorkingMark`): three stars in the control color, each flaring and fading once every 1.6 s a third of the clock apart, so light hops round them while a turn has not produced words. Three repeating Core Animations on opacity and scale; no view redraws. It stops the moment words arrive. Reduce Motion holds the three stars still.
+
+### Light
+
+Cards and saved words are the one place Atlas shows that it is thinking with you, and it shows it with light (`Config/HermexLight.swift`). The call's constellation is the source: stars, and light that travels between them.
+
+1. **Light is an event.** It plays once, because something happened to the card, and then it is gone. When nothing happens, nothing moves and nothing redraws: there is no ambient field, shimmer or drift.
+2. **Light is points, never lines.** A card's light draws no line: none between two things, none inside the card. A connection is shown by light arriving: a spark crosses, and what it reaches lights up. (The call's constellation keeps its fibers, and Prep its dotted connector; this rule is for the light on cards and saved words.)
+3. **Light wears the paper** of the thing it belongs to (its glow; on a neutral card, its ink), never Nous blue, so it never reads as a control. `HXWorkingMark` is the exception: it is Atlas itself, in the control color.
+4. **A card's mark is its star.** Light gathers on it and leaves from it: a card's top trailing corner, where a deck card's corner mark sits.
+
+| Moment | What plays | Reduce Motion |
+|---|---|---|
+| A card comes on top of its stack, in the deck or the Brain review (a swipe, a pick from the fan) | `.hxWake`: one shell of light crosses the card's stars out from its mark, on `wake`. Each card has its own stars, fixed by its id (`HXStarField`, 56 points), invisible at rest. The review's neutral summary gives off no light | Nothing |
+| A card in the hand | Light gathers on the mark of the card coming to the top as it nears (`CardDeal.gathering`), and is gone at release, when that card's wake leaves from the same point | Nothing |
+| The deck fanned | Each card's mark is a small dot above it in its paper, and a brighter one (`HXSpark`) hops to the pick on `spark` | The dots show; the hop snaps |
+| A card opens to fill the screen (`.opensAsFullCard`) | One wake from the point that was touched, across the card's own stars | Nothing |
+| The writing sheet's mic hears a phrase | A ring of stars closes in on the mic (`HXStarRing`, on `wake`), at most one every 1.1 s, the call's pace. Typing moves nothing | Nothing |
+| A written answer lands (its sheet closes with new words) | The words swap onto the card (`replaceTransition` on `swap`), the page's pip fills, one success haptic, and a seal lands on the answer (`.hxIgnites`, on `pop`) | The words and the seal are there |
+| The server finds what the answer touches | "Connects to": the pages by name, each an opaque chip in its own paper that opens the page, lighting up in order (`.hxIgnites`). Names, never a count. Drawn again later they are simply there | The chips are there |
+| A Brain page's "Links to" row comes on screen for the first time | One spark crosses the row from its heading in the page's paper and the cards arrive in order behind it (`reveal`, `rowStagger`); coming back to the page replays nothing | The cards are there |
+
+**Cost.** A wake is one `Canvas` behind the card's content, redrawn only for its 1.1 s (`HXWakeLight` is `Animatable` on a counter of wakes and draws nothing at a whole number); the mic's ring is the same at 16 points. A spark in flight is one small view repositioned for its 0.4 s, and the gathering light follows the drag that is already moving the cards. None runs at rest, so none is an exception to the rule above.
 
 ## Accessibility
 

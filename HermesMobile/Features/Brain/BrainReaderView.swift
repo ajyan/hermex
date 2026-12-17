@@ -538,7 +538,7 @@ struct BrainReaderContent: View {
                         .environment(\.openURL, brainLinks)
                 }
                 if !linkCards.isEmpty {
-                    BrainLinkCardsRow(refs: linkCards)
+                    BrainLinkCardsRow(refs: linkCards, paper: page.item.module.paper)
                 }
                 // No sideways swipe here: code blocks and tables scroll sideways, and the pager
                 // and its list already move through the hub.
