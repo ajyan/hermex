@@ -1,4 +1,5 @@
 #if DEBUG
+import OSLog
 import QuartzCore
 import SwiftUI
 
@@ -73,6 +74,9 @@ final class HitchMeter: NSObject {
     static let isEnabled = ProcessInfo.processInfo.arguments.contains("--hitch-meter")
 
     private(set) var readout = HitchAccumulator().reading.summary
+    /// Each changed readout is also logged, so a screen that covers the overlay (a full-screen
+    /// cover) can still be measured: `log stream` with category `HitchMeter` (`DEVELOPMENT.md`).
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "HermesMobile", category: "HitchMeter")
 
     @ObservationIgnored private var accumulator = HitchAccumulator()
     @ObservationIgnored private var displayLink: CADisplayLink?
@@ -99,6 +103,7 @@ final class HitchMeter: NSObject {
         let summary = accumulator.reading.summary
         if summary != readout {
             readout = summary
+            Self.log.notice("\(summary, privacy: .public)")
         }
     }
 }

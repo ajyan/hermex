@@ -18,6 +18,10 @@ struct DeckPalette: Equatable {
     /// Supporting text on the card (a kind line, a small label, where a quote is from), at full strength: the
     /// paper's `secondaryInk` on a glow card, `hxTextSecondary` on a neutral one. Never the ink faded.
     var secondaryInk: Color { isNeutralCard ? .hxTextSecondary : colors.secondaryInk }
+
+    /// Whether a chip in `paper` sits on a card of another paper here, so its wash needs a solid
+    /// ground (DESIGN.md § Surfaces). On a neutral card or its own paper the plain wash is right.
+    func wearsAnotherPaper(than paper: HermexPaper) -> Bool { !isNeutralCard && paper != colors }
     /// Text on an `ink`-filled button.
     var onInk: Color { colors.onGlow }
     /// The kind's mark, drawn faintly in the card's corner.

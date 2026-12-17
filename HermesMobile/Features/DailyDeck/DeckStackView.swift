@@ -36,7 +36,14 @@ struct DeckStackView: View {
             pages: viewModel.visiblePages,
             index: Binding(get: { viewModel.index }, set: { viewModel.index = $0 }),
             droppingID: droppingID,
-            tilt: { Self.tilt(ofID: $0.id) }
+            tilt: { Self.tilt(ofID: $0.id) },
+            // A neutral card's light is its ink, never the opener's amber.
+            glow: { DeckPalette.of($0, inV2Weekly: viewModel.isSealedWeekly).cardRole.titleColor },
+            // The card sits 12 points down in its seat (`DeckPageView`'s own padding).
+            mark: { size in
+                let mark = DeckPageView.mark(in: size)
+                return CGPoint(x: mark.x, y: mark.y + 12)
+            }
         ) { page, contentOpacity in
             DeckPageView(page: page, viewModel: viewModel, file: file,
                          feedback: availability?.isAvailable == true || page.isUs ? { openFeedback(on: page) } : nil,
@@ -54,6 +61,8 @@ struct DeckStackView: View {
         // keyboard inset left over from AnswerBox would otherwise shrink the whole stack.
         .ignoresSafeArea(ignoresKeyboard ? .keyboard : [], edges: .bottom)
         .overlay(alignment: .bottom) { toast }
+        // A written answer landed: its sheet closed with new words.
+        .hxSensoryFeedback(.success, trigger: viewModel.landing.count)
         .sheet(item: $feedbackCard, onDismiss: applyPendingFeedback) { card in
             DeckFeedbackSheet(card: card, viewModel: viewModel) { feedback in
                 pendingFeedback = (card, feedback)

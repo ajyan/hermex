@@ -99,6 +99,45 @@ struct WeekIntentionDraft: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey { case thread, intention, obstacle, ifThen }
 }
 
+/// `POST /api/brief/connects`: an answer's words and the deck's day (whose own journal page is left out).
+struct BriefConnectsRequest: Encodable, Sendable {
+    let text: String
+    let date: String
+}
+
+/// The Brain pages an answer touches, nearest first. A page this build can't read (a module it
+/// doesn't know) is dropped, never the whole list; of two pages with one title (a person's page
+/// and their wiki page) the nearer is kept, so no two chips read the same.
+struct BriefConnections: Decodable, Equatable, Sendable {
+    let connections: [BrainRef]
+
+    init(connections: [BrainRef] = []) { self.connections = connections }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var found: [BrainRef] = []
+        var titles: Set<String> = []
+        if var list = try? c.nestedUnkeyedContainer(forKey: .connections) {
+            while !list.isAtEnd {
+                if let ref = try? list.decode(BrainRef.self) {
+                    // A page with no id can't be opened.
+                    guard !ref.id.isEmpty else { continue }
+                    let title = ref.title.lowercased()
+                    if title.isEmpty || titles.insert(title).inserted { found.append(ref) }
+                } else {
+                    _ = try? list.decode(BriefConnectionSkipped.self)
+                }
+            }
+        }
+        connections = found
+    }
+
+    private enum CodingKeys: String, CodingKey { case connections }
+}
+
+/// Steps past one list entry that didn't decode.
+private struct BriefConnectionSkipped: Decodable {}
+
 /// A filing the server refused or failed, in the server's words when it gave any.
 struct BriefFileError: LocalizedError, Equatable {
     let message: String
@@ -134,6 +173,14 @@ extension APIClient {
         let data = try await sendData(endpoint: .briefIntention, method: "POST",
                                       body: BriefIntentionRequest(date: date, answers: answers.answers))
         return try decode(WeekIntentionDraft.self, from: data)
+    }
+
+    /// The Brain pages `text` touches: the ones it names, then what the vault's lookup finds.
+    /// Read-only; a server without the route throws its 404.
+    func briefConnections(text: String, date: String) async throws -> [BrainRef] {
+        let data = try await sendData(endpoint: .briefConnects, method: "POST",
+                                      body: BriefConnectsRequest(text: text, date: date))
+        return try decode(BriefConnections.self, from: data).connections
     }
 }
 

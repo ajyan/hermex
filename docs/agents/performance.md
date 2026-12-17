@@ -25,7 +25,8 @@ limit, so read the value there.
 | Signposts carry static names and integer metadata only | `PerformanceSignposts.swift` header | Review only |
 | Debug instruments compile out of Release | `HitchMeter` (`#if DEBUG`), `RenderProbe` (Release `hit` is an empty inlined stub) | `HitchMeterTests` covers the hitch math only; the Release compile-out is review only |
 | A cue diagram redraws only while its three reps play, then rests with its timeline paused; the equal frames of a hold aren't drawn again | `CueDiagramPlayback`, `CueDiagramView`, `CueDiagramCanvas.==` | `CueDiagramPlaybackTests` (three reps, then the start pose; Reduce Motion never plays). The paused timeline and the skipped hold frames are review only. |
-| No continuously repainting animation; every animation respects Reduce Motion | `AGENTS.md` § Taste | Review only. `repeatForever` has zero uses in `HermesMobile/` today. |
+| A card's light draws only while it plays: at rest the wake's view is empty and no spark is in the tree | `HXWakeLight` and `HXStarRing` (each a counter of events, empty at a whole number), `HXSparkFlight`, `CardDeal.gathering` | `HermexLightTests` (no brightness before a wake starts or after it ends; no gathering at rest, at release, or with no card to come) |
+| No continuously repainting animation; every animation respects Reduce Motion | `AGENTS.md` § Taste | Review only. `repeatForever` has one use in `HermesMobile/`: `HXMotion.breathe` (`HXWorkingMark`, DESIGN.md § Motion). |
 
 ## Guards
 
