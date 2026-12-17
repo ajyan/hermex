@@ -24,6 +24,7 @@ struct BodyWeekDots: View {
     var closed = false
 
     @Environment(\.hxPaper) private var cardPaper
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Body's glow on Body home; on a review card, the card's own, since a review wears one paper.
     private var ink: Color { (cardPaper ?? .training).glow }
@@ -45,7 +46,12 @@ struct BodyWeekDots: View {
                 }
                 Spacer(minLength: 8)
                 ForEach(0..<7, id: \.self) { index in
-                    DeckDot(state: state(at: index).deckDotState, ink: ink)
+                    let dot = state(at: index).deckDotState
+                    DeckDot(state: dot, ink: ink)
+                        // A day that fills under the reader (yoga just logged, a workout finished)
+                        // lands as a mark, left to right when several do. A still week doesn't move.
+                        .animation(HXMotion.pop(reduceMotion: reduceMotion, delay: Double(index) * HXMotion.dotStagger),
+                                   value: dot)
                 }
             }
         }

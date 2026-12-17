@@ -25,6 +25,9 @@ final class MoneyFixModel {
     private(set) var unsupported = false
     /// A save, remove or undo is waiting on the server.
     private(set) var isWorking = false
+    /// Counts fixes and payback links the server has taken (not removals or Undo), so Spending
+    /// plays the success haptic as each one lands.
+    private(set) var landedFixes = 0
 
     @ObservationIgnored private let client: any MoneyFixClient
     @ObservationIgnored private let reload: () async -> Void
@@ -47,6 +50,7 @@ final class MoneyFixModel {
             await reload()
             undoError = nil
             note = Note(text: noteText ?? Self.movedText(moved, to: group, sub: sub), scope: scope, key: key)
+            landedFixes += 1
             return true
         } catch {
             fail(error)
@@ -67,6 +71,7 @@ final class MoneyFixModel {
             undoError = nil
             note = Note(text: Self.linkedText(keys.count, to: target), scope: .payback, key: first,
                         more: Array(keys.dropFirst()))
+            landedFixes += 1
             return true
         } catch {
             fail(error)

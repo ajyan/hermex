@@ -21,15 +21,20 @@ struct WorkoutFinishView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: HXSpace.lg) {
+                // The check gives way to the results in place, as the server takes the workout.
                 if viewModel.phase == .saved {
-                    saved
+                    VStack(alignment: .leading, spacing: HXSpace.lg) { saved }
+                        .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
                 } else {
                     checkCard
+                        .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
                 }
             }
+            .animation(HXMotion.swap(reduceMotion: reduceMotion), value: viewModel.phase == .saved)
             .padding(HXSpace.lg)
             .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
         }
+        .hxSensoryFeedback(.success, trigger: viewModel.landedFinishes)
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await viewModel.refreshNote() }
         .hxNavigationTitle(WorkoutFinishCopy.title(day: viewModel.day), subtitle: viewModel.summary)

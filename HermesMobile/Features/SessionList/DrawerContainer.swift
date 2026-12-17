@@ -15,8 +15,11 @@ struct DrawerContainer<Main: View, Drawer: View>: View {
     @ViewBuilder let drawer: Drawer
 
     /// Animated reset, so a release glides from the finger to the settled state
-    /// instead of snapping back to it first.
-    @GestureState(resetTransaction: Transaction(animation: HXMotion.panel(reduceMotion: false)))
+    /// instead of snapping back to it first. Read at release, since a property wrapper can't
+    /// see the environment: under Reduce Motion the drawer crossfades, as `panel` says.
+    @GestureState(reset: { _, transaction in
+        transaction.animation = HXMotion.panel(reduceMotion: UIAccessibility.isReduceMotionEnabled)
+    })
     private var drag: CGFloat = 0
     /// Whether the current pan started on sideways-scrolling content, probed once per pan.
     @State private var startProbe = SidewaysScrollProbe()

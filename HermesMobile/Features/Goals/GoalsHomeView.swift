@@ -19,7 +19,8 @@ struct GoalsHomeView: View {
         self.onOpen = onOpen
         _viewModel = State(initialValue: GoalsHomeViewModel(
             client: APIClientGoalsAdapter(apiClient: APIClient(baseURL: server)), onAPIError: onAPIError,
-            onChange: { GoalsWidgetSync.update(server: server, home: $0) }))
+            onChange: { GoalsWidgetSync.update(server: server, home: $0) },
+            cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     var body: some View {
@@ -37,9 +38,9 @@ struct GoalsHomeView: View {
             }
             // Every appear refreshes, so check-ins made in a goal show on the way back.
             .task {
-                await viewModel.load()
-                // The Goals widget shows the same day, so hand it what just loaded.
-                if case .loaded(let home) = viewModel.state {
+                // The Goals widget shows the same day, so hand it what the server just answered.
+                // Goals kept from an earlier read (this one failed or was cancelled) stay off it.
+                if await viewModel.load(), case .loaded(let home) = viewModel.state {
                     AtlasWidgetGoalsStore().save(AtlasWidgetGoals(server: server, home: home))
                 }
             }

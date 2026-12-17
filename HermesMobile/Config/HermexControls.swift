@@ -153,7 +153,8 @@ struct HXPressStyle: ButtonStyle {
                 x: shadow.x,
                 y: isPressed ? shadow.pressedY : shadow.y
             )
-            .animation(animation, value: isPressed)
+            // Down is instant, so a quick tap still shows; the release eases back.
+            .animation(isPressed ? nil : animation, value: isPressed)
     }
 
     private var animation: Animation? {
@@ -219,7 +220,8 @@ struct HXButtonStyle: ButtonStyle {
             )
             .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.975 : 1))
             .opacity(isEnabled ? (isPressed ? 0.96 : 1) : 0.62)
-            .animation(animation, value: isPressed)
+            // Down is instant, so a quick tap still shows; the release eases back.
+            .animation(isPressed ? nil : animation, value: isPressed)
     }
 
     private var foregroundColor: Color {

@@ -17,8 +17,13 @@ private final class FakeMealsClient: MealsScreenClient, @unchecked Sendable {
         results.count > 1 ? results.removeFirst() : results[0]
     }
 
+    /// Runs on the main actor while `home(day:)` is being read, so a test can see what the
+    /// screen shows in the meantime.
+    var whileHomeReads: (@MainActor () -> Void)?
+
     func home(day: String) async throws -> MealsHome {
-        try lock.withLock { _log.append("home \(day)"); return next(&homeResults) }.get()
+        if let whileHomeReads { await whileHomeReads() }
+        return try lock.withLock { _log.append("home \(day)"); return next(&homeResults) }.get()
     }
 
     func dishes() async throws -> [MealsDish] { [] }
@@ -160,6 +165,102 @@ final class MealsHomeViewModelTests: XCTestCase {
             MealsLogDish(dish: "fish-collar"), MealsLogDish(dish: "tomato-egg")
         ])])
         XCTAssertEqual(vm.logDraft?.dishes.map(\.dish.slug), ["fish-collar", "tomato-egg"])
+    }
+
+    func testTheSheetWaitsForTheLoggedNightToLand() async throws {
+        let home = try MealsModelsTests.home()
+        let logged = MealsHome(day: home.day, week: home.week, days: home.days, tonight: home.tonight,
+                               tonightLogged: true, tomorrowPrep: home.tomorrowPrep)
+        let client = FakeMealsClient()
+        client.homeResults = [.success(home)]
+        client.writeResults = [.success(logged)]
+        let vm = viewModel(client)
+        await vm.load()
+
+        var open: (() -> Void)?
+        await vm.eatTonight { show, landed in
+            XCTAssertEqual(vm.state, .loaded(home), "nothing shows before the screen's own transaction")
+            show()
+            open = landed
+        }
+        // The mark is on screen and counted; the sheet is still held.
+        XCTAssertEqual(vm.state, .loaded(logged))
+        XCTAssertEqual(vm.landedLogs, 1)
+        XCTAssertNil(vm.logDraft)
+
+        try XCTUnwrap(open)()
+        XCTAssertEqual(vm.logDraft?.dishes.map(\.dish.slug), ["fish-collar", "tomato-egg"])
+    }
+
+    func testTryAgainShowsThePlaceholderWhileItReads() async throws {
+        let home = try MealsModelsTests.home()
+        let client = FakeMealsClient()
+        client.homeResults = [.failure(URLError(.notConnectedToInternet)), .success(home)]
+        let vm = viewModel(client)
+        await vm.load()
+        guard case .failed = vm.state else { return XCTFail("expected failed, got \(vm.state)") }
+
+        var shownWhileReading: [BrainLoadState<MealsHome>] = []
+        client.whileHomeReads = { shownWhileReading.append(vm.state) }
+        await vm.load()
+        XCTAssertEqual(shownWhileReading, [.loading], "Try again goes back to the placeholder, not a still failure")
+        XCTAssertEqual(vm.state, .loaded(home))
+    }
+
+    func testAFailedRefreshOverAKeptWeekSaysSoAndStaysOffTheWidget() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let kept = try MealsModelsTests.home()
+        cache.save(kept)
+        let client = FakeMealsClient()
+        client.homeResults = [.failure(URLError(.notConnectedToInternet)), .success(kept)]
+        let noon = try XCTUnwrap(MealsCopy.date(kept.day)).addingTimeInterval(12 * 3600)
+        var handedToWidget = 0
+        let vm = MealsHomeViewModel(client: client, onHome: { _ in handedToWidget += 1 }, now: { noon }, cache: cache)
+        XCTAssertEqual(vm.state, .loaded(kept))
+        XCTAssertFalse(vm.refreshFailed, "nothing has failed before the first read")
+
+        await vm.load()
+        XCTAssertEqual(vm.state, .loaded(kept), "the kept week stays on screen")
+        XCTAssertTrue(vm.refreshFailed, "and says it is not fresh")
+        XCTAssertEqual(handedToWidget, 0, "a week no read answered is never written to the Tonight widget")
+
+        await vm.load()
+        XCTAssertFalse(vm.refreshFailed, "an answer clears it")
+        XCTAssertEqual(handedToWidget, 1)
+    }
+
+    func testAKeptWeekOpensDrawnForItsOwnServerAndDayOnly() async throws {
+        let caches = ModuleHomeCache()
+        let server = URL(string: "https://home.example.com")!
+        let home = try MealsModelsTests.home()
+        let opener = FakeMealsClient()
+        opener.homeResults = [.success(home)]
+        // Noon on the fixture's day, wherever the tests run.
+        let noon = try XCTUnwrap(MealsCopy.date(home.day)).addingTimeInterval(12 * 3600)
+        let earlier = MealsHomeViewModel(client: opener, now: { noon }, cache: caches.slot(for: server))
+        XCTAssertEqual(earlier.state, .loading, "nothing kept yet: a true first load")
+        await earlier.load()
+
+        // The next open starts on the kept week, and the refresh lands under it.
+        let fresh = MealsHome(day: home.day, week: home.week, days: home.days, tonight: home.tonight,
+                              tonightLogged: !home.tonightLogged, tomorrowPrep: home.tomorrowPrep)
+        let client = FakeMealsClient()
+        client.homeResults = [.success(fresh)]
+        let vm = MealsHomeViewModel(client: client, now: { noon }, cache: caches.slot(for: server))
+        XCTAssertEqual(vm.state, .loaded(home))
+        var shownWhileReading: [BrainLoadState<MealsHome>] = []
+        client.whileHomeReads = { shownWhileReading.append(vm.state) }
+        await vm.load()
+        XCTAssertEqual(shownWhileReading, [.loaded(home)], "the placeholder never shows over a kept week")
+        XCTAssertEqual(vm.state, .loaded(fresh))
+
+        // Another server, and the planner's week for another day, start from the placeholder.
+        let other = MealsHomeViewModel(client: FakeMealsClient(), now: { noon },
+                                       cache: caches.slot(for: URL(string: "https://work.example.com")!))
+        XCTAssertEqual(other.state, .loading)
+        let monday = MealsHomeViewModel(client: FakeMealsClient(), now: { noon.addingTimeInterval(-86_400) },
+                                        cache: caches.slot(for: server))
+        XCTAssertEqual(monday.state, .loading, "a week answered for Nov 3 is not shown as Nov 2's")
     }
 
     func testOnlyALoggedNightCountsAsLanded() async throws {

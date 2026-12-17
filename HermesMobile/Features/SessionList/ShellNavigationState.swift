@@ -62,8 +62,15 @@ enum ShellPushDestination: Hashable {
 /// whether the drawer is open. Every launch and server switch starts on a new chat.
 struct ShellNavigationState: Equatable {
     private(set) var root: ShellRoot = .newChat(PendingNewChatRoute())
-    var path: [ShellPushDestination] = []
-    var isDrawerOpen = false
+    var path: [ShellPushDestination] = [] {
+        // Any other change to the stack (a deep link, a route, Back) takes back a drawer row's
+        // screen that was waiting for the drawer to close, so it never lands on top of it.
+        didSet { if path != oldValue { pendingDrawerPush = nil } }
+    }
+    var isDrawerOpen = false {
+        // Opening the drawer again takes back a row's screen that was waiting for it to close.
+        didSet { if isDrawerOpen { pendingDrawerPush = nil } }
+    }
     private(set) var rootRevision = 0
     /// The session a new-chat root created, once the server returns it. The root
     /// stays `.newChat` so its view (and any live stream) is never rebuilt.
@@ -128,6 +135,7 @@ struct ShellNavigationState: Equatable {
         path = returnPath
         returnPath = []
         returnsToDrawer = false
+        pendingDrawerPush = nil
         isDrawerOpen = false
     }
 
@@ -141,15 +149,47 @@ struct ShellNavigationState: Equatable {
     /// so backing all the way out of them returns there, not to the chat under it.
     private(set) var returnsToDrawer = false
 
-    /// Something is over the chat (the drawer, a pushed screen, or the drawer about to return),
-    /// so the chat must not raise the keyboard.
-    var coversChat: Bool { isDrawerOpen || !path.isEmpty || returnsToDrawer }
+    /// The screen a drawer row asked for, waiting for the drawer to finish closing.
+    private(set) var pendingDrawerPush: ShellPushDestination?
+
+    /// Something is over the chat (the drawer, a pushed screen, a screen about to push, or the
+    /// drawer about to return), so the chat must not raise the keyboard.
+    var coversChat: Bool { isDrawerOpen || !path.isEmpty || returnsToDrawer || pendingDrawerPush != nil }
 
     /// A drawer row opening its screen.
     mutating func pushFromDrawer(_ destination: ShellPushDestination) {
         let wasAtRoot = path.isEmpty
         push(destination)
         if wasAtRoot { returnsToDrawer = true }
+    }
+
+    /// A drawer row opening its screen, in two steps so only one surface moves at a time
+    /// (DESIGN.md § Motion): this closes the drawer and holds the screen, and
+    /// `finishDrawerPush` pushes it once the drawer has closed. The shell runs the first inside
+    /// `HXMotion.panel` and the second from that animation's completion. With the drawer
+    /// already closed there is nothing to wait for, so the screen pushes at once.
+    mutating func beginDrawerPush(_ destination: ShellPushDestination) {
+        guard isDrawerOpen else { return pushFromDrawer(destination) }
+        isDrawerOpen = false
+        pendingDrawerPush = destination
+    }
+
+    /// Pushes the screen `beginDrawerPush` held. Nothing happens when it was taken back since:
+    /// the drawer opened again, the stack changed in any way, or the chat changed.
+    mutating func finishDrawerPush() {
+        guard let destination = pendingDrawerPush else { return }
+        pushFromDrawer(destination)
+    }
+
+    /// Changes the chat root (`change` calls a `select`) under an open drawer and leaves the
+    /// drawer open, for the shell to close on `HXMotion.panel`: the chat swaps where it can't
+    /// be seen moving and the drawer is the one surface that moves. Returns whether the drawer
+    /// is still to be closed.
+    mutating func changeRootUnderDrawer(_ change: (inout ShellNavigationState) -> Void) -> Bool {
+        let wasOpen = isDrawerOpen
+        change(&self)
+        isDrawerOpen = wasOpen
+        return wasOpen
     }
 
     /// Call once the drawer has reopened after the path emptied.
@@ -177,6 +217,7 @@ struct ShellNavigationState: Equatable {
 
     /// Replaces whatever is pushed with `destination` alone.
     mutating func showOnly(_ destination: ShellPushDestination) {
+        pendingDrawerPush = nil
         path = [destination]
         returnsToDrawer = false
         isDrawerOpen = false
@@ -240,6 +281,7 @@ struct ShellNavigationState: Equatable {
         root = newRoot
         path = []
         returnsToDrawer = false
+        pendingDrawerPush = nil
         isDrawerOpen = false
     }
 
@@ -403,65 +445,6 @@ extension ShellPushDestination {
         case .projects, .project, .tasks, .kanban, .dailyDeck, .brain, .goals, .finishedGoals, .money, .feedback,
              .body, .bodyLift, .bodyLiftForm, .bodyPlan, .bodySession, .bodyWorkout, .bodyReopen, .meals, .mealsBook, .mealsDish,
              .mealsSeason, .status, .statusTile, .settings: false
-        }
-    }
-}
-
-private struct ShellZoomNamespaceKey: EnvironmentKey {
-    static let defaultValue: Namespace.ID? = nil
-}
-
-extension EnvironmentValues {
-    /// The namespace the shell's stack matches zoom sources in; nil outside the stack.
-    var shellZoomNamespace: Namespace.ID? {
-        get { self[ShellZoomNamespaceKey.self] }
-        set { self[ShellZoomNamespaceKey.self] = newValue }
-    }
-}
-
-extension View {
-    /// Marks this card or chip as where `destination` opens from: pushing it zooms out of
-    /// this view, and going back shrinks the screen into it. A card passes its `cornerRadius`;
-    /// a chip passes none, because the zoom's clip takes the radius literally (no clamping to a
-    /// capsule) and an oversized one clips the chip away entirely. Does nothing outside the
-    /// shell's stack.
-    func zoomSource(for destination: ShellPushDestination, cornerRadius: CGFloat? = nil) -> some View {
-        modifier(ZoomSourceModifier(destination: destination, cornerRadius: cornerRadius))
-    }
-
-    /// Opens a pushed screen with a zoom out of its source, for destinations that have one.
-    func zoomDestination(_ destination: ShellPushDestination, in namespace: Namespace.ID) -> some View {
-        modifier(ZoomDestinationModifier(destination: destination, namespace: namespace))
-    }
-}
-
-private struct ZoomSourceModifier: ViewModifier {
-    let destination: ShellPushDestination
-    let cornerRadius: CGFloat?
-    @Environment(\.shellZoomNamespace) private var namespace
-
-    func body(content: Content) -> some View {
-        if let namespace, let cornerRadius {
-            content.matchedTransitionSource(id: destination, in: namespace) { source in
-                source.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            }
-        } else if let namespace {
-            content.matchedTransitionSource(id: destination, in: namespace)
-        } else {
-            content
-        }
-    }
-}
-
-private struct ZoomDestinationModifier: ViewModifier {
-    let destination: ShellPushDestination
-    let namespace: Namespace.ID
-
-    func body(content: Content) -> some View {
-        if destination.zoomsFromSource {
-            content.navigationTransition(.zoom(sourceID: destination, in: namespace))
-        } else {
-            content
         }
     }
 }

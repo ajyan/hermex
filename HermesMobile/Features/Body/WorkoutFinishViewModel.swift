@@ -20,6 +20,9 @@ final class WorkoutFinishViewModel {
     var note = ""
 
     private(set) var phase: Phase = .asking
+    /// Goes up each time the server takes this finish, for the success haptic. A workout that
+    /// was already finished elsewhere reaches `saved` without it.
+    private(set) var landedFinishes = 0
     private(set) var saveError: String?
     /// Hulcher's note, once the server has written it.
     private(set) var coachNote: BodyCoachNote?
@@ -122,6 +125,7 @@ final class WorkoutFinishViewModel {
         finishedSession = result.session
         coachNote = result.session.coachNote
         proposals = result.proposals.filter(\.isPending)
+        landedFinishes += 1
         phase = .saved
     }
 

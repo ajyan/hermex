@@ -24,7 +24,7 @@ struct MealsHomeView: View {
         let client = APIClientMealsScreenAdapter(apiClient: APIClient(baseURL: server))
         _viewModel = State(initialValue: MealsHomeViewModel(client: client, onAPIError: onAPIError, onHome: { home in
             MealsWidgetSync.update(server: server, home: home)
-        }))
+        }, cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     private var paper: HermexPaper { .meal }
@@ -86,6 +86,11 @@ struct MealsHomeView: View {
         case .loaded(let home):
             ScrollView {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
+                    if viewModel.refreshFailed {
+                        HXFailedView(title: "Couldn't refresh Meals", style: .inline) {
+                            Task { await viewModel.load() }
+                        }
+                    }
                     if let error = viewModel.saveError {
                         Text(verbatim: error)
                             .font(AppFont.footnote())
@@ -203,7 +208,7 @@ struct MealsHomeView: View {
         } else {
             let others = home.days.filter { $0.day != home.day && $0.logged == nil }
             HStack(spacing: 10) {
-                Button { Task { await viewModel.eatTonight() } } label: {
+                Button { Task { await eatTonight() } } label: {
                     Group {
                         if viewModel.isSaving { ProgressView().tint(paper.onGlow) } else { Text(verbatim: "Eating it") }
                     }
@@ -230,6 +235,14 @@ struct MealsHomeView: View {
                     .accessibilityHint(Text(verbatim: "Trades tonight's meal with another night"))
                 }
             }
+        }
+    }
+
+    /// Eating it: the night's mark lands (its dot pops, Logged takes the buttons' place), and
+    /// only then does the rating sheet rise. Under Reduce Motion nothing moves, so it rises at once.
+    private func eatTonight() async {
+        await viewModel.eatTonight { show, landed in
+            withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { show() } completion: { landed() }
         }
     }
 
@@ -329,19 +342,29 @@ struct MealsHomeView: View {
             VStack(spacing: 0) {
                 ForEach(Array(home.days.enumerated()), id: \.element.id) { index, day in
                     if index > 0 { Divider().padding(.leading, 58) }
-                    MealsDayRow(day: day, today: home.day, paper: paper) {
-                        pickingFor = PickerTarget(day: day.day)
-                    }
-                    .onTapGesture {
-                        if let night = day.night, let main = night.main { open(main, night: night) }
-                    }
-                    .accessibilityAction(named: Text(verbatim: "Open the recipe")) {
-                        if let night = day.night, let main = night.main { open(main, night: night) }
-                    }
-                    .contextMenu { dayMenu(day, home: home) }
+                    dayRow(day, home: home)
+                        .contextMenu { dayMenu(day, home: home) }
                 }
             }
             .hxCard()
+            // A dish added, moved or removed changes its nights in place as the server answers.
+            .animation(HXMotion.swap(reduceMotion: reduceMotion), value: home.days)
+        }
+    }
+
+    /// A day of the week. One with a main dish is a button that opens its recipe; an open night
+    /// isn't one, since its plus is the row's only control.
+    @ViewBuilder
+    private func dayRow(_ day: MealsDay, home: MealsHome) -> some View {
+        let row = MealsDayRow(day: day, today: home.day, paper: paper) {
+            pickingFor = PickerTarget(day: day.day)
+        }
+        if let night = day.night, let main = night.main {
+            Button { open(main, night: night) } label: { row }
+                .buttonStyle(.hxPress(.row))
+                .accessibilityHint(Text(verbatim: "Opens the recipe"))
+        } else {
+            row
         }
     }
 
@@ -437,6 +460,8 @@ private struct MealsDayRow: View {
         .padding(.vertical, isEmpty ? 0 : HXSpace.sm)
         .frame(maxWidth: .infinity, minHeight: isEmpty ? HXSpace.rowCompact : HXSpace.row, alignment: .leading)
         .contentShape(Rectangle())
+        // A week edit fades the night's new words in where the old ones were.
+        .contentTransition(.opacity)
         .accessibilityElement(children: .combine)
     }
 

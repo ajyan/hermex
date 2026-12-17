@@ -410,14 +410,19 @@ struct GoalPipRow: View {
     let ink: Color
     var metrics: GoalDotMetrics = .standard
     var packed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let column = packed
             ? metrics.packedPitch(pips: pips.states.count, addsOne: false)
             : metrics.pipColumn(pips: pips.states.count, addsOne: false)
         HStack(spacing: 0) {
-            ForEach(Array(pips.states.enumerated()), id: \.offset) { _, state in
+            ForEach(Array(pips.states.enumerated()), id: \.offset) { index, state in
                 DeckDot(state: state, ink: ink, column: column, size: metrics.dot(in: column))
+                    // A dot that changes under the reader (a refresh, a check-in made elsewhere)
+                    // lands as a mark, left to right when several do. Nothing moves otherwise.
+                    .animation(HXMotion.pop(reduceMotion: reduceMotion, delay: Double(index) * HXMotion.dotStagger),
+                               value: state)
             }
         }
         .frame(width: metrics.trailingWidth, alignment: packed ? .trailing : .leading)

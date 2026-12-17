@@ -262,6 +262,29 @@ final class WorkoutFinishTests: XCTestCase {
         XCTAssertEqual(vm.coachNote?.headline, "The jump held.", "the note is read for the workout that was already finished")
     }
 
+    /// The success haptic follows `landedFinishes`: a finish the server took, not a workout that
+    /// was already finished elsewhere, and not a failed save.
+    func testOnlyAFinishTheServerTookCountsAsLanded() async throws {
+        let elsewhere = FakeFinishClient()
+        elsewhere.finishResult = .failure(APIError.http(statusCode: 409, body: #"{"error":"session is finished"}"#))
+        elsewhere.sessionResults = [.success(try finishedSession())]
+        let (already, _) = try await finishVM(elsewhere)
+        await already.save()
+        XCTAssertEqual(already.phase, .saved)
+        XCTAssertEqual(already.landedFinishes, 0, "nothing was written, so nothing landed")
+
+        let client = FakeFinishClient()
+        client.finishResult = .failure(URLError(.notConnectedToInternet))
+        let (vm, _) = try await finishVM(client)
+        await vm.save()
+        XCTAssertEqual(vm.landedFinishes, 0, "a failed save lands nothing")
+
+        client.finishResult = .success(try result())
+        await vm.save()
+        XCTAssertEqual(vm.phase, .saved)
+        XCTAssertEqual(vm.landedFinishes, 1)
+    }
+
     func testAlreadyFinishedSummaryUsesTheServersFinishStamp() async throws {
         var closed = try finishedSession()
         closed.started = "2026-11-23T07:00:00"

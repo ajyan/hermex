@@ -4,6 +4,7 @@ import SwiftUI
 /// record. One goal is one full-width card; two or more scroll sideways with See all.
 struct GoalsFinishedShelf: View {
     let goals: [GoalFinishedSummary]
+    @Environment(\.finishedGoalsListIsPushed) private var listIsPushed
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -37,11 +38,26 @@ struct GoalsFinishedShelf: View {
         NavigationLink(value: ShellPushDestination.finishedGoal(goal.slug)) {
             card()
                 .zoomSource(for: .finishedGoal(goal.slug), cornerRadius: HXRadius.xl)
+                // Under the Finished list its rows are the records' sources, so this card gives
+                // its own up: a record never grows from, or shrinks into, a card that can't be seen.
+                .transformEnvironment(\.shellZoomNamespace) { if listIsPushed { $0 = nil } }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(verbatim: GoalsFinishedCopy.spoken(goal)))
                 .accessibilityHint(Text(verbatim: "Opens the record"))
         }
         .buttonStyle(.chatTactile(.card))
+    }
+}
+
+private struct FinishedGoalsListIsPushedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The Finished list is on the shell's stack, over Goals home and its shelf.
+    var finishedGoalsListIsPushed: Bool {
+        get { self[FinishedGoalsListIsPushedKey.self] }
+        set { self[FinishedGoalsListIsPushedKey.self] = newValue }
     }
 }
 
@@ -105,7 +121,8 @@ struct GoalsFinishedListView: View {
 
     init(server: URL, onAPIError: @escaping (Error) -> Void) {
         _viewModel = State(initialValue: GoalsHomeViewModel(
-            client: APIClientGoalsAdapter(apiClient: APIClient(baseURL: server)), onAPIError: onAPIError))
+            client: APIClientGoalsAdapter(apiClient: APIClient(baseURL: server)), onAPIError: onAPIError,
+            cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     var body: some View {
@@ -178,6 +195,9 @@ struct GoalsFinishedListView: View {
                 subtitle: "\(GoalFinishCopy.shortDate(goal.finished)) · \(goal.days == 1 ? "1 day" : "\(goal.days) days")",
                 trailing: goal.headline.map { "\($0.value) \($0.label)" }
             )
+            // The record grows out of its row and shrinks back into it, as it does from the shelf
+            // (whose own source is off while this list is pushed).
+            .zoomSource(for: .finishedGoal(goal.slug))
         }
         .buttonStyle(.chatTactile(.card))
         .accessibilityHint(Text(verbatim: "Opens the record"))

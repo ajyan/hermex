@@ -40,6 +40,20 @@ final class MoneyFixTests: XCTestCase {
         XCTAssertFalse(model.unsupported)
     }
 
+    func testOnlyAFixTheServerTookCountsAsLanded() async {
+        let model = makeModel()
+        client.fixError = URLError(.timedOut)
+        _ = await model.save(scope: .merchant, key: "corner cafe", group: .food, name: "Corner Cafe")
+        XCTAssertEqual(model.landedFixes, 0, "a failed save lands nothing")
+
+        client.fixError = nil
+        _ = await model.save(scope: .merchant, key: "corner cafe", group: .food, name: "Corner Cafe")
+        XCTAssertEqual(model.landedFixes, 1)
+
+        await model.undo()
+        XCTAssertEqual(model.landedFixes, 1, "taking a fix back plays nothing")
+    }
+
     func testFailureKeepsSheetAndChangesNothing() async {
         let model = makeModel()
         client.fixError = URLError(.timedOut)
