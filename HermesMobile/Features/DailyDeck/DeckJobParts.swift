@@ -6,13 +6,13 @@ import SwiftUI
 
 extension DeckCard {
     /// An act card's kind label after its symbol: the palette's name, then what this one is
-    /// ("Check-in · Roger Federer", "Letter to her · 80 days to go", "Looking back · Stony Brook",
+    /// ("Check-in · Roger Federer", "Letter to her · 80 days to go", "Looking back · Stony Brook", "Us · Seeing her",
     /// "A year ago · Tue, Oct 28, 2025"). An idea card's is `DeckIdea.kindLine`.
     func kindLabel(_ palette: DeckPalette, advisor: String? = nil) -> String {
         let detail: String?
         if isLetter {
             detail = self.lines.first
-        } else if isPast || isFuture {
+        } else if isPast || isFuture || isUs {
             detail = self.title
         } else if isStory {
             // "Tell a story · Fall 2003": the reason names the time; the title is the age.
