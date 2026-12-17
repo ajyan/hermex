@@ -391,6 +391,12 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let habits: [DeckHabit]
         let habitsDay: String?
         let hardHour: DeckHardHour?
+        /// The habit card's reasons a miss can give (wire `reasons`), the start times it offers for today's plan
+        /// (`times`), the habit the plan is for (`ask_habit`), and that habit's small version today (`ask_minimum`).
+        let habitReasons: [String]
+        let startTimes: [String]
+        let askHabit: String?
+        let askMinimum: String?
         /// The season front a card belongs to ("ai", "fatherhood", "living-well", "relationships", or "tail"
         /// for "Also"); on a `front` divider, the front it opens.
         let front: String?
@@ -450,7 +456,9 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case chapter, weekNumber, range, noteFromPast, headline, bullets, proposals, weekStart, stats
             case piece, learned, variant, date, options, returns, techniques, tellings, front, fronts, frontReason, weekRows, yesterdayOne
             case todayAction = "today"
-            case habits, hardHour
+            case habits, hardHour, askHabit, askMinimum
+            case habitReasons = "reasons"
+            case startTimes = "times"
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
             case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, dateLabel, month
@@ -559,6 +567,10 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             habits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
             habitsDay = (try? c.decodeIfPresent(String.self, forKey: .habitsDay)).flatMap { $0.isEmpty ? nil : $0 }
             hardHour = try? c.decodeIfPresent(DeckHardHour.self, forKey: .hardHour)
+            habitReasons = ((try? c.decodeIfPresent([String].self, forKey: .habitReasons)) ?? []).filter { !$0.isEmpty }
+            startTimes = ((try? c.decodeIfPresent([String].self, forKey: .startTimes)) ?? []).filter { DeckClock.minutes($0) != nil }
+            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { $0.isEmpty ? nil : $0 }
+            askMinimum = (try? c.decodeIfPresent(String.self, forKey: .askMinimum)).flatMap { $0.isEmpty ? nil : $0 }
             act = (try? c.decodeIfPresent(String.self, forKey: .act)).flatMap { $0.isEmpty ? nil : $0 }
             headlineTags = ((try? c.decodeIfPresent([Lossy<DeckTag>].self, forKey: .tags)) ?? []).compactMap(\.value)
             calendar = (try? c.decodeIfPresent(DeckDayCalendar.self, forKey: .calendar)).flatMap { $0.isEmpty ? nil : $0 }
@@ -1087,11 +1099,13 @@ struct DeckAnswer: Codable, Equatable {
     var notes: [String: String]?
     var lists: [String: [String]]?
     var statuses: [String: String]?
+    /// The habit card's start time for today's plan, "HH:mm"; nil for none.
+    var time: String?
 
     /// Nothing typed or chosen. Text counts as typed, spaces too, so a field bound to it keeps a
     /// leading space while editing; filing trims, and a blank text files as none.
     var isEmpty: Bool {
-        (text?.isEmpty ?? true) && action == nil && rating == nil && question == nil && returns == nil && feedback == nil
+        (text?.isEmpty ?? true) && action == nil && rating == nil && question == nil && returns == nil && feedback == nil && time == nil
             && !hasTags && !hasWeeklyFields
     }
 
@@ -1116,7 +1130,7 @@ struct DeckAnswer: Codable, Equatable {
         // The week's divider holds a question choice and a note, never an answer.
         if card.type == .section { return false }
         if let action, card.actions.first(where: { $0.id == action })?.takesText == true { return hasText }
-        return hasText || action != nil || rating != nil || hasTags || hasWeeklyFields
+        return hasText || action != nil || rating != nil || hasTags || hasWeeklyFields || time != nil
     }
 
     /// Whether this says something worth filing: an answer, or feedback on the card. On the week's

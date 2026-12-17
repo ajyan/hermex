@@ -21,6 +21,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
     ) -> Bool {
         // Set before launch finishes, or the tap that cold-started the app is lost.
         UNUserNotificationCenter.current().delegate = self
+        HabitReminders.registerCategories()
         MainActor.assumeIsolated { PushRegistrar.shared?.refreshOnLaunch() }
         return true
     }
@@ -59,7 +60,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         let userInfo = notification.request.content.userInfo
-        if DailyBriefReminder.isDailyBrief(userInfo) {
+        if DailyBriefReminder.isDailyBrief(userInfo) || HabitReminders.isHabit(userInfo) {
             completionHandler([.banner, .list, .sound])
             return
         }
@@ -77,6 +78,14 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        if HabitReminders.isHabit(response.notification.request.content.userInfo) {
+            let content = response.notification.request.content
+            Task { @MainActor in
+                await HabitReminders.respond(to: response.actionIdentifier, content: content)
+                completionHandler()
+            }
+            return
+        }
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
             completionHandler()
             return
