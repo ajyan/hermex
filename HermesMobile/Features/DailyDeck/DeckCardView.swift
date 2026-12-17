@@ -580,6 +580,10 @@ struct DeckCardView: View {
                 }
                 .padding(.top, 18)
             }
+            if let saved = card.saved {
+                HXChip(paper: .knowledge, symbol: "lightbulb", label: "You saved · \(saved.title)", lines: 2)
+                    .padding(.top, 14)
+            }
         } else if isYearAgo {
             if let later = card.body, later != card.title {
                 VStack(alignment: .leading, spacing: 6) {

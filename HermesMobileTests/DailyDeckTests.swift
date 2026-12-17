@@ -738,6 +738,27 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertNil(cards["advisor"]?.contextFrom, "a blank speaker is no speaker")
     }
 
+    func testThreadCardDecodesDatedLinesAndItsSave() throws {
+        let json = """
+        {"id": "past", "type": "prompt", "kind": "past", "title": "Letting go of needing to impress",
+         "question": "What did you stop doing?", "reason": "Looking back · A thread", "files_to": "past",
+         "ref": {"topic": "thread", "subject": "impress"}, "context": "You keep returning to it.",
+         "thread": {"label": "In your words", "quote": "“Then.”\\n\\n“Now.”", "at": "Sep 13, 2024, Dec 12, 2026",
+                    "lines": [{"quote": "Then.", "at": "Sep 13, 2024 · Journal"}, {"quote": " ", "at": "x"},
+                              {"at": "no quote"}, {"quote": "Now.", "at": "Dec 12, 2026 · Letter to her"}]},
+         "saved": {"title": "Talk to Yourself Like a Buddhist", "path": "wiki/sources/a.md"}}
+        """
+        let card = try JSONDecoder().decode(DeckCard.self, from: Data(json.utf8))
+        XCTAssertEqual(card.thread?.lines, [DeckThread.Line(quote: "Then.", at: "Sep 13, 2024 · Journal"),
+                                            DeckThread.Line(quote: "Now.", at: "Dec 12, 2026 · Letter to her")],
+                       "a blank or quoteless line drops alone")
+        XCTAssertEqual(card.saved, DeckSaved(title: "Talk to Yourself Like a Buddhist"))
+        XCTAssertEqual(DeckPalette.of(card).name, "Looking back")
+        let plain = try JSONDecoder().decode(DeckCard.self, from: Data(#"{"id": "a", "type": "prompt", "thread": {"quote": "Hi."}}"#.utf8))
+        XCTAssertEqual(plain.thread, DeckThread(label: nil, quote: "Hi.", at: nil), "a thread without lines decodes as before")
+        XCTAssertNil(plain.saved)
+    }
+
     func testJobDeckDecodesItsNewFields() throws {
         let deck = try DailyDeck.decode(Self.jobDeckJSON)
         let cards = Dictionary(uniqueKeysWithValues: deck.cards.map { ($0.id, $0) })
