@@ -386,7 +386,12 @@ struct WorkoutEffortRow: View, Equatable {
                         .accessibilityAddTraits(after.answer == choice.value ? .isSelected : [])
                     }
                 }
-                if let next = after.next {
+                if let nudge = after.nudge {
+                    Text(verbatim: nudge)
+                        .font(AppFont.footnote(weight: .semibold))
+                        .foregroundStyle(paper.glow)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let next = after.next {
                     Text(verbatim: next)
                         .font(AppFont.footnote())
                         .foregroundStyle(.hxSecondary)
