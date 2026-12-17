@@ -70,7 +70,7 @@ struct WeekTrainingCard: View {
             DeckKindLabel(symbol: palette.symbol, text: "Training · this week", ink: palette.secondaryInk)
             Text(verbatim: card.headline ?? card.title ?? "The week's training")
                 .font(AppFont.display(style: .title2, weight: .semibold))
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(palette.headline(for: card.headline ?? card.title ?? ""))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
                 .accessibilityAddTraits(.isHeader)

@@ -19,6 +19,14 @@ struct DeckPalette: Equatable {
     /// paper's `secondaryInk` on a glow card, `hxTextSecondary` on a neutral one. Never the ink faded.
     var secondaryInk: Color { isNeutralCard ? .hxTextSecondary : colors.secondaryInk }
 
+    /// A card's headline: in the card's hue while it is short (ink on a neutral card), in ink once
+    /// it runs long, because a long question in a hue is slower to read (DESIGN.md § Type). The
+    /// kicker, chips and button still carry the color.
+    func headline(for text: String) -> Color { Self.isLongHeadline(text) ? .hxTextPrimary : cardRole.titleColor }
+
+    /// Longer than about two lines of a card's title at the default text size.
+    static func isLongHeadline(_ text: String) -> Bool { text.count > 56 }
+
     /// Whether a chip in `paper` sits on a card of another paper here, so its wash needs a solid
     /// ground (DESIGN.md § Surfaces). On a neutral card or its own paper the plain wash is right.
     func wearsAnotherPaper(than paper: HermexPaper) -> Bool { !isNeutralCard && paper != colors }

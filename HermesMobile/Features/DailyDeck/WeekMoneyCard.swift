@@ -52,7 +52,7 @@ struct WeekMoneyCard: View {
             }
             Text(verbatim: week?.headline ?? card.title ?? "Your week in money")
                 .font(AppFont.display(style: .title2, weight: .semibold))
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(palette.headline(for: week?.headline ?? card.title ?? ""))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
                 .accessibilityAddTraits(.isHeader)
