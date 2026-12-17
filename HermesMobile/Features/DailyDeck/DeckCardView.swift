@@ -23,6 +23,10 @@ struct DeckPageView: View {
     /// The Sleep screen, opened from the sleep card's foot button.
     @State private var showsSleep = false
 
+    /// Where a card's light gathers and leaves from, in a card of `size`: its top trailing
+    /// corner, on the corner mark of a card that wears one.
+    static func mark(in size: CGSize) -> CGPoint { CGPoint(x: size.width - 29, y: 29) }
+
     var body: some View {
         let palette = DeckPalette.of(page, inV2Weekly: viewModel.isSealedWeekly)
         // A swipe changes only `contentOpacity`, so the words compare equal and don't redraw each frame.
@@ -34,8 +38,10 @@ struct DeckPageView: View {
             words
         } else {
             words
+                // The card wakes once as it comes on top: the page turned to it, or the fan picked it.
+                .hxWake(viewModel.currentPage?.id == page.id, seed: page.id, from: Self.mark(in:), color: palette.cardRole.titleColor) { _, isOnTop in isOnTop }
                 .hxCardSurface(palette.cardRole, clipsContent: true)
-                .opensAsFullCard(palette.cardRole, title: palette.name, action: sourceAction) {
+                .opensAsFullCard(palette.cardRole, title: palette.name, seed: page.id, action: sourceAction) {
                     // No swipe-up feedback here: its sheet belongs to the deck under the open card.
                     DeckPageView(page: page, viewModel: viewModel, file: file, isOpen: true)
                         .onAppear { viewModel.screenAppeared() }
@@ -123,10 +129,13 @@ struct DeckCardView: View {
     @Environment(LabelQueueViewModel.self) private var labelQueue: LabelQueueViewModel?
     /// The goal card's model, whose landed check-ins the close's tracker answers with a haptic.
     @Environment(GoalsHomeViewModel.self) private var goalCheckIns: GoalsHomeViewModel?
-    @State private var isWriting = false
+    @Environment(\.openBrainRoute) private var openBrainRoute
+    @Environment(\.hxIsOpenCard) private var isOpenCard
     @Environment(\.deckSwipeGuard) private var swipeGuard
-    /// What the writing sheet writes: the answer's text, unless the story card asked for its written telling.
-    @State private var writing: ReflectionTarget = .text
+    /// What the open writing sheet writes (the answer's text, or the story card's written telling);
+    /// nil while it is closed. The sheet is built from this value itself, never from a copy of it
+    /// captured before the tap.
+    @State private var writing: ReflectionTarget?
     /// The sleep card's numbers, shown before rating when asked for.
     @State private var showsNumbers = false
     /// The Sleep screen, opened from the sleep card's numbers.
@@ -228,8 +237,8 @@ struct DeckCardView: View {
         .tint(palette.ink)
         // A glow card's choices wear its paper; a neutral card's stay Nous blue.
         .environment(\.hxPaper, palette.isNeutralCard ? nil : palette.colors)
-        .sheet(isPresented: $isWriting, onDismiss: { writing = .text }) {
-            ReflectionSheet(card: card, palette: palette, viewModel: viewModel, target: writing)
+        .sheet(item: $writing) { target in
+            ReflectionSheet(card: card, palette: palette, viewModel: viewModel, target: target)
         }
         .sheet(isPresented: $showsSleepHistory) {
             let deck = viewModel
@@ -549,7 +558,8 @@ struct DeckCardView: View {
     private func fromIdeaChip(_ idea: DeckFromIdea) -> some View {
         let source = viewModel.cards.first { $0.id == idea.id }.map { DeckPalette.of($0) }
         return HXChip(paper: source?.colors ?? .knowledge, symbol: source?.symbol ?? "lightbulb",
-                      label: "From today's idea · \(idea.title)", lines: 2)
+                      label: "From today's idea · \(idea.title)", lines: 2,
+                      isOnAnotherPaper: palette.wearsAnotherPaper(than: source?.colors ?? .knowledge))
     }
 
     /// An act card's body: a check-in's or letter's thread, then the message that leads into its question (under
@@ -579,6 +589,10 @@ struct DeckCardView: View {
                         .textSelection(.enabled)
                 }
                 .padding(.top, 18)
+            }
+            if let saved = card.saved {
+                HXChip(paper: .knowledge, symbol: "lightbulb", label: "You saved · \(saved.title)", lines: 2)
+                    .padding(.top, 14)
             }
         } else if isYearAgo {
             if let later = card.body, later != card.title {
@@ -625,26 +639,45 @@ struct DeckCardView: View {
 
     /// Your words once written; until then, the way in. `pinned` puts the way in at the card's
     /// foot (DESIGN.md § Surfaces, Card foot), so the main action is at the same height on every card.
+    /// The words land when the writing sheet closes, not as they are typed behind it
+    /// (`DailyDeckViewModel.shownText`): they swap in, a seal lands on them, and the Brain pages
+    /// they touch light up under them as the server finds them (DESIGN.md § Light).
     @ViewBuilder
     private func reflection(_ invitation: String = "Write a reflection", pinned: Bool = false) -> some View {
-        if let text = viewModel.answer(for: card)?.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Button { openWriting() } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: text)
-                        // A weekly review's answers are words he keeps (proud, the lesson).
-                        .font(card.chapter == nil ? AppFont.body() : AppFont.serif(style: .body))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Label { Text(verbatim: "Edit") } icon: { Image(systemName: "pencil") }
+        if let text = viewModel.shownText(for: card), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let found = viewModel.connections[card.id]
+            VStack(alignment: .leading, spacing: HXSpace.md) {
+                Button { openWriting(.answer) } label: {
+                    VStack(alignment: .leading, spacing: HXSpace.sm) {
+                        Text(verbatim: text)
+                            // A weekly review's answers are words he keeps (proud, the lesson).
+                            .font(card.chapter == nil ? AppFont.body() : AppFont.serif(style: .body))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: HXSpace.sm) {
+                            Label { Text(verbatim: "Edit") } icon: { Image(systemName: "pencil") }
+                            Spacer(minLength: 0)
+                            Image(systemName: "checkmark.seal.fill")
+                                .hxIgnites(fresh: viewModel.landing.isFresh(for: card.id), delay: HXMotion.lightStagger,
+                                           again: viewModel.landing.perCard[card.id] ?? 0)
+                                .accessibilityHidden(true)
+                        }
                         .font(AppFont.footnote(weight: .semibold))
                         .foregroundStyle(palette.ink)
+                    }
+                    .padding(HXSpace.lg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+                .buttonStyle(.hxPress(.card))
+                .accessibilityLabel(Text(verbatim: "Your reflection: \(text). Edit"))
+                // Not in the open card: a page pushed from there would open under its cover.
+                if let found, openBrainRoute.isAvailable, !isOpenCard {
+                    connections(found)
+                }
             }
-            .buttonStyle(.chatTactile(.card))
-            .accessibilityLabel(Text(verbatim: "Your reflection: \(text). Edit"))
+            .animation(HXMotion.disclosure(reduceMotion: reduceMotion), value: found?.pages)
+            .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         } else if pinned {
             Color.clear.frame(height: 0)
                 .preference(key: DeckFootInvitationKey.self, value: invitation)
@@ -653,15 +686,45 @@ struct DeckCardView: View {
         }
     }
 
+    /// The Brain pages the answer touches, by name: each a chip in its own paper that opens the
+    /// page. They light up in order when the server finds them, and are simply there afterwards.
+    private func connections(_ found: DeckConnections) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            Text(verbatim: "Connects to")
+                .font(AppFont.footnote(weight: .semibold))
+                .foregroundStyle(palette.secondaryInk)
+            FlowRow(spacing: HXSpace.xs) {
+                ForEach(Array(found.pages.enumerated()), id: \.element.id) { position, page in
+                    let title = page.title.isEmpty ? page.id : page.title
+                    Button {
+                        guard swipeGuard.allowsTap() else { return }
+                        openBrainRoute(.page(page.module, page.id))
+                    } label: {
+                        HXChip(paper: page.module.paper, symbol: page.module.symbolName, label: title,
+                               isOnAnotherPaper: palette.wearsAnotherPaper(than: page.module.paper))
+                            // The chip stays its size; the finger gets the full 44 pt.
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.hxPress(.capsule))
+                    .hxIgnites(fresh: found.isFresh(), delay: Double(position) * HXMotion.lightStagger)
+                    .accessibilityLabel(Text(verbatim: "\(title), \(page.module.kindName)"))
+                    .accessibilityHint(Text(verbatim: "Opens the page"))
+                }
+            }
+        }
+        .transition(.opacity)
+    }
+
     /// Opens the writing sheet, unless the tap is the tail of a swipe that turned the card.
     private func openWriting(_ target: ReflectionTarget = .text) {
         guard swipeGuard.allowsTap() else { return }
         writing = target
-        isWriting = true
     }
 
+    /// The invitation to write, from `reflection()` or pinned to the foot for it.
     private func writeButton(_ invitation: String) -> some View {
-        Button { openWriting() } label: {
+        Button { openWriting(.answer) } label: {
             Label { Text(verbatim: invitation) } icon: { Image(systemName: "square.and.pencil") }
         }
         .buttonStyle(.hxPrimary(.large))
@@ -1663,8 +1726,14 @@ private struct GoalMeters: View {
 
 /// What the writing sheet writes into: the answer's `text` (a reflection, what he noticed), or a Tell a story
 /// card's written telling (`DailyDeckViewModel.setWrittenTelling`).
-enum ReflectionTarget {
+enum ReflectionTarget: Identifiable {
+    var id: Self { self }
+
+    /// The answer's text, shown live on the card as it is typed.
     case text
+    /// The answer's text on a card that shows it through `reflection()`: the words wait for the
+    /// sheet to close and land there.
+    case answer
     case telling
 }
 
@@ -1683,7 +1752,27 @@ private struct ReflectionSheet: View {
     let viewModel: DailyDeckViewModel
     var target: ReflectionTarget = .text
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// This sheet holds the card as it was (`beginWriting`), and owes it the landing when it closes.
+    @State private var holdsCard = false
+
     var body: some View {
+        sheet
+            // The sheet's own lifetime brackets the hold, so the card is released however it closes.
+            .onAppear {
+                guard target == .answer, !holdsCard else { return }
+                holdsCard = true
+                viewModel.beginWriting(card)
+            }
+            .onDisappear {
+                guard holdsCard else { return }
+                holdsCard = false
+                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { _ = viewModel.endWriting(card) }
+            }
+    }
+
+    @ViewBuilder
+    private var sheet: some View {
         let answer = viewModel.answer(for: card)
         DeckWritingSheet(
             title: viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts",
@@ -1692,7 +1781,7 @@ private struct ReflectionSheet: View {
             initial: (target == .telling ? answer?.notes?["transcript"] : answer?.text) ?? ""
         ) { new in
             switch target {
-            case .text: viewModel.setText(new, for: card)
+            case .text, .answer: viewModel.setText(new, for: card)
             case .telling: viewModel.setWrittenTelling(new, for: card)
             }
         }

@@ -26,6 +26,10 @@ struct DeckWritingSheet: View {
     /// The mic, which Done waits on so the tidied words are what's saved.
     @State private var dictation = DictationModel()
     @State private var isClosing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Counts the phrases the mic has heard: each sends one ring of stars closing in on it.
+    @State private var heard = 0.0
+    @State private var lastHeard = Date.distantPast
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.lg) {
@@ -77,10 +81,24 @@ struct DeckWritingSheet: View {
             if old.isEmpty && new == initial { return }
             onChange(new)
         }
+        .onChange(of: dictation.writes) { hearPhrase() }
         .presentationDragIndicator(.visible)
     }
 
     private var bodyFont: Font { serif ? AppFont.serif(style: .body) : AppFont.body() }
+
+    private static let heardReach: CGFloat = 22
+    /// A phrase at most this often, the call's own pace (`VoicePulses`).
+    private static let phraseGap: TimeInterval = 1.1
+
+    /// Words arriving while the mic listens are a phrase heard: one ring of stars closes in on the
+    /// mic (DESIGN.md § Light). Typing moves nothing, and nothing redraws between phrases.
+    private func hearPhrase() {
+        guard dictation.isListening, !reduceMotion, Date().timeIntervalSince(lastHeard) >= Self.phraseGap else { return }
+        lastHeard = Date()
+        heard = heard.rounded(.down)
+        withAnimation(HXMotion.wake(reduceMotion: reduceMotion)) { heard += 1 }
+    }
 
     /// The mic in the middle, where either thumb reaches it; what it is doing leading; Done trailing.
     private var footBar: some View {
@@ -110,6 +128,11 @@ struct DeckWritingSheet: View {
                     .disabled(isClosing)
             }
             DictationMicButton(text: $text, model: dictation, prominentOnTint: palette.onInk)
+                .background {
+                    HXStarRing(phase: heard, color: palette.ink, reach: Self.heardReach)
+                        .frame(width: DictationMicButton.prominentSize + Self.heardReach * 2 + HXSpace.md,
+                               height: DictationMicButton.prominentSize + Self.heardReach * 2 + HXSpace.md)
+                }
         }
         .padding(.horizontal, HXSpace.lg)
         .padding(.top, HXSpace.sm)

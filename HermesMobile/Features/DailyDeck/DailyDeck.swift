@@ -164,7 +164,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let folders: [(String, BrainModuleID)] = [
             ("wiki/", .wiki), ("journal/", .journal), ("email_ingest/summaries/", .articles),
             ("crm/contacts/", .people), ("youtube_highlights/summaries/", .highlights),
-            ("daughter/letters/", .letters), ("memories/", .memories),
+            ("daughter/letters/", .letters), ("memories/", .memories), ("us/", .us),
         ]
         let path = link.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let module = folders.first(where: { path.hasPrefix($0.0) })?.1 else { return nil }
@@ -182,6 +182,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case .highlights: return "Open the video"
         case .letters: return "Open the letter"
         case .memories: return "Open the story"
+        case .us: return "Open in Us"
         }
     }
 
@@ -235,6 +236,11 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// The Looking ahead card: a question about who he's becoming, or a message to his future self (offering
     /// `returns`); on the day a message comes back, the message quoted in `thread`. Filed to the vault's future/.
     var isFuture: Bool { self.type == .prompt && self.itemKind == "future" }
+
+    /// The Us card: one private question about Alex and the two of them, on a rotating theme (its `title`:
+    /// Seeing her, Me as a partner, Us as parents, Our story), sometimes with a retro's words quoted in `thread`.
+    /// Drawn like Looking back; filed to the vault's us/, not the journal.
+    var isUs: Bool { self.type == .prompt && self.itemKind == "us" }
 
     /// The Tell a story card: a time of his life (`reason` "Tell a story · Fall 2003", `title` "You were 9",
     /// `context` the place), one question, and three `techniques`. He records a minute on video, rates it and
@@ -439,6 +445,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let linked: DeckThread?
         /// The idea a writing card's prompt builds on (wire `from_idea`), for its "From today's idea" chip.
         let fromIdea: DeckFromIdea?
+        /// A Thread card's closest save (wire `saved`), for its "You saved" chip.
+        let saved: DeckSaved?
         /// An idea card's take on its source, in a sentence or two; older decks have only the `gist`.
         let take: String?
         /// Whether an idea card was written from a summary, with none of the source's own text on hand (wire
@@ -461,7 +469,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case startTimes = "times"
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
-            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, dateLabel, month
+            case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, saved, dateLabel, month
             case take, summary, sourceText, calendar, photo
             case valueID = "value"
             case itemKind = "kind"
@@ -582,6 +590,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             thread = (try? c.decodeIfPresent(DeckThread.self, forKey: .thread)).flatMap { $0.quote.isEmpty ? nil : $0 }
             linked = (try? c.decodeIfPresent(DeckThread.self, forKey: .linked)).flatMap { $0.quote.isEmpty ? nil : $0 }
             fromIdea = (try? c.decodeIfPresent(DeckFromIdea.self, forKey: .fromIdea)).flatMap { $0.title.isEmpty ? nil : $0 }
+            saved = (try? c.decodeIfPresent(DeckSaved.self, forKey: .saved)).flatMap { $0.title.isEmpty ? nil : $0 }
             take = Self.nonEmpty(try? c.decodeIfPresent(String.self, forKey: .take))
             photo = (try? c.decodeIfPresent(DeckPhoto.self, forKey: .photo)).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
             isFromSummary = (try? c.decodeIfPresent(Bool.self, forKey: .summary))
@@ -682,6 +691,32 @@ struct DeckThread: Decodable, Equatable {
     let label: String?
     let quote: String
     let at: String?
+    /// A Thread card's lines, each with its own date (vault `threads.py`), shown in place of `quote` and `at`, which
+    /// stay for older builds. Empty on every other thread.
+    var lines: [Line] = []
+
+    struct Line: Decodable, Equatable, Hashable {
+        let quote: String
+        let at: String?
+    }
+}
+
+extension DeckThread {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try? c.decodeIfPresent(String.self, forKey: .label)
+        quote = try c.decode(String.self, forKey: .quote)
+        at = try? c.decodeIfPresent(String.self, forKey: .at)
+        lines = ((try? c.decodeIfPresent([Lossy<Line>].self, forKey: .lines)) ?? []).compactMap(\.value)
+            .filter { !$0.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private enum CodingKeys: String, CodingKey { case label, quote, at, lines }
+}
+
+/// What a Thread card's topic connects to in what he saved (vault `threads.py`), for its "You saved" chip.
+struct DeckSaved: Decodable, Equatable {
+    let title: String
 }
 
 /// Last night from the user's watch, already written by the brief: `headline` is hours against need
@@ -1148,12 +1183,20 @@ struct DeckFeedback: Codable, Equatable {
         case skip
         /// Show this kind of thing less.
         case less
+        /// Show more like this (the Us card's 👍). The card stays in the deck to answer.
+        case more
     }
 
     var verdict: Verdict
-    /// Ids from `DeckFeedback.reasons`.
+    /// Ids from `DeckFeedback.reasons(for:)`.
     var reasons: [String] = []
     var note: String?
+    /// The question on screen when the vote was given (a swapped-in alternate, or his own); set on the
+    /// Us card only, whose votes are about its question.
+    var question: String?
+
+    /// Whether the card leaves the deck: Skip and Less like this; More like this only records the vote.
+    var dismissesCard: Bool { verdict != .more }
 
     static let reasons: [(id: String, label: String)] = [
         ("topic", "Topic isn't me anymore"),
@@ -1161,17 +1204,31 @@ struct DeckFeedback: Codable, Equatable {
         ("repeat", "Seen it too often"),
         ("length", "Too long")
     ]
+
+    /// The Us card's reasons: about the question, since its theme is fixed.
+    static let usReasons: [(id: String, label: String)] = [
+        ("wording", "Wording's off"),
+        ("not_now", "Not now"),
+        ("heavy", "Too heavy"),
+        ("covered", "Covered it")
+    ]
+
+    /// The reason chips the feedback sheet offers on `card`.
+    static func reasons(for card: DeckCard) -> [(id: String, label: String)] {
+        card.isUs ? usReasons : reasons
+    }
 }
 
 extension DeckFeedback {
-    private enum CodingKeys: String, CodingKey { case verdict, reasons, note }
+    private enum CodingKeys: String, CodingKey { case verdict, reasons, note, question }
 
-    /// `reasons` and `note` may be missing; an unknown verdict fails only this answer.
+    /// `reasons`, `note` and `question` may be missing; an unknown verdict fails only this answer.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         verdict = try c.decode(Verdict.self, forKey: .verdict)
         reasons = (try? c.decodeIfPresent([String].self, forKey: .reasons)) ?? []
         note = try? c.decodeIfPresent(String.self, forKey: .note)
+        question = try? c.decodeIfPresent(String.self, forKey: .question)
     }
 }
 
@@ -1201,6 +1258,12 @@ enum DeckPage: Identifiable, Equatable {
             }
         }
         return pages
+    }
+
+    /// Whether the page is the Us card, whose swipe up opens its question's feedback.
+    var isUs: Bool {
+        if case .card(let card) = self { return card.isUs }
+        return false
     }
 
     /// Whether the page answers in place (a decision's answer box), so it needs the keyboard inset.

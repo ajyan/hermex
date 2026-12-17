@@ -280,7 +280,7 @@ struct BrainModuleListView: View {
         // keep the switch exhaustive.
         case .articles, .highlights: articleSection(list)
         // Stories aren't in Browse (the Memories shelf lists them); a list of them reads like the letters.
-        case .letters, .memories: letterSections(list)
+        case .letters, .memories, .us: letterSections(list)
         }
         // A clear row, not a section footer: a plain list paints footers in the system background.
         Section {

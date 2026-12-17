@@ -88,6 +88,9 @@ final class DictationModel {
     }
 
     private(set) var phase = Phase.idle
+    /// Counts the times dictation wrote into the box, so a view can answer words it heard and
+    /// never words that were typed.
+    private(set) var writes = 0
     private(set) var isTidying = false
     private(set) var errorMessage: String?
     /// The box before and after the last tidy; set while "Original" can still put it back.
@@ -328,6 +331,7 @@ final class DictationModel {
             services.cursor.write(edit, from: before, to: written, cursor: (cursor ?? edit.moved)(at))
         }
         text?.wrappedValue = written
+        writes += 1
     }
 
     /// Takes in what the keyboard did since dictation last wrote: an edit to the live words makes

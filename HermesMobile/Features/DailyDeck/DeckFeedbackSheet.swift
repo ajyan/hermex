@@ -3,6 +3,8 @@ import SwiftUI
 /// "Not for Me" on one card: say what's off, then skip it or ask for less like it, or
 /// keep the card with a different question (the next one the brief wrote, or your own).
 /// Skipping hands the feedback back to the stack, which drops the card once the sheet closes.
+/// The Us card's sheet is about its question: its own reasons, and More like this, which keeps
+/// the card and only records the vote (tapped again, it takes the vote back), beside Less like this.
 struct DeckFeedbackSheet: View {
     let card: DeckCard
     let viewModel: DailyDeckViewModel
@@ -14,6 +16,9 @@ struct DeckFeedbackSheet: View {
     @State private var note = ""
     @State private var isAskingOwn = false
     @State private var ownQuestion = ""
+
+    /// The card's More like this vote, already recorded.
+    private var votedMore: Bool { viewModel.answer(for: card)?.feedback?.verdict == .more }
 
     /// Leaving would throw away a typed note: the sheet asks first.
     private var hasNote: Bool { !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -29,10 +34,10 @@ struct DeckFeedbackSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(verbatim: "What's off about this card?")
+                    Text(verbatim: card.isUs ? "What's off about this question?" : "What's off about this card?")
                         .font(AppFont.headline())
                     FlowRow(spacing: 8) {
-                        ForEach(DeckFeedback.reasons, id: \.id) { reason in
+                        ForEach(DeckFeedback.reasons(for: card), id: \.id) { reason in
                             chip(reason.id, label: reason.label)
                         }
                     }
@@ -69,7 +74,7 @@ struct DeckFeedbackSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.hxCanvas.ignoresSafeArea())
-            .hxNavigationTitle("Not for me")
+            .hxNavigationTitle(card.isUs ? "This question" : "Not for me")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { if hasNote { confirmsDiscard = true } else { dismiss() } } label: { Text(verbatim: "Cancel") }
@@ -98,14 +103,33 @@ struct DeckFeedbackSheet: View {
     @ViewBuilder
     private var verdictButtons: some View {
         Button { send(.skip) } label: { Text(verbatim: "Skip card") }
-            .buttonStyle(.chatDecision(.secondary))
-        Button { send(.less) } label: { Text(verbatim: "Less like this") }
-            .buttonStyle(.chatDecision(.primary))
+            .buttonStyle(.hxSecondary)
+        if card.isUs {
+            // Two opposite votes on its question, so neither leads; a recorded More like this shows chosen
+            // and, tapped again, is taken back with the sheet left open.
+            Button {
+                if votedMore { viewModel.vote(card, feedback: nil) } else { send(.more) }
+            } label: {
+                Label { Text(verbatim: "More like this") } icon: { Image(systemName: votedMore ? "checkmark" : "hand.thumbsup") }
+            }
+            .buttonStyle(votedMore ? .hxPrimary : .hxSecondary)
+            .accessibilityAddTraits(votedMore ? .isSelected : [])
+            .accessibilityHint(votedMore ? Text(verbatim: "Takes back your vote") : Text(verbatim: "Keeps the card"))
+            Button { send(.less) } label: { Text(verbatim: "Less like this") }
+                .buttonStyle(.hxSecondary)
+        } else {
+            Button { send(.less) } label: { Text(verbatim: "Less like this") }
+                .buttonStyle(.hxPrimary)
+        }
     }
 
     private func send(_ verdict: DeckFeedback.Verdict) {
-        let ordered = DeckFeedback.reasons.map(\.id).filter(reasons.contains)
-        onDismissCard(DeckFeedback(verdict: verdict, reasons: ordered, note: note))
+        let ordered = DeckFeedback.reasons(for: card).map(\.id).filter(reasons.contains)
+        // The reasons say what's off, so a More like this vote carries only the note. An Us vote names the
+        // question it was about, the swapped-in one when he swapped. It travels only in the deck's answers,
+        // never to the feedback inbox.
+        onDismissCard(DeckFeedback(verdict: verdict, reasons: verdict == .more ? [] : ordered, note: note,
+                                   question: card.isUs ? viewModel.question(for: card) : nil))
     }
 
     /// A reason as the card's chip; a chosen one carries a check.
