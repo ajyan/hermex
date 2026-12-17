@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the body check and Baki's adjustments keep on the phone while a workout is open: the
+/// What the body check and Hulcher's adjustments keep on the phone while a workout is open: the
 /// banner's state, the lifts taken out (so they can come back as they were), and what each used
 /// adjustment's Undo needs. None of it is sent; the session document carries the answers.
 struct WorkoutCoachState: Equatable {
@@ -23,7 +23,7 @@ enum WorkoutAdjustmentUndo: Equatable {
     case cap(reps: Int?)
 }
 
-// The body check before a workout and Baki's adjustments. Each change goes through `mutate`, so it
+// The body check before a workout and Hulcher's adjustments. Each change goes through `mutate`, so it
 // saves with the whole session like a tick does.
 extension WorkoutViewModel {
     /// Sets up the banners for a fresh or resumed workout. The body check asks only before the
@@ -109,7 +109,7 @@ extension WorkoutViewModel {
 
     // MARK: Adjustments
 
-    /// Baki's adjustments as banners: questions not yet answered, and the ones he used.
+    /// Hulcher's adjustments as banners: questions not yet answered, and the ones he used.
     var adjustmentRows: [WorkoutAdjustmentRow] {
         guard coach.asksAdjustments, let session else { return [] }
         return WorkoutCoach.adjustmentRows(session) { canUndo($0, in: session) }

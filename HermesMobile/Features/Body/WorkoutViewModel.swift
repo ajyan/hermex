@@ -27,7 +27,7 @@ final class WorkoutViewModel {
     private(set) var effortPrompt: Int?
     /// The work set he just ticked, by its `uid`: the one "how many more could you have done?" is about.
     private(set) var askedSet: UUID?
-    /// The body check, Baki's adjustments, and what their Undo needs. Changed only by the methods in
+    /// The body check, Hulcher's adjustments, and what their Undo needs. Changed only by the methods in
     /// WorkoutViewModel+Coach.swift.
     var coach = WorkoutCoachState()
     private(set) var saveStatus: SaveStatus = .saved
@@ -464,7 +464,7 @@ final class WorkoutViewModel {
         var order = before.enumerated()
             .sorted { (rank[$0.element.id] ?? Int.max, $0.offset) < (rank[$1.element.id] ?? Int.max, $1.offset) }
             .map(\.element)
-        // A lift Baki's adjustment moved up after the hinge move stays moved.
+        // A lift Hulcher's adjustment moved up after the hinge move stays moved.
         if let session { order = WorkoutCoach.reapplyingUsedMoves(order, in: session) }
         mutate { session in
             session.exercises = order

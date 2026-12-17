@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The finish check and Baki's note (board 7), pushed from the workout's Finish button. He answers
-/// three questions and saves; the screen then shows every lift against last time, waits for Baki's
+/// The finish check and Hulcher's note (board 7), pushed from the workout's Finish button. He answers
+/// three questions and saves; the screen then shows every lift against last time, waits for Hulcher's
 /// note, which the server writes a little later, and shows any proposals the rules raised. Done
 /// leaves for the screen the workout was opened from.
 struct WorkoutFinishView: View {
@@ -37,7 +37,7 @@ struct WorkoutFinishView: View {
         // Once he saves, the workout is closed and Done is the only way on; while it saves, Back would
         // leave a request in flight.
         .navigationBarBackButtonHidden(viewModel.phase != .asking)
-        // Once saved, waits for Baki's note; leaving the screen cancels the wait.
+        // Once saved, waits for Hulcher's note; leaving the screen cancels the wait.
         .task(id: viewModel.phase) { await viewModel.awaitNote() }
     }
 
@@ -176,23 +176,23 @@ struct WorkoutFinishView: View {
         HXCard(.wash(paper), spacing: 10) {
             BodyCoachKicker(text: WorkoutFinishCopy.kicker(day: viewModel.day))
         } content: {
-            BakiNoteText(note: note)
+            HulcherNoteText(note: note)
         } footer: {
             if openDraftChat.isAvailable {
-                BakiRule()
-                BakiAskRow(title: "Ask Baki about this workout")
+                HulcherRule()
+                HulcherAskRow(title: "Ask Hulcher about this workout")
             }
         }
     }
 
-    /// Baki's card while the note is being written: the same card the note lands in, with a
+    /// Hulcher's card while the note is being written: the same card the note lands in, with a
     /// breathing sparkle and the note's shape. Once the scheduled reads run out it says so instead.
     private var waitingCard: some View {
         HXCard(.wash(paper), spacing: 12) {
             BodyCoachKicker(text: WorkoutFinishCopy.kicker(day: viewModel.day))
         } content: {
             if viewModel.noteWaitEnded {
-                Text(verbatim: "Baki's note is taking longer than usual. Pull down to check again.")
+                Text(verbatim: "Hulcher's note is taking longer than usual. Pull down to check again.")
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -201,7 +201,7 @@ struct WorkoutFinishView: View {
                     Image(systemName: "sparkles")
                         .symbolEffect(.breathe, isActive: !reduceMotion)
                         .accessibilityHidden(true)
-                    Text(verbatim: "Baki is reading your sets")
+                    Text(verbatim: "Hulcher is reading your sets")
                 }
                 .font(AppFont.display(style: .title3, weight: .semibold))
                 .foregroundStyle(paper.glow)
@@ -229,8 +229,8 @@ private struct FinishFieldBackground: ViewModifier {
     }
 }
 
-/// The small label above Baki's words on a glow card: a person symbol and who is speaking
-/// ("Baki suggests", "Baki · after Push").
+/// The small label above Hulcher's words on a glow card: a person symbol and who is speaking
+/// ("Hulcher suggests", "Hulcher · after Push").
 struct BodyCoachKicker: View {
     let text: String
 

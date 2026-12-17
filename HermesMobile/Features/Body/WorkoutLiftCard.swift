@@ -275,7 +275,7 @@ struct WorkoutColumns: DynamicProperty {
     @ScaledMetric(relativeTo: .body) var check = WorkoutLayout.checkSize
 }
 
-/// The open card's top: the name, the target and last time, why it went up, Baki's cue with the
+/// The open card's top: the name, the target and last time, why it went up, Hulcher's cue with the
 /// link to the lift's Form page, and the column labels.
 struct WorkoutCardHeader: View, Equatable {
     let lift: BodyExercise

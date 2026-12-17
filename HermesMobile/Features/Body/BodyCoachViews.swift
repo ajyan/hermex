@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Small pieces Baki's coaching shares across the workout, Body home and the Form page: the slot a
+// Small pieces Hulcher's coaching shares across the workout, Body home and the Form page: the slot a
 // lift's cue diagram will fill, the focus pips, what he is watching, and the pain-score stepper.
 
 /// A lift's moving cue diagram where the coaching shows it: a 96 pt square beside the cue on the
@@ -50,7 +50,7 @@ struct BodyFocusPips: View {
     }
 }
 
-/// The patterns Baki is watching, inside his card on Body home: "Watching" over one row per
+/// The patterns Hulcher is watching, inside his card on Body home: "Watching" over one row per
 /// pattern, its name with a pip per recent session, and what happens next under it.
 struct BodyWatchingList: View {
     let items: [BodyWatching]
@@ -69,7 +69,7 @@ struct BodyWatchingList: View {
             }
             .padding(.bottom, 4)
             ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
-                if offset > 0 { BakiRule() }
+                if offset > 0 { HulcherRule() }
                 row(item)
             }
         }

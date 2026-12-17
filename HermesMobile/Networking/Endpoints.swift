@@ -239,7 +239,7 @@ enum Endpoint {
     /// document to save it, POST `session/finish {id, check}`, GET `sessions?before=` (a bare
     /// array), GET `lift?id=`, GET or POST `plan`, POST `proposal {id, decision}` with decision
     /// `accept` or `skip`, GET `sleep` (404 when there is no history), and POST `cue {lift, cue}` to
-    /// pick which of a lift's cues Baki uses (it answers with the lift's form card).
+    /// pick which of a lift's cues Hulcher uses (it answers with the lift's form card).
     case bodyHome
     case bodyPrescription(day: String?)
     case bodySession(id: String?)

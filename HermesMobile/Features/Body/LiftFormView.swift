@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A lift's Form page, pushed as `.bodyLiftForm(id)` from the cue in the open lift's card and from
-/// the lift's history: what Baki has him working on, the cues to choose from, the setup, what goes
+/// the lift's history: what Hulcher has him working on, the cues to choose from, the setup, what goes
 /// wrong and its fix, where to feel it, what keeps him safe, and where it all came from.
 struct LiftFormView: View {
     @State private var viewModel: LiftFormViewModel
@@ -65,7 +65,7 @@ struct LiftFormView: View {
                 ContentUnavailableView {
                     Label { Text(verbatim: "No form notes yet") } icon: { Image(systemName: "figure.strengthtraining.traditional") }
                 } description: {
-                    Text(verbatim: "Baki hasn't written a cue card for this lift.")
+                    Text(verbatim: "Hulcher hasn't written a cue card for this lift.")
                 }
             }
         }
@@ -73,11 +73,11 @@ struct LiftFormView: View {
 
     // MARK: Focus
 
-    /// Baki's focus on a wash card in Body's paper: the lift's diagram (once it has one), the focus
+    /// Hulcher's focus on a wash card in Body's paper: the lift's diagram (once it has one), the focus
     /// as the title, why, and a pip per day he has checked it.
     private func focusCard(_ focus: BodyFormFocus) -> some View {
         HXCard(.wash(paper), title: focus.title, spacing: 10) {
-            BodyCoachKicker(text: "Baki · your focus")
+            BodyCoachKicker(text: "Hulcher · your focus")
             CueDiagramSlot(liftID: id, large: true)
         } content: {
             if !focus.body.isEmpty {
@@ -148,7 +148,7 @@ struct LiftFormView: View {
         .buttonStyle(.chatTactile(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: LiftFormCopy.cueLabel(cue, index: index)))
-        .accessibilityHint(Text(verbatim: picked ? "The cue Baki uses" : "Uses this cue"))
+        .accessibilityHint(Text(verbatim: picked ? "The cue Hulcher uses" : "Uses this cue"))
         .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
     }
 

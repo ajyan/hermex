@@ -456,7 +456,7 @@ struct ReviewBodyWeek: View {
                 BodyWeekDots(title: "Yoga", subtitle: week.yogaLabel, states: week.yoga, closed: true)
             }
             if let active = week.active {
-                BakiRule()
+                HulcherRule()
                 BodyActivePips(active: active)
             }
         }
@@ -476,7 +476,7 @@ struct ReviewBodyMonth: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !month.weeks.isEmpty { weeks }
-            if !month.weeks.isEmpty, !month.rows.isEmpty { BakiRule() }
+            if !month.weeks.isEmpty, !month.rows.isEmpty { HulcherRule() }
             if !month.rows.isEmpty {
                 MonthCalendarGrid(rows: month.rows, firstWeekday: firstWeekday, daysInMonth: daysInMonth,
                                   revealed: revealed, paper: paper)

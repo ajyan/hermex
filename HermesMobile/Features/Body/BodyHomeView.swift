@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Body's landing screen, in the module home order (DESIGN.md § Module home): the next workout,
-/// Baki's changes waiting on him, the week, then Baki's note and what he is watching, every lift,
+/// Hulcher's changes waiting on him, the week, then Hulcher's note and what he is watching, every lift,
 /// recent activity, and last night's sleep. Pushed from the drawer as `.body`; workouts, lifts, and
 /// the plan push from here.
 struct BodyHomeView: View {
@@ -74,7 +74,7 @@ struct BodyHomeView: View {
                     upNext(home)
                     needsYou(home.proposals)
                     thisWeek(home)
-                    bakiCard(watching: home.watching)
+                    hulcherCard(watching: home.watching)
                     if !home.lifts.isEmpty { lifts(home.lifts) }
                     if !home.activityRows.isEmpty || home.logKinds.contains("yoga") {
                         activity(home.activityRows, logsYoga: home.logKinds.contains("yoga"))
@@ -82,7 +82,7 @@ struct BodyHomeView: View {
                     if let sleep = home.sleep { sleepRow(sleep) }
                 }
                 // A proposal decided leaves its place, and one the server refused comes back to it;
-                // Baki's note replaces its placeholder. The cards below move with them.
+                // Hulcher's note replaces its placeholder. The cards below move with them.
                 .animation(HXMotion.swap(reduceMotion: reduceMotion), value: home.proposals.count)
                 .animation(HXMotion.swap(reduceMotion: reduceMotion), value: viewModel.noteLoaded)
                 .animation(HXMotion.swap(reduceMotion: reduceMotion), value: viewModel.latestNote?.session.id)
@@ -95,14 +95,14 @@ struct BodyHomeView: View {
         }
     }
 
-    // MARK: Baki
+    // MARK: Hulcher
 
-    /// Each change Baki is waiting on, as a request card right under Up next: the same proposal,
+    /// Each change Hulcher is waiting on, as a request card right under Up next: the same proposal,
     /// words and actions as the finish screen's card, drawn compact.
     @ViewBuilder
     private func needsYou(_ proposals: [BodyProposal]) -> some View {
         ForEach(proposals) { proposal in
-            HXNeedsYouCard(kicker: "Needs you · Baki", title: proposal.title) { proposalRows(proposal) }
+            HXNeedsYouCard(kicker: "Needs you · Hulcher", title: proposal.title) { proposalRows(proposal) }
         }
         if let error = viewModel.decideError {
             Text(verbatim: error)
@@ -111,15 +111,15 @@ struct BodyHomeView: View {
         }
     }
 
-    /// Baki's note on the newest workout, the patterns he is watching, and the way to ask him something.
-    private func bakiCard(watching: [BodyWatching]) -> some View {
+    /// Hulcher's note on the newest workout, the patterns he is watching, and the way to ask him something.
+    private func hulcherCard(watching: [BodyWatching]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Baki")
+            HXSectionHeader(title: "Hulcher")
             HXCard(.wash(paper), spacing: 10) {
-                BodyCoachKicker(text: BodyHomeCopy.bakiKicker(viewModel.latestNote))
+                BodyCoachKicker(text: BodyHomeCopy.hulcherKicker(viewModel.latestNote))
             } content: {
                 if let latest = viewModel.latestNote {
-                    BakiNoteText(note: latest.note)
+                    HulcherNoteText(note: latest.note)
                 } else if viewModel.noteLoaded {
                     Text(verbatim: "Ask about a lift, your plan, or how you feel. His note on each workout lands here.")
                         .font(AppFont.subheadline())
@@ -130,13 +130,13 @@ struct BodyHomeView: View {
                     HXPlaceholderLines(paper: paper)
                 }
                 if !watching.isEmpty {
-                    BakiRule()
+                    HulcherRule()
                     BodyWatchingList(items: watching)
                 }
             } footer: {
                 if openDraftChat.isAvailable {
-                    BakiRule()
-                    BakiAskRow()
+                    HulcherRule()
+                    HulcherAskRow()
                 }
             }
         }
@@ -148,7 +148,7 @@ struct BodyHomeView: View {
             showsHeading: false,
             use: { Task { await viewModel.decide(proposal, accept: true) } },
             notNow: { Task { await viewModel.decide(proposal, accept: false) } },
-            ask: openDraftChat.isAvailable ? { openDraftChat(BodyAskBaki.draft(about: proposal.title)) } : nil)
+            ask: openDraftChat.isAvailable ? { openDraftChat(BodyAskHulcher.draft(about: proposal.title)) } : nil)
     }
 
     // MARK: Up next
@@ -422,7 +422,7 @@ struct BodyHomeView: View {
                     if row.isLift {
                         NavigationLink(value: ShellPushDestination.bodySession(row.id)) { activityRow(row) }
                             .buttonStyle(.chatTactile(.card))
-                            .accessibilityHint(Text(verbatim: "Opens this workout and Baki's note"))
+                            .accessibilityHint(Text(verbatim: "Opens this workout and Hulcher's note"))
                     } else if row.removable {
                         HStack(spacing: 0) {
                             activityRow(row)

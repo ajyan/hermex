@@ -1,6 +1,6 @@
 import Foundation
 
-// Baki's coaching on the Body API (`tools/gym.py`): the body check before a workout, his
+// Hulcher's coaching on the Body API (`tools/gym.py`): the body check before a workout, his
 // adjustments to today's session, the cue and focus on each lift, a lift's Form page, and what he
 // is watching on home. Everything here is optional on the wire and decodes tolerantly; a server
 // without it sends none of it and the app shows nothing new. The parts of the workout document
@@ -104,7 +104,7 @@ enum BodyPainScore {
 
 // MARK: - Adjustments
 
-/// One change Baki offers on a fresh prescription. `kind` is `move_up` (do `lift` right after
+/// One change Hulcher offers on a fresh prescription. `kind` is `move_up` (do `lift` right after
 /// `after`) or `cap_first` (stop the first work set at `reps`); the words are the server's. The
 /// app applies it and records `use` or `keep` in the session's `adjustment_answers`.
 struct BodyAdjustment: Codable, Hashable, Sendable, Identifiable {
@@ -167,7 +167,7 @@ enum BodyFocusAnswer: String, Hashable, Sendable, CaseIterable {
     }
 }
 
-/// Baki's cue for one lift on a fresh prescription (`coach`), saved back with the exercise so
+/// Hulcher's cue for one lift on a fresh prescription (`coach`), saved back with the exercise so
 /// history knows which focus an answer was for. `focus` is `pace` (with a `plan` line) or `cue`;
 /// `checks` are his answers from earlier sessions with this focus, oldest first, at most three;
 /// `retired` leaves only the Form link; `leave` is how many reps to leave in the tank.
@@ -202,7 +202,7 @@ struct BodyCoach: Codable, Hashable, Sendable {
 
 // MARK: - Watching
 
-/// One pattern Baki is watching, on Body home: `pips` are `yes`, `no` or `none`, oldest first, up
+/// One pattern Hulcher is watching, on Body home: `pips` are `yes`, `no` or `none`, oldest first, up
 /// to four, and `next` says what happens if it goes on.
 struct BodyWatching: Decodable, Hashable, Sendable, Identifiable {
     let id: String
@@ -249,7 +249,7 @@ struct BodyFormSource: Decodable, Hashable, Sendable {
     }
 }
 
-/// What Baki has him working on for this lift: a title, a line on why, and his earlier answers.
+/// What Hulcher has him working on for this lift: a title, a line on why, and his earlier answers.
 struct BodyFormFocus: Decodable, Hashable, Sendable {
     let title: String
     let body: String
