@@ -42,6 +42,9 @@ final class BrainHomeViewModel {
     private(set) var isShowingCachedCopy = false
     /// The deck couldn't load and none is shown, so the review says so instead of "Nothing to review".
     private(set) var deckFailed = false
+    /// True once a deck fetch has answered (a deck, none, or a failure). Until then an empty deck is
+    /// still loading, which the review shows as its placeholder, not as "Nothing to review today".
+    private(set) var deckSettled = false
     /// The last "Ten more" failed; the summary card says so, and the button tries again.
     private(set) var dealMoreFailed = false
     /// When modules and the deck last both landed; `refreshIfStale` skips the network until it ages.
@@ -138,6 +141,26 @@ final class BrainHomeViewModel {
         state = .loaded(cached)
     }
 
+    /// The batch to ask for: today's saved one, or, when the last deck came from a server whose
+    /// day differs from the phone's, the one saved under that day.
+    private func batchToLoad(on day: String) -> Int {
+        let servedElsewhere = deckDay != nil && deckDay != loadedOn ? deckDay.flatMap { saved(on: $0) } : nil
+        return (saved(on: day) ?? servedElsewhere)?.batch ?? 0
+    }
+
+    /// Shows the device's copy of today's deck while none is on screen, so the review (and the zoom
+    /// into it) opens on its cards instead of a placeholder. The fetch that follows replaces it.
+    func showSavedDeck() {
+        let day = today()
+        showSavedDeck(day: day, batch: batchToLoad(on: day))
+    }
+
+    private func showSavedDeck(day: String, batch: Int) {
+        guard home.isEmpty, let cached = cache.load(BrainHome.self, kind: "home", id: "\(day)-\(batch)") else { return }
+        show(cached, day: cached.day ?? day, batch: batch, index: saved(on: cached.day ?? day)?.index ?? 0)
+        loadedOn = day
+    }
+
     func load() async {
         generation += 1
         let token = generation
@@ -146,14 +169,8 @@ final class BrainHomeViewModel {
             if modules.isEmpty { state = .loading }
         }
         let day = today()
-        // The batch to ask for: today's saved one, or, when the last deck came from a server whose
-        // day differs from the phone's, the one saved under that day.
-        let servedElsewhere = deckDay != nil && deckDay != loadedOn ? deckDay.flatMap { saved(on: $0) } : nil
-        let batch = (saved(on: day) ?? servedElsewhere)?.batch ?? 0
-        if home.isEmpty, let cached = cache.load(BrainHome.self, kind: "home", id: "\(day)-\(batch)") {
-            show(cached, day: cached.day ?? day, batch: batch, index: saved(on: cached.day ?? day)?.index ?? 0)
-            loadedOn = day
-        }
+        let batch = batchToLoad(on: day)
+        showSavedDeck(day: day, batch: batch)
         let client = self.client
         async let fetchedHome = Self.attempt { try await client.home(batch: batch) }
         var modulesLanded = false
@@ -187,6 +204,7 @@ final class BrainHomeViewModel {
         // The deck stands on its own: it shows even when the module list failed.
         let homeResult = await fetchedHome
         guard !Task.isCancelled, token == generation else { return }
+        deckSettled = true
         switch homeResult {
         case .success(let loadedHome):
             // Read the position now, not before the fetch, so a swipe made while it ran wins. It is
@@ -491,7 +509,14 @@ final class BrainPageViewModel {
     private(set) var page: BrainPage? {
         // A page is laid out and parsed here, once per load, not on every reader render.
         didSet {
-            person = page.flatMap { page in page.person.map { BrainPersonPage(page: page, person: $0, today: Date()) } }
+            var laidOut = page.flatMap { page in page.person.map { BrainPersonPage(page: page, person: $0, today: Date()) } }
+            // The first page the server sends after a logged catch-up: what it brought lands on the timeline.
+            if let before = timelineBeforeLog, let timeline = laidOut?.layout.timeline {
+                for id in BrainPersonLayout.landed(timeline, since: before) { landedRows[id] = landedWrites }
+                timelineBeforeLog = nil
+            }
+            laidOut?.landed = landedRows
+            person = laidOut
             readerLayout = page.map { BrainReaderPageLayout(page: $0, person: person) }
         }
     }
@@ -523,13 +548,14 @@ final class BrainPageViewModel {
     }
 
     /// The same client and cache for another page in the hub (the pager's next or previous).
-    func sibling(module: BrainModuleID, id: String, hub: String) -> BrainPageViewModel {
+    func sibling(module: BrainModuleID, id: String, hub: String?) -> BrainPageViewModel {
         BrainPageViewModel(module: module, id: id, hub: hub, client: client, cache: cache, onAPIError: onAPIError)
     }
 
-    /// The pager's next or previous page, loaded; nil when it couldn't load (offline with no
-    /// saved copy, or gone), so the reader keeps the page it is on instead of an error screen.
-    func loadedSibling(module: BrainModuleID, id: String, hub: String) async -> BrainPageViewModel? {
+    /// The pager's next or previous page (or a journal day's neighbour, which has no hub), loaded; nil
+    /// when it couldn't load (offline with no saved copy, or gone), so the reader keeps the page it is
+    /// on instead of an error screen.
+    func loadedSibling(module: BrainModuleID, id: String, hub: String?) async -> BrainPageViewModel? {
         let next = sibling(module: module, id: id, hub: hub)
         await next.load()
         return next.page == nil ? nil : next
@@ -538,15 +564,36 @@ final class BrainPageViewModel {
     /// Bumped by every `load()`, so an older failure never overwrites a newer success.
     private var generation = 0
 
-    /// Logs a catch-up to this person, then reloads the page so the note, "seen" and the rhythm show
-    /// it. Throws when the server didn't write it; the caller keeps the words so nothing is lost.
+    /// Counts the writes the server has taken from this page (a catch-up, a facts edit). The reader
+    /// plays its success haptic as this grows, so it marks the write landing, never the tap.
+    private(set) var landedWrites = 0
+    /// The timeline as it stood when a catch-up was logged, until the next page the server sends is
+    /// compared with it (the reload that follows, or a later one if that reload failed).
+    private var timelineBeforeLog: [BrainPersonLayout.Entry]?
+    /// The timeline entries logged catch-ups brought while this page was open, each with the write
+    /// (`landedWrites`) that brought it. Kept so a row's identity holds across later refreshes.
+    private var landedRows: [BrainPersonLayout.Entry.ID: Int] = [:]
+    /// The reload a logged catch-up started; `settled()` waits for it.
+    private var logReloadTask: Task<Void, Never>?
+
+    /// Waits for the reload a logged catch-up started.
+    func settled() async { await logReloadTask?.value }
+
+    /// Logs a catch-up to this person. Returns as soon as the server has written it (the caller closes
+    /// its sheet), then reloads the page behind it so the note lands on the timeline and "seen" and the
+    /// rhythm show it. Nothing is added before the server answers. Throws when the server didn't write
+    /// it; the caller keeps the words so nothing is lost.
     func logCatchUp(_ text: String, kind: BrainPersonLogRequest.Kind, today: Date = Date()) async throws -> BrainPersonLogResult {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let day = calendar.dateComponents([.year, .month, .day], from: today)
         let date = String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
         let result = try await client.logPerson(BrainPersonLogRequest(id: id, text: text, kind: kind, date: date))
-        await load()
+        landedWrites += 1
+        logReloadTask?.cancel()
+        // A note the vault held back wrote nothing to the page, so nothing lands.
+        timelineBeforeLog = result.held ? nil : person?.layout.timeline ?? []
+        logReloadTask = Task { [weak self] in await self?.load() }
         return result
     }
 
@@ -558,6 +605,7 @@ final class BrainPageViewModel {
     func saveFacts(_ change: BrainPersonFactsChange) async throws {
         guard !change.isEmpty else { return }
         let result = try await client.savePersonFacts(BrainPersonFactsRequest(id: id, change: change))
+        landedWrites += 1
         factsUndo = result.previous.isEmpty ? nil : result.previous
         await load()
     }
@@ -607,6 +655,9 @@ final class BrainPageViewModel {
             } else if state.phase != .loaded {
                 state = .loaded(fetched)
             }
+            // The server answered: whatever a logged catch-up brought has landed (`page`'s didSet), and
+            // a page that came back unchanged brought nothing, so a later refresh lands nothing either.
+            timelineBeforeLog = nil
             isShowingCachedCopy = false
             isMissing = false
             hasFetched = true

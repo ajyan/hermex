@@ -203,6 +203,9 @@ enum BrainShelfLayout {
         let source: BrainRoute?
         let sourceModule: BrainModuleID?
         let sourceLabel: String
+        /// Whether this card's chip is where `source` opens from: the first card on the page that
+        /// leads there (two takes can answer one idea), so each page has one zoom source.
+        var zoomsSource = false
         /// A memory about one of his photos: the photo, over his words.
         let photo: DeckPhoto?
 
@@ -213,8 +216,11 @@ enum BrainShelfLayout {
     }
 
     static func cards(_ shelf: BrainShelf, kind: BrainShelfKind, locale: Locale = .current) -> [Card] {
-        shelf.entries.enumerated().map { index, entry in
-            card(entry, kind: kind, index: index, locale: locale)
+        var opened = Set<BrainRoute>()
+        return shelf.entries.enumerated().map { index, entry in
+            var card = card(entry, kind: kind, index: index, locale: locale)
+            if let source = card.source { card.zoomsSource = opened.insert(source).inserted }
+            return card
         }
     }
 

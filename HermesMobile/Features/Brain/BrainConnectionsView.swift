@@ -74,6 +74,8 @@ enum BrainConnectionsLayout {
 /// navigate: "Brain" goes to the Brain home from any page, including one opened from chat.
 struct BrainTrail: View {
     let hub: BrainRef?
+    /// Whether the hub's name is where the hub opens from (`BrainZoomClaims`).
+    var zoomsHub = false
     @Environment(\.openBrainRoute) private var openBrainRoute
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -100,6 +102,8 @@ struct BrainTrail: View {
                         // At accessibility sizes the hub's name wraps rather than cuts off.
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                         .truncationMode(.tail)
+                        // A text link, so no corner radius: the zoom would clip the words.
+                        .brainZoomSource(.page(hub.module, hub.id), owns: zoomsHub, cornerRadius: nil)
                 }
                 .buttonStyle(.hxPress(.row))
                 .contentShape(.interaction, Rectangle().inset(by: -11))
@@ -185,6 +189,10 @@ struct BrainMentionSection: View {
     var footer: String?
     var showAllTitle: String?
     var onShowAll: () -> Void = {}
+    /// The page's zoom claims and this section's name in them; a row zooms only where it holds the claim.
+    var zoom = BrainZoomClaims()
+    var zoomSection = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -192,11 +200,17 @@ struct BrainMentionSection: View {
             VStack(spacing: 0) {
                 // Rows never reorder ("Show all" only appends), so position is a stable id.
                 ForEach(Array(refs.enumerated()), id: \.offset) { index, ref in
-                    if index > 0 { separator }
-                    NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
-                        BrainMentionRow(ref: ref, paper: paper)
+                    Group {
+                        if index > 0 { separator }
+                        NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
+                            BrainMentionRow(ref: ref, paper: paper)
+                                .brainZoomSource(.page(ref.module, ref.id),
+                                                 owns: zoom.owns(.page(ref.module, ref.id), section: zoomSection, row: index))
+                        }
+                        .buttonStyle(.hxPress(.card))
                     }
-                    .buttonStyle(.chatTactile(.card))
+                    // "Show all" opens the rest in place (the caller's `disclosure` transaction).
+                    .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
                 }
                 if let showAllTitle {
                     separator

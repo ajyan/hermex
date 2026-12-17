@@ -114,9 +114,12 @@ struct BrainBiteText {
     let lead: AttributedString
     let detail: AttributedString?
     let accessibilityLabel: String
+    /// The bite's row on the summary card: its source, or its own words when the source has no title.
+    let summaryTitle: String
 
     init(bite: BrainBite) {
         lead = BrainArticleDigestView.inlineMarkdown(bite.text)
+        summaryTitle = bite.ref.title.isEmpty ? String(lead.characters) : bite.ref.title
         let detailText = bite.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         detail = detailText.isEmpty ? nil : BrainArticleDigestView.inlineMarkdown(detailText)
         accessibilityLabel = [BrainBiteCopy.kicker(bite), String(lead.characters), BrainBiteCopy.attribution(bite), bite.detail]
@@ -147,8 +150,11 @@ struct BrainReviewView: View {
 
     var body: some View {
         content
+            .hxLoadSwap(phase)
             .hxNavigationTitle("Review", subtitle: subtitle)
             .background(Color.hxCanvas.ignoresSafeArea())
+            // The saved deck before the first frame, so the zoom into the review lands on its cards.
+            .onAppear { viewModel.showSavedDeck() }
             .task { await viewModel.load() }
             .onChange(of: scenePhase) { _, phase in
                 // Left open overnight, the deck moves on to the new day's ten.
@@ -162,38 +168,57 @@ struct BrainReviewView: View {
         return viewModel.reviewIndex >= bites ? "Done" : "\(viewModel.reviewIndex + 1) of \(bites)"
     }
 
+    /// Which branch `content` shows, for `.hxLoadSwap`: the placeholder gives way to the deck (or to a
+    /// failure, or an empty day) on one crossfade, and a refreshed deck never fades the screen.
+    enum Phase: Hashable { case deck, loading, failed, empty }
+
+    /// The deck stands on its own: it shows whatever the module list did, and until its fetch has
+    /// answered an empty deck is still loading, not an empty day.
+    static func phase(hasPages: Bool, deckSettled: Bool, modulesFailed: Bool, deckFailed: Bool) -> Phase {
+        if hasPages { return .deck }
+        guard deckSettled else { return .loading }
+        return modulesFailed || deckFailed ? .failed : .empty
+    }
+
+    private var modulesFailure: String? {
+        if case .failed(let message) = viewModel.state { return message }
+        return nil
+    }
+
+    private var phase: Phase {
+        Self.phase(hasPages: !viewModel.reviewPages.isEmpty, deckSettled: viewModel.deckSettled,
+                   modulesFailed: modulesFailure != nil, deckFailed: viewModel.deckFailed)
+    }
+
     @ViewBuilder
     private var content: some View {
-        if !viewModel.reviewPages.isEmpty {
+        switch phase {
+        case .deck:
             deck
-                .padding(.horizontal, 16)
+                .padding(.horizontal, HXSpace.gutter)
                 .padding(.vertical, HXSpace.md)
-        } else {
-            switch viewModel.state {
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .failed(let message):
-                HXFailedView(title: "Couldn't load the review", message: message) {
-                    Task { await viewModel.load() }
-                }
-            case .unavailable, .loaded:
-                if viewModel.deckFailed {
-                    HXFailedView(title: "Couldn't load the review", message: "Check your connection and try again.") {
-                        Task { await viewModel.load() }
-                    }
-                } else {
-                    ContentUnavailableView {
-                        Label { Text(verbatim: "Nothing to review today") } icon: { Image(systemName: "rectangle.stack") }
-                    } description: {
-                        Text(verbatim: "Bites come from articles and highlights you've saved.")
-                    }
-                }
+        case .loading:
+            BrainReviewPlaceholder()
+                .padding(.horizontal, HXSpace.gutter)
+                .padding(.vertical, HXSpace.md)
+        case .failed:
+            HXFailedView(title: "Couldn't load the review",
+                         message: modulesFailure ?? "Check your connection and try again.") {
+                Task { await viewModel.load() }
             }
+        case .empty:
+            // The Brain's paper, so the symbol and the line wear its glow on the canvas.
+            HXEmptyState(symbol: "rectangle.stack", title: "Nothing to review today",
+                         message: "Bites come from articles and highlights you've saved.")
+                .environment(\.hxPaper, BrainModuleID.wiki.paper)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var deck: some View {
         let bites = viewModel.home.bites
+        // Built here, not in the card closure, which `CardStack` calls again on every drag frame.
+        let titles = bites.prefix(BrainReviewSummaryCard.shown).map { viewModel.biteTexts[$0.id]?.summaryTitle ?? $0.ref.title }
         return CardStack(
             pages: viewModel.reviewPages,
             index: $viewModel.reviewIndex,
@@ -204,7 +229,8 @@ struct BrainReviewView: View {
                 BrainBiteCard(bite: bite, text: viewModel.biteTexts[bite.id] ?? BrainBiteText(bite: bite),
                               open: { push(Self.route(bite)) }, contentOpacity: contentOpacity)
             case .summary:
-                BrainReviewSummaryCard(bites: bites, hasMore: viewModel.home.hasMore, failed: viewModel.dealMoreFailed,
+                BrainReviewSummaryCard(bites: bites, titles: titles, hasMore: viewModel.home.hasMore,
+                                       failed: viewModel.dealMoreFailed,
                                        onMore: { await viewModel.dealMore() }, contentOpacity: contentOpacity)
             }
         } edge: { page in
@@ -226,6 +252,31 @@ struct BrainReviewView: View {
         case .bite(let bite): .glow(bite.paper)
         case .summary: .summary
         }
+    }
+}
+
+/// The review's first frame on a day this device hasn't kept: one card in the bites' paper where the
+/// deck's top card will land, a kicker and its words as static lines. Never animates (DESIGN.md §
+/// Motion, Loading). Paired with `.hxLoadSwap`.
+private struct BrainReviewPlaceholder: View {
+    var body: some View {
+        // Every bite wears the Brain's paper.
+        let paper = BrainModuleID.wiki.paper
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
+            HXPlaceholderLines(trailingInsets: [200], paper: paper)
+            HXPlaceholderLines(trailingInsets: [0, 0, 56], paper: paper)
+            HXPlaceholderLines(trailingInsets: [0, 24, 0, 120], paper: paper)
+            Spacer(minLength: 0)
+        }
+        .padding(HXSpace.glowInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .hxCardSurface(.glow(paper))
+        // The deck's own insets: a card's 12 pt above and below, and the stack's peek under it.
+        .padding(.vertical, HXSpace.md)
+        .padding(.bottom, HXSpace.lg)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "Loading the review"))
     }
 }
 
@@ -364,6 +415,9 @@ struct BrainBiteCard: View {
 /// (five, then "+ N more"), with "Ten more" when the server has another batch.
 struct BrainReviewSummaryCard: View {
     let bites: [BrainBite]
+    /// The listed bites' titles, in order, built once per deck (`BrainBiteText.summaryTitle`): the
+    /// stack redraws this card on every drag frame.
+    let titles: [String]
     let hasMore: Bool
     /// The last "Ten more" failed.
     var failed = false
@@ -372,12 +426,8 @@ struct BrainReviewSummaryCard: View {
 
     @State private var isDealing = false
 
-    private static let shown = 5
-
-    /// The bite's source, or its own words when the source has no title.
-    private static func title(_ bite: BrainBite) -> String {
-        bite.ref.title.isEmpty ? String(BrainArticleDigestView.inlineMarkdown(bite.text).characters) : bite.ref.title
-    }
+    /// How many bites the card lists before "+ N more".
+    static let shown = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -393,11 +443,11 @@ struct BrainReviewSummaryCard: View {
                         .foregroundStyle(Color.hxTextSecondary)
                         .padding(.top, 4)
                     VStack(spacing: 0) {
-                        ForEach(bites.prefix(Self.shown)) { bite in
+                        ForEach(Array(zip(bites, titles)), id: \.0.id) { bite, title in
                             let paper = bite.paper
                             // A Brief opener row, with the kind in its glow.
                             DeckAheadRow(symbol: bite.deckPalette.symbol, ink: paper.glow, wash: paper.wash,
-                                         title: Self.title(bite), kind: BrainBiteCopy.kind(bite), kindColor: paper.glow)
+                                         title: title, kind: BrainBiteCopy.kind(bite), kindColor: paper.glow)
                         }
                         if bites.count > Self.shown {
                             Text(verbatim: "+ \(bites.count - Self.shown) more")

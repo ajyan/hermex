@@ -60,6 +60,7 @@ struct BrainAskSuggestion: Identifiable {
 /// Copy is English-only (personal fork).
 struct BrainHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: BrainHomeViewModel
     @State private var searchViewModel: BrainSearchViewModel
     /// Due catch-ups for Today.
@@ -166,6 +167,7 @@ struct BrainHomeView: View {
                 )
             }
             .brainListStyle()
+            .brainSearchMotion(searchViewModel)
         } else {
             switch viewModel.state {
             case .loading, .unavailable:
@@ -293,8 +295,12 @@ struct BrainHomeView: View {
                 Text(verbatim: "Review").hxText(.rowTitle).lineLimit(1)
                 HStack(spacing: 0) {
                     ForEach(0..<bites, id: \.self) { index in
-                        DeckDot(state: BrainHomeLayout.reviewDot(index, at: viewModel.reviewIndex), ink: paper.glow,
-                                column: DeckDots.dot + 4)
+                        let state = BrainHomeLayout.reviewDot(index, at: viewModel.reviewIndex)
+                        DeckDot(state: state, ink: paper.glow, column: DeckDots.dot + 4)
+                            // Back from the Review screen, the bites swiped there land one after another.
+                            // Keyed on the dot's own state, so opening the home moves nothing.
+                            .animation(HXMotion.pop(reduceMotion: reduceMotion,
+                                                    delay: Double(index) * HXMotion.dotStagger), value: state)
                     }
                 }
             }
