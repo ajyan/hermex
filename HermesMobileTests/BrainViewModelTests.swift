@@ -125,6 +125,8 @@ final class BrainViewModelTests: XCTestCase {
         _ = try await viewModel.logCatchUp("Drinks Friday?", kind: .texted, today: today)
         XCTAssertEqual(client.logged, [BrainPersonLogRequest(id: "crm/contacts/Dara.md", text: "Drinks Friday?",
                                                              kind: .texted, date: "2026-10-31")])
+        XCTAssertEqual(viewModel.landedWrites, 1, "the success haptic's count moves as the server takes the note")
+        await viewModel.settled()
         XCTAssertEqual(client.pageCalls.count, 2, "the page reloads with the new note")
 
         client.logResult = .failure(URLError(.notConnectedToInternet))
@@ -132,7 +134,156 @@ final class BrainViewModelTests: XCTestCase {
             _ = try await viewModel.logCatchUp("Coffee", kind: .note)
             XCTFail("a failed log throws, so the sheet keeps his words")
         } catch {}
+        await viewModel.settled()
         XCTAssertEqual(client.pageCalls.count, 2, "nothing written, nothing to reload")
+        XCTAssertEqual(viewModel.landedWrites, 1, "and nothing landed")
+    }
+
+    private func personPage(_ encounters: [BrainEncounter]) -> BrainPage {
+        BrainPage(item: BrainItem(module: .people, id: "crm/contacts/Dara.md", title: "Dara"),
+                  person: BrainPerson(encounters: encounters))
+    }
+
+    func testALoggedCatchUpLandsOnTheTimelineOnlyOnceTheServersPageHasIt() async throws {
+        let client = FakeBrainClient()
+        let old = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner")
+        client.pageResult = .success(personPage([old]))
+        let viewModel = BrainPageViewModel(module: .people, id: "crm/contacts/Dara.md", client: client,
+                                           cache: try makeCache(), onAPIError: { _ in })
+        await viewModel.load()
+        XCTAssertEqual(viewModel.person?.landed, [:], "a plain load lands nothing")
+
+        let new = BrainEncounter(id: "2026-10-31#0", date: "2026-10-31", bullets: ["Coffee by the park"])
+        client.pageResult = .success(personPage([new, old]))
+        let gate = Gate()
+        client.pageGate = gate
+        _ = try await viewModel.logCatchUp("Coffee by the park", kind: .note)
+        // The server has the note, but the page that shows it hasn't come back: no row is made up meanwhile.
+        XCTAssertEqual(viewModel.landedWrites, 1)
+        XCTAssertEqual(viewModel.person?.layout.timeline.map(\.id), ["2026-10-01#0"])
+        gate.open()
+        await viewModel.settled()
+        XCTAssertEqual(viewModel.person?.layout.timeline.map(\.id), ["2026-10-31#0", "2026-10-01#0"])
+        XCTAssertEqual(viewModel.person?.landed, ["2026-10-31#0": 1], "only the new note's row lands")
+
+        // A later refresh that brings another note is a plain load: nothing more lands, and the row
+        // that did keeps its identity.
+        client.pageGate = nil
+        let later = BrainEncounter(id: "2026-11-02#0", date: "2026-11-02", title: "Call")
+        client.pageResult = .success(personPage([later, new, old]))
+        await viewModel.load()
+        XCTAssertEqual(viewModel.person?.layout.timeline.count, 3)
+        XCTAssertEqual(viewModel.person?.landed, ["2026-10-31#0": 1])
+    }
+
+    func testANoteLandsWithTheFirstPageThatHasItWhenTheReloadFailed() async throws {
+        let client = FakeBrainClient()
+        let old = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner")
+        client.pageResult = .success(personPage([old]))
+        let viewModel = BrainPageViewModel(module: .people, id: "crm/contacts/Dara.md", client: client,
+                                           cache: try makeCache(), onAPIError: { _ in })
+        await viewModel.load()
+        client.pageResult = .failure(URLError(.notConnectedToInternet))
+        _ = try await viewModel.logCatchUp("Coffee", kind: .note)
+        await viewModel.settled()
+        XCTAssertEqual(viewModel.landedWrites, 1, "the server took the note")
+        XCTAssertEqual(viewModel.person?.landed, [:], "but the page that shows it didn't come back")
+
+        let new = BrainEncounter(id: "2026-10-31#0", date: "2026-10-31", bullets: ["Coffee"])
+        client.pageResult = .success(personPage([new, old]))
+        await viewModel.load()
+        XCTAssertEqual(viewModel.person?.landed, ["2026-10-31#0": 1])
+    }
+
+    func testAReloadThatBringsNothingLandsNothingLater() async throws {
+        let client = FakeBrainClient()
+        let old = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner")
+        client.pageResult = .success(personPage([old]))
+        let viewModel = BrainPageViewModel(module: .people, id: "crm/contacts/Dara.md", client: client,
+                                           cache: try makeCache(), onAPIError: { _ in })
+        await viewModel.load()
+        // The server took the note, but the page it sends back is the one already shown.
+        _ = try await viewModel.logCatchUp("Coffee", kind: .note)
+        await viewModel.settled()
+        XCTAssertEqual(viewModel.person?.landed, [:])
+
+        // A refresh much later brings someone else's change: it is not this catch-up landing.
+        let later = BrainEncounter(id: "2026-11-02#0", date: "2026-11-02", title: "Call")
+        client.pageResult = .success(personPage([later, old]))
+        await viewModel.load()
+        XCTAssertEqual(viewModel.person?.layout.timeline.count, 2)
+        XCTAssertEqual(viewModel.person?.landed, [:])
+    }
+
+    func testANoteTheVaultHeldLandsNothing() async throws {
+        let client = FakeBrainClient()
+        let old = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner")
+        client.pageResult = .success(personPage([old]))
+        let viewModel = BrainPageViewModel(module: .people, id: "crm/contacts/Dara.md", client: client,
+                                           cache: try makeCache(), onAPIError: { _ in })
+        await viewModel.load()
+        client.logResult = .success(BrainPersonLogResult(held: true))
+        // The page moved for another reason while the held note waits.
+        client.pageResult = .success(personPage([BrainEncounter(id: "2026-10-20#0", date: "2026-10-20", title: "Lunch"), old]))
+        _ = try await viewModel.logCatchUp("Saw them", kind: .note)
+        await viewModel.settled()
+        XCTAssertEqual(viewModel.person?.layout.timeline.count, 2)
+        XCTAssertEqual(viewModel.person?.landed, [:], "the held note isn't on the page, so no row claims to be it")
+    }
+
+    func testAJournalDaysNeighbourLoadsWithoutAHub() async throws {
+        let client = FakeBrainClient()
+        client.pageResult = .success(samplePage)
+        let viewModel = BrainPageViewModel(module: .journal, id: "journal/2026-10-06.md", client: client,
+                                           cache: try makeCache(), onAPIError: { _ in })
+        let next = await viewModel.loadedSibling(module: .journal, id: "journal/2026-10-07.md", hub: nil)
+        XCTAssertEqual(next?.page, samplePage)
+        XCTAssertEqual(client.pageCalls.map(\.hub), [nil])
+    }
+
+    func testSearchResultsHoldStillWhileTheNextSearchRuns() async {
+        typealias Results = BrainSearchResults
+        func content(_ viewModel: BrainSearchViewModel) -> Results.Content {
+            Results.content(query: viewModel.query, result: viewModel.result, isSearching: viewModel.isSearching,
+                            didFail: viewModel.didFail)
+        }
+        let client = FakeBrainClient()
+        let wiki = BrainSearchGroup(module: .wiki, total: 1, items: [BrainRef(module: .wiki, id: "a")])
+        let people = BrainSearchGroup(module: .people, total: 1, items: [BrainRef(module: .people, id: "p")])
+        let first = BrainSearchResult(groups: [BrainSearchGroup(module: .journal), wiki, people])
+        let second = BrainSearchResult(groups: [BrainSearchGroup(module: .wiki, total: 1, items: [BrainRef(module: .wiki, id: "b")])])
+        client.searchResults = ["ma": first, "mar": second]
+        let viewModel = BrainSearchViewModel(client: client, debounce: .zero)
+
+        let gate = Gate()
+        client.searchGate = gate
+        viewModel.query = "ma"
+        await gate.waitEntered()
+        XCTAssertEqual(content(viewModel), .searching, "the first search has no rows to keep, so it shows the spinner row")
+        gate.open()
+        await viewModel.settled()
+        XCTAssertEqual(content(viewModel), .groups([wiki, people], searchingIn: nil), "empty groups drop out")
+
+        let next = Gate()
+        client.searchGate = next
+        viewModel.query = "mar"
+        await next.waitEntered()
+        // The rows on screen stay, with no spinner row above them: the mark rides the first header.
+        XCTAssertEqual(content(viewModel), .groups([wiki, people], searchingIn: .wiki))
+        next.open()
+        await viewModel.settled()
+        XCTAssertEqual(content(viewModel), .groups(second.groups, searchingIn: nil))
+    }
+
+    func testSearchContentForTheStatesWithoutResults() {
+        typealias Results = BrainSearchResults
+        let none = BrainSearchResult(groups: [BrainSearchGroup(module: .wiki)])
+        XCTAssertEqual(Results.content(query: "m", result: none, isSearching: true, didFail: false), .none, "too short to search")
+        XCTAssertEqual(Results.content(query: "ma", result: none, isSearching: false, didFail: true), .failed)
+        XCTAssertEqual(Results.content(query: "ma", result: none, isSearching: false, didFail: false), .noMatches)
+        XCTAssertEqual(Results.content(query: "ma", result: none, isSearching: true, didFail: false), .searching,
+                       "no matches yet is not 'no matches' while the next search runs")
+        XCTAssertEqual(Results.content(query: "ma", result: nil, isSearching: false, didFail: false), .none)
     }
 
     func testAPersonPageIsLaidOutOnceWhenItLoads() async throws {
@@ -624,11 +775,63 @@ extension BrainViewModelTests {
 
     func testBiteTextsAreParsedWithTheDeck() async {
         let client = FakeBrainClient()
-        client.homeResult = .success(BrainHome(bites: bites(3), batch: 0, hasMore: false))
+        let untitled = BrainBite(id: "u", kind: .quote, text: "Be **kind**", ref: BrainRef(module: .highlights, id: "h"))
+        client.homeResult = .success(BrainHome(bites: bites(3) + [untitled], batch: 0, hasMore: false))
         let viewModel = makeReviewModel(client: client, store: makeReviewStore())
         await viewModel.load()
-        XCTAssertEqual(Set(viewModel.biteTexts.keys), ["b0", "b1", "b2"])
+        XCTAssertEqual(Set(viewModel.biteTexts.keys), ["b0", "b1", "b2", "u"])
         XCTAssertEqual(viewModel.biteTexts["b1"].map { String($0.lead.characters) }, "Idea 1")
+        // The summary card's rows read these on every drag frame, so they are built here, once.
+        XCTAssertEqual(viewModel.biteTexts["b1"]?.summaryTitle, "T1")
+        XCTAssertEqual(viewModel.biteTexts["u"]?.summaryTitle, "Be kind", "no source title: its own words, marks dropped")
+    }
+
+    func testTheReviewIsLoadingUntilItsDeckHasAnswered() async {
+        let client = FakeBrainClient()
+        client.modulesResult = .success([BrainModule(id: .wiki, title: "Wiki", count: 2)])
+        client.homeResult = .success(BrainHome())
+        let viewModel = makeReviewModel(client: client, store: makeReviewStore())
+        XCTAssertFalse(viewModel.deckSettled)
+        await viewModel.load()
+        XCTAssertTrue(viewModel.deckSettled, "an empty deck that answered is an empty day")
+
+        let failing = FakeBrainClient()
+        failing.homeResult = .failure(URLError(.notConnectedToInternet))
+        let failed = makeReviewModel(client: failing, store: makeReviewStore())
+        await failed.load()
+        XCTAssertTrue(failed.deckSettled)
+        XCTAssertTrue(failed.deckFailed)
+    }
+
+    func testTheReviewScreensPhases() {
+        typealias Review = BrainReviewView
+        XCTAssertEqual(Review.phase(hasPages: false, deckSettled: false, modulesFailed: false, deckFailed: false), .loading)
+        XCTAssertEqual(Review.phase(hasPages: false, deckSettled: false, modulesFailed: true, deckFailed: false), .loading,
+                       "the deck stands on its own: a failed module list doesn't fail it early")
+        XCTAssertEqual(Review.phase(hasPages: true, deckSettled: false, modulesFailed: true, deckFailed: false), .deck,
+                       "a saved deck shows while the fetch runs")
+        XCTAssertEqual(Review.phase(hasPages: false, deckSettled: true, modulesFailed: false, deckFailed: false), .empty)
+        XCTAssertEqual(Review.phase(hasPages: false, deckSettled: true, modulesFailed: false, deckFailed: true), .failed)
+        XCTAssertEqual(Review.phase(hasPages: false, deckSettled: true, modulesFailed: true, deckFailed: false), .failed)
+    }
+
+    func testTheReviewOpensOnItsSavedDeck() async throws {
+        let cache = try makeCache(server: reviewServer)
+        let client = FakeBrainClient()
+        client.homeResult = .success(BrainHome(bites: bites(4), batch: 0, hasMore: false))
+        let store = makeReviewStore()
+        let first = BrainHomeViewModel(client: client, cache: cache, onAPIError: { _ in }, reviewStore: store,
+                                       today: { "2026-10-14" })
+        await first.load()
+        first.reviewIndex = 2
+
+        let reopened = BrainHomeViewModel(client: client, cache: cache, onAPIError: { _ in }, reviewStore: store,
+                                          today: { "2026-10-14" })
+        reopened.showSavedDeck()
+        XCTAssertEqual(reopened.reviewPages.count, 5, "four bites and the summary, before any fetch")
+        XCTAssertEqual(reopened.reviewIndex, 2)
+        XCTAssertEqual(client.requestedBatches.count, 1, "showing the saved deck asks the server nothing")
+        XCTAssertFalse(reopened.deckSettled)
     }
 
     func testReviewDots() {
@@ -981,10 +1184,14 @@ final class FakeBrainClient: BrainDataClient, @unchecked Sendable {
         if let gate = pageGate { await gate.pass() }
         return try result.get()
     }
+    /// One answer per query; a query without one answers no results.
+    var searchResults: [String: BrainSearchResult] = [:]
+    var searchGate: Gate?
     func search(query: String, module: BrainModuleID?) async throws -> BrainSearchResult {
         lock.withLock { _searchQueries.append(query) }
         if failingSearches.contains(query) { throw URLError(.timedOut) }
-        return BrainSearchResult()
+        if let gate = searchGate { await gate.pass() }
+        return searchResults[query] ?? BrainSearchResult()
     }
     private var _requestedBatches: [Int] = []
     var requestedBatches: [Int] { lock.withLock { _requestedBatches } }

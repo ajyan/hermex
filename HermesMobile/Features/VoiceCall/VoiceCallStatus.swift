@@ -233,11 +233,13 @@ struct CallControl<Content: View>: View {
     let title: LocalizedStringKey
     var isOn = false
     var tint: Color?
+    /// Makes the round face a button, so a press moves all of it and not only the glyph.
+    var action: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 8) {
-            button
+            control
                 .accessibilityLabel(title)
             Text(title)
                 .font(AppFont.caption(weight: .medium))
@@ -247,6 +249,18 @@ struct CallControl<Content: View>: View {
         }
         .frame(minWidth: 60)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    @ViewBuilder
+    private var control: some View {
+        if let action {
+            Button(action: action) {
+                button.contentShape(Circle())
+            }
+            .buttonStyle(.hxPress(.icon))
+        } else {
+            button
+        }
     }
 
     /// Solid when it carries meaning (End, or a control that's on), glass otherwise. The call

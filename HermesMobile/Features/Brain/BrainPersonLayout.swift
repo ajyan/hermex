@@ -85,6 +85,19 @@ struct BrainPersonLayout: Equatable {
         hiddenMentionIDs = Set(journal.map(\.id))
     }
 
+    /// The entries a logged catch-up brought, comparing the timeline with how it stood before the
+    /// write: ones that are new, and ones whose words changed (a second note on a day joins that
+    /// day's entry instead of making a row). When a day moves on, only "6 days ago" changes, which
+    /// is not a landing.
+    static func landed(_ timeline: [Entry], since before: [Entry]) -> Set<Entry.ID> {
+        let old = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Set(timeline.filter { entry in
+            guard let was = old[entry.id] else { return true }
+            return was.kind != entry.kind || was.headline != entry.headline || was.bullets != entry.bullets
+                || was.extra != entry.extra || was.journal != entry.journal
+        }.map(\.id))
+    }
+
     /// "Seen in 4 of the last 12 months"; empty without a rhythm.
     var rhythmAccessibilityLabel: String {
         rhythm.isEmpty ? "" : "Seen in \(rhythm.filter(\.seen).count) of the last 12 months"

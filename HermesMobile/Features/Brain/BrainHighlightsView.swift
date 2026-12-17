@@ -100,6 +100,7 @@ struct BrainHighlightsView: View {
                 ForEach(items, id: \.id) { item in
                     NavigationLink(value: ShellPushDestination.brainRoute(.page(.highlights, item.id))) {
                         BrainCoverRow(item: item)
+                            .brainZoomSource(.page(.highlights, item.id))
                     }
                     .brainListRow()
                     .onAppear { if item.id == lastID { loadMore() } }

@@ -151,6 +151,46 @@ extension View {
 
 }
 
+/// One zoom source per destination on a screen (DESIGN.md § Motion). Rows claim the route they open in
+/// reading order and the first claim wins, so two rows that open the same page (a person in two People
+/// sections, a page that both links here and is linked from here) never share a source id. The later row
+/// still opens the page; it just isn't where the page grows from.
+struct BrainZoomClaims: Equatable {
+    private struct Slot: Hashable {
+        let section: String
+        let row: Int
+    }
+
+    private var owners: [BrainRoute: Slot] = [:]
+
+    /// Claims `route` for the row at `row` of `section`, unless an earlier row already holds it.
+    mutating func claim(_ route: BrainRoute, section: String, row: Int = 0) {
+        if owners[route] == nil { owners[route] = Slot(section: section, row: row) }
+    }
+
+    /// Whether that row is the one `route` zooms out of.
+    func owns(_ route: BrainRoute, section: String, row: Int = 0) -> Bool {
+        owners[route] == Slot(section: section, row: row)
+    }
+
+    /// Whether no row has claimed `route`.
+    func isFree(_ route: BrainRoute) -> Bool { owners[route] == nil }
+
+    /// The id a row that doesn't hold its page's claim registers its source under. No screen opens
+    /// with it (no tag is a NUL), so nothing ever zooms out of it.
+    fileprivate static let unclaimed = ShellPushDestination.brainRoute(.moduleTagged(.wiki, tag: "\u{0}"))
+}
+
+extension View {
+    /// Marks a Brain row as where `route` opens from (`.zoomSource`) when `owns` is true: the one row
+    /// on the screen holding its claim (`BrainZoomClaims`). A row passes its corner radius; a text link
+    /// or a chip passes none. A row without the claim keeps the same modifier under an id nothing opens
+    /// with, so a claim moving between rows changes a value and never rebuilds the row.
+    func brainZoomSource(_ route: BrainRoute, owns: Bool = true, cornerRadius: CGFloat? = HXRadius.sm) -> some View {
+        zoomSource(for: owns ? .brainRoute(route) : BrainZoomClaims.unclaimed, cornerRadius: cornerRadius)
+    }
+}
+
 extension BrainModuleID {
     /// The paper a page of this kind wears inside the Brain (DESIGN.md § The object key):
     /// its source's Daily Brief paper. Chat citations stay `.knowledge`.

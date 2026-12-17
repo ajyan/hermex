@@ -11,6 +11,10 @@ struct BrainPersonPage {
     fileprivate let chips: [String]
     fileprivate let about: [BrainPersonAbout.Section]
     fileprivate let timelineTexts: [BrainPersonLayout.Entry.ID: BrainTimelineCardText]
+    /// The timeline entries a catch-up logged from this page brought (`BrainPersonLayout.landed`), each
+    /// with the write that brought it: their rows land instead of just being there. It is kept for as
+    /// long as the page is open, so a later refresh doesn't change a row's identity. Empty otherwise.
+    var landed: [BrainPersonLayout.Entry.ID: Int] = [:]
 
     init(page: BrainPage, person: BrainPerson, today: Date, calendar: Calendar = .current) {
         layout = BrainPersonLayout(page: page, person: person, today: today, calendar: calendar)
@@ -72,9 +76,7 @@ struct BrainRhythmStrip: View {
             }
             HStack(spacing: HXSpace.xs) {
                 ForEach(months) { month in
-                    Circle()
-                        .fill(month.seen ? glow : Color.hxSeparator)
-                        .frame(width: dot, height: dot)
+                    BrainRhythmDot(seen: month.seen, glow: glow, size: dot)
                 }
             }
             if let last = months.last {
@@ -84,6 +86,28 @@ struct BrainRhythmStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityLabel))
+    }
+}
+
+/// One month of the rhythm strip. A month that becomes seen (a catch-up logged from the page) lands on
+/// `pop`; keyed on the month's own state, so opening the page moves nothing.
+private struct BrainRhythmDot: View {
+    let seen: Bool
+    let glow: Color
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if seen {
+                Circle().fill(glow)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+            } else {
+                Circle().fill(Color.hxSeparator)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(HXMotion.pop(reduceMotion: reduceMotion), value: seen)
     }
 }
 
@@ -235,32 +259,57 @@ struct BrainPersonTimeline: View {
     let open: (BrainRoute) -> Void
     /// Each entry's words, parsed once per page load (`BrainPersonPage`).
     private let texts: [BrainPersonLayout.Entry.ID: BrainTimelineCardText]
+    /// The entries a logged catch-up brought, each with the write that brought it.
+    private let landed: [BrainPersonLayout.Entry.ID: Int]
     @State private var showsAll = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let shown = 3
 
     init(person: BrainPersonPage, open: @escaping (BrainRoute) -> Void) {
         self.entries = person.layout.timeline
         self.open = open
         self.texts = person.timelineTexts
+        self.landed = person.landed
+    }
+
+    /// A landed row's identity carries the write that brought it, so a note that joined an entry
+    /// already on the page plays the same entrance as a new row.
+    static func rowID(_ id: BrainPersonLayout.Entry.ID, landing: Int?) -> String {
+        landing.map { "\(id)|\($0)" } ?? id
+    }
+
+    private struct Row: Identifiable {
+        let id: String
+        let index: Int
+        let entry: BrainPersonLayout.Entry
+        let isLanded: Bool
     }
 
     var body: some View {
-        let visible = showsAll ? entries : Array(entries.prefix(Self.shown))
+        let visible = (showsAll ? entries : Array(entries.prefix(Self.shown))).enumerated().map { index, entry in
+            Row(id: Self.rowID(entry.id, landing: landed[entry.id]), index: index, entry: entry,
+                isLanded: landed[entry.id] != nil)
+        }
         VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: "Timeline", trailing: entries.count > Self.shown ? "\(entries.count)" : nil)
                 .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
-                    if index > 0 {
-                        Rectangle().fill(Color.hxSeparator).frame(height: 0.5).accessibilityHidden(true)
+                ForEach(visible) { row in
+                    VStack(alignment: .leading, spacing: 0) {
+                        if row.index > 0 {
+                            Rectangle().fill(Color.hxSeparator).frame(height: 0.5).accessibilityHidden(true)
+                        }
+                        if let text = texts[row.entry.id] {
+                            BrainTimelineRow(entry: row.entry, text: text, open: open)
+                        }
                     }
-                    if let text = texts[entry.id] {
-                        BrainTimelineRow(entry: entry, text: text, open: open)
-                    }
+                    // A logged catch-up's row fades in on the list's `swap` (below) once the server has
+                    // it; "Show all" opens the rest in place. A plain refresh moves nothing.
+                    .transition(row.isLanded ? .opacity : HXMotion.disclosureTransition(reduceMotion: reduceMotion))
                 }
                 if !showsAll, entries.count > Self.shown {
                     Rectangle().fill(Color.hxSeparator).frame(height: 0.5).accessibilityHidden(true)
-                    Button { showsAll = true } label: {
+                    Button { withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsAll = true } } label: {
                         Text(verbatim: "Show all \(entries.count)")
                             .font(AppFont.subheadline(weight: .medium))
                             .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
@@ -273,6 +322,8 @@ struct BrainPersonTimeline: View {
             .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, HXSpace.xs)
             .hxCard()
+            // A row added to the list: keyed on what a logged catch-up brought, so only that plays.
+            .animation(HXMotion.swap(reduceMotion: reduceMotion), value: landed)
         }
     }
 }
@@ -299,16 +350,15 @@ private struct BrainTimelineRow: View {
         }
         .padding(.vertical, HXSpace.sm)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: text.accessibilityLabel))
-        .accessibilityValue(Text(verbatim: text.accessibilityValue))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(Text(verbatim: "Opens the whole entry"))
-        .opensAsFullCard(.glow(paper), action: BrainTimelineCard.target(entry).map { target in
+        // A button in the shared row press, so the row answers the finger before its card opens.
+        .opensAsFullCard(.glow(paper), press: .row, action: BrainTimelineCard.target(entry).map { target in
             HXCardAction(title: target.title) { open(target.route) }
         }) {
             BrainTimelineCard(entry: entry, text: text, open: open, isOpen: true)
         }
+        .accessibilityLabel(Text(verbatim: text.accessibilityLabel))
+        .accessibilityValue(Text(verbatim: text.accessibilityValue))
+        .accessibilityHint(Text(verbatim: "Opens the whole entry"))
     }
 
     /// His saved words (a journal day, a story) read in the serif.

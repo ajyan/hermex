@@ -195,7 +195,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Loading.** Cache first, then the network in place. Only a cold open shows a placeholder (`HXModuleHomePlaceholder`, `HXPlaceholderLines`), shaped like what will arrive. The swap is `.hxLoadSwap(phase)`. A bare spinner is for a control that is busy, never for a screen.
 - **Empty** (`HXEmptyState`). A symbol in the place's glow, one line saying what would be here, and the one action that fills it. An empty list never repeats "nothing" per row.
 - **Failed** (`HXFailedView`). What couldn't load, why, and **Try again**.
-- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
+- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While the newest thing in a turn is not reply text (it rests while words arrive, and returns when a tool runs after them): Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
 
 ## Motion
 
@@ -233,7 +233,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 
 **Haptics** go through `.hxSensoryFeedback`, which honors Settings' Haptic Feedback switch; never call `.sensoryFeedback` directly. A success plays as the server takes the write, from a counter the view model bumps on each one that lands (`landedCheckIns`, `landedLogs`), not on the tap.
 
-A live chip fades in as its call arrives (off for replays and under Reduce Motion), and opening the log uses `disclosure`. A card or chip that opens a screen is its zoom source (`.zoomSource(for:cornerRadius:)`): the screen grows out of it and shrinks back into it on the way back, with the system's crossfade under Reduce Motion. Goal cards, Brain home rows, link cards, module grid cards, and chat citation chips zoom; screens the drawer opens slide in as usual.
+A live chip fades in as its call arrives (off for replays and under Reduce Motion), and opening the log uses `disclosure`. A card or chip that opens a screen is its zoom source (`.zoomSource(for:cornerRadius:)`): the screen grows out of it and shrinks back into it on the way back, with the system's crossfade under Reduce Motion. Goal cards, every Brain row, card and chip that opens a page (home, list and search rows, link cards, the reader's rows, the shelf's source chip), module grid cards, and chat citation chips zoom; screens the drawer opens slide in as usual.
 
 **Nothing loops or repaints continuously**, with seven exceptions, each still under Reduce Motion:
 
