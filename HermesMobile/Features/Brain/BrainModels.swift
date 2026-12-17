@@ -13,6 +13,9 @@ enum BrainModuleID: String, CaseIterable, Codable, Hashable, Sendable {
     /// Photo stories (the vault's `memories/`): opened from the Memories shelf, a person's timeline,
     /// search and the Daily Brief; never listed in Browse.
     case memories
+    /// Us (the vault's `us/`): the Us page, then the monthly retros, read like the letters. The daily
+    /// Us card's answers are private and never listed.
+    case us
 }
 
 /// A snake_case field read as written. `APIClient` decodes with `.convertFromSnakeCase`, so
@@ -779,6 +782,7 @@ extension BrainModuleID {
         case .highlights: "Highlights"
         case .letters: "Letters"
         case .memories: "Memories"
+        case .us: "Us"
         }
     }
 }

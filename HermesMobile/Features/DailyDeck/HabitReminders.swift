@@ -1,0 +1,160 @@
+import ActivityKit
+import Foundation
+import UserNotifications
+
+/// The habit card's local notifications, all ones he set: today's start reminder at the time he picked under the
+/// morning's plan, each habit's fixed `remind` time (weekdays only for a weekdays habit), and his plan for the
+/// hard hour at its time. Rebuilt from today's card whenever it shows or the plan changes; nothing leaves the
+/// device. Every id starts with `prefix`, so a rebuild replaces them all.
+enum HabitReminders {
+    static let prefix = "habits."
+    /// Marks a habit notification in `userInfo`; the value is its kind (`start`, `remind`, `hardHour`).
+    static let userInfoKey = "habits"
+    static let startCategory = "habits.start"
+
+    struct Planned: Equatable {
+        let id: String
+        let title: String
+        let body: String
+        let components: DateComponents
+        let repeats: Bool
+        let kind: String
+        var habit: String?
+    }
+
+    /// The name of the paper the habit's dots wear (`habitPaper`), for the timer: never `opener`, else `plain`.
+    static func paperName(_ habit: DeckHabit) -> String {
+        guard let name = habit.paper, let paper = HermexPaper.named(name), paper != .opener else { return "plain" }
+        return name
+    }
+
+    static func isHabit(_ userInfo: [AnyHashable: Any]) -> Bool {
+        userInfo[userInfoKey] is String
+    }
+
+    /// What should be pending after today's card: nothing from another day's deck, since an old deck opened from
+    /// the journal must not replace today's start reminder.
+    static func plan(card: DeckCard, answer: DeckAnswer?, deckDate: String, now: Date,
+                     calendar: Calendar = .current) -> [Planned] {
+        guard deckDate == DailyDeckPaths.day(now, calendar: calendar) else { return [] }
+        var out: [Planned] = []
+        if let hid = card.askHabit, let time = answer?.time,
+           let fire = DeckClock.date(time, on: now, calendar: calendar), fire > now {
+            let label = card.habits.first { $0.id == hid }?.label ?? "Your plan"
+            let words = answer?.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let small = card.askMinimum.map { "On a hard day, \($0.prefix(1).lowercased() + $0.dropFirst()) counts." }
+            let body = [words?.isEmpty == false ? words : "It's time.", small].compactMap { $0 }.joined(separator: " ")
+            out.append(Planned(id: prefix + "start." + deckDate, title: label, body: body,
+                               components: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire),
+                               repeats: false, kind: "start", habit: hid))
+        }
+        for habit in card.habits {
+            guard let remind = habit.remind, let total = DeckClock.minutes(remind) else { continue }
+            let body = [habit.rule, habit.minimum.map { "Or just: \($0.prefix(1).lowercased() + $0.dropFirst())." }]
+                .compactMap { $0 }.joined(separator: ". ")
+            let weekdays: [Int?] = habit.remindDays == "weekdays" ? [2, 3, 4, 5, 6] : [nil]
+            for weekday in weekdays {
+                var components = DateComponents(hour: total / 60, minute: total % 60)
+                components.weekday = weekday
+                out.append(Planned(id: prefix + "remind." + habit.id + (weekday.map { ".\($0)" } ?? ""),
+                                   title: habit.label, body: body.isEmpty ? "It's time." : body,
+                                   components: components, repeats: true, kind: "remind", habit: habit.id))
+            }
+        }
+        if let hard = card.hardHour, let time = hard.time, let total = DeckClock.minutes(time) {
+            out.append(Planned(id: prefix + "hardHour", title: "Your plan for the hard hour", body: hard.text,
+                               components: DateComponents(hour: total / 60, minute: total % 60), repeats: true,
+                               kind: "hardHour"))
+        }
+        return out
+    }
+
+    /// Replaces every pending habit notification with `plan`. Permission is asked when the Daily Brief first
+    /// opens (`DailyBriefReminder`); without it the adds quietly do nothing.
+    static func refresh(card: DeckCard, answer: DeckAnswer?, deckDate: String, now: Date = Date()) async {
+        let planned = plan(card: card, answer: answer, deckDate: deckDate, now: now)
+        guard deckDate == DailyDeckPaths.day(now) else { return }
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: pending)
+        for item in planned {
+            let content = UNMutableNotificationContent()
+            content.title = item.title
+            content.body = item.body
+            content.sound = .default
+            content.threadIdentifier = "habits"
+            var info: [String: String] = [userInfoKey: item.kind, "habit": item.habit ?? ""]
+            if item.kind == "start" {
+                // What the timer needs if he starts it from the notification: the habit, his words, its paper.
+                info["title"] = item.title
+                info["plan"] = answer?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                info["paper"] = card.habits.first { $0.id == item.habit }.map(HabitReminders.paperName) ?? "plain"
+            }
+            content.userInfo = info
+            if item.kind == "start" { content.categoryIdentifier = startCategory }
+            let trigger = UNCalendarNotificationTrigger(dateMatching: item.components, repeats: item.repeats)
+            try? await center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))
+        }
+    }
+}
+
+extension HabitReminders {
+    static let start60Action = "habits.start60"
+    static let start15Action = "habits.start15"
+    static let laterAction = "habits.later30"
+
+    /// The start reminder's actions: Start 60 minutes and Just 15 minutes open the app to start the timer (a Live
+    /// Activity can only start in the foreground); In 30 minutes asks again then, without opening anything.
+    static func registerCategories(center: UNUserNotificationCenter = .current()) {
+        center.setNotificationCategories([UNNotificationCategory(identifier: startCategory, actions: [
+            UNNotificationAction(identifier: start60Action, title: "Start 60 minutes", options: [.foreground]),
+            UNNotificationAction(identifier: start15Action, title: "Just 15 minutes", options: [.foreground]),
+            UNNotificationAction(identifier: laterAction, title: "In 30 minutes", options: []),
+        ], intentIdentifiers: [])])
+    }
+
+    /// The minutes a start reminder's action starts: 60 for a tap or Start 60, 15 for Just 15; nil for anything
+    /// else (In 30 minutes, a dismissal, or a reminder that isn't a start).
+    static func minutes(kind: String?, action: String) -> Int? {
+        guard kind == "start" else { return nil }
+        switch action {
+        case UNNotificationDefaultActionIdentifier, start60Action: return 60
+        case start15Action: return 15
+        default: return nil
+        }
+    }
+
+    /// A tap or an action on a habit notification: start the timer, or ask again in 30 minutes.
+    @MainActor
+    static func respond(to action: String, content: UNNotificationContent) async {
+        let info = content.userInfo
+        let kind = info[userInfoKey] as? String
+        if kind == "start", action == laterAction {
+            let again = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 30 * 60, repeats: false)
+            try? await UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: prefix + "start.later", content: again, trigger: trigger))
+            return
+        }
+        guard let minutes = minutes(kind: kind, action: action) else { return }
+        let text = { (key: String) in (info[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        await FocusTimer.start(minutes: minutes, title: text("title") ?? "Focus", plan: text("plan"), paper: text("paper"))
+    }
+}
+
+/// Starts the habit focus timer (`FocusActivityAttributes`): one at a time, so a new one ends any running, with
+/// one notification at its end. It never marks the habit.
+enum FocusTimer {
+    @MainActor
+    static func start(minutes: Int, title: String, plan: String?, paper: String?, now: Date = Date()) async {
+        for activity in Activity<FocusActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        let endsAt = now.addingTimeInterval(TimeInterval(minutes * 60))
+        if ActivityAuthorizationInfo().areActivitiesEnabled {
+            _ = try? Activity.request(attributes: FocusActivityAttributes(title: title, plan: plan, paper: paper),
+                                      content: ActivityContent(state: .init(endsAt: endsAt), staleDate: endsAt))
+        }
+        await FocusEndAlert.schedule(title: title, at: endsAt)
+    }
+}

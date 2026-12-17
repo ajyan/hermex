@@ -590,6 +590,10 @@ struct DeckCardView: View {
                 }
                 .padding(.top, 18)
             }
+            if let saved = card.saved {
+                HXChip(paper: .knowledge, symbol: "lightbulb", label: "You saved · \(saved.title)", lines: 2)
+                    .padding(.top, 14)
+            }
         } else if isYearAgo {
             if let later = card.body, later != card.title {
                 VStack(alignment: .leading, spacing: 6) {
@@ -907,6 +911,62 @@ struct DeckCardView: View {
                 }
             }
             .padding(.top, HXSpace.md)
+            habitStartTime
+        }
+        // His reminders, rebuilt from today's card whenever it shows or the plan's words or time change.
+        let answer = viewModel.answer(for: card)
+        Color.clear.frame(height: 0)
+            .task(id: "\(viewModel.date)|\(answer?.time ?? "")|\(answer?.text ?? "")") {
+                await HabitReminders.refresh(card: card, answer: answer, deckDate: viewModel.date)
+            }
+    }
+
+    /// When today's plan starts: the vault's offered times and Other (a time picker), one reminder at the time
+    /// picked. A second tap on the chosen time takes it back. Under it, after a miss, that today counts.
+    @ViewBuilder
+    private var habitStartTime: some View {
+        let answer = viewModel.answer(for: card)
+        let time = answer?.time
+        let offered = card.startTimes
+        let isOther = time.map { !offered.contains($0) } ?? false
+        let missed = card.askHabit.flatMap { hid in
+            (answer?.statuses?[hid] ?? card.habits.first { $0.id == hid }?.days.first { $0.date == card.habitsDay }?.state) == "missed"
+                ? DeckHabitMarks.dayName(card.habitsDay) : nil
+        }
+        if !offered.isEmpty {
+            Text(verbatim: "Start at")
+                .font(AppFont.footnote(weight: .semibold))
+                .foregroundStyle(.hxSecondary)
+                .padding(.top, HXSpace.md)
+            FlowRow(spacing: HXSpace.sm) {
+                ForEach(offered, id: \.self) { option in
+                    ChoiceButton(title: DeckClock.label(option), isSelected: time == option, minHitHeight: 44) {
+                        viewModel.setTime(time == option ? nil : option, for: card)
+                    }
+                }
+                ChoiceButton(title: "Other", isSelected: isOther, minHitHeight: 44) {
+                    viewModel.setTime(isOther ? nil : DeckClock.nextHour(after: Date(), avoiding: offered), for: card)
+                }
+            }
+            .padding(.top, HXSpace.sm)
+            if isOther, let time {
+                DatePicker("Start time", selection: Binding(
+                    get: { DeckClock.date(time, on: Date()) ?? Date() },
+                    set: { picked in
+                        let parts = Calendar.current.dateComponents([.hour, .minute], from: picked)
+                        viewModel.setTime(DeckClock.text(minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0)), for: card)
+                    }), displayedComponents: .hourAndMinute)
+                    .font(AppFont.subheadline())
+                    .tint(Color.accentColor) // design-drift: allow neutral card whose palette tint is amber; the picker is a control
+                    .padding(.top, HXSpace.sm)
+            }
+        }
+        if let note = DeckHabitMarks.planNote(missedDay: missed, time: time, minimum: card.askMinimum) {
+            Text(verbatim: note)
+                .font(AppFont.footnote())
+                .foregroundStyle(.hxSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, HXSpace.sm)
         }
     }
 

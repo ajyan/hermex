@@ -254,7 +254,7 @@ final class DailyDeckViewModel {
 
     /// Updates `visibility` only when it changes, so its readers redraw only then.
     private func syncVisibility() {
-        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback == nil ? nil : $0.key }),
+        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback?.dismissesCard == true ? $0.key : nil }),
                                   weekVariant: Self.shownWeekVariant(cards: cards, answers: answers))
         if next != visibility { visibility = next }
     }
@@ -974,6 +974,11 @@ final class DailyDeckViewModel {
         }
     }
 
+    /// The habit card's start time for today's plan, "HH:mm"; nil clears it.
+    func setTime(_ time: String?, for card: DeckCard) {
+        update(card) { $0.time = time }
+    }
+
     /// A Tell a story card's written telling, in place of a recording. The words go where a recording's go
     /// (`notes["transcript"]`, which the vault files under the day's story's Transcript, `recorded: false`), and
     /// `statuses["told"] = "written"` tells the card to show them in place of a video. Emptied, both clear.
@@ -1191,12 +1196,22 @@ final class DailyDeckViewModel {
 
     /// Marks a card "Not for Me": it leaves the deck and its feedback is filed with the answers.
     func dismiss(_ card: DeckCard, feedback: DeckFeedback) {
+        lastDismissal = (card, answers[card.id])
+        update(card) { $0.feedback = Self.tidied(feedback) }
+        index = min(index, max(visiblePages.count - 1, 0))
+    }
+
+    /// Records feedback that keeps the card (More like this): filed with the answers, the card stays to
+    /// answer. Nil takes the vote back.
+    func vote(_ card: DeckCard, feedback: DeckFeedback?) {
+        update(card) { $0.feedback = feedback.map(Self.tidied) }
+    }
+
+    private static func tidied(_ feedback: DeckFeedback) -> DeckFeedback {
         var feedback = feedback
         feedback.note = feedback.note?.trimmingCharacters(in: .whitespacesAndNewlines)
         if feedback.note?.isEmpty == true { feedback.note = nil }
-        lastDismissal = (card, answers[card.id])
-        update(card) { $0.feedback = feedback }
-        index = min(index, max(visiblePages.count - 1, 0))
+        return feedback
     }
 
     /// Puts the last dismissed card back where it was and shows it.
@@ -1212,7 +1227,7 @@ final class DailyDeckViewModel {
     /// Brings back every card marked "Not for Me" on this deck, dropping their feedback.
     func restoreSkipped() {
         lastDismissal = nil
-        for card in cards where answers[card.id]?.feedback != nil {
+        for card in cards where answers[card.id]?.feedback?.dismissesCard == true {
             update(card) { $0.feedback = nil }
         }
     }

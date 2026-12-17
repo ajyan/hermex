@@ -125,6 +125,9 @@ extension HermexPaper {
     static let prep = HermexPaper.orchid
     /// The Brief's Tell a story card, speaking practice: violet, kin to Lessons and Feedback (things he learns from).
     static let story = HermexPaper.notes
+    /// Us: the Brief's daily card about Alex and the two of them, and Brain › Us (the Us page, the retros).
+    /// Rose, its own kind: never Letters' advisor blue or Looking back's dusk.
+    static let us = HermexPaper.rose
 
     static func forTool(_ kind: ToolCallSummaryFormatter.Kind) -> HermexPaper {
         // Every tool step is Atlas's own machinery, so all wear one paper; the chip's symbol and label say what ran.
