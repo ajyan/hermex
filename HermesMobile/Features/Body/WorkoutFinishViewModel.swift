@@ -1,13 +1,13 @@
 import Foundation
 import Observation
 
-/// The finish screen (board 7): the how-was-it check, then Baki's note and any new proposals.
+/// The finish screen (board 7): the how-was-it check, then Hulcher's note and any new proposals.
 /// It saves through `WorkoutViewModel.finish`, which sends the last sets first, and re-reads the
 /// session until the coach note has been written.
 @MainActor
 @Observable
 final class WorkoutFinishViewModel {
-    /// Asking the check questions, finishing on the server, or finished and waiting for Baki.
+    /// Asking the check questions, finishing on the server, or finished and waiting for Hulcher.
     enum Phase: Equatable { case asking, saving, saved }
 
     var effort: BodyEffort = .solid
@@ -21,9 +21,9 @@ final class WorkoutFinishViewModel {
 
     private(set) var phase: Phase = .asking
     private(set) var saveError: String?
-    /// Baki's note, once the server has written it.
+    /// Hulcher's note, once the server has written it.
     private(set) var coachNote: BodyCoachNote?
-    /// The scheduled reads for Baki's note ran out without one; pull to refresh still reads again.
+    /// The scheduled reads for Hulcher's note ran out without one; pull to refresh still reads again.
     private(set) var noteWaitEnded = false
     /// New proposals the rules raised when the workout finished, until decided.
     private(set) var proposals: [BodyProposal] = []
@@ -37,7 +37,7 @@ final class WorkoutFinishViewModel {
     @ObservationIgnored private let client: BodyDataClient
     @ObservationIgnored private let onAPIError: (Error) -> Void
     @ObservationIgnored private var finishedID: String?
-    /// When to read the session again for Baki's note, counted from the save.
+    /// When to read the session again for Hulcher's note, counted from the save.
     @ObservationIgnored private let noteDelays: [Duration]
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
 
@@ -107,7 +107,7 @@ final class WorkoutFinishViewModel {
         saveError = nil
         guard let result = await workout.finish(check: check) else {
             if workout.saveStatus == .finished {
-                // Already finished elsewhere: nothing to save, so go on to Baki's note.
+                // Already finished elsewhere: nothing to save, so go on to Hulcher's note.
                 finishedID = workout.session?.id
                 saveError = nil
                 phase = .saved
@@ -126,7 +126,7 @@ final class WorkoutFinishViewModel {
     }
 
     /// After saving, reads the session again about 10 s, 30 s and 90 s after the save, stopping as
-    /// soon as Baki's note is there. The view runs it in `.task(id: phase)`, so leaving cancels it.
+    /// soon as Hulcher's note is there. The view runs it in `.task(id: phase)`, so leaving cancels it.
     func awaitNote() async {
         guard phase == .saved else { return }
         var waited: Duration = .zero
@@ -140,7 +140,7 @@ final class WorkoutFinishViewModel {
         if coachNote == nil { noteWaitEnded = true }
     }
 
-    /// Reads the finished session again for Baki's note, which the server writes a little after the
+    /// Reads the finished session again for Hulcher's note, which the server writes a little after the
     /// save. A failed read changes nothing; the next scheduled read or pull to refresh tries again.
     func refreshNote() async {
         guard phase == .saved, let id = finishedID else { return }
@@ -199,8 +199,8 @@ enum WorkoutFinishCopy {
         return String(format: "%d:%02d", hour, m)
     }
 
-    /// "Baki · after Push".
-    static func kicker(day: String) -> String { "Baki · after \(day.capitalized)" }
+    /// "Hulcher · after Push".
+    static func kicker(day: String) -> String { "Hulcher · after \(day.capitalized)" }
 
     /// "52 min · 11 lifts · 2 went up". Minutes run from the start to `finished`, or to `now` while
     /// he is still on the check; they're left out when the session has no readable start or ran

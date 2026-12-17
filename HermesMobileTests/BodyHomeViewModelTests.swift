@@ -106,7 +106,7 @@ final class BodyHomeViewModelTests: XCTestCase {
         XCTAssertEqual(loaded.proposals.map(\.id), ["p1", "p2"])
     }
 
-    func testBakisCardShowsTheNewestWorkoutsNote() async throws {
+    func testHulchersCardShowsTheNewestWorkoutsNote() async throws {
         let client = FakeBodyClient()
         let home = try home()
         let newest = try XCTUnwrap(home.sessions.first)
@@ -114,20 +114,20 @@ final class BodyHomeViewModelTests: XCTestCase {
         let vm = BodyHomeViewModel(client: client)
         await vm.load()
         XCTAssertNil(vm.latestNote, "a session whose read fails leaves the card without a note")
-        XCTAssertEqual(BodyHomeCopy.bakiKicker(vm.latestNote), "Baki")
+        XCTAssertEqual(BodyHomeCopy.hulcherKicker(vm.latestNote), "Hulcher")
 
         // The note is written a little after the workout: the next load reads the session again.
         let json = #"{"id":"\#(newest.id)","day":"\#(newest.day)","exercises":[],"coach_note":{"headline":"Good work","body":["Keep the weight."]}}"#
         client.sessionsByID[newest.id] = try PrepDecoding.decode(BodySession.self, from: Data(json.utf8))
         await vm.load()
         XCTAssertEqual(vm.latestNote?.note.headline, "Good work")
-        XCTAssertTrue(BodyHomeCopy.bakiKicker(vm.latestNote).hasPrefix("Baki · after \(newest.label), "))
+        XCTAssertTrue(BodyHomeCopy.hulcherKicker(vm.latestNote).hasPrefix("Hulcher · after \(newest.label), "))
 
         await vm.load()
         XCTAssertEqual(client.sessionReads, 2, "a note already in hand isn't read again")
     }
 
-    func testBakisCardWaitsForTheNoteReadBeforeSayingThereIsNone() async throws {
+    func testHulchersCardWaitsForTheNoteReadBeforeSayingThereIsNone() async throws {
         let client = FakeBodyClient()
         let home = try home()
         let newest = try XCTUnwrap(home.sessions.first)
@@ -320,7 +320,7 @@ final class BodyHomeCopyTests: XCTestCase {
         XCTAssertEqual(BodySessionCopy.title(id: "x"), "Workout")
         XCTAssertEqual(BodySessionCopy.checkChips(BodyCheck(effort: .grinder, back: .fine, shoulders: .pain, pain: BodyPain(score: 4, lift: "x"))),
                        ["Grinder", "Lower back fine", "Shoulder blades pain", "Pain 4 of 10"])
-        XCTAssertEqual(BodyAskBaki.draft(aboutSession: "Pull", date: "Mon, Nov 9"), "Baki, about Pull on Mon, Nov 9: ")
+        XCTAssertEqual(BodyAskHulcher.draft(aboutSession: "Pull", date: "Mon, Nov 9"), "Hulcher, about Pull on Mon, Nov 9: ")
     }
 
     func testDoneDaysReadAsWeekdayNames() {

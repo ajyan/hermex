@@ -66,11 +66,11 @@ final class WorkoutFinishTests: XCTestCase {
         return try! PrepDecoding.decode(BodyProposal.self, from: Data(json.utf8))
     }
 
-    /// The finished session from the fixture, with `note` as Baki's coach note when given.
+    /// The finished session from the fixture, with `note` as Hulcher's coach note when given.
     private func finishedSession(note: String? = nil) throws -> BodySession {
         var object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: BodyModelsTests.fixture("session.json")) as? [String: Any])
-        object["coach_note"] = nil   // Baki writes it after the finish; the fixture already has one
+        object["coach_note"] = nil   // Hulcher writes it after the finish; the fixture already has one
         if let note {
             object["coach_note"] = ["headline": note, "body": ["One.", "Two."], "written_at": "2026-11-30T08:00:00"]
         }
@@ -429,13 +429,13 @@ final class WorkoutFinishTests: XCTestCase {
 
     func testTitleAndKicker() {
         XCTAssertEqual(WorkoutFinishCopy.title(day: "push"), "Push done")
-        XCTAssertEqual(WorkoutFinishCopy.kicker(day: "legs"), "Baki · after Legs")
+        XCTAssertEqual(WorkoutFinishCopy.kicker(day: "legs"), "Hulcher · after Legs")
     }
 
-    func testAskBakiDrafts() {
-        XCTAssertEqual(BodyAskBaki.draft, "Baki, ")
-        XCTAssertEqual(BodyAskBaki.draft(about: "Strict press: 70 lb for 3 × 8"),
-                       "Baki, about \"Strict press: 70 lb for 3 × 8\": ")
+    func testAskHulcherDrafts() {
+        XCTAssertEqual(BodyAskHulcher.draft, "Hulcher, ")
+        XCTAssertEqual(BodyAskHulcher.draft(about: "Strict press: 70 lb for 3 × 8"),
+                       "Hulcher, about \"Strict press: 70 lb for 3 × 8\": ")
     }
 }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-// The rules and words behind Baki's coaching on the live workout, Body home and the Form page:
+// The rules and words behind Hulcher's coaching on the live workout, Body home and the Form page:
 // what the body check takes out and says, how an adjustment applies and undoes, which questions
 // follow a set, and how his pips read. Everything here is a pure function of the workout
 // document, so the view model stays thin and the tests need no screen.
@@ -23,7 +23,7 @@ struct WorkoutAfterSet: Equatable {
     var isEmpty: Bool { question == nil && focusAsk == nil && praise == nil }
 }
 
-/// One of Baki's adjustments on the workout screen: still a question, or taken and showing its
+/// One of Hulcher's adjustments on the workout screen: still a question, or taken and showing its
 /// `done` line (with Undo while the app can still put things back).
 struct WorkoutAdjustmentRow: Equatable, Identifiable {
     enum State: Equatable { case asking, done(canUndo: Bool) }
@@ -77,7 +77,7 @@ enum WorkoutCoach {
         return out
     }
 
-    /// The line the banner becomes once he has named a sore area: "Lower back at 2. Baki will keep
+    /// The line the banner becomes once he has named a sore area: "Lower back at 2. Hulcher will keep
     /// an eye on it."; at 4 or more the lifts that are out and why; at 7 or more, the rest-day line.
     /// `removed` are the lifts' names; `removedCount` covers a resumed workout, which knows only
     /// how many are out; `loaded` is whether any lift in the session loads the area.
@@ -93,7 +93,7 @@ enum WorkoutCoach {
         } else if score >= removeAt, !loaded {
             line = "\(area.title) at \(score). Nothing today loads your \(area.phrase)."
         } else {
-            line = "\(area.title) at \(score). Baki will keep an eye on it."
+            line = "\(area.title) at \(score). Hulcher will keep an eye on it."
         }
         if score >= restAt {
             line += " At \(score), today is better as a rest day. If it isn't easing in a few days, see a physio."
@@ -186,9 +186,9 @@ enum WorkoutCoach {
 
     // MARK: The cue
 
-    /// The cue block's kicker: "Baki · focus" under a pace focus, "Baki · your cue" otherwise.
+    /// The cue block's kicker: "Hulcher · focus" under a pace focus, "Hulcher · your cue" otherwise.
     static func cueKicker(_ coach: BodyCoach) -> String {
-        coach.isPace ? "Baki · focus" : "Baki · your cue"
+        coach.isPace ? "Hulcher · focus" : "Hulcher · your cue"
     }
 
     /// The line under the cue: the plan when there is one, else "Leave 2 in the tank."

@@ -117,7 +117,7 @@ final class WeekTrainingCardTests: XCTestCase {
         XCTAssertEqual(Card.actions(canDecide: false, canAsk: false), [], "a review without the Body API is read-only")
         XCTAssertEqual(Card.actions(canDecide: true, canAsk: true).map(\.label), ["Use", "Not now", "Ask"])
         XCTAssertEqual(Card.Action.notNow.accessibilityLabel("Deload"), "Not now: Deload")
-        XCTAssertEqual(Card.Action.ask.accessibilityLabel("Deload"), "Ask Baki about: Deload")
+        XCTAssertEqual(Card.Action.ask.accessibilityLabel("Deload"), "Ask Hulcher about: Deload")
     }
 
     /// The card's buttons call the actions it was given, as VoiceOver would press them.
@@ -133,7 +133,7 @@ final class WeekTrainingCardTests: XCTestCase {
         await settle(window)
         try XCTSkipUnless(HostedWindow.element("Hosted probe", in: window) != nil,
                           "This toolchain does not expose the SwiftUI accessibility tree")
-        for label in ["Use: \(proposal.title)", "Not now: \(proposal.title)", "Ask Baki about: \(proposal.title)"] {
+        for label in ["Use: \(proposal.title)", "Not now: \(proposal.title)", "Ask Hulcher about: \(proposal.title)"] {
             XCTAssertTrue(try XCTUnwrap(HostedWindow.element(label, in: window), label).accessibilityActivate())
         }
         XCTAssertEqual(calls, ["use", "notNow", "ask"])

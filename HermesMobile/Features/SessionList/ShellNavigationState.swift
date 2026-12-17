@@ -37,7 +37,7 @@ enum ShellPushDestination: Hashable {
     case bodyLiftForm(String)
     /// The training plan editor.
     case bodyPlan
-    /// A finished workout with Baki's note, by session id.
+    /// A finished workout with Hulcher's note, by session id.
     case bodySession(String)
     /// A workout: the given day (push, legs, pull), or the next in the rotation when nil.
     case bodyWorkout(String?)

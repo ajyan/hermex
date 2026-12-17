@@ -78,7 +78,7 @@ struct DeckPalette: Equatable {
     static let past = DeckPalette(.knowledge, symbol: "clock.arrow.circlepath", name: "A year ago", shortName: "A year ago")
     /// A past journal entry picked for the week's question: the journal's paper, named for the journal.
     static let journal = DeckPalette(.knowledge, symbol: "book.pages", name: "Your journal", shortName: "Journal")
-    /// Baki's Sunday training card, on the Body paper.
+    /// Hulcher's Sunday training card, on the Body paper.
     static let money = DeckPalette(.money, symbol: "cart", name: "Money", shortName: "Money")
     static let training = DeckPalette(.training, symbol: "figure.strengthtraining.traditional", name: "Training", shortName: "Training")
     static let sleep = DeckPalette(.training, symbol: "moon.zzz", name: "Sleep", shortName: "Sleep")

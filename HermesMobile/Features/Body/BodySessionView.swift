@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 /// One finished workout, pushed as `.bodySession(id)` from a row in Body home's Sessions: how the
-/// finish check went, every lift set by set against the time before, and Baki's note on it. A
+/// finish check went, every lift set by set against the time before, and Hulcher's note on it. A
 /// lift's row opens that lift's history. A workout that saved itself has no check yet: it says so
 /// and offers to reopen it, and every return to this screen reads the workout again.
 struct BodySessionView: View {
@@ -43,7 +43,7 @@ struct BodySessionView: View {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
                     howItWent(session)
                     LiftResultsCard(session: session, frame: .past, opensLifts: true)
-                    baki(session)
+                    hulcher(session)
                 }
                 .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
@@ -52,23 +52,23 @@ struct BodySessionView: View {
         }
     }
 
-    private func baki(_ session: BodySession) -> some View {
+    private func hulcher(_ session: BodySession) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Baki")
+            HXSectionHeader(title: "Hulcher")
             HXCard(.wash(paper), spacing: 10) {
                 EmptyView()
             } content: {
                 if let note = session.coachNote {
-                    BakiNoteText(note: note)
+                    HulcherNoteText(note: note)
                 } else {
-                    Text(verbatim: "Baki didn't write a note on this one.")
+                    Text(verbatim: "Hulcher didn't write a note on this one.")
                         .font(AppFont.subheadline())
                         .foregroundStyle(paper.secondaryInk)
                 }
             } footer: {
-                BakiRule()
-                BakiAskRow(title: "Ask Baki about this workout",
-                           draft: BodyAskBaki.draft(aboutSession: BodySessionCopy.title(id: session.id),
+                HulcherRule()
+                HulcherAskRow(title: "Ask Hulcher about this workout",
+                           draft: BodyAskHulcher.draft(aboutSession: BodySessionCopy.title(id: session.id),
                                                     date: BodySessionCopy.date(id: session.id)))
             }
         }
