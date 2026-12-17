@@ -336,6 +336,7 @@ struct HXNavigationTitle: View {
     var subtitle: String?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 1) {
@@ -351,6 +352,8 @@ struct HXNavigationTitle: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .contentTransition(.numericText())
+                    // The roll needs a transaction to play in.
+                    .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: subtitle)
             }
         }
         .multilineTextAlignment(.center)
@@ -663,7 +666,7 @@ private struct HXFullCard<Content: View>: View {
                     .padding(6)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hxPress(.icon))
             .padding(-6)
             .accessibilityLabel(Text(verbatim: "Close"))
             Spacer(minLength: 0)
@@ -694,7 +697,7 @@ private struct HXFullCard<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(fill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hxPress(.capsule))
         .padding(.horizontal, 24)
         .padding(.top, 10)
         .padding(.bottom, 8)

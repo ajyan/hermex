@@ -382,6 +382,7 @@
 		A04300000000000000000001 /* SessionListComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04300000000000000000011 /* SessionListComponents.swift */; };
 		5800E593CB79D63F1359A4F8 /* PendingNewChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4935EA102F256EEF5CDAF37F /* PendingNewChatView.swift */; };
 		E626781235CEDA476EF8BA87 /* ShellNavigationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47CAF96988A9A66D9809E88 /* ShellNavigationState.swift */; };
+		C0DECAC4E000000000000005 /* ShellZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DECAC4E000000000000006 /* ShellZoom.swift */; };
 		B30219DBC9834A9AD8131404 /* DrawerContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 978F6BF88ED2531DB1F2ABAA /* DrawerContainer.swift */; };
 		AF4B23CF3D588E3351B37E2E /* ChatDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A64D9BCC5BBCE1EF8008DF83 /* ChatDrawerView.swift */; };
 		D0A7E5100000000000000002 /* DrawerNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A7E5000000000000000002 /* DrawerNotes.swift */; };
@@ -530,6 +531,8 @@
 		1A2B3C4D5E6F7000000000F2 /* CacheStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7000000000F4 /* CacheStoreTests.swift */; };
 		B1A1C0DE0000000000000701 /* BrainCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A1C0DE0000000000000703 /* BrainCache.swift */; };
 		B1A1C0DE0000000000000702 /* BrainCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A1C0DE0000000000000704 /* BrainCacheTests.swift */; };
+		C0DECAC4E000000000000001 /* ModuleHomeCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DECAC4E000000000000003 /* ModuleHomeCache.swift */; };
+		C0DECAC4E000000000000002 /* ModuleHomeCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DECAC4E000000000000004 /* ModuleHomeCacheTests.swift */; };
 		C28702000000000000000001 /* ChatDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28702000000000000000002 /* ChatDraftStore.swift */; };
 		C28702000000000000000003 /* ChatDraftStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28702000000000000000004 /* ChatDraftStoreTests.swift */; };
 		C28702000000000000000005 /* ChatDraftAttachmentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28702000000000000000006 /* ChatDraftAttachmentStore.swift */; };
@@ -1356,6 +1359,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		A04300000000000000000011 /* SessionListComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionListComponents.swift; sourceTree = "<group>"; };
 		4935EA102F256EEF5CDAF37F /* PendingNewChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingNewChatView.swift; sourceTree = "<group>"; };
 		D47CAF96988A9A66D9809E88 /* ShellNavigationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellNavigationState.swift; sourceTree = "<group>"; };
+		C0DECAC4E000000000000006 /* ShellZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellZoom.swift; sourceTree = "<group>"; };
 		978F6BF88ED2531DB1F2ABAA /* DrawerContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawerContainer.swift; sourceTree = "<group>"; };
 		A64D9BCC5BBCE1EF8008DF83 /* ChatDrawerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDrawerView.swift; sourceTree = "<group>"; };
 		D0A7E5000000000000000002 /* DrawerNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawerNotes.swift; sourceTree = "<group>"; };
@@ -1504,6 +1508,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		1A2B3C4D5E6F7000000000F4 /* CacheStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheStoreTests.swift; sourceTree = "<group>"; };
 		B1A1C0DE0000000000000703 /* BrainCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainCache.swift; sourceTree = "<group>"; };
 		B1A1C0DE0000000000000704 /* BrainCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainCacheTests.swift; sourceTree = "<group>"; };
+		C0DECAC4E000000000000003 /* ModuleHomeCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleHomeCache.swift; sourceTree = "<group>"; };
+		C0DECAC4E000000000000004 /* ModuleHomeCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleHomeCacheTests.swift; sourceTree = "<group>"; };
 		C28702000000000000000002 /* ChatDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDraftStore.swift; sourceTree = "<group>"; };
 		C28702000000000000000004 /* ChatDraftStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDraftStoreTests.swift; sourceTree = "<group>"; };
 		C28702000000000000000006 /* ChatDraftAttachmentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDraftAttachmentStore.swift; sourceTree = "<group>"; };
@@ -2434,6 +2440,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				F11E0000000000000000040B /* FilingReceiptTests.swift */,
 				1A2B3C4D5E6F7000000000F4 /* CacheStoreTests.swift */,
 				B1A1C0DE0000000000000704 /* BrainCacheTests.swift */,
+				C0DECAC4E000000000000004 /* ModuleHomeCacheTests.swift */,
 				C04400000000000000000004 /* CacheFallbackPolicyTests.swift */,
 				C86900000000000000000004 /* NetworkPathMonitorTests.swift */,
 				1A2B3C4D5E6F700000000103 /* AppThemeTests.swift */,
@@ -2782,6 +2789,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				A04300000000000000000011 /* SessionListComponents.swift */,
 				4935EA102F256EEF5CDAF37F /* PendingNewChatView.swift */,
 				D47CAF96988A9A66D9809E88 /* ShellNavigationState.swift */,
+				C0DECAC4E000000000000006 /* ShellZoom.swift */,
 				978F6BF88ED2531DB1F2ABAA /* DrawerContainer.swift */,
 				A64D9BCC5BBCE1EF8008DF83 /* ChatDrawerView.swift */,
 				D0A7E5000000000000000002 /* DrawerNotes.swift */,
@@ -2979,6 +2987,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C28702000000000000000006 /* ChatDraftAttachmentStore.swift */,
 				1A2B3C4D5E6F7000000000F3 /* CacheStore.swift */,
 				B1A1C0DE0000000000000703 /* BrainCache.swift */,
+				C0DECAC4E000000000000003 /* ModuleHomeCache.swift */,
 				1A2B3C4D5E6F7000000000EE /* CachedSession.swift */,
 				1A2B3C4D5E6F7000000000EF /* CachedMessage.swift */,
 			);
@@ -3928,6 +3937,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				1A2B3C4D5E6F7000000000ED /* CachedMessage.swift in Sources */,
 				1A2B3C4D5E6F7000000000F1 /* CacheStore.swift in Sources */,
 				B1A1C0DE0000000000000701 /* BrainCache.swift in Sources */,
+				C0DECAC4E000000000000001 /* ModuleHomeCache.swift in Sources */,
 				C28702000000000000000001 /* ChatDraftStore.swift in Sources */,
 				C28702000000000000000005 /* ChatDraftAttachmentStore.swift in Sources */,
 				1A2B3C4D5E6F7000000000F5 /* SettingsView.swift in Sources */,
@@ -4070,6 +4080,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				A04300000000000000000001 /* SessionListComponents.swift in Sources */,
 				5800E593CB79D63F1359A4F8 /* PendingNewChatView.swift in Sources */,
 				E626781235CEDA476EF8BA87 /* ShellNavigationState.swift in Sources */,
+				C0DECAC4E000000000000005 /* ShellZoom.swift in Sources */,
 				B30219DBC9834A9AD8131404 /* DrawerContainer.swift in Sources */,
 				AF4B23CF3D588E3351B37E2E /* ChatDrawerView.swift in Sources */,
 				D0A7E5100000000000000002 /* DrawerNotes.swift in Sources */,
@@ -4352,6 +4363,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				F11E0000000000000000040A /* FilingReceiptTests.swift in Sources */,
 				1A2B3C4D5E6F7000000000F2 /* CacheStoreTests.swift in Sources */,
 				B1A1C0DE0000000000000702 /* BrainCacheTests.swift in Sources */,
+				C0DECAC4E000000000000002 /* ModuleHomeCacheTests.swift in Sources */,
 				C04400000000000000000003 /* CacheFallbackPolicyTests.swift in Sources */,
 				C86900000000000000000003 /* NetworkPathMonitorTests.swift in Sources */,
 				1A2B3C4D5E6F700000000102 /* AppThemeTests.swift in Sources */,

@@ -397,6 +397,33 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertTrue(store.load(for: second).isEmpty)
     }
 
+    func testSignOutAndServerRemovalDropOnlyTheirModuleHomes() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let first = try XCTUnwrap(URL(string: "https://a.test"))
+        let second = try XCTUnwrap(URL(string: "https://b.test"))
+        let third = try XCTUnwrap(URL(string: "https://c.test"))
+        let cache = ModuleHomeCache.shared
+        defer { [first, second, third].forEach { cache.remove(for: $0) } }
+        cache.save("a's home", for: first)
+        cache.save("b's home", for: second)
+        cache.save("c's home", for: third)
+        // A read sent before the sign-out, still on its way back.
+        let inFlight = cache.slot(for: first)
+
+        await manager.signOut()
+        XCTAssertNil(cache.value(String.self, for: first))
+        XCTAssertEqual(cache.value(String.self, for: second), "b's home")
+        XCTAssertEqual(cache.value(String.self, for: third), "c's home")
+        inFlight.save("a's home, late")
+        XCTAssertNil(cache.value(String.self, for: first), "a read that lands after sign-out doesn't put it back")
+
+        await manager.removeServer(bAccount)
+        XCTAssertNil(cache.value(String.self, for: second))
+        XCTAssertEqual(cache.value(String.self, for: third), "c's home", "removal drops only the removed server's")
+    }
+
     /// Runs `body` against the app-group widget stores AuthManager clears, restoring
     /// whatever snapshots the simulator held before.
     private func withWidgetStores(

@@ -129,6 +129,55 @@ final class AtlasStatusTests: XCTestCase {
     }
 
     @MainActor
+    func testTryAgainShowsThePlaceholderWhileItReads() async throws {
+        let client = ScriptedStatusClient()
+        client.next = .failure(APIError.http(statusCode: 500, body: nil))
+        let model = AtlasStatusViewModel(client: client)
+        await model.load()
+        guard case .failed = model.state else { return XCTFail("expected failed") }
+
+        let status = try AtlasStatus.decode(Data(sample.utf8))
+        client.next = .success(status)
+        var shownWhileReading: [AtlasStatusScreenState] = []
+        client.whileReading = { shownWhileReading.append(model.state) }
+        await model.load()
+        XCTAssertEqual(shownWhileReading, [.loading], "Try again goes back to the placeholder, not a still failure")
+        XCTAssertEqual(model.state, .loaded(status))
+    }
+
+    @MainActor
+    func testTheStatusTheDrawerReadOpensTheScreenDrawnForItsServerOnly() async throws {
+        let caches = ModuleHomeCache()
+        let server = URL(string: "https://home.example.com")!
+        let status = try AtlasStatus.decode(Data(sample.utf8))
+        let drawerClient = ScriptedStatusClient()
+        drawerClient.next = .success(status)
+        await AtlasStatusDrawerModel(client: drawerClient, cache: caches.slot(for: server)).refresh()
+
+        // The screen starts on what the drawer read, and its own read lands under it.
+        var fresh = status
+        fresh.overall = .ok
+        let client = ScriptedStatusClient()
+        client.next = .success(fresh)
+        let model = AtlasStatusViewModel(client: client, cache: caches.slot(for: server))
+        XCTAssertEqual(model.state, .loaded(status))
+        var shownWhileReading: [AtlasStatusScreenState] = []
+        client.whileReading = { shownWhileReading.append(model.state) }
+        await model.load()
+        XCTAssertEqual(shownWhileReading, [.loaded(status)], "the placeholder never shows over a kept status")
+        XCTAssertEqual(model.state, .loaded(fresh))
+
+        let other = AtlasStatusViewModel(client: ScriptedStatusClient(),
+                                         cache: caches.slot(for: URL(string: "https://work.example.com")!))
+        XCTAssertEqual(other.state, .loading)
+
+        // A server that stops serving Status drops what was kept for it.
+        drawerClient.next = .failure(APIError.http(statusCode: 404, body: nil))
+        await AtlasStatusDrawerModel(client: drawerClient, cache: caches.slot(for: server)).refresh()
+        XCTAssertEqual(AtlasStatusViewModel(client: ScriptedStatusClient(), cache: caches.slot(for: server)).state, .loading)
+    }
+
+    @MainActor
     func testDrawerModelHidesOnNotFoundAndKeepsNoteOnFailure() async throws {
         let client = ScriptedStatusClient()
         let model = AtlasStatusDrawerModel(client: client)
@@ -150,8 +199,12 @@ final class AtlasStatusTests: XCTestCase {
 
 private final class ScriptedStatusClient: AtlasStatusClient, @unchecked Sendable {
     var next: Result<AtlasStatus, Error> = .failure(APIError.http(statusCode: 500, body: nil))
+    /// Runs on the main actor while `status()` is being read, so a test can see what the screen
+    /// shows in the meantime.
+    var whileReading: (@MainActor () -> Void)?
 
     func status() async throws -> AtlasStatus {
-        try next.get()
+        if let whileReading { await whileReading() }
+        return try next.get()
     }
 }

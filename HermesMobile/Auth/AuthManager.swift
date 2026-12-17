@@ -459,6 +459,7 @@ final class AuthManager {
             }
             advanceAfterRemoving(activeServer: serverURL)
         } else {
+            ModuleHomeCache.shared.remove(for: serverURL)
             clearLocalArtifacts(for: serverURL)
             serverRegistry.remove(id: account.id)
             refreshServers()
@@ -509,6 +510,9 @@ final class AuthManager {
     private func advanceAfterRemoving(activeServer server: URL) {
         // Always drop any pre-#16 global header remnant on a sign-out path.
         try? keychain.delete(.customHeaders)
+        // After every await of the sign-out, so a module screen still on show can't refill it;
+        // a read already in flight holds a slot this retires.
+        ModuleHomeCache.shared.remove(for: server)
         clearLocalArtifacts(for: server)
         // Drop the App Intents profile picker cache (#339): the cached profiles belong to the
         // server being removed, so they're stale whether we switch to another server (its

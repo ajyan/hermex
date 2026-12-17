@@ -71,10 +71,26 @@ protocol DrawerNotesLoading: Sendable {
 
 /// Each section's note from one existing GET on `server`. Brain and Money have nothing cheap
 /// to read (no "saved today" count; Money reads vault files and hides its amounts), so they
-/// carry no note.
+/// carry no note. The Goals, Body and Meals homes it reads are kept for their screens
+/// (`ModuleHomeCache`, this server's slot), which would otherwise read them again from a
+/// placeholder.
 struct APIClientDrawerNotesLoader: DrawerNotesLoading {
     let server: URL
     var store = DailyDeckStore()
+    var cache = ModuleHomeCache.shared
+
+    /// Runs one home read and keeps its answer for the module's screen. The slot and the send
+    /// time are taken before the read, so an answer that comes back after a newer one was kept,
+    /// after sign-out, or to a cancelled refresh is not saved.
+    private func kept<Home>(_ read: () async throws -> Home) async throws -> Home {
+        let (slot, sentAt) = await MainActor.run {
+            let slot = cache.slot(for: server)
+            return (slot, slot.stamp())
+        }
+        let home = try await read()
+        if !Task.isCancelled { await slot.save(home, sentAt: sentAt) }
+        return home
+    }
 
     func note(for section: DrawerSection, now: Date) async throws -> String? {
         let apiClient = APIClient(baseURL: server)
@@ -93,12 +109,15 @@ struct APIClientDrawerNotesLoader: DrawerNotesLoading {
             if let note = pipeline.flatMap(DrawerNoteCopy.interview) { return note }
             return DrawerNoteCopy.reviews(try await APIClientPrepAdapter(apiClient: apiClient).home())
         case .goals:
-            return DrawerNoteCopy.goals(try await APIClientGoalsAdapter(apiClient: apiClient).home())
+            let home = try await kept { try await APIClientGoalsAdapter(apiClient: apiClient).home() }
+            return DrawerNoteCopy.goals(home)
         case .body:
-            let home = try await APIClientBodyAdapter(apiClient: apiClient).home()
+            let home = try await kept { try await APIClientBodyAdapter(apiClient: apiClient).home() }
             return DrawerNoteCopy.body(home, today: BodyHomeCopy.localDay(now))
         case .meals:
-            let home = try await APIClientMealsScreenAdapter(apiClient: apiClient).home(day: MealsCopy.localDay(now))
+            let home = try await kept {
+                try await APIClientMealsScreenAdapter(apiClient: apiClient).home(day: MealsCopy.localDay(now))
+            }
             return DrawerNoteCopy.meals(home)
         case .brain, .money:
             return nil

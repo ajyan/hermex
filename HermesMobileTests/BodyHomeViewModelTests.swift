@@ -179,6 +179,123 @@ final class BodyHomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.state, .unavailable)
     }
 
+    // MARK: Try again, and opening from the last good home
+
+    func testTryAgainShowsThePlaceholderWhileItReads() async throws {
+        let client = FakeBodyClient()
+        client.homeResults = [.failure(URLError(.notConnectedToInternet)), .success(try home())]
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let (started, startedContinuation) = AsyncStream<Int>.makeStream()
+        client.homeGates = [1: gate]
+        client.homeStarted = startedContinuation
+        let vm = BodyHomeViewModel(client: client)
+        await vm.load()
+        guard case .failed = vm.state else { return XCTFail("expected failed") }
+
+        let retry = Task { await vm.load() }
+        for await call in started where call == 1 { break }
+        XCTAssertEqual(vm.state, .loading, "Try again goes back to the placeholder, not a still failure")
+        release.yield()
+        await retry.value
+        XCTAssertNotNil(loaded(vm))
+    }
+
+    func testAKeptHomeOpensDrawnAndRefreshesInPlace() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let first = try home()
+        let newest = try XCTUnwrap(first.sessions.first)
+        let opener = FakeBodyClient()
+        opener.homeResults = [.success(first)]
+        let json = #"{"id":"\#(newest.id)","day":"\#(newest.day)","exercises":[],"coach_note":{"headline":"Good work","body":["Keep the weight."]}}"#
+        opener.sessionsByID[newest.id] = try PrepDecoding.decode(BodySession.self, from: Data(json.utf8))
+        let earlier = BodyHomeViewModel(client: opener, cache: cache)
+        XCTAssertEqual(earlier.state, .loading, "nothing kept yet: a true first load")
+        await earlier.load()
+
+        // The next open starts on the kept home and note, before any read.
+        let client = FakeBodyClient()
+        let fresh = BodyHome(phase: first.phase, phaseLabel: "Fresh", starts: first.starts, next: first.next,
+                             week: first.week, sleep: first.sleep, lifts: first.lifts, sessions: first.sessions,
+                             proposals: [], gaps: first.gaps)
+        client.homeResults = [.success(fresh)]
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let (started, startedContinuation) = AsyncStream<Int>.makeStream()
+        client.homeGates = [0: gate]
+        client.homeStarted = startedContinuation
+        let vm = BodyHomeViewModel(client: client, cache: cache)
+        XCTAssertEqual(vm.state, .loaded(first))
+        XCTAssertEqual(vm.latestNote?.note.headline, "Good work")
+        XCTAssertTrue(vm.noteLoaded)
+
+        // The refresh lands under it: the placeholder never shows.
+        let refresh = Task { await vm.load() }
+        for await call in started where call == 0 { break }
+        XCTAssertEqual(vm.state, .loaded(first))
+        release.yield()
+        await refresh.value
+        XCTAssertEqual(loaded(vm)?.phaseLabel, "Fresh")
+        XCTAssertEqual(client.sessionReads, 0, "the kept note is for the same workout, so it isn't read again")
+    }
+
+    func testAFailedRefreshOverAKeptHomeSaysSo() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let kept = try home()
+        cache.save(kept)
+        let client = FakeBodyClient()
+        client.homeResults = [.failure(URLError(.notConnectedToInternet)), .success(kept)]
+        let vm = BodyHomeViewModel(client: client, cache: cache)
+        XCTAssertFalse(vm.refreshFailed, "nothing has failed before the first read")
+
+        await vm.load()
+        XCTAssertEqual(vm.state, .loaded(kept), "the kept home stays on screen")
+        XCTAssertTrue(vm.refreshFailed, "and says it is not fresh")
+
+        await vm.load()
+        XCTAssertFalse(vm.refreshFailed, "an answer clears it")
+    }
+
+    func testAHomeKeptForOneServerNeverOpensUnderAnother() async throws {
+        let caches = ModuleHomeCache()
+        let client = FakeBodyClient()
+        client.homeResults = [.success(try home())]
+        await BodyHomeViewModel(client: client, cache: caches.slot(for: URL(string: "https://home.example.com")!)).load()
+
+        let other = BodyHomeViewModel(client: FakeBodyClient(),
+                                      cache: caches.slot(for: URL(string: "https://work.example.com")!))
+        XCTAssertEqual(other.state, .loading)
+        XCTAssertNil(other.latestNote)
+
+        let same = BodyHomeViewModel(client: FakeBodyClient(),
+                                     cache: caches.slot(for: URL(string: "https://home.example.com")!))
+        XCTAssertNotNil(loaded(same))
+    }
+
+    func testAServerThatStopsServingBodyDropsItsKeptHome() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let client = FakeBodyClient()
+        client.homeResults = [.success(try home()), .failure(APIError.http(statusCode: 404, body: nil))]
+        let vm = BodyHomeViewModel(client: client, cache: cache)
+        await vm.load()
+        await vm.load()
+        XCTAssertEqual(vm.state, .unavailable)
+        XCTAssertEqual(BodyHomeViewModel(client: FakeBodyClient(), cache: cache).state, .loading)
+    }
+
+    func testADecidedProposalIsNotOfferedAgainOnTheNextOpen() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let client = FakeBodyClient()
+        client.homeResults = [.success(try home())]
+        client.decideResults = [.success(proposal("p1")), .failure(URLError(.notConnectedToInternet))]
+        let vm = BodyHomeViewModel(client: client, cache: cache)
+        await vm.load()
+        let proposals = try XCTUnwrap(loaded(vm)?.proposals)
+        await vm.decide(proposals[0], accept: false)
+        await vm.decide(proposals[1], accept: false)
+
+        let next = BodyHomeViewModel(client: FakeBodyClient(), cache: cache)
+        XCTAssertEqual(loaded(next)?.proposals.map(\.id), ["p2"], "the skipped one is gone; the one the server refused is kept")
+    }
+
     func testFirstLoadFailureShowsTheError() async {
         let client = FakeBodyClient()
         client.homeResults = [.failure(URLError(.notConnectedToInternet))]

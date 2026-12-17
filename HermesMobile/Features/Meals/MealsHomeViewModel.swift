@@ -36,6 +36,8 @@ struct MealsLogDraft: Equatable, Identifiable {
 @Observable
 final class MealsHomeViewModel {
     private(set) var state: BrainLoadState<MealsHome> = .loading
+    /// True when the last refresh failed while an older week stays on screen.
+    private(set) var refreshFailed = false
     /// True while a write is in flight; further writes wait for it.
     private(set) var isSaving = false
     /// Why the last write didn't take; cleared by the next one.
@@ -54,44 +56,69 @@ final class MealsHomeViewModel {
     @ObservationIgnored private let onHome: (MealsHome) -> Void
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var generation = 0
+    /// This server's last good week, so the screen opens drawn and refreshes in place.
+    @ObservationIgnored private let cache: ModuleHomeCache.Slot?
 
     init(client: MealsScreenClient, onAPIError: @escaping (Error) -> Void = { _ in },
-         onHome: @escaping (MealsHome) -> Void = { _ in }, now: @escaping () -> Date = Date.init) {
+         onHome: @escaping (MealsHome) -> Void = { _ in }, now: @escaping () -> Date = Date.init,
+         cache: ModuleHomeCache.Slot? = nil) {
         self.client = client
         self.onAPIError = onAPIError
         self.onHome = onHome
         self.now = now
+        self.cache = cache
+        // Only the week answered for today: a kept week is never shown as another day's.
+        if let home = cache?.value(MealsHome.self), home.day == MealsCopy.localDay(now()) {
+            state = .loaded(home)
+        }
     }
 
     var today: String { MealsCopy.localDay(now()) }
 
-    /// Loads the week around today. A refresh that fails (other than a 404) keeps what's on screen.
+    /// Loads the week around today. A refresh that fails (other than a 404) keeps what's on screen,
+    /// and Try again goes back to the placeholder while it reads.
     func load() async {
         generation += 1
         let token = generation
+        if case .failed = state { state = .loading }
+        let sentAt = cache?.stamp()
         do {
             let home = try await client.home(day: today)
             guard token == generation, !Task.isCancelled else { return }
-            show(home)
+            show(home, sentAt: sentAt)
         } catch {
             guard token == generation, !mealsIsCancellation(error) else { return }
             onAPIError(error)
             let notFound = (error as? APIError)?.isNotFound ?? false
-            if case .loaded = state, !notFound { return }
+            if case .loaded = state, !notFound {
+                refreshFailed = true  // the older week stays, and says so
+                return
+            }
+            refreshFailed = false
+            if notFound { cache?.remove(MealsHome.self) }
             state = notFound ? .unavailable : .failed(error.localizedDescription)
         }
     }
 
-    /// Logs every dish of tonight's meal, then opens the sheet for ratings and notes.
-    func eatTonight() async {
+    /// Logs every dish of tonight's meal, then opens the sheet for ratings and notes. `land` gets
+    /// two steps: `show` puts the logged night on screen, and `landed` opens the sheet. The
+    /// screen runs the first inside the mark's animation and the second from its completion, so
+    /// the sheet never rises over a mark still landing; by default both run at once.
+    func eatTonight(
+        land: (_ show: @escaping () -> Void, _ landed: @escaping () -> Void) -> Void = { show, landed in show(); landed() }
+    ) async {
         guard case .loaded(let home) = state, let tonight = home.tonight, !tonight.dishes.isEmpty else { return }
         let request = MealsLogRequest(day: home.day, today: home.day, servings: tonight.servings,
                                       dishes: tonight.dishes.map { MealsLogDish(dish: $0.slug) })
-        if await write({ try await self.client.log(request) }) {
-            landedLogs += 1
-            logDraft = MealsLogDraft(day: home.day, servings: tonight.servings,
-                                     dishes: tonight.dishes.map { MealsLogDraft.Item(dish: $0) })
-        }
+        guard let logged = await send({ try await self.client.log(request) }) else { return }
+        let draft = MealsLogDraft(day: home.day, servings: tonight.servings,
+                                  dishes: tonight.dishes.map { MealsLogDraft.Item(dish: $0) })
+        land({
+            self.show(logged)
+            self.landedLogs += 1
+        }, {
+            self.logDraft = draft
+        })
     }
 
     /// Takes back a night logged by mistake (tonight's Not eaten, or a day's menu): nothing stays
@@ -183,25 +210,36 @@ final class MealsHomeViewModel {
     /// Runs one write and shows the week it answers. Returns whether it took.
     @discardableResult
     private func write(_ operation: @escaping () async throws -> MealsHome) async -> Bool {
-        guard !isSaving else { return false }
+        guard let home = await send(operation) else { return false }
+        show(home)
+        return true
+    }
+
+    /// Runs one write and returns the week it answers for the caller to show; nil when it
+    /// didn't take.
+    private func send(_ operation: @escaping () async throws -> MealsHome) async -> MealsHome? {
+        guard !isSaving else { return nil }
         isSaving = true
         saveError = nil
         defer { isSaving = false }
         generation += 1
         do {
-            show(try await operation())
-            return true
+            return try await operation()
         } catch {
             if !mealsIsCancellation(error) {
                 onAPIError(error)
                 saveError = "Couldn't save that. Try again."
             }
-            return false
+            return nil
         }
     }
 
-    private func show(_ home: MealsHome) {
+    /// Shows a week the server answered with, keeps it for the next open and hands it to the
+    /// widget. A read passes when it was sent; an answer to a write passes nothing.
+    private func show(_ home: MealsHome, sentAt: Date? = nil) {
         state = .loaded(home)
+        refreshFailed = false
+        cache?.save(home, sentAt: sentAt)
         onHome(home)
     }
 }

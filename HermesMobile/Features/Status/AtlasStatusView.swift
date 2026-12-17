@@ -9,7 +9,8 @@ struct AtlasStatusView: View {
     init(server: URL, onAPIError: @escaping (Error) -> Void, onOpen: @escaping (ShellPushDestination) -> Void) {
         self.onOpen = onOpen
         let client = APIClientAtlasStatusAdapter(apiClient: APIClient(baseURL: server))
-        _viewModel = State(initialValue: AtlasStatusViewModel(client: client, onAPIError: onAPIError))
+        _viewModel = State(initialValue: AtlasStatusViewModel(
+            client: client, onAPIError: onAPIError, cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     var body: some View {
@@ -135,7 +136,8 @@ struct AtlasStatusTileView: View {
         self.id = id
         self.ask = ask
         let client = APIClientAtlasStatusAdapter(apiClient: APIClient(baseURL: server))
-        _viewModel = State(initialValue: AtlasStatusViewModel(client: client, onAPIError: onAPIError))
+        _viewModel = State(initialValue: AtlasStatusViewModel(
+            client: client, onAPIError: onAPIError, cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     private var tile: AtlasStatus.Tile? {

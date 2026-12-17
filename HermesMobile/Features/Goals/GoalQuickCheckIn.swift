@@ -104,6 +104,7 @@ struct GoalCheckInPipRow: View {
     let checkIn: GoalHeroCheckIn
     var addsOne = true
     var metrics: GoalDotMetrics = .standard
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -113,6 +114,8 @@ struct GoalCheckInPipRow: View {
                 HStack(spacing: 0) {
                     ForEach(Array(pips.states.enumerated()), id: \.offset) { _, state in
                         DeckDot(state: state, ink: ink, column: pitch, size: metrics.dot(in: pitch))
+                            // The + lands its pip as a mark, on the tap (it shows before the server answers).
+                            .animation(HXMotion.pop(reduceMotion: reduceMotion), value: state)
                     }
                     if plus {
                         GoalAddOneButton(ink: ink, column: metrics.column, hitHeight: HXSpace.rowCompact,
@@ -130,6 +133,7 @@ struct GoalCheckInPipRow: View {
                             dot(state, day: day, column: column)
                         } else {
                             DeckDot(state: state, ink: ink, column: column, size: metrics.dot(in: column))
+                                .animation(HXMotion.pop(reduceMotion: reduceMotion), value: state)
                         }
                     }
                 }

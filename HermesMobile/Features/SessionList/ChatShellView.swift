@@ -176,7 +176,8 @@ struct ChatShellView: View {
         _viewModel = State(initialValue: SessionListViewModel(server: server))
         _drawerNotes = State(initialValue: DrawerNotesModel(loader: APIClientDrawerNotesLoader(server: server)))
         _drawerStatus = State(initialValue: AtlasStatusDrawerModel(
-            client: APIClientAtlasStatusAdapter(apiClient: APIClient(baseURL: server))))
+            client: APIClientAtlasStatusAdapter(apiClient: APIClient(baseURL: server)),
+            cache: ModuleHomeCache.shared.slot(for: server)))
         _feedbackAvailability = State(initialValue: FeedbackAvailability(
             client: APIClientFeedbackAdapter(apiClient: APIClient(baseURL: server)),
             labels: APIClientLabelsAdapter(apiClient: APIClient(baseURL: server))))
@@ -558,6 +559,7 @@ struct ChatShellView: View {
                 }
         }
         .environment(\.shellZoomNamespace, zoomNamespace)
+        .environment(\.finishedGoalsListIsPushed, navigation.path.contains(.finishedGoals))
         .environment(\.coveredChatStream, coveredChat)
         .onChange(of: navigation.path) {
             coveredChat.isCovered = !navigation.path.isEmpty
@@ -941,6 +943,16 @@ struct ChatShellView: View {
         }
     }
 
+    /// A drawer row opening its screen: the drawer closes on `panel`, then the screen pushes,
+    /// so only one surface moves at a time (DESIGN.md § Motion).
+    private func openFromDrawer(_ destination: ShellPushDestination) {
+        withAnimation(HXMotion.panel(reduceMotion: reduceMotion)) {
+            navigation.beginDrawerPush(destination)
+        } completion: {
+            navigation.finishDrawerPush()
+        }
+    }
+
 
     @ViewBuilder
     private func settingsDestination(_ scrollTo: SettingsScrollAnchor?) -> some View {
@@ -990,7 +1002,7 @@ struct ChatShellView: View {
             showsWorkspace: showsSessionWorkspace,
             actions: sessionRowActions(),
             serverName: authManager.activeServer?.displayName ?? server.host() ?? server.absoluteString,
-            onOpen: { navigation.pushFromDrawer($0) },
+            onOpen: openFromDrawer,
             onReviewArchiveCandidates: { isPresentingArchiveReview = true },
             refresh: { await refreshSessionsAndActiveProfile() }
         ) {
@@ -1003,7 +1015,7 @@ struct ChatShellView: View {
                     authManager.switchActiveServer(to: account)
                 },
                 addServer: { isPresentingAddServer = true },
-                manageServers: { navigation.pushFromDrawer(.settings(.servers)) }
+                manageServers: { openFromDrawer(.settings(.servers)) }
             )
         }
         .overlay(alignment: .bottom) {
@@ -1293,7 +1305,7 @@ struct ChatShellView: View {
                     systemImage: "archivebox",
                     accessibilityLabel: message,
                     actionTitle: String(localized: "Settings"),
-                    action: { navigation.pushFromDrawer(.settings(nil)) }
+                    action: { openFromDrawer(.settings(nil)) }
                 ))
             }
         }
@@ -1717,12 +1729,18 @@ struct ChatShellView: View {
 
     private func selectDestination(_ session: SessionSummary) {
         viewModel.invalidateSessionOpening()
-        navigation.select(session)
+        changeRoot { $0.select(session) }
     }
 
     private func selectDestination(_ route: PendingNewChatRoute) {
         viewModel.invalidateSessionOpening()
-        navigation.select(route)
+        changeRoot { $0.select(route) }
+    }
+
+    /// Swaps the chat at once and, when the drawer is over it, closes the drawer on `panel`:
+    /// the drawer is the one surface that moves.
+    private func changeRoot(_ change: (inout ShellNavigationState) -> Void) {
+        if navigation.changeRootUnderDrawer(change) { setDrawerOpen(false) }
     }
 
     private func startOpeningSession(_ session: SessionSummary) {

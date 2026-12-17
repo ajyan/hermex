@@ -31,6 +31,8 @@ final class GoalsHomeViewModel {
     /// The server's home with the taps in flight on top; `state` shows `edits.shown`.
     @ObservationIgnored private var edits: GoalPendingEdits<GoalsHome, Key>?
     @ObservationIgnored private let onChange: @MainActor (GoalsHome) -> Void
+    /// This server's last good home, so the screen opens drawn and refreshes in place.
+    @ObservationIgnored private let cache: ModuleHomeCache.Slot?
     /// The +1 just counted, while its row offers Add note and Undo.
     let recentItems: GoalRecentItemWindow<Key>
 
@@ -44,33 +46,49 @@ final class GoalsHomeViewModel {
     /// `onChange` gets the server's home after each check-in lands (the widget saves it).
     init(client: GoalsDataClient, onAPIError: @escaping (Error) -> Void = { _ in },
          onChange: @escaping @MainActor (GoalsHome) -> Void = { _ in },
-         recentItems: GoalRecentItemWindow<Key> = GoalRecentItemWindow()) {
+         recentItems: GoalRecentItemWindow<Key> = GoalRecentItemWindow(),
+         cache: ModuleHomeCache.Slot? = nil) {
         self.client = client
         self.onAPIError = onAPIError
         self.onChange = onChange
         self.recentItems = recentItems
+        self.cache = cache
+        if let home = cache?.value(GoalsHome.self) {
+            edits = GoalPendingEdits(home)
+            state = .loaded(home)
+        }
     }
 
-    func load() async {
+    /// Loads home. A refresh that fails keeps the goals on screen, and Try again goes back to
+    /// the placeholder while it reads. True only when the server answered this read: goals kept
+    /// from an earlier one (a failed or cancelled read over them) are not news to anyone.
+    @discardableResult
+    func load() async -> Bool {
         generation += 1
         let token = generation
+        if case .failed = state { state = .loading }
+        let sentAt = cache?.stamp()
         do {
             let home = try await client.home()
-            guard token == generation, !Task.isCancelled else { return }
+            guard token == generation, !Task.isCancelled else { return false }
             if edits == nil { edits = GoalPendingEdits(home) } else { edits?.base = home }
             refreshFailed = false
             publish()
+            cache?.save(home, sentAt: sentAt)
+            return true
         } catch {
-            guard token == generation, !Self.isCancellation(error) else { return }
+            guard token == generation, !Self.isCancellation(error) else { return false }
             onAPIError(error)
             let notFound = (error as? APIError)?.isNotFound ?? false
             if case .loaded = state, !notFound {
                 refreshFailed = true  // a failed reload keeps the goals on screen
-                return
+                return false
             }
             edits = nil
             refreshFailed = false
+            if notFound { cache?.remove(GoalsHome.self) }
             state = notFound ? .unavailable : .failed(error.localizedDescription)
+            return false
         }
     }
 
@@ -232,6 +250,8 @@ final class GoalsHomeViewModel {
         guard let i = edits?.base.goals.firstIndex(where: { $0.slug == result.goal.slug }) else { return }
         edits?.base.goals[i] = result.goal
         edits?.base.streak = result.streak
+        // The server's own home, without the taps still in flight, for the next open.
+        if let base = edits?.base { cache?.save(base) }
     }
 
     private func publish() {

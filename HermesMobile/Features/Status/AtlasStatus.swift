@@ -313,26 +313,39 @@ final class AtlasStatusViewModel {
     private let client: any AtlasStatusClient
     private let onAPIError: (Error) -> Void
     private var generation = 0
+    /// This server's last good status, so the screen opens drawn and refreshes in place.
+    private let cache: ModuleHomeCache.Slot?
 
-    init(client: any AtlasStatusClient, onAPIError: @escaping (Error) -> Void = { _ in }) {
+    init(client: any AtlasStatusClient, onAPIError: @escaping (Error) -> Void = { _ in },
+         cache: ModuleHomeCache.Slot? = nil) {
         self.client = client
         self.onAPIError = onAPIError
+        self.cache = cache
+        if let status = cache?.value(AtlasStatus.self) { state = .loaded(status) }
     }
 
-    /// Loads the status. A failed refresh keeps what's on screen; a 404 means this server has none.
+    /// Loads the status. A failed refresh keeps what's on screen; a 404 means this server has
+    /// none; Try again goes back to the placeholder while it reads.
     func load() async {
         generation += 1
         let token = generation
+        if case .failed = state { state = .loading }
+        let sentAt = cache?.stamp()
         do {
             let status = try await client.status()
             guard token == generation, !Task.isCancelled else { return }
             state = .loaded(status)
+            cache?.save(status, sentAt: sentAt)
             refreshFailed = false
         } catch {
             guard token == generation, !Task.isCancelled, !(error is CancellationError) else { return }
             onAPIError(error)
             let notFound = (error as? APIError)?.isNotFound ?? false
-            if notFound { state = .unavailable; return }
+            if notFound {
+                cache?.remove(AtlasStatus.self)
+                state = .unavailable
+                return
+            }
             if case .loaded = state { refreshFailed = true; return }
             state = .failed(error.localizedDescription)
         }
@@ -350,10 +363,13 @@ final class AtlasStatusDrawerModel {
     @ObservationIgnored private let minimumInterval: TimeInterval
     @ObservationIgnored private var lastRefresh: Date?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// Where the status it reads is kept for the Status screen, which would read it again.
+    @ObservationIgnored private let cache: ModuleHomeCache.Slot?
 
-    init(client: any AtlasStatusClient, minimumInterval: TimeInterval = 60) {
+    init(client: any AtlasStatusClient, minimumInterval: TimeInterval = 60, cache: ModuleHomeCache.Slot? = nil) {
         self.client = client
         self.minimumInterval = minimumInterval
+        self.cache = cache
     }
 
     func refreshIfStale(now: Date = Date()) {
@@ -367,12 +383,17 @@ final class AtlasStatusDrawerModel {
 
     /// A failed read keeps the note shown; a 404 hides the bar.
     func refresh(now: Date = Date()) async {
+        let sentAt = cache?.stamp()
         do {
             let status = try await client.status()
             guard !Task.isCancelled else { return }
             note = AtlasStatusCopy.drawerNote(status)
+            cache?.save(status, sentAt: sentAt)
         } catch {
-            if (error as? APIError)?.isNotFound ?? false { note = nil }
+            if (error as? APIError)?.isNotFound ?? false {
+                note = nil
+                cache?.remove(AtlasStatus.self)
+            }
         }
         lastRefresh = now
     }

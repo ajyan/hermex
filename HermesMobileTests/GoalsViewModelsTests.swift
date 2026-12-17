@@ -32,7 +32,14 @@ private final class FakeGoalsClient: GoalsDataClient, @unchecked Sendable {
         return try (queue.count > 1 ? queue.removeFirst() : queue[0]).get()
     }
 
-    func home() async throws -> GoalsHome { try next("home", &homeResults) }
+    /// Runs on the main actor while `home()` is being read, so a test can see what the screen
+    /// shows in the meantime.
+    var whileHomeReads: (@MainActor () -> Void)?
+
+    func home() async throws -> GoalsHome {
+        if let whileHomeReads { await whileHomeReads() }
+        return try next("home", &homeResults)
+    }
     func detail(slug: String) async throws -> GoalDetail {
         if let detailGate {
             detailGate.started.yield()
@@ -517,6 +524,96 @@ final class GoalsViewModelsTests: XCTestCase {
         XCTAssertTrue(vm.refreshFailed, "the kept goals say the refresh failed")
         await vm.load()
         XCTAssertFalse(vm.refreshFailed)
+    }
+
+    func testTryAgainShowsThePlaceholderWhileItReads() async throws {
+        let client = FakeGoalsClient()
+        let home = try PrepDecoding.decode(GoalsHome.self, from: Data(GoalsModelsTests.homeSample.utf8))
+        client.homeResults = [.failure(URLError(.timedOut)), .success(home)]
+        let vm = GoalsHomeViewModel(client: client)
+        await vm.load()
+        guard case .failed = vm.state else { return XCTFail("expected failed, got \(vm.state)") }
+
+        var shownWhileReading: [BrainLoadState<GoalsHome>] = []
+        client.whileHomeReads = { shownWhileReading.append(vm.state) }
+        await vm.load()
+        XCTAssertEqual(shownWhileReading, [.loading], "Try again goes back to the placeholder, not a still failure")
+        XCTAssertEqual(vm.state, .loaded(home))
+    }
+
+    func testKeptGoalsOpenDrawnAndRefreshInPlace() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let home = try PrepDecoding.decode(GoalsHome.self, from: Data(GoalsModelsTests.homeSample.utf8))
+        let opener = FakeGoalsClient()
+        opener.homeResults = [.success(home)]
+        let earlier = GoalsHomeViewModel(client: opener, cache: cache)
+        XCTAssertEqual(earlier.state, .loading, "nothing kept yet: a true first load")
+        await earlier.load()
+
+        // The next open starts on the kept goals, and the refresh lands under them.
+        var fresh = home
+        fresh.streak = GoalStreak(days: home.streak.days + 1, atRisk: false)
+        let client = FakeGoalsClient()
+        client.homeResults = [.success(fresh)]
+        let vm = GoalsHomeViewModel(client: client, cache: cache)
+        XCTAssertEqual(vm.state, .loaded(home))
+        XCTAssertTrue(vm.offersNewGoal)
+        var shownWhileReading: [BrainLoadState<GoalsHome>] = []
+        client.whileHomeReads = { shownWhileReading.append(vm.state) }
+        await vm.load()
+        XCTAssertEqual(shownWhileReading, [.loaded(home)], "the placeholder never shows over kept goals")
+        XCTAssertEqual(vm.state, .loaded(fresh))
+    }
+
+    /// Goals home hands the widget what a load answered, so `load` says whether it did: goals
+    /// kept from an earlier read, under a failed or cancelled one, are never written to it.
+    func testLoadSaysWhetherTheServerAnswered() async throws {
+        let cache = ModuleHomeCache().slot(for: URL(string: "https://home.example.com")!)
+        let home = try PrepDecoding.decode(GoalsHome.self, from: Data(GoalsModelsTests.homeSample.utf8))
+        cache.save(home)
+        let client = FakeGoalsClient()
+        client.homeResults = [.failure(URLError(.timedOut)), .success(home), .success(home)]
+        let vm = GoalsHomeViewModel(client: client, cache: cache)
+
+        let failed = await vm.load()
+        XCTAssertFalse(failed, "a failed read over kept goals answered nothing")
+        XCTAssertEqual(vm.state, .loaded(home))
+        XCTAssertTrue(vm.refreshFailed)
+
+        var cancelled: Task<Bool, Never>?
+        client.whileHomeReads = { cancelled?.cancel() }
+        cancelled = Task { await vm.load() }
+        let afterCancel = await cancelled?.value
+        XCTAssertEqual(afterCancel, false, "a read cancelled on the way answered nothing")
+        XCTAssertEqual(vm.state, .loaded(home))
+
+        client.whileHomeReads = nil
+        let answered = await vm.load()
+        XCTAssertTrue(answered)
+        XCTAssertFalse(vm.refreshFailed)
+    }
+
+    func testGoalsKeptForOneServerNeverOpenUnderAnother() async throws {
+        let caches = ModuleHomeCache()
+        let home = try PrepDecoding.decode(GoalsHome.self, from: Data(GoalsModelsTests.homeSample.utf8))
+        let client = FakeGoalsClient()
+        client.homeResults = [.success(home)]
+        await GoalsHomeViewModel(client: client, cache: caches.slot(for: URL(string: "https://home.example.com")!)).load()
+
+        let other = GoalsHomeViewModel(client: FakeGoalsClient(),
+                                       cache: caches.slot(for: URL(string: "https://work.example.com")!))
+        XCTAssertEqual(other.state, .loading)
+        XCTAssertFalse(other.offersNewGoal)
+
+        // A server that stops serving goals drops what was kept for it.
+        let gone = FakeGoalsClient()
+        gone.homeResults = [.failure(APIError.http(statusCode: 404, body: nil))]
+        let same = GoalsHomeViewModel(client: gone, cache: caches.slot(for: URL(string: "https://home.example.com")!))
+        XCTAssertEqual(same.state, .loaded(home))
+        await same.load()
+        XCTAssertEqual(same.state, .unavailable)
+        XCTAssertEqual(GoalsHomeViewModel(client: FakeGoalsClient(),
+                                          cache: caches.slot(for: URL(string: "https://home.example.com")!)).state, .loading)
     }
 
     /// The calendar draws from the view model's prepared model, which a tap in flight reaches too.

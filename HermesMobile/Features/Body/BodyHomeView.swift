@@ -17,7 +17,8 @@ struct BodyHomeView: View {
         self.onOpen = onOpen
         let client = APIClientBodyAdapter(apiClient: APIClient(baseURL: server))
         self.client = client
-        _viewModel = State(initialValue: BodyHomeViewModel(client: client, onAPIError: onAPIError))
+        _viewModel = State(initialValue: BodyHomeViewModel(
+            client: client, onAPIError: onAPIError, cache: ModuleHomeCache.shared.slot(for: server)))
     }
 
     private var paper: HermexPaper { .training }
@@ -71,6 +72,11 @@ struct BodyHomeView: View {
         case .loaded(let home):
             ScrollView {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
+                    if viewModel.refreshFailed {
+                        HXFailedView(title: "Couldn't refresh Body", style: .inline) {
+                            Task { await viewModel.load() }
+                        }
+                    }
                     upNext(home)
                     needsYou(home.proposals)
                     thisWeek(home)

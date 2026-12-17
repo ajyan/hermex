@@ -82,6 +82,8 @@ struct MoneySpendingView: View {
                     }
                     footer(spending)
                 }
+                // Month and Year trade places in place, as stepping between months does.
+                .animation(HXMotion.swap(reduceMotion: reduceMotion), value: span)
                 .padding(16)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
@@ -98,6 +100,8 @@ struct MoneySpendingView: View {
             }
             .animation(HXMotion.panel(reduceMotion: reduceMotion), value: fixModel.note?.key)
         }
+        // On this screen, which stays under the fix sheets: one haptic as the server takes a fix.
+        .hxSensoryFeedback(.success, trigger: fixModel.landedFixes)
         .sheet(item: $fixing) { target in
             MoneyFixSheet(target: target, hidden: hidden, model: fixModel)
         }

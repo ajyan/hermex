@@ -59,6 +59,116 @@ final class ShellNavigationStateTests: XCTestCase {
         XCTAssertTrue(state.coversChat)
     }
 
+    // One surface moves at a time: the drawer closes, then its row's screen pushes.
+
+    func testADrawerRowClosesTheDrawerBeforeItsScreenPushes() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+
+        state.beginDrawerPush(.goals)
+
+        // The drawer is closing and nothing has pushed; the chat under it stays covered.
+        XCTAssertFalse(state.isDrawerOpen)
+        XCTAssertTrue(state.path.isEmpty)
+        XCTAssertEqual(state.pendingDrawerPush, .goals)
+        XCTAssertTrue(state.coversChat)
+
+        state.finishDrawerPush()
+
+        XCTAssertEqual(state.path, [.goals])
+        XCTAssertNil(state.pendingDrawerPush)
+        XCTAssertTrue(state.returnsToDrawer)
+        XCTAssertTrue(state.coversChat)
+
+        // A second completion (a retargeted animation) pushes nothing more.
+        state.finishDrawerPush()
+        XCTAssertEqual(state.path, [.goals])
+    }
+
+    func testADrawerRowPushesAtOnceWhenTheDrawerIsAlreadyClosed() {
+        var state = ShellNavigationState()
+
+        state.beginDrawerPush(.settings(nil))
+
+        XCTAssertEqual(state.path, [.settings(nil)])
+        XCTAssertNil(state.pendingDrawerPush)
+        XCTAssertTrue(state.returnsToDrawer)
+    }
+
+    func testReopeningTheDrawerTakesBackTheWaitingScreen() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+        state.beginDrawerPush(.goals)
+
+        state.isDrawerOpen = true
+        state.finishDrawerPush()
+
+        XCTAssertTrue(state.path.isEmpty)
+        XCTAssertTrue(state.isDrawerOpen)
+        XCTAssertFalse(state.returnsToDrawer)
+    }
+
+    func testAnotherChatOrScreenTakesBackTheWaitingScreen() {
+        var picked = ShellNavigationState()
+        picked.isDrawerOpen = true
+        picked.beginDrawerPush(.goals)
+        picked.select(SessionSummary(sessionId: "s1"))
+        picked.finishDrawerPush()
+        XCTAssertTrue(picked.path.isEmpty)
+        XCTAssertFalse(picked.coversChat)
+
+        var linked = ShellNavigationState()
+        linked.isDrawerOpen = true
+        linked.beginDrawerPush(.goals)
+        linked.showOnly(.dailyDeck)
+        linked.finishDrawerPush()
+        XCTAssertEqual(linked.path, [.dailyDeck])
+        XCTAssertFalse(linked.returnsToDrawer)
+    }
+
+    /// A deep link or a route can write the path directly while the drawer is still closing.
+    /// The drawer row's screen must not then land on top of it.
+    func testAScreenArrivingWhileTheDrawerClosesTakesBackTheWaitingScreen() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+        state.beginDrawerPush(.goals)
+        XCTAssertEqual(state.pendingDrawerPush, .goals)
+
+        state.path.append(.tasks)
+        XCTAssertNil(state.pendingDrawerPush)
+        state.finishDrawerPush()
+        XCTAssertEqual(state.path, [.tasks], "the row's screen is not stacked on the one that arrived")
+
+        // The same for a path set whole, as a route does.
+        state = ShellNavigationState()
+        state.isDrawerOpen = true
+        state.beginDrawerPush(.goals)
+        state.path = [.meals]
+        state.finishDrawerPush()
+        XCTAssertEqual(state.path, [.meals])
+    }
+
+    func testAChatPickedInTheDrawerSwapsUnderItAndLeavesTheDrawerToClose() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+        let revision = state.rootRevision
+
+        let closes = state.changeRootUnderDrawer { $0.select(SessionSummary(sessionId: "s1")) }
+
+        XCTAssertTrue(closes)
+        XCTAssertEqual(state.selectedSessionID, "s1")
+        XCTAssertEqual(state.rootRevision, revision + 1)
+        XCTAssertTrue(state.isDrawerOpen)
+        XCTAssertTrue(state.coversChat)
+
+        // With the drawer closed there is nothing to close: the chat just swaps.
+        var closed = ShellNavigationState()
+        closed.push(.tasks)
+        XCTAssertFalse(closed.changeRootUnderDrawer { $0.select(SessionSummary(sessionId: "s2")) })
+        XCTAssertFalse(closed.isDrawerOpen)
+        XCTAssertTrue(closed.path.isEmpty)
+    }
+
     func testAScreenPushedOverItStillReturnsToTheDrawer() {
         var state = ShellNavigationState()
         state.pushFromDrawer(.brain)

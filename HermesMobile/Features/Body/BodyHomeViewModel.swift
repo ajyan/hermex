@@ -11,6 +11,8 @@ private func bodyIsCancellation(_ error: Error) -> Bool {
 @Observable
 final class BodyHomeViewModel {
     private(set) var state: BrainLoadState<BodyHome> = .loading
+    /// True when the last refresh failed while an older home stays on screen.
+    private(set) var refreshFailed = false
     /// Why the last Accept or Skip didn't take; cleared by the next decision or a load.
     private(set) var decideError: String?
     /// Proposal ids with a decision in flight; further taps on them are ignored.
@@ -31,29 +33,56 @@ final class BodyHomeViewModel {
     @ObservationIgnored private let client: BodyDataClient
     @ObservationIgnored private let onAPIError: (Error) -> Void
     @ObservationIgnored private var generation = 0
+    /// This server's last good home and note, so the screen opens drawn and refreshes in place.
+    @ObservationIgnored private let cache: ModuleHomeCache.Slot?
 
-    init(client: BodyDataClient, onAPIError: @escaping (Error) -> Void = { _ in }) {
+    init(client: BodyDataClient, onAPIError: @escaping (Error) -> Void = { _ in },
+         cache: ModuleHomeCache.Slot? = nil) {
         self.client = client
         self.onAPIError = onAPIError
+        self.cache = cache
+        guard let home = cache?.value(BodyHome.self) else { return }
+        state = .loaded(home)
+        // Hulcher's note is kept only for the workout it is about.
+        if let note = cache?.value(BodyLatestNote.self), note.session.id == home.sessions.first?.id {
+            latestNote = note
+            noteLoaded = true
+        }
     }
 
-    /// Loads home. A refresh that fails (other than a 404) keeps what's on screen.
+    /// Loads home. A refresh that fails (other than a 404) keeps what's on screen, and Try again
+    /// goes back to the placeholder while it reads.
     func load() async {
         generation += 1
         let token = generation
+        if case .failed = state { state = .loading }
+        let sentAt = cache?.stamp()
         do {
             let home = try await client.home()
             guard token == generation, !Task.isCancelled else { return }
             activityError = nil
-            state = .loaded(home)
+            show(home, sentAt: sentAt)
             await loadLatestNote(home.sessions.first, token: token)
         } catch {
             guard token == generation, !bodyIsCancellation(error) else { return }
             onAPIError(error)
             let notFound = (error as? APIError)?.isNotFound ?? false
-            if case .loaded = state, !notFound { return }
+            if case .loaded = state, !notFound {
+                refreshFailed = true  // the older home stays, and says so
+                return
+            }
+            refreshFailed = false
+            if notFound { cache?.remove(BodyHome.self) }
             state = notFound ? .unavailable : .failed(error.localizedDescription)
         }
+    }
+
+    /// Shows a home the server answered with and keeps it for the next open. A read passes when
+    /// it was sent; an answer to a write passes nothing.
+    private func show(_ home: BodyHome, sentAt: Date? = nil) {
+        state = .loaded(home)
+        refreshFailed = false
+        cache?.save(home, sentAt: sentAt)
     }
 
     /// Reads the newest session for Hulcher's note. Home doesn't carry it, and a note is written a
@@ -68,7 +97,10 @@ final class BodyHomeViewModel {
         if latestNote?.session.id == newest.id { return }
         let session = try? await client.session(id: newest.id)
         guard token == generation, !Task.isCancelled else { return }
-        if let session { latestNote = session.coachNote.map { BodyLatestNote(session: newest, note: $0) } }
+        if let session {
+            latestNote = session.coachNote.map { BodyLatestNote(session: newest, note: $0) }
+            if let latestNote { cache?.save(latestNote) }
+        }
         noteLoaded = true
     }
 
@@ -85,7 +117,7 @@ final class BodyHomeViewModel {
         do {
             _ = try await client.decide(proposalID: proposal.id, accept: accept)
         } catch {
-            if BodyProposal.isAlreadyDecided(error) { return }
+            if BodyProposal.isAlreadyDecided(error) { return forget(proposal) }
             // Roll back even when cancelled, so a dismissed screen never loses the proposal.
             if !bodyIsCancellation(error) {
                 onAPIError(error)
@@ -94,6 +126,7 @@ final class BodyHomeViewModel {
             restore(proposal, at: index)
             return
         }
+        forget(proposal)
         if accept { await load() }
     }
 
@@ -119,7 +152,7 @@ final class BodyHomeViewModel {
         let token = generation
         do {
             let home = try await call(client)
-            if token == generation { state = .loaded(home) }
+            if token == generation { show(home) }
             return true
         } catch {
             guard !bodyIsCancellation(error) else { return false }
@@ -127,6 +160,13 @@ final class BodyHomeViewModel {
             activityError = "Couldn't save that. Try again."
             return false
         }
+    }
+
+    /// Takes a proposal the server has decided out of the kept home, so the next open doesn't
+    /// offer it again. Only that one: another still in flight may yet come back.
+    private func forget(_ proposal: BodyProposal) {
+        guard let cache, let home = cache.value(BodyHome.self) else { return }
+        cache.save(home.with(proposals: home.proposals.filter { $0.id != proposal.id }))
     }
 
     private func replaceProposals(_ proposals: [BodyProposal]) {
