@@ -87,6 +87,8 @@ struct DeckPalette: Equatable {
     static let letter = DeckPalette(.advisor, symbol: "heart", name: "Letter to her", shortName: "Letter")
     static let lookingBack = DeckPalette(.dusk, symbol: "arrow.uturn.backward.circle", name: "Looking back", shortName: "Back")
     static let lookingAhead = DeckPalette(.dusk, symbol: "sunrise", name: "Looking ahead", shortName: "Ahead")
+    /// The Us card: Us paper, with Brain › Us's mark (a heart on a page, not Letters' bare heart).
+    static let us = DeckPalette(.us, symbol: BrainModuleID.us.symbolName, name: "Us", shortName: "Us")
     /// Tell a story: a minute of speaking practice on video, in the practice paper.
     static let story = DeckPalette(.story, symbol: "waveform", name: "Tell a story", shortName: "Story")
     static let mandarin = DeckPalette(.mandarin, symbol: "character.bubble", name: "Mandarin practice", shortName: "Mandarin")
@@ -168,6 +170,7 @@ struct DeckPalette: Equatable {
         case .prompt:
             if card.isPast { return .lookingBack }
             if card.isFuture { return .lookingAhead }
+            if card.isUs { return .us }
             if card.isStory { return .story }
             return card.isMandarin ? .mandarin : card.isLetter ? .letter : card.isDream ? .dream : .advisor
         case .sleep: return .sleep

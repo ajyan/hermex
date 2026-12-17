@@ -164,7 +164,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let folders: [(String, BrainModuleID)] = [
             ("wiki/", .wiki), ("journal/", .journal), ("email_ingest/summaries/", .articles),
             ("crm/contacts/", .people), ("youtube_highlights/summaries/", .highlights),
-            ("daughter/letters/", .letters), ("memories/", .memories),
+            ("daughter/letters/", .letters), ("memories/", .memories), ("us/", .us),
         ]
         let path = link.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let module = folders.first(where: { path.hasPrefix($0.0) })?.1 else { return nil }
@@ -182,6 +182,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case .highlights: return "Open the video"
         case .letters: return "Open the letter"
         case .memories: return "Open the story"
+        case .us: return "Open in Us"
         }
     }
 
@@ -235,6 +236,11 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// The Looking ahead card: a question about who he's becoming, or a message to his future self (offering
     /// `returns`); on the day a message comes back, the message quoted in `thread`. Filed to the vault's future/.
     var isFuture: Bool { self.type == .prompt && self.itemKind == "future" }
+
+    /// The Us card: one private question about Alex and the two of them, on a rotating theme (its `title`:
+    /// Seeing her, Me as a partner, Us as parents, Our story), sometimes with a retro's words quoted in `thread`.
+    /// Drawn like Looking back; filed to the vault's us/, not the journal.
+    var isUs: Bool { self.type == .prompt && self.itemKind == "us" }
 
     /// The Tell a story card: a time of his life (`reason` "Tell a story · Fall 2003", `title` "You were 9",
     /// `context` the place), one question, and three `techniques`. He records a minute on video, rates it and
@@ -1177,12 +1183,20 @@ struct DeckFeedback: Codable, Equatable {
         case skip
         /// Show this kind of thing less.
         case less
+        /// Show more like this (the Us card's 👍). The card stays in the deck to answer.
+        case more
     }
 
     var verdict: Verdict
-    /// Ids from `DeckFeedback.reasons`.
+    /// Ids from `DeckFeedback.reasons(for:)`.
     var reasons: [String] = []
     var note: String?
+    /// The question on screen when the vote was given (a swapped-in alternate, or his own); set on the
+    /// Us card only, whose votes are about its question.
+    var question: String?
+
+    /// Whether the card leaves the deck: Skip and Less like this; More like this only records the vote.
+    var dismissesCard: Bool { verdict != .more }
 
     static let reasons: [(id: String, label: String)] = [
         ("topic", "Topic isn't me anymore"),
@@ -1190,17 +1204,31 @@ struct DeckFeedback: Codable, Equatable {
         ("repeat", "Seen it too often"),
         ("length", "Too long")
     ]
+
+    /// The Us card's reasons: about the question, since its theme is fixed.
+    static let usReasons: [(id: String, label: String)] = [
+        ("wording", "Wording's off"),
+        ("not_now", "Not now"),
+        ("heavy", "Too heavy"),
+        ("covered", "Covered it")
+    ]
+
+    /// The reason chips the feedback sheet offers on `card`.
+    static func reasons(for card: DeckCard) -> [(id: String, label: String)] {
+        card.isUs ? usReasons : reasons
+    }
 }
 
 extension DeckFeedback {
-    private enum CodingKeys: String, CodingKey { case verdict, reasons, note }
+    private enum CodingKeys: String, CodingKey { case verdict, reasons, note, question }
 
-    /// `reasons` and `note` may be missing; an unknown verdict fails only this answer.
+    /// `reasons`, `note` and `question` may be missing; an unknown verdict fails only this answer.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         verdict = try c.decode(Verdict.self, forKey: .verdict)
         reasons = (try? c.decodeIfPresent([String].self, forKey: .reasons)) ?? []
         note = try? c.decodeIfPresent(String.self, forKey: .note)
+        question = try? c.decodeIfPresent(String.self, forKey: .question)
     }
 }
 
@@ -1230,6 +1258,12 @@ enum DeckPage: Identifiable, Equatable {
             }
         }
         return pages
+    }
+
+    /// Whether the page is the Us card, whose swipe up opens its question's feedback.
+    var isUs: Bool {
+        if case .card(let card) = self { return card.isUs }
+        return false
     }
 
     /// Whether the page answers in place (a decision's answer box), so it needs the keyboard inset.

@@ -68,6 +68,7 @@ Each paper is one hue rendered as a glow that adapts to the appearance:
 | `orchid` | `#F3DDFB` / `#45105A` | `#8A2BB0` / `#DDA2F2` | Interview prep, everywhere, and the Brief's Daily Ask and search cards (the job search) |
 | `ledger` | `#EEF3D6` / `#2F3A0A` | `#4F6300` / `#C2DA6E` | (unused since 2026-11-13; a goal may still name it) |
 | `dusk` | `#F3E4EE` / `#4A1F3D` | `#8C3D74` / `#E7A3CF` | The weekly review's cards, Looking ahead |
+| `rose` | `#FFDADD` / `#5C1420` | `#B0203A` / `#FF8A96` | Us: the Brief's Us card, Brain › Us |
 | `kitchen` | `#E3EEDB` / `#22381A` | `#46682F` / `#B2D49A` | (unused since 2026-11-13; a goal may still name it) |
 
 ### The object key
@@ -85,6 +86,7 @@ Which paper each kind of thing wears is in [docs/design/object-key.md](docs/desi
 | Meals | `.meal` | `reading` |
 | Money | `.money` | `past` |
 | Reviews, Looking back, Looking ahead | `DeckPalette.week` | `dusk` |
+| Us: the Brief's Us card, Brain › Us (the Us page, the retros) | `.us` | `rose` |
 | Files, Feedback, Lessons, Tell a story | `.file`, `.feedback`, `.story` | `notes` |
 | Atlas's own machinery: every tool step, system cards | `.tool` | `plain` |
 

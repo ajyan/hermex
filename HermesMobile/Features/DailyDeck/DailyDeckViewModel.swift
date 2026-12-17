@@ -239,7 +239,7 @@ final class DailyDeckViewModel {
 
     /// Updates `visibility` only when it changes, so its readers redraw only then.
     private func syncVisibility() {
-        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback == nil ? nil : $0.key }),
+        let next = DeckVisibility(dismissed: Set(answers.compactMap { $0.value.feedback?.dismissesCard == true ? $0.key : nil }),
                                   weekVariant: Self.shownWeekVariant(cards: cards, answers: answers))
         if next != visibility { visibility = next }
     }
@@ -1110,12 +1110,22 @@ final class DailyDeckViewModel {
 
     /// Marks a card "Not for Me": it leaves the deck and its feedback is filed with the answers.
     func dismiss(_ card: DeckCard, feedback: DeckFeedback) {
+        lastDismissal = (card, answers[card.id])
+        update(card) { $0.feedback = Self.tidied(feedback) }
+        index = min(index, max(visiblePages.count - 1, 0))
+    }
+
+    /// Records feedback that keeps the card (More like this): filed with the answers, the card stays to
+    /// answer. Nil takes the vote back.
+    func vote(_ card: DeckCard, feedback: DeckFeedback?) {
+        update(card) { $0.feedback = feedback.map(Self.tidied) }
+    }
+
+    private static func tidied(_ feedback: DeckFeedback) -> DeckFeedback {
         var feedback = feedback
         feedback.note = feedback.note?.trimmingCharacters(in: .whitespacesAndNewlines)
         if feedback.note?.isEmpty == true { feedback.note = nil }
-        lastDismissal = (card, answers[card.id])
-        update(card) { $0.feedback = feedback }
-        index = min(index, max(visiblePages.count - 1, 0))
+        return feedback
     }
 
     /// Puts the last dismissed card back where it was and shows it.
@@ -1131,7 +1141,7 @@ final class DailyDeckViewModel {
     /// Brings back every card marked "Not for Me" on this deck, dropping their feedback.
     func restoreSkipped() {
         lastDismissal = nil
-        for card in cards where answers[card.id]?.feedback != nil {
+        for card in cards where answers[card.id]?.feedback?.dismissesCard == true {
             update(card) { $0.feedback = nil }
         }
     }
