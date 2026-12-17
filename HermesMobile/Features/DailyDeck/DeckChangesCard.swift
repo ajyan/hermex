@@ -150,10 +150,10 @@ struct DeckChangeFaceBlock: View {
                 DeckQuoteRow(text: quote, at: nil, palette: palette)
             }
             if let text = face.text {
-                Text(verbatim: text).font(AppFont.footnote()).foregroundStyle(Color.hxTextPrimary)
+                Text(verbatim: text).font(AppFont.body()).foregroundStyle(Color.hxTextPrimary)
             }
             if let question = face.question {
-                Text(verbatim: question).font(AppFont.footnote(weight: .semibold)).foregroundStyle(Color.hxTextPrimary)
+                Text(verbatim: question).font(AppFont.body(weight: .semibold)).foregroundStyle(Color.hxTextPrimary)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
