@@ -10,6 +10,10 @@ enum HXMotion {
     static let rowStagger = 0.08
     /// Dots in a calendar or strip filling one after another.
     static let dotStagger = 0.025
+    /// How long `draw` runs, for what has to follow a ring or a count once it is done.
+    static let drawDuration = 1.2
+    /// A beat after a card comes to rest, before an entrance on it starts.
+    static let settle = 0.25
     /// Things lighting up one after another on a card: the seal after the words, then each connection.
     static let lightStagger = 0.16
 
@@ -75,7 +79,7 @@ enum HXMotion {
 
     /// A number counting up or a ring drawing itself, once.
     static func draw(reduceMotion: Bool, delay: Double = 0) -> Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 1.2).delay(delay)
+        reduceMotion ? nil : .easeInOut(duration: drawDuration).delay(delay)
     }
 
     /// Atlas at work: one soft pulse that repeats until words arrive (`HXWorkingMark`). The only

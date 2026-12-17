@@ -135,7 +135,13 @@ struct DailyDeckView: View {
             }
             // Time on each card, for the style learner (DeckSignals.usage).
             .onChange(of: viewModel.currentCardID, initial: true) { _, id in viewModel.showCard(id) }
-            .onAppear { viewModel.screenAppeared() }
+            .onAppear {
+                // A brief this device kept is up before the first frame, with no placeholder and no fade; only a
+                // cold open shows the placeholder and swaps (DESIGN.md § States, Loading). A review a
+                // notification asked for opens from its own read instead.
+                if DailyBriefLaunch.shared.pending == nil { withoutAnimation { viewModel.showKeptCopy() } }
+                viewModel.screenAppeared()
+            }
             .onDisappear { viewModel.screenDisappeared() }
             .onChange(of: viewModel.isTodayFiled, initial: true) { _, filed in
                 // Filing today's brief is the answer the 07:30 and 08:00 notifications wait for.
@@ -227,13 +233,8 @@ struct DailyDeckView: View {
     private var deck: some View {
         VStack(spacing: HXSpace.xs) {
             if viewModel.visiblePages.count > 1 {
-                DeckProgressPips(
-                    pips: viewModel.progressPips,
-                    index: viewModel.index,
-                    ink: viewModel.currentPage.map { DeckPalette.of($0, inV2Weekly: viewModel.isSealedWeekly).ink }
-                        ?? Color.hxTextPrimary
-                )
-                .padding(.horizontal, HXSpace.gutter)
+                DeckPipsRow(viewModel: viewModel)
+                    .padding(.horizontal, HXSpace.gutter)
             }
             DeckStackView(viewModel: viewModel, feedbackCard: $feedbackCard, file: file)
         }
@@ -277,6 +278,23 @@ struct DailyDeckView: View {
                 break
             }
         }
+    }
+}
+
+/// The deck's pips, read from the deck in a view of their own: the screen's other redraws never work them
+/// out again, and the row itself redraws only when a pip or the page on top changes (`DeckProgressPips`
+/// compares equal otherwise).
+private struct DeckPipsRow: View {
+    let viewModel: DailyDeckViewModel
+
+    var body: some View {
+        DeckProgressPips(
+            pips: viewModel.progressPips,
+            index: viewModel.index,
+            ink: viewModel.currentPage.map { DeckPalette.of($0, inV2Weekly: viewModel.isSealedWeekly).ink }
+                ?? Color.hxTextPrimary
+        )
+        .equatable()
     }
 }
 

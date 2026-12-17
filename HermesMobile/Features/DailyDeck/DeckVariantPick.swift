@@ -8,6 +8,11 @@ struct DeckVariantPick: View {
     let viewModel: DailyDeckViewModel
     let palette: DeckPalette
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Taps on a face that changed the pick. The deck's signals also change when a deck is read or another
+    /// opens, so the tick and the border's motion follow this and not them.
+    @State private var picks = 0
+
     var body: some View {
         if let variant = card.variant {
             VStack(alignment: .leading, spacing: 10) {
@@ -28,6 +33,9 @@ struct DeckVariantPick: View {
                         .foregroundStyle(Color.hxTextSecondary)
                 }
             }
+            // The pick's border and the hint under the faces change together; the tick answers the pick.
+            .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: picks)
+            .hxSensoryFeedback(.selection, trigger: picks)
         }
     }
 
@@ -35,7 +43,9 @@ struct DeckVariantPick: View {
     private func faceButton(_ id: String, _ preview: String, _ whole: Bool) -> some View {
         let isPicked = viewModel.signals.pick == DeckPick(card: card.id, chose: id)
         return Button {
+            let before = viewModel.signals.pick
             viewModel.choose(id, on: card)
+            if viewModel.signals.pick != before { picks += 1 }
         } label: {
             Text(verbatim: preview)
                 .font(AppFont.body())
