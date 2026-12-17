@@ -192,7 +192,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Loading.** Cache first, then the network in place. Only a cold open shows a placeholder (`HXModuleHomePlaceholder`, `HXPlaceholderLines`), shaped like what will arrive. The swap is `.hxLoadSwap(phase)`. A bare spinner is for a control that is busy, never for a screen.
 - **Empty** (`HXEmptyState`). A symbol in the place's glow, one line saying what would be here, and the one action that fills it. An empty list never repeats "nothing" per row.
 - **Failed** (`HXFailedView`). What couldn't load, why, and **Try again**.
-- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While a turn has produced no words: Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
+- **Working** (`HXWorkingMark`, `ChatWorkingRowView`). While the newest thing in a turn is not reply text (it rests while words arrive, and returns when a tool runs after them): Atlas's mark, three stars in the control color with light hopping from one to the next, beside the elapsed time ("Working for 12s"). Tool steps say what it is doing, as chips, once there are any.
 
 ## Motion
 
