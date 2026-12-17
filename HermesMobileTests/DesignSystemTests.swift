@@ -4,6 +4,16 @@ import XCTest
 @testable import HermesMobile
 
 final class DesignSystemTests: XCTestCase {
+    func testACardsHeadlineLeavesItsHueOnceItRunsLong() {
+        XCTAssertFalse(DeckPalette.isLongHeadline("How did you sleep?"))
+        XCTAssertFalse(DeckPalette.isLongHeadline("Good work stays invisible until you surface it"))
+        XCTAssertTrue(DeckPalette.isLongHeadline("Walk me through the last time you felt a hard hour coming on."))
+        let long = "Walk me through the last time you felt a hard hour coming on."
+        XCTAssertEqual(DeckPalette.advisor.headline(for: "How did you sleep?"), HermexPaper.advisor.glow)
+        XCTAssertEqual(DeckPalette.advisor.headline(for: long), Color.hxTextPrimary)
+        XCTAssertEqual(DeckPalette.tracker.headline(for: "This week"), Color.hxTextPrimary, "a neutral card's title is ink")
+    }
+
     private func entries(_ calls: [(String, [String: JSONValue])], isLive: Bool = false) -> [ToolCallLogEntry] {
         let toolCalls = calls.enumerated().map { index, call in
             ToolCall(id: "call-\(index)", name: call.0, preview: nil, args: call.1, isCompleted: !isLive)

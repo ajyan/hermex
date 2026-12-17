@@ -68,7 +68,7 @@ struct WeekCoverCard: View {
             if let recap = card.recap {
                 // "This week was about: <question>", when the week had a question.
                 Text(verbatim: recap)
-                    .font(AppFont.footnote())
+                    .font(AppFont.body())
                     .foregroundStyle(palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)

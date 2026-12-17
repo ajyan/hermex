@@ -89,7 +89,7 @@ struct DeckMandarinCard: View {
                 playButton(line.hanzi, size: 40)
             }
             if let hook = line.hook ?? line.english {
-                Text(verbatim: hook).font(AppFont.footnote()).foregroundStyle(palette.colors.secondaryInk)
+                Text(verbatim: hook).font(AppFont.body()).foregroundStyle(palette.colors.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
