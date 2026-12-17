@@ -10,6 +10,8 @@ enum HXMotion {
     static let rowStagger = 0.08
     /// Dots in a calendar or strip filling one after another.
     static let dotStagger = 0.025
+    /// Things lighting up one after another on a card: the seal after the words, then each connection.
+    static let lightStagger = 0.16
 
     // MARK: Controls
 
@@ -77,9 +79,25 @@ enum HXMotion {
     }
 
     /// Atlas at work: one soft pulse that repeats until words arrive (`HXWorkingMark`). The only
-    /// repeating curve; Reduce Motion holds the mark still.
-    static func breathe(reduceMotion: Bool) -> Animation? {
+    /// repeating curve; Reduce Motion holds the mark still. `step` (of `steps`) starts a star that
+    /// far into the 1.6 s, so the light hops from one of the mark's stars to the next.
+    static func breathe(reduceMotion: Bool, step: Int = 0, of steps: Int = 1) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: 1.6).repeatForever(autoreverses: false)
+            .delay(1.6 * Double(step) / Double(max(steps, 1)))
+    }
+
+    // MARK: Light
+
+    /// A shell of light crossing a card's stars once, as the card comes on top or opens
+    /// (`hxWake`, DESIGN.md § Light). Reduce Motion plays nothing.
+    static func wake(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 1.1)
+    }
+
+    /// A spark crossing from one thing to another: the fan's light hopping to the card under
+    /// the finger, a page's light reaching what it links to. Reduce Motion snaps.
+    static func spark(reduceMotion: Bool, delay: Double = 0) -> Animation? {
+        reduceMotion ? nil : .smooth(duration: 0.4, extraBounce: 0).delay(delay)
     }
 
     // MARK: Chat

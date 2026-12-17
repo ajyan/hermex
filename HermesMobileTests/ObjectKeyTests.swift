@@ -20,6 +20,7 @@ final class ObjectKeyTests: XCTestCase {
         XCTAssertEqual(HermexPaper.training, .video, "DESIGN.md: Body and Sleep wear video")
         XCTAssertEqual(HermexPaper.goals, .book, "DESIGN.md: Goals' drawer row wears book")
         XCTAssertEqual(HermexPaper.prep, .orchid, "DESIGN.md: Interview prep, everywhere, wears orchid")
+        XCTAssertEqual(HermexPaper.us, .rose, "DESIGN.md: Us (the Brief's Us card and Brain › Us) wears rose")
     }
 
     func testEveryToolStepWearsTheToolPaper() {
@@ -46,6 +47,7 @@ final class ObjectKeyTests: XCTestCase {
         }
         XCTAssertEqual(BrainModuleID.people.paper, .advisor, "DESIGN.md: inside the Brain, a person wears advisor")
         XCTAssertEqual(BrainModuleID.letters.paper, .advisor, "DESIGN.md: inside the Brain, letters wear advisor (a letter is to a person)")
+        XCTAssertEqual(BrainModuleID.us.paper, .us, "DESIGN.md: inside the Brain, the Us page and the retros wear rose, the Us card's")
     }
 
     func testTheShelfWearsItsBooksPaper() {
@@ -84,6 +86,7 @@ final class ObjectKeyTests: XCTestCase {
             (.mood, .advisor, "DESIGN.md: Energy and mood wears advisor"),
             (.lessons, .notes, "DESIGN.md: Lessons wear notes"),
             (.mandarin, .mandarin, "DESIGN.md: the Mandarin practice card wears mandarin"),
+            (.us, .rose, "DESIGN.md: the Us card wears rose"),
         ]
         for (palette, paper, rule) in cases {
             XCTAssertEqual(palette.colors, paper, rule)
@@ -224,12 +227,12 @@ final class ObjectKeyTests: XCTestCase {
         var worn: [(HermexPaper, String)] = [
             (.request, "request"), (.knowledge, "knowledge"), (.file, "file"), (.recall, "recall"), (.tool, "tool"),
             (.money, "money"), (.feedback, "feedback"), (.meal, "meal"), (.training, "training"), (.goals, "goals"),
-            (.prep, "prep"),
+            (.prep, "prep"), (.us, "us"),
         ]
         let palettes: [DeckPalette] = [
             .opener, .section, .weekQuestion, .tracker, .habits, .quote, .book, .wiki, .reading, .notes, .video, .past, .journal,
             .money, .training, .sleep, .advisor, .letter, .lookingBack, .lookingAhead, .story, .mandarin, .dinner, .dream,
-            .plain, .people, .followUps, .theme, .mood, .lessons, .recap, .changes, .week, .ask, .search,
+            .plain, .people, .followUps, .theme, .mood, .lessons, .recap, .changes, .week, .ask, .search, .us,
         ]
         worn += palettes.map { ($0.colors, "DeckPalette \($0.name)") }
         worn += GoalPaper.choices.map { ($0.colors, "GoalPaper \($0.name)") }

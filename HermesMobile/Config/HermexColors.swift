@@ -165,7 +165,11 @@ struct HermexPaper: Equatable {
     /// between `notes`' violet and `dusk`'s plum, so practice never reads as the Brain's `wiki` mint.
     static let orchid = HermexPaper(paper: 0xF3DDFB, ink: 0x45105A, glowLight: 0x8A2BB0, glowDark: 0xDDA2F2, hue: 0xB65BD9)
 
-    static let all: [HermexPaper] = [.opener, .quote, .book, .wiki, .reading, .notes, .video, .past, .advisor, .plain, .mandarin, .ledger, .dusk, .kitchen, .orchid]
+    /// Us: the Brief's daily card about Alex and the two of them, and Brain › Us. A warm rose-red, in the
+    /// gap between `book`'s pink and `mandarin`'s coral, so it never reads as a goal or as practice.
+    static let rose = HermexPaper(paper: 0xFFDADD, ink: 0x5C1420, glowLight: 0xB0203A, glowDark: 0xFF8A96, hue: 0xE8505A)
+
+    static let all: [HermexPaper] = [.opener, .quote, .book, .wiki, .reading, .notes, .video, .past, .advisor, .plain, .mandarin, .ledger, .dusk, .kitchen, .orchid, .rose]
 }
 
 /// Spending's category colors on Money's charts: the share ring, the legend and row dots, the

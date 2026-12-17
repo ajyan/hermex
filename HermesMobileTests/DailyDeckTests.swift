@@ -2256,6 +2256,225 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(viewModel.signals.usage["book"]?.seconds, 40)
     }
 
+    // MARK: Landing a written answer
+
+    @MainActor
+    func testWordsTypedInTheSheetDoNotShowOnTheCardUntilItCloses() async throws {
+        let viewModel = try await loadedViewModel(Self.deckJSON)
+        let card = viewModel.cards[1]
+        let pip = { viewModel.progressPips.first { $0.id == viewModel.visiblePages[1].id }?.isAnswered }
+        XCTAssertEqual(viewModel.visiblePages[1].id, DeckPage.card(card).id)
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertEqual(viewModel.answer(for: card)?.text, "Ship it today.", "the words are kept as they are typed")
+        XCTAssertNil(viewModel.shownText(for: card), "but the card behind the sheet stays as it was")
+        XCTAssertEqual(pip(), false)
+        XCTAssertEqual(viewModel.landing.count, 0)
+
+        XCTAssertTrue(viewModel.endWriting(card))
+        XCTAssertEqual(viewModel.shownText(for: card), "Ship it today.")
+        XCTAssertEqual(pip(), true)
+        XCTAssertEqual(viewModel.landing.count, 1)
+        XCTAssertEqual(viewModel.landing.card, card.id)
+    }
+
+    @MainActor
+    func testClosingTheSheetWithNothingNewLandsNothing() async throws {
+        let viewModel = try await loadedViewModel(Self.deckJSON)
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        XCTAssertFalse(viewModel.endWriting(card), "opened and closed")
+
+        viewModel.setText("Ship it.", for: card)
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it. ", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "only a trailing space")
+
+        viewModel.beginWriting(card)
+        viewModel.setText("", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "emptied: nothing lands")
+        XCTAssertEqual(viewModel.landing.count, 0)
+        XCTAssertFalse(viewModel.endWriting(card), "a second close has nothing to end")
+    }
+
+    @MainActor
+    func testALandedAnswerAsksWhatItConnectsToOnce() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+
+        viewModel.beginWriting(card)
+        viewModel.setText(" Ship it today. ", for: card)
+        XCTAssertTrue(client.connectionRequests.isEmpty, "typing asks nothing")
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+
+        XCTAssertEqual(client.connectionRequests.map(\.text), ["Ship it today."])
+        XCTAssertEqual(client.connectionRequests.first?.date, "2026-10-04")
+        XCTAssertEqual(viewModel.connections[card.id]?.pages.map(\.id), ["wiki/shipping.md"])
+    }
+
+    @MainActor
+    func testConnectionsForWordsThatHaveSinceChangedAreDropped() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        let (held, release) = AsyncStream<Void>.makeStream()
+        client.connectionsGate = { for await _ in held { break } }
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        let lookup = viewModel.connectionLookup(for: card)
+        // He edits the answer while the lookup is out.
+        viewModel.setText("Rest today.", for: card)
+        release.yield()
+        await lookup?.value
+
+        XCTAssertNil(viewModel.connections[card.id], "an answer never wears another answer's connections")
+    }
+
+    @MainActor
+    func testAServerWithoutTheRouteShowsNoConnectionsAndIsAskedOnce() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertTrue(viewModel.endWriting(card), "the answer still lands")
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertNil(viewModel.connections[card.id])
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it tomorrow.", for: card)
+        XCTAssertTrue(viewModel.endWriting(card))
+        XCTAssertNil(viewModel.connectionLookup(for: card), "a server that said 404 isn't asked again")
+        XCTAssertEqual(client.connectionRequests.count, 1)
+    }
+
+    @MainActor
+    func testANewAnswerDropsTheOldConnectionsAndCountsOnItsOwnCard() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping"),
+                                             BrainRef(module: .wiki, id: "", title: "No page")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1], other = viewModel.cards[3]
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertEqual(viewModel.connections[card.id]?.pages.map(\.id), ["wiki/shipping.md"], "a page with no id is dropped")
+
+        // He opens the sheet again: the lookup's words are still what the card shows.
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today, then rest.", for: card)
+        XCTAssertNotNil(viewModel.connections[card.id], "typing leaves the card as it was")
+        viewModel.endWriting(card)
+        XCTAssertNil(viewModel.connections[card.id], "new words: the old connections are gone until theirs come")
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertEqual(client.connectionRequests.map(\.text), ["Ship it today.", "Ship it today, then rest."])
+
+        viewModel.beginWriting(other)
+        viewModel.setText("Still true.", for: other)
+        viewModel.endWriting(other)
+        XCTAssertEqual(viewModel.landing.perCard[card.id], 2, "another card's landing never replays this card's seal")
+        XCTAssertEqual(viewModel.landing.perCard[other.id], 1)
+        XCTAssertEqual(viewModel.landing.count, 3)
+
+        viewModel.beginWriting(card)
+        viewModel.setText("", for: card)
+        viewModel.endWriting(card)
+        XCTAssertNil(viewModel.connections[card.id], "a cleared answer connects to nothing")
+    }
+
+    @MainActor
+    func testConnectionsThatComeBackWhileTheSheetIsOpenAgainAreKept() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        let (held, release) = AsyncStream<Void>.makeStream()
+        client.connectionsGate = { for await _ in held { break } }
+
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        let lookup = viewModel.connectionLookup(for: card)
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today!", for: card)
+        release.yield()
+        await lookup?.value
+        XCTAssertNotNil(viewModel.connections[card.id], "the card still shows the landed words")
+
+        viewModel.setText("Ship it today.", for: card)
+        XCTAssertFalse(viewModel.endWriting(card), "back to the landed words: nothing new")
+        XCTAssertNotNil(viewModel.connections[card.id])
+    }
+
+    @MainActor
+    func testAnotherDaysDeckNeverWearsThisDaysHoldOrConnections() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-03.morning.json", "2026-10-04.morning.json"], deck: Self.deckJSON)
+        client.connectionsAnswer = .success([BrainRef(module: .wiki, id: "wiki/shipping.md", title: "Shipping")])
+        let viewModel = makeViewModel(client)
+        await viewModel.load()
+        let card = viewModel.cards[1]
+        viewModel.beginWriting(card)
+        viewModel.setText("Ship it today.", for: card)
+        viewModel.endWriting(card)
+        await viewModel.connectionLookup(for: card)?.value
+        XCTAssertNotNil(viewModel.connections[card.id])
+        viewModel.beginWriting(card)
+
+        await viewModel.show(date: "2026-10-03")
+
+        XCTAssertNil(viewModel.connections[card.id], "the same card id on another day")
+        XCTAssertNil(viewModel.writingHold)
+        XCTAssertFalse(viewModel.endWriting(card), "the other day's sheet lands nothing here")
+    }
+
+    func testConnectionsDecodeTolerantly() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let json = #"{"connections": [{"module": "wiki", "id": "wiki/a.md", "title": "A", "tags": ["x"], "extra": 1},"# +
+            #"{"module": "a-module-from-the-future", "id": "x"}, 7, {"module": "people", "id": "crm/contacts/B.md"}], "more": true}"#
+        let decoded = try decoder.decode(BriefConnections.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.connections.map(\.id), ["wiki/a.md", "crm/contacts/B.md"])
+        XCTAssertEqual(try decoder.decode(BriefConnections.self, from: Data("{}".utf8)).connections, [])
+    }
+
+    func testTwoPagesWithOneTitleShowAsOneConnection() throws {
+        let json = #"{"connections": [{"module": "people", "id": "crm/contacts/Sam Lee.md", "title": "Sam Lee"},"# +
+            #"{"module": "wiki", "id": "wiki/sam-lee.md", "title": "sam lee"}, {"module": "wiki", "id": "wiki/b.md", "title": "B"}]}"#
+        let decoded = try JSONDecoder().decode(BriefConnections.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.connections.map(\.id), ["crm/contacts/Sam Lee.md", "wiki/b.md"], "the nearer page keeps the name")
+    }
+
+    func testOnlyAJustLandedAnswerOrJustFoundConnectionsLightUp() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let landing = DeckLanding(count: 1, card: "a", at: now)
+        XCTAssertTrue(landing.isFresh(for: "a", now: now.addingTimeInterval(0.5)))
+        XCTAssertFalse(landing.isFresh(for: "b", now: now), "another card's landing")
+        XCTAssertFalse(landing.isFresh(for: "a", now: now.addingTimeInterval(10)), "drawn again later, it is simply there")
+        let found = DeckConnections(pages: [], at: now)
+        XCTAssertTrue(found.isFresh(now: now.addingTimeInterval(1)))
+        XCTAssertFalse(found.isFresh(now: now.addingTimeInterval(10)))
+    }
+
     @MainActor
     private func loadedViewModel(_ json: String) async throws -> DailyDeckViewModel {
         store.setWorkspace("/vault", for: server)
@@ -3108,6 +3327,18 @@ final class ScriptedDailyDeckClient: DailyDeckDataClient, @unchecked Sendable {
     }
 
     func goalsToday() async throws -> String { try serverToday.get() }
+
+    /// The connects route's answer; a 404 (the default) is a server without it.
+    var connectionsAnswer: Result<[BrainRef], Error> = .failure(APIError.http(statusCode: 404, body: nil))
+    /// Runs inside `connections` before it answers, to hold a lookup in flight.
+    var connectionsGate: (@Sendable () async -> Void)?
+    private(set) var connectionRequests: [(text: String, date: String)] = []
+
+    func connections(text: String, date: String) async throws -> [BrainRef] {
+        connectionRequests.append((text, date))
+        await connectionsGate?()
+        return try connectionsAnswer.get()
+    }
 
     func confirmWeek(_ request: GoalWeekRequest) async throws {
         weekRequests.append(request)
