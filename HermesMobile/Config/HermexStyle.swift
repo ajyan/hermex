@@ -593,17 +593,20 @@ extension View {
     /// Makes a card open into itself (DESIGN.md § Components, Open card): a tap zooms the card
     /// to fill the screen in its role's fill, showing `full`, under a close button and `title`,
     /// with `action` pinned at the foot. Controls inside the card keep their taps, and a touch
-    /// that moves (a swipe) never opens it. The action runs once the card has closed.
+    /// that moves (a swipe) never opens it. The action runs once the card has closed. A row that
+    /// opens this way passes `press` (`.row`), so it answers the finger like any other row; a card
+    /// in a swipe stack passes none, since the hand is already moving it.
     /// `seed` names the card's own stars for the light it opens with (DESIGN.md § Light), so the
     /// open card keeps the sky it has in its stack.
     func opensAsFullCard<Full: View>(
         _ role: HXCardRole,
         title: String? = nil,
         seed: String? = nil,
+        press: HXPressStyle.Variant? = nil,
         action: HXCardAction? = nil,
         @ViewBuilder full: @escaping () -> Full
     ) -> some View {
-        modifier(OpensAsFullCard(role: role, title: title, seed: seed, action: action, full: full))
+        modifier(OpensAsFullCard(role: role, title: title, seed: seed, press: press, action: action, full: full))
     }
 }
 
@@ -611,6 +614,7 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
     let role: HXCardRole
     let title: String?
     let seed: String?
+    let press: HXPressStyle.Variant?
     let action: HXCardAction?
     let full: () -> Full
 
@@ -626,15 +630,7 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
     func body(content: Content) -> some View {
         // Read here, not only in the cover's closure, so the cover is built with this tap's point.
         let touched = touch
-        content
-            .matchedTransitionSource(id: Self.sourceID, in: zoom) { source in
-                source.clipShape(role.shape)
-            }
-            .contentShape(role.shape)
-            .onTapGesture(coordinateSpace: .global) { location in
-                touch = location
-                isOpen = true
-            }
+        tappable(content)
             .accessibilityAction(named: Text(verbatim: "Open Card")) {
                 touch = nil
                 isOpen = true
@@ -647,6 +643,30 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
                 }, content: full)
                 .navigationTransition(.zoom(sourceID: Self.sourceID, in: zoom))
             }
+    }
+
+    /// The card as its own zoom source, opening on a tap (whose point the open card's light leaves
+    /// from); with `press`, as a button in that press style.
+    @ViewBuilder
+    private func tappable(_ content: Content) -> some View {
+        let source = content
+            .matchedTransitionSource(id: Self.sourceID, in: zoom) { source in
+                source.clipShape(role.shape)
+            }
+            .contentShape(role.shape)
+        if let press {
+            // A button gives no point, so a row's open card lights from its middle.
+            Button {
+                touch = nil
+                isOpen = true
+            } label: { source }
+                .buttonStyle(.hxPress(press))
+        } else {
+            source.onTapGesture(coordinateSpace: .global) { location in
+                touch = location
+                isOpen = true
+            }
+        }
     }
 
     private func runPending() {

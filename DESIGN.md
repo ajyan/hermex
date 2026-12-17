@@ -233,7 +233,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 
 **Haptics** go through `.hxSensoryFeedback`, which honors Settings' Haptic Feedback switch; never call `.sensoryFeedback` directly. A success plays as the server takes the write, from a counter the view model bumps on each one that lands (`landedCheckIns`, `landedLogs`), not on the tap.
 
-A live chip fades in as its call arrives (off for replays and under Reduce Motion), and opening the log uses `disclosure`. A card or chip that opens a screen is its zoom source (`.zoomSource(for:cornerRadius:)`): the screen grows out of it and shrinks back into it on the way back, with the system's crossfade under Reduce Motion. Goal cards, Brain home rows, link cards, module grid cards, and chat citation chips zoom; screens the drawer opens slide in as usual.
+A live chip fades in as its call arrives (off for replays and under Reduce Motion), and opening the log uses `disclosure`. A card or chip that opens a screen is its zoom source (`.zoomSource(for:cornerRadius:)`): the screen grows out of it and shrinks back into it on the way back, with the system's crossfade under Reduce Motion. Goal cards, every Brain row, card and chip that opens a page (home, list and search rows, link cards, the reader's rows, the shelf's source chip), module grid cards, and chat citation chips zoom; screens the drawer opens slide in as usual.
 
 **Nothing loops or repaints continuously**, with seven exceptions, each still under Reduce Motion:
 

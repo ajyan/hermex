@@ -1,6 +1,23 @@
 import SwiftData
 import SwiftUI
 
+/// A sectioned list's sections and zoom claims, kept for a list revision (`BrainListViewModel.revision`),
+/// so a body pass that doesn't change the list (the page spinner coming and going, a query typed)
+/// reuses them instead of walking every loaded item again.
+@MainActor
+final class BrainListSectionsMemo {
+    private var revision: Int?
+    private var kept = BrainListLayout.Sectioned()
+
+    func sectioned(_ list: BrainList, module: BrainModuleID, revision: Int) -> BrainListLayout.Sectioned {
+        if self.revision == revision { return kept }
+        let sections = BrainListLayout.sections(list)
+        kept = BrainListLayout.Sectioned(sections: sections, zoom: BrainListLayout.zoomClaims(sections, module: module))
+        self.revision = revision
+        return kept
+    }
+}
+
 /// Pure list shaping shared by the module lists and highlights, kept out of the views
 /// so it can be tested.
 enum BrainListLayout {
@@ -106,6 +123,30 @@ enum BrainListLayout {
         BrainPersonLayout.DayMath(today: today, calendar: calendar).daysAgo(iso).map(BrainPeopleLayout.elapsed)
     }
 
+    /// Which row of a sectioned list each page zooms out of: the first section that shows it.
+    static func zoomClaims(_ sections: [Section], module: BrainModuleID) -> BrainZoomClaims {
+        var claims = BrainZoomClaims()
+        for section in sections {
+            for item in section.items { claims.claim(.page(module, item.id), section: section.title) }
+        }
+        return claims
+    }
+
+    /// A sectioned list's sections and zoom claims, as `BrainListSectionsMemo` keeps them.
+    struct Sectioned: Equatable {
+        var sections: [Section] = []
+        var zoom = BrainZoomClaims()
+    }
+
+    /// The same for the People sections above Everyone, which may share a person (due and seen lately).
+    static func zoomClaims(_ sections: [BrainPeopleLayout.Section]) -> BrainZoomClaims {
+        var claims = BrainZoomClaims()
+        for section in sections {
+            for row in section.rows { claims.claim(.page(.people, row.id), section: section.id) }
+        }
+        return claims
+    }
+
     /// One grid row of cards, identified by its first item's id.
     struct Chunk: Equatable {
         let id: String
@@ -177,6 +218,8 @@ struct BrainModuleListView: View {
     @State private var relationship: String?
     /// People only: the rows for the current list, search and relationship.
     @State private var peopleRows = BrainPeopleRowsMemo()
+    /// Wiki and Letters: the list's sections and the row each page zooms out of, for the current list.
+    @State private var listSections = BrainListSectionsMemo()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
 
@@ -301,6 +344,11 @@ struct BrainModuleListView: View {
         .brainRoute(.page(module, id))
     }
 
+    private func sectioned(_ list: BrainList) -> (sections: [BrainListLayout.Section], zoom: BrainZoomClaims) {
+        let kept = listSections.sectioned(list, module: module, revision: viewModel.revision)
+        return (kept.sections, kept.zoom)
+    }
+
     // MARK: People
 
     @ViewBuilder
@@ -309,6 +357,8 @@ struct BrainModuleListView: View {
         let items = peopleRows.rows(for: viewModel, query: query, relationship: relationship)
         let relationships = viewModel.peopleRelationships
         let lastID = items.last?.id
+        // A person can sit in a section and again in Everyone; the first row that shows them is their zoom source.
+        let zoom = query.isEmpty ? BrainListLayout.zoomClaims(peopleHome.sections) : BrainZoomClaims()
         // A search covers everyone, so the sections step aside while there's a query.
         if query.isEmpty {
             ForEach(peopleHome.sections) { section in
@@ -316,6 +366,8 @@ struct BrainModuleListView: View {
                     ForEach(section.rows) { row in
                         NavigationLink(value: link(row.id)) {
                             BrainPeopleSectionRow(row: row)
+                                .brainZoomSource(.page(.people, row.id),
+                                                 owns: zoom.owns(.page(.people, row.id), section: section.id))
                         }
                         .brainListRow()
                     }
@@ -328,6 +380,7 @@ struct BrainModuleListView: View {
             ForEach(items, id: \.id) { item in
                 NavigationLink(value: link(item.id)) {
                     BrainPeopleRow(item: item)
+                        .brainZoomSource(.page(.people, item.id), owns: zoom.isFree(.page(.people, item.id)))
                 }
                 .brainListRow()
                 .onAppear { if item.id == lastID { loadMore() } }
@@ -406,12 +459,14 @@ struct BrainModuleListView: View {
             ForEach(matches, id: \.id) { item in
                 NavigationLink(value: link(item.id)) {
                     BrainWikiRow(item: item)
+                        .brainZoomSource(.page(.wiki, item.id))
                 }
                 .brainListRow()
             }
             NavigationLink(value: ShellPushDestination.brainRoute(.searchAll(.wiki, query: query))) {
                 HXRow(leading: { BrainModuleIcon(systemName: "text.magnifyingglass") },
                          title: "Search inside pages for \u{201C}\(query)\u{201D}")
+                    .brainZoomSource(.searchAll(.wiki, query: query))
             }
             .brainListRow()
         } header: {
@@ -420,13 +475,16 @@ struct BrainModuleListView: View {
     }
 
     private func wikiGroups(_ list: BrainList) -> some View {
-        let sections = BrainListLayout.sections(list)
+        // "Recently updated" repeats pages; the first row that shows a page is its zoom source.
+        let (sections, zoom) = sectioned(list)
         let lastID = sections.last?.items.last?.id
         return ForEach(sections, id: \.title) { section in
             Section {
                 ForEach(section.items, id: \.id) { item in
                     NavigationLink(value: link(item.id)) {
                         BrainWikiRow(item: item)
+                            .brainZoomSource(.page(module, item.id),
+                                             owns: zoom.owns(.page(module, item.id), section: section.title))
                     }
                     .brainListRow()
                     .onAppear { if item.id == lastID { loadMore() } }
@@ -459,7 +517,7 @@ struct BrainModuleListView: View {
 
     /// Letters to her by month, newest first: the day, and the prompt he answered.
     private func letterSections(_ list: BrainList) -> some View {
-        let sections = BrainListLayout.sections(list)
+        let (sections, zoom) = sectioned(list)
         let lastID = sections.last?.items.last?.id
         return ForEach(sections, id: \.title) { section in
             Section {
@@ -470,6 +528,8 @@ struct BrainModuleListView: View {
                             title: item.title,
                             subtitle: item.preview
                         )
+                        .brainZoomSource(.page(module, item.id),
+                                         owns: zoom.owns(.page(module, item.id), section: section.title))
                     }
                     .brainListRow()
                     .onAppear { if item.id == lastID { loadMore() } }

@@ -133,13 +133,56 @@ struct DeckFrontRowView: View {
     private func pips(_ checkIn: DeckRowCheckIn, ink: Color) -> some View {
         let done = checkIn.pipsDone
         return HStack(spacing: 0) {
-            ForEach(0..<max(row.target, done), id: \.self) { index in
-                DeckDot(state: index < done ? "done" : "missed", ink: ink)
-            }
+            DeckPips(done: done, count: max(row.target, done), ink: ink)
             checkIn.addButton()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: checkIn.spokenCount))
+    }
+}
+
+/// A counted row's pips, `done` of `count` filled. A pip that fills lands on `HXMotion.pop`, and several
+/// filling together land one after another, `HXMotion.dotStagger` apart. Each pip is keyed on whether it is
+/// filled, so a deck read that brings the same count moves nothing and a card coming back draws them as they are.
+struct DeckPips: View {
+    let done: Int
+    let count: Int
+    let ink: Color
+    var column: CGFloat = DeckDots.column
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The count drawn: it follows `done` one pass behind, once `from` says where the fill starts.
+    @State private var shown: Int
+    /// The count before the last change.
+    @State private var from: Int
+
+    init(done: Int, count: Int, ink: Color, column: CGFloat = DeckDots.column) {
+        self.done = done
+        self.count = count
+        self.ink = ink
+        self.column = column
+        _shown = State(initialValue: done)
+        _from = State(initialValue: done)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<count, id: \.self) { index in
+                DeckDot(state: index < shown ? "done" : "missed", ink: ink, column: column)
+                    .animation(HXMotion.pop(reduceMotion: reduceMotion, delay: Self.landingDelay(of: index, from: from)),
+                               value: index < shown)
+            }
+        }
+        .onChange(of: done) { old, new in
+            from = old
+            shown = new
+        }
+    }
+
+    /// How long pip `index` waits to land when the count changes from `from`: the first to fill doesn't, and
+    /// each one after it waits a `dotStagger` more. A pip that was filled already, or empties, doesn't wait.
+    nonisolated static func landingDelay(of index: Int, from: Int) -> Double {
+        Double(max(index - from, 0)) * HXMotion.dotStagger
     }
 }
 
@@ -366,8 +409,6 @@ struct DeckYesterdayLine: View {
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         let picked = viewModel.answer(for: card)?.action
         VStack(alignment: .leading, spacing: 10) {
@@ -377,7 +418,7 @@ struct DeckYesterdayLine: View {
             HStack(spacing: 8) {
                 ForEach(card.options) { option in
                     ChoiceButton(title: option.label, isSelected: picked == option.id) {
-                        withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) { viewModel.pick(option.id, for: card) }
+                        viewModel.pick(option.id, for: card)
                     }
                 }
             }

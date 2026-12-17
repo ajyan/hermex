@@ -379,6 +379,105 @@ final class BrainConnectionsTests: XCTestCase {
         XCTAssertTrue(long.runs.contains { $0.foregroundColor != nil }, "still marked in the glow")
     }
 
+    // MARK: Zoom sources
+
+    func testTheFirstRowToClaimAPageIsItsZoomSource() {
+        var claims = BrainZoomClaims()
+        XCTAssertTrue(claims.isFree(.page(.wiki, "a")))
+        claims.claim(.page(.wiki, "a"), section: "one", row: 2)
+        claims.claim(.page(.wiki, "a"), section: "two")
+        XCTAssertTrue(claims.owns(.page(.wiki, "a"), section: "one", row: 2))
+        XCTAssertFalse(claims.owns(.page(.wiki, "a"), section: "one", row: 0))
+        XCTAssertFalse(claims.owns(.page(.wiki, "a"), section: "two"))
+        XCTAssertFalse(claims.isFree(.page(.wiki, "a")))
+        XCTAssertFalse(claims.owns(.page(.people, "a"), section: "one", row: 2), "another module's page is another route")
+    }
+
+    func testAListPageRepeatedInALaterSectionZoomsFromTheFirst() {
+        let list = BrainList(items: [BrainItem(module: .wiki, id: "a"), BrainItem(module: .wiki, id: "b")],
+                             groups: [BrainGroup(title: "Recently updated", ids: ["b"]),
+                                      BrainGroup(title: "Concepts", ids: ["a", "b"])])
+        let claims = BrainListLayout.zoomClaims(BrainListLayout.sections(list), module: .wiki)
+        XCTAssertTrue(claims.owns(.page(.wiki, "b"), section: "Recently updated"))
+        XCTAssertFalse(claims.owns(.page(.wiki, "b"), section: "Concepts"))
+        XCTAssertTrue(claims.owns(.page(.wiki, "a"), section: "Concepts"))
+    }
+
+    func testAPersonInTwoPeopleSectionsZoomsFromTheFirst() {
+        let row = BrainPeopleLayout.Row(id: "p", title: "Ada", subtitle: "", trailing: "", isDue: true, accessibilityLabel: "")
+        let sections = [BrainPeopleLayout.Section(title: "Due for a catch-up", rows: [row]),
+                        BrainPeopleLayout.Section(title: "Recently seen", rows: [row])]
+        let claims = BrainListLayout.zoomClaims(sections)
+        XCTAssertTrue(claims.owns(.page(.people, "p"), section: "Due for a catch-up"))
+        XCTAssertFalse(claims.owns(.page(.people, "p"), section: "Recently seen"))
+        XCTAssertFalse(claims.isFree(.page(.people, "p")), "so their Everyone row isn't a second source")
+        XCTAssertTrue(claims.isFree(.page(.people, "q")))
+    }
+
+    @MainActor
+    func testEachPageTheReaderLinksToHasOneZoomSource() {
+        typealias Section = BrainReaderPageLayout.ZoomSection
+        // "a" is linked both ways, the hub also mentions the page, and "s" is a source that mentions it too.
+        let page = BrainPage(item: BrainItem(module: .wiki, id: "self"), links: [ref("a")],
+                             backlinks: [ref("hub"), ref("a"), ref("s"), ref("c")],
+                             further: [BrainRef(module: .wiki, id: "s", reason: "source"),
+                                       BrainRef(module: .wiki, id: "t", reason: "#rome")],
+                             hub: BrainHubContext(ref: ref("hub"), index: 0, count: 3))
+        let zoom = BrainReaderPageLayout(page: page, person: nil).zoom
+        XCTAssertTrue(zoom.owns(.page(.wiki, "hub"), section: Section.trail))
+        XCTAssertFalse(zoom.owns(.page(.wiki, "hub"), section: Section.backlinks, row: 0))
+        XCTAssertTrue(zoom.owns(.page(.wiki, "a"), section: Section.linkCards, row: 0), "the link card keeps its source")
+        XCTAssertFalse(zoom.owns(.page(.wiki, "a"), section: Section.backlinks, row: 1))
+        XCTAssertTrue(zoom.owns(.page(.wiki, "s"), section: Section.backlinks, row: 2))
+        XCTAssertFalse(zoom.owns(.page(.wiki, "s"), section: Section.sources, row: 0))
+        XCTAssertTrue(zoom.owns(.page(.wiki, "c"), section: Section.backlinks, row: 3))
+        XCTAssertTrue(zoom.owns(.page(.wiki, "t"), section: Section.tagged, row: 0))
+    }
+
+    @MainActor
+    func testABacklinkUnderShowAllYieldsToARowThatIsOnScreen() {
+        typealias Section = BrainReaderPageLayout.ZoomSection
+        // Seven pages link here; five show until "Show all". The sixth is also a source, the seventh only links.
+        let backlinks = (0..<5).map { ref("b\($0)") } + [ref("s"), ref("z")]
+        let page = BrainPage(item: BrainItem(module: .wiki, id: "self"), backlinks: backlinks,
+                             further: [BrainRef(module: .wiki, id: "s", reason: "source"),
+                                       BrainRef(module: .wiki, id: "b1", reason: "#rome")])
+        let zoom = BrainReaderPageLayout(page: page, person: nil).zoom
+        XCTAssertEqual(BrainReaderLayout.backlinkPreviewCount, 5)
+        XCTAssertTrue(zoom.owns(.page(.wiki, "s"), section: Section.sources, row: 0), "Sources shows it while the backlink is folded away")
+        XCTAssertFalse(zoom.owns(.page(.wiki, "s"), section: Section.backlinks, row: 5))
+        XCTAssertTrue(zoom.owns(.page(.wiki, "z"), section: Section.backlinks, row: 6), "nothing else shows it, so its row is the source once shown")
+        XCTAssertTrue(zoom.owns(.page(.wiki, "b1"), section: Section.backlinks, row: 1), "a shown backlink still claims before Also tagged")
+        XCTAssertFalse(zoom.owns(.page(.wiki, "b1"), section: Section.tagged, row: 0))
+    }
+
+    @MainActor
+    func testAListsSectionsAndClaimsAreKeptForARevision() {
+        let memo = BrainListSectionsMemo()
+        let first = BrainList(items: [BrainItem(module: .wiki, id: "a")], groups: [BrainGroup(title: "Concepts", ids: ["a"])])
+        let second = BrainList(items: [BrainItem(module: .wiki, id: "b")], groups: [BrainGroup(title: "Concepts", ids: ["b"])])
+        let kept = memo.sectioned(first, module: .wiki, revision: 1)
+        XCTAssertEqual(kept.sections.map(\.title), ["Concepts"])
+        XCTAssertTrue(kept.zoom.owns(.page(.wiki, "a"), section: "Concepts"))
+        XCTAssertEqual(memo.sectioned(second, module: .wiki, revision: 1), kept, "the same revision reuses what it built")
+        let moved = memo.sectioned(second, module: .wiki, revision: 2)
+        XCTAssertTrue(moved.zoom.owns(.page(.wiki, "b"), section: "Concepts"))
+        XCTAssertTrue(moved.zoom.isFree(.page(.wiki, "a")))
+    }
+
+    @MainActor
+    func testAHubsPagesAndAJournalDaysNeighboursAreZoomSources() {
+        typealias Section = BrainReaderPageLayout.ZoomSection
+        let hub = BrainPage(item: BrainItem(module: .wiki, id: "hub"), hubPages: [ref("a"), ref("b")])
+        let hubZoom = BrainReaderPageLayout(page: hub, person: nil).zoom
+        XCTAssertTrue(hubZoom.owns(.pageInHub(.wiki, "b", hub: "hub"), section: Section.hubPages, row: 1))
+        XCTAssertFalse(hubZoom.owns(.page(.wiki, "b"), section: Section.hubPages, row: 1), "a hub's page opens inside the hub")
+
+        let day = BrainPage(item: BrainItem(module: .journal, id: "d2"), next: ref("d3", .journal))
+        let dayZoom = BrainReaderPageLayout(page: day, person: nil).zoom
+        XCTAssertTrue(dayZoom.owns(.page(.journal, "d3"), section: Section.paging, row: 1), "next is row 1 even with no previous day")
+    }
+
     func testFurtherReadingSplitsSourcesFromTaggedPages() {
         let refs = [BrainRef(module: .wiki, id: "s", reason: "source"),
                     BrainRef(module: .wiki, id: "t", reason: "#rome · #person"),

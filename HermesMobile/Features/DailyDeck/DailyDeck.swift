@@ -1379,10 +1379,7 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
     /// The one chat message that files the deck: where to save the JSON, the
     /// command to run, then the JSON itself.
     func message(refiling: Bool = false) throws -> String {
-        let encoder = JSONEncoder()
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let json = String(decoding: try encoder.encode(self), as: UTF8.self)
+        let json = try fileContent()
         return """
         \(refiling ? "File my edits to the" : "File the") \(date) \(kind) brief: save the JSON below to \
         \(DailyDeckPaths.answers(date: date, kind: kind)) exactly (replacing any earlier copy), then run \
@@ -1391,6 +1388,14 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
         \(json)
         ```
         """
+    }
+
+    /// The answers file's JSON, as the vault keeps it (`DeckAnswersFile` reads it back).
+    func fileContent() throws -> String {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try encoder.encode(self), as: UTF8.self)
     }
 
     /// After the server filed the deck: the follow-ups only the agent can do, in order.

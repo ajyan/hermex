@@ -30,6 +30,8 @@ struct DeckMandarinCard: View {
             case .again: againStep
             }
         }
+        // A step replaces the last on `swap`, whether he tapped it or the retelling came back from the server.
+        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: practice.step)
         .onDisappear { speaker.stop() }
     }
 

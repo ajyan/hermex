@@ -17,6 +17,39 @@ final class BrainPersonLayoutTests: XCTestCase {
         return BrainPersonLayout(page: page, person: person, today: today, calendar: calendar)
     }
 
+    func testOnlyWhatALoggedCatchUpBroughtLands() {
+        let dinner = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner", bullets: ["Dinner", "Talked about Lisbon"])
+        let today = BrainEncounter(id: "2026-10-14#0", date: "2026-10-14", bullets: ["Coffee"])
+        let journal = [BrainJournalMention(id: "2026-09-24", date: "2026-09-24", snippet: "Ran into Ada")]
+        let before = layout(BrainPerson(encounters: [dinner], journal: journal)).timeline
+
+        let added = layout(BrainPerson(encounters: [today, dinner], journal: journal)).timeline
+        XCTAssertEqual(BrainPersonLayout.landed(added, since: before), ["2026-10-14#0"], "a new day's note is a new row")
+
+        // A second note on a day joins that day's entry: the same id, more words.
+        let more = BrainEncounter(id: "2026-10-01#0", date: "2026-10-01", title: "Dinner",
+                                  bullets: ["Dinner", "Talked about Lisbon", "Texted: \"Thanks for dinner\""])
+        let joined = layout(BrainPerson(encounters: [more], journal: journal)).timeline
+        XCTAssertEqual(BrainPersonLayout.landed(joined, since: before), ["2026-10-01#0"])
+
+        XCTAssertEqual(BrainPersonLayout.landed(before, since: before), [], "the same page lands nothing")
+        // The next day only "13 days ago" moves on, which is not a landing.
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: self.today)!
+        let page = BrainPage(item: BrainItem(module: .people, id: "people/ada-test.md", title: "Ada Test"),
+                             person: BrainPerson(encounters: [dinner], journal: journal))
+        let aged = BrainPersonLayout(page: page, person: page.person!, today: tomorrow, calendar: calendar).timeline
+        XCTAssertNotEqual(aged, before)
+        XCTAssertEqual(BrainPersonLayout.landed(aged, since: before), [])
+    }
+
+    func testALandedRowsIdentityNamesTheWriteThatBroughtIt() {
+        XCTAssertEqual(BrainPersonTimeline.rowID("2026-10-14#0", landing: nil), "2026-10-14#0")
+        XCTAssertEqual(BrainPersonTimeline.rowID("2026-10-14#0", landing: 1), "2026-10-14#0|1")
+        XCTAssertNotEqual(BrainPersonTimeline.rowID("2026-10-14#0", landing: 1),
+                          BrainPersonTimeline.rowID("2026-10-14#0", landing: 2),
+                          "a second note joining the same entry lands again")
+    }
+
     func testRelativeBuckets() {
         let expected: [(Int, String)] = [
             (0, "today"), (1, "yesterday"), (6, "6 days ago"), (13, "13 days ago"), (14, "2 weeks ago"),
