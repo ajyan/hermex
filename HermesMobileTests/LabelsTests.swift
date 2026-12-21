@@ -660,22 +660,22 @@ final class LabelQueueViewModelTests: XCTestCase {
                        "only days with a filed answers file are read")
     }
 
-    func testTheClosingCardAsksUntilBothJudgesAreCalibrated() async throws {
+    func testTheClosingCardAsksUntilTheQuestionJudgeIsCalibrated() async throws {
         openedBrief()
         let client = ScriptedDailyDeckClient(workspaces: ["/brain"], names: Self.names, deck: "{}")
         client.files = Self.files.merging([
-            "evals/deck/calibration.json": #"{"agreement": 0.9, "n": 30, "calibrated": true}"#
+            "evals/deck/calibration.json": #"{"agreement": 0.62, "n": 30, "calibrated": false}"#
         ]) { $1 }
         let asking = makeQueue(client)
         await asking.build()
-        XCTAssertTrue(asking.evalsWantLabels, "the card judge has no calibration yet")
+        XCTAssertTrue(asking.evalsWantLabels, "the judge is not calibrated yet")
         XCTAssertFalse(asking.items.isEmpty)
 
-        client.files["evals/deck/calibration-card.json"] = #"{"agreement": 0.88, "n": 24, "calibrated": true}"#
+        client.files["evals/deck/calibration.json"] = #"{"agreement": 0.88, "n": 24, "calibrated": true}"#
         let done = makeQueue(client)
         await done.build()
         XCTAssertFalse(done.evalsWantLabels)
-        XCTAssertEqual(done.items, [], "calibrated judges need no more cards")
+        XCTAssertEqual(done.items, [], "a calibrated judge needs no more cards")
 
         XCTAssertFalse(LabelQueueViewModel.isCalibrated(#"{"calibrated": false}"#))
         XCTAssertFalse(LabelQueueViewModel.isCalibrated("not json"))
