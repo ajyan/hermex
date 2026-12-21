@@ -22,6 +22,7 @@ Named in `Config/HermexStyle.swift`. Every tool step wears `.tool` (`HermexPaper
 | A file as an object: attachments, changed-file and browser rows, a loose note | `.file` | `notes` |
 | The Memory and Skills screens and their Settings rows | `.recall` | `advisor` |
 | Every tool step in chat and on a call (file, web, memory, skill, shell, code, delegation): Atlas's own machinery, so one paper; the chip's symbol and label say what ran. Chat source badges | `.tool` | `plain` |
+| An alarm or timer Atlas set on the phone (its Lock Screen and Dynamic Island countdown, and iOS's ringing screen) | `.tool` | `plain` |
 | Goal | the goal's own paper (`GoalPaper`) | any but `opener`: amber means waiting on you, so no goal wears it, and a goal file's `color: opener` wears `reading` |
 | The Daily Brief's Dad card (a letter to his daughter: the countdown, then her age, over the prompt) | `DeckPalette.letter` | `advisor` (the Dad advisor's paper, with a heart mark instead of the check-in's bubble) |
 | The Daily Brief's Looking back card (a story, a friend, a time of his life, or something to let go; the subject in its kind label) | `DeckPalette.lookingBack` | `dusk` (reflection: with Looking ahead and the reviews) |

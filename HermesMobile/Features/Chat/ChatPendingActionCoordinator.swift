@@ -361,7 +361,7 @@ final class ChatPendingActionCoordinator {
             applyApprovalUpdate(update, sessionID: sessionID)
         case .transportError, .error:
             startApprovalFallbackPolling(sessionID: sessionID)
-        case .token, .interimAssistant, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .title, .metering, .done, .clarificationPending,
+        case .token, .interimAssistant, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .phoneRequest, .title, .metering, .done, .clarificationPending,
              .pendingSteerLeftover, .streamEnd, .cancelled, .heartbeat, .ignored:
             break
         }
@@ -492,7 +492,7 @@ final class ChatPendingActionCoordinator {
             }
         case .transportError, .error:
             startClarificationFallbackPolling(sessionID: sessionID)
-        case .token, .interimAssistant, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .title, .metering, .done,
+        case .token, .interimAssistant, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .phoneRequest, .title, .metering, .done,
              .pendingSteerLeftover, .streamEnd, .cancelled, .heartbeat, .ignored:
             break
         }

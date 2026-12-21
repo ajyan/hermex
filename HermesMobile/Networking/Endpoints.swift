@@ -53,6 +53,9 @@ enum Endpoint {
     case clarifyRespond
     /// Undoes one turn's filing receipt (fork-only).
     case filingUndo
+    /// The agent's requests of this phone (fork-only).
+    case phoneClaim
+    case phoneResult
     case btw
     case background
     case backgroundStatus(sessionID: String)
@@ -406,6 +409,10 @@ enum Endpoint {
             return "/api/clarify/respond"
         case .filingUndo:
             return "/api/filing/undo"
+        case .phoneClaim:
+            return "/api/phone/claim"
+        case .phoneResult:
+            return "/api/phone/result"
         case .btw:
             return "/api/btw"
         case .background:

@@ -7,6 +7,9 @@ struct HermesLiveActivityWidgetBundle: WidgetBundle {
     var body: some Widget {
         AgentRunLiveActivityWidget()
         FocusLiveActivityWidget()
+        if #available(iOS 26.1, *) {
+            AtlasAlarmLiveActivity()
+        }
         AtlasHomeWidget()
         AtlasGoalsWidget()
         AtlasMealsWidget()

@@ -583,6 +583,13 @@ struct SettingsView: View {
                     }
                 }
 
+                if !isHermesServer {
+                    SettingsCard(title: String(localized: "Phone access")) {
+                        PhoneAccessSettingsSection(server: server)
+                            .id(server)
+                    }
+                }
+
                 SettingsCard(title: String(localized: "Privacy")) {
                     AppLockSettingsRow()
                 }
@@ -1880,7 +1887,7 @@ private struct SettingsRowLabel: View {
     }
 }
 
-private struct SettingsFootnote: View {
+struct SettingsFootnote: View {
     let text: String
 
     init(_ text: String) {
@@ -1897,7 +1904,7 @@ private struct SettingsFootnote: View {
 
 /// A footnote for inline failures (e.g. the CLI-sessions server write): same
 /// footprint as `SettingsFootnote`, plus a warning icon so it reads as an error.
-private struct SettingsErrorFootnote: View {
+struct SettingsErrorFootnote: View {
     let text: String
 
     init(_ text: String) {
@@ -2095,7 +2102,7 @@ private struct CustomHeadersSettingsView: View {
     }
 }
 
-private struct SettingsToggleRow: View {
+struct SettingsToggleRow: View {
     let title: String
     let systemImage: String
     @Binding var isOn: Bool
@@ -2209,7 +2216,7 @@ private struct SettingsStatusPill: View {
     }
 }
 
-private struct SettingsDivider: View {
+struct SettingsDivider: View {
     var body: some View {
         Divider()
             .padding(.leading, 2)

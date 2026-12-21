@@ -430,6 +430,7 @@ final class AuthManager {
         BrainReviewStore().remove(for: active)
         AtlasWidgetRecentsStore().remove(for: active)
         AtlasWidgetGoalsStore().remove(for: active)
+        PhoneAccessSettings(server: active).forget()
         await ChatDraftStore.shared.discardBotDrafts(server: active)
         await PushRegistrar.shared?.forget(for: active)
         advanceAfterRemoving(activeServer: active)
@@ -447,6 +448,7 @@ final class AuthManager {
         BrainReviewStore().remove(for: serverURL)
         AtlasWidgetRecentsStore().remove(for: serverURL)
         AtlasWidgetGoalsStore().remove(for: serverURL)
+        PhoneAccessSettings(server: serverURL).forget()
         AutoArchiveStore().remove(for: serverURL)
         await ChatDraftStore.shared.discardBotDrafts(server: serverURL)
         // A Hermes server has no push pairing until #706, so the relay is never called for one.
