@@ -171,6 +171,8 @@ enum SSEEvent: Equatable {
     /// The vault pages the turn wrote (fork-only, optional): at most once per run, after the
     /// turn settles and before `done`.
     case filed(FiledStreamEvent)
+    /// The agent asked this phone for an alarm, a timer or its location (fork-only, optional).
+    case phoneRequest(PhoneRequestStreamEvent)
     case title(TitleStreamEvent)
     case metering(MeteringStreamEvent)
     case done(DoneStreamEvent)
@@ -430,6 +432,11 @@ struct SSEEventDecoder {
                   payload.receipt != nil
             else { return .ignored }
             return .filed(payload)
+        case "phone_request":
+            guard let payload = decodePayload(PhoneRequestStreamEvent.self, eventType: eventType, from: eventData, decoder: decoder),
+                  payload.id != nil
+            else { return .ignored }
+            return .phoneRequest(payload)
         case "title":
             let payload = decodePayload(TitleStreamEvent.self, eventType: eventType, from: eventData, decoder: decoder)
             return .title(payload ?? TitleStreamEvent())

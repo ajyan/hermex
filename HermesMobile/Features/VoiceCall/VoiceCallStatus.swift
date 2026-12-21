@@ -22,6 +22,9 @@ struct VoiceCallToolActivity: Equatable {
         if let command, let person = personLookedUp(in: command) {
             return VoiceCallToolActivity(kind: kind, label: String(localized: "Looking up \(person)"), symbol: "person")
         }
+        if call.name == "phone" {
+            return VoiceCallToolActivity(kind: kind, label: String(localized: "Asking your phone"), symbol: "iphone")
+        }
         switch kind {
         case .read, .list, .search:
             return .checkingNotes(kind)

@@ -5158,7 +5158,7 @@ final class ChatViewModel {
             activeBtwAnswer = "Error: \(message)"
             updateActiveBtwMessage(isLoading: false)
             finishBtwStream()
-        case .heartbeat, .ignored, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .title, .metering, .pendingSteerLeftover:
+        case .heartbeat, .ignored, .reasoning, .toolStarted, .toolCompleted, .contextSources, .filed, .phoneRequest, .title, .metering, .pendingSteerLeftover:
             break
         }
     }
@@ -6612,6 +6612,13 @@ extension ChatViewModel: ChatStreamCoordinatorDelegate {
 
     func streamCoordinatorApplyFiled(_ payload: FiledStreamEvent) {
         liveFilingReceipt = payload.receipt
+    }
+
+    /// Runs on its own, so leaving the chat doesn't stop an alarm halfway.
+    func streamCoordinatorHandlePhoneRequest(_ payload: PhoneRequestStreamEvent) {
+        guard let sessionID = payload.sessionID ?? streamCoordinatorSessionID else { return }
+        let runner = PhoneRequestRunner(client: client)
+        Task { await runner.handle(payload, sessionID: sessionID) }
     }
 
     /// Puts the `filed` event's receipt on the turn's last assistant message when the completed

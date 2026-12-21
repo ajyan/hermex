@@ -111,6 +111,21 @@ extension APIClient {
         )
     }
 
+    /// Takes a `phone_request` for this phone and gets its arguments. The server refuses (409) when another
+    /// device has it, it was handled before, or the agent stopped waiting.
+    func claimPhoneRequest(sessionID: String, id: String) async throws -> PhoneRequestClaim {
+        try await send(endpoint: .phoneClaim, method: "POST", body: PhoneClaimRequest(sessionId: sessionID, id: id))
+    }
+
+    /// Tells the waiting agent what the phone did.
+    func reportPhoneRequest(_ claim: PhoneRequestClaim, result: JSONValue?, error: String?) async throws {
+        let _: PhoneResultResponse = try await send(
+            endpoint: .phoneResult,
+            method: "POST",
+            body: PhoneResultRequest(id: claim.id, token: claim.token, result: result, error: error)
+        )
+    }
+
     /// Steers the session's active run and reports what became of the hint.
     /// Never throws: a failed request is a refusal carrying its error.
     func steerChat(sessionID: String, text: String) async -> ChatSteerOutcome {
@@ -222,6 +237,22 @@ private struct ClarificationRespondRequest: Encodable {
 private struct FilingUndoRequest: Encodable {
     let sessionId: String
     let receiptId: String
+}
+
+private struct PhoneClaimRequest: Encodable {
+    let sessionId: String
+    let id: String
+}
+
+private struct PhoneResultRequest: Encodable {
+    let id: String
+    let token: String
+    let result: JSONValue?
+    let error: String?
+}
+
+private struct PhoneResultResponse: Decodable {
+    let ok: Bool?
 }
 
 private struct BtwRequest: Encodable {

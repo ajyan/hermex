@@ -170,7 +170,7 @@ enum ToolCallSummaryFormatter {
         case .skill: String(localized: "Loaded")
         case .memory: String(localized: "Saved")
         case .delegate: String(localized: "Delegated")
-        case .unknown: shortToolName(name)
+        case .unknown: normalizedName(name) == "phone" ? String(localized: "iPhone") : shortToolName(name)
         }
     }
 
@@ -184,6 +184,7 @@ enum ToolCallSummaryFormatter {
         case "cronjob": return "clock"
         case "send_message": return "bubble.left"
         case "vision_analyze": return "eye"
+        case "phone": return "iphone"
         default: break
         }
 
@@ -220,6 +221,7 @@ enum ToolCallSummaryFormatter {
 
     private static func targetDetail(kind: Kind, name: String?, args: [String: JSONValue]?) -> String? {
         guard let args, !args.isEmpty else { return nil }
+        if normalizedName(name) == "phone" { return phoneDetail(args: args) }
 
         switch kind {
         case .shell:
@@ -250,6 +252,28 @@ enum ToolCallSummaryFormatter {
             )
             .flatMap(compacted)
         }
+    }
+
+    /// What Atlas asked of the phone: "Alarm · 06:00 · Up", "Timer · 12 min", "Location".
+    private static func phoneDetail(args: [String: JSONValue]) -> String? {
+        let label = firstString(in: args, keys: ["label"])
+        let parts: [String?]
+        switch firstString(in: args, keys: ["action"]) {
+        case "set_alarm":
+            let time = firstString(in: args, keys: ["time", "at"])?.replacingOccurrences(of: "T", with: " ")
+            parts = [String(localized: "Alarm"), time, label]
+        case "start_timer":
+            var length: String?
+            if case .number(let minutes)? = args["minutes"] {
+                length = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+            }
+            parts = [String(localized: "Timer"), length, label]
+        case "list": parts = [String(localized: "Alarms")]
+        case "cancel": parts = [String(localized: "Cancel an alarm")]
+        case "location": parts = [String(localized: "Location")]
+        default: return nil
+        }
+        return compacted(parts.compactMap { $0 }.joined(separator: " · "))
     }
 
     /// `L12-40 · File.swift` style range for `read_file` offset/limit arguments.

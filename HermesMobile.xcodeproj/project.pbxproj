@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1A700000000000000000110 /* AtlasAlarmMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000001 /* AtlasAlarmMetadata.swift */; };
+		A1A700000000000000000111 /* AtlasAlarmMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000001 /* AtlasAlarmMetadata.swift */; };
+		A1A700000000000000000120 /* PhoneRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000002 /* PhoneRequest.swift */; };
+		A1A700000000000000000130 /* PhoneAlarms.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000003 /* PhoneAlarms.swift */; };
+		A1A700000000000000000140 /* PhoneLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000004 /* PhoneLocation.swift */; };
+		A1A700000000000000000150 /* PhoneAccessSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000005 /* PhoneAccessSettingsSection.swift */; };
+		A1A700000000000000000160 /* AtlasAlarmLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000006 /* AtlasAlarmLiveActivity.swift */; };
+		A1A700000000000000000170 /* PhoneAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000007 /* PhoneAccessTests.swift */; };
 		AEA15000000000000000003B /* MealsRecordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA15000000000000000003A /* MealsRecordTests.swift */; };
 		AEA150000000000000000039 /* MealsSeasonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA150000000000000000038 /* MealsSeasonView.swift */; };
 		AEA150000000000000000037 /* MealsPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA150000000000000000036 /* MealsPlanTests.swift */; };
@@ -1016,6 +1024,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1A700000000000000000001 /* AtlasAlarmMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasAlarmMetadata.swift; sourceTree = "<group>"; };
+		A1A700000000000000000002 /* PhoneRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRequest.swift; sourceTree = "<group>"; };
+		A1A700000000000000000003 /* PhoneAlarms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAlarms.swift; sourceTree = "<group>"; };
+		A1A700000000000000000004 /* PhoneLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLocation.swift; sourceTree = "<group>"; };
+		A1A700000000000000000005 /* PhoneAccessSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAccessSettingsSection.swift; sourceTree = "<group>"; };
+		A1A700000000000000000006 /* AtlasAlarmLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasAlarmLiveActivity.swift; sourceTree = "<group>"; };
+		A1A700000000000000000007 /* PhoneAccessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAccessTests.swift; sourceTree = "<group>"; };
 		AEA15000000000000000003A /* MealsRecordTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealsRecordTests.swift; sourceTree = "<group>"; };
 		AEA150000000000000000038 /* MealsSeasonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealsSeasonView.swift; sourceTree = "<group>"; };
 		AEA150000000000000000036 /* MealsPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealsPlanTests.swift; sourceTree = "<group>"; };
@@ -2452,6 +2467,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				F11E0000000000000000080B /* CallReceiptTests.swift */,
 				F11E0000000000000000060B /* FilingAskTests.swift */,
 				F11E0000000000000000040B /* FilingReceiptTests.swift */,
+				A1A700000000000000000007 /* PhoneAccessTests.swift */,
 				1A2B3C4D5E6F7000000000F4 /* CacheStoreTests.swift */,
 				B1A1C0DE0000000000000704 /* BrainCacheTests.swift */,
 				C0DECAC4E000000000000004 /* ModuleHomeCacheTests.swift */,
@@ -2734,6 +2750,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				1A2B3C4D5E6F7000000000C6 /* Chat */,
 				1A2B3C4D5E6F7000000000C7 /* Workspace */,
 				1A2B3C4D5E6F7000000000F7 /* Settings */,
+				A1A700000000000000000050 /* PhoneAccess */,
 				B5A100000000000000000050 /* Share */,
 				3F91D2A54B9A4F66A2C01020 /* Tasks */,
 				1A2B3C4D5E6F70000000216 /* Skills */,
@@ -3009,6 +3026,17 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 			path = Persistence;
 			sourceTree = "<group>";
 		};
+		A1A700000000000000000050 /* PhoneAccess */ = {
+			isa = PBXGroup;
+			children = (
+				A1A700000000000000000002 /* PhoneRequest.swift */,
+				A1A700000000000000000003 /* PhoneAlarms.swift */,
+				A1A700000000000000000004 /* PhoneLocation.swift */,
+				A1A700000000000000000005 /* PhoneAccessSettingsSection.swift */,
+			);
+			path = PhoneAccess;
+			sourceTree = "<group>";
+		};
 		1A2B3C4D5E6F7000000000F7 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
@@ -3083,6 +3111,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 			children = (
 				A04500000000000000000010 /* AgentRunActivityAttributes.swift */,
 				F0C0500000000000000000A1 /* FocusActivityAttributes.swift */,
+				A1A700000000000000000001 /* AtlasAlarmMetadata.swift */,
 				A04500000000000000000011 /* HermesDeepLink.swift */,
 				C7E5A1000000000000000011 /* IncomingURLRoute.swift */,
 				A04500000000000000000093 /* AtlasWidgetSnapshots.swift */,
@@ -3125,6 +3154,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				AEA150000000000000000010 /* AtlasMealsWidget.swift */,
 				A04500000000000000000013 /* AgentRunLiveActivityWidget.swift */,
 				F0C0500000000000000000A2 /* FocusLiveActivityWidget.swift */,
+				A1A700000000000000000006 /* AtlasAlarmLiveActivity.swift */,
 				A04500000000000000000091 /* AtlasHomeWidget.swift */,
 				A04500000000000000000098 /* AtlasGoalsWidget.swift */,
 				A04500000000000000000022 /* Resources */,
@@ -3870,6 +3900,11 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				1A2B3C4D5E6F700000000300 /* ServerAccount.swift in Sources */,
 				A04500000000000000000001 /* AgentRunActivityAttributes.swift in Sources */,
 				F0C0500000000000000000B1 /* FocusActivityAttributes.swift in Sources */,
+				A1A700000000000000000110 /* AtlasAlarmMetadata.swift in Sources */,
+				A1A700000000000000000120 /* PhoneRequest.swift in Sources */,
+				A1A700000000000000000130 /* PhoneAlarms.swift in Sources */,
+				A1A700000000000000000140 /* PhoneLocation.swift in Sources */,
+				A1A700000000000000000150 /* PhoneAccessSettingsSection.swift in Sources */,
 				A04500000000000000000002 /* HermesDeepLink.swift in Sources */,
 				A04500000000000000000094 /* AtlasWidgetSnapshots.swift in Sources */,
 				A04500000000000000000003 /* AgentLiveActivityManager.swift in Sources */,
@@ -4384,6 +4419,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				F11E0000000000000000080A /* CallReceiptTests.swift in Sources */,
 				F11E0000000000000000060A /* FilingAskTests.swift in Sources */,
 				F11E0000000000000000040A /* FilingReceiptTests.swift in Sources */,
+				A1A700000000000000000170 /* PhoneAccessTests.swift in Sources */,
 				1A2B3C4D5E6F7000000000F2 /* CacheStoreTests.swift in Sources */,
 				B1A1C0DE0000000000000702 /* BrainCacheTests.swift in Sources */,
 				C0DECAC4E000000000000002 /* ModuleHomeCacheTests.swift in Sources */,
@@ -4518,6 +4554,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				A04500000000000000000095 /* AtlasWidgetSnapshots.swift in Sources */,
 				A04500000000000000000006 /* AgentRunLiveActivityWidget.swift in Sources */,
 				F0C0500000000000000000B2 /* FocusActivityAttributes.swift in Sources */,
+				A1A700000000000000000111 /* AtlasAlarmMetadata.swift in Sources */,
+				A1A700000000000000000160 /* AtlasAlarmLiveActivity.swift in Sources */,
 				F0C0500000000000000000B3 /* FocusLiveActivityWidget.swift in Sources */,
 				A04500000000000000000090 /* AtlasHomeWidget.swift in Sources */,
 				A04500000000000000000099 /* AtlasGoalsWidget.swift in Sources */,
