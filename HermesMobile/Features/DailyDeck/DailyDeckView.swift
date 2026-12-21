@@ -93,7 +93,7 @@ struct DailyDeckView: View {
                             }
                         }
                         Toggle(isOn: Binding(get: { notifies }, set: { on in Task { await DailyBriefReminder.setEnabled(on) } })) {
-                            Label { Text(verbatim: "Notify Me at 8:00") } icon: { Image(systemName: "bell") }
+                            Label { Text(verbatim: "Morning Reminders") } icon: { Image(systemName: "bell") }
                         }
                         Button { Task { await viewModel.reload() } } label: {
                             Label { Text(verbatim: "Reload") } icon: { Image(systemName: "arrow.clockwise") }
@@ -130,7 +130,14 @@ struct DailyDeckView: View {
                 viewModel.scenePhaseChanged(active: phase == .active)
                 // Left open overnight, the brief moves on to the new day's deck; a stale deck reads again in place.
                 if phase == .active {
-                    Task { if viewModel.state == .ready { await viewModel.appeared() } else { await viewModel.refreshDay() } }
+                    Task {
+                        switch viewModel.state {
+                        case .ready: await viewModel.appeared()
+                        // Opened before the brief was written, or without a connection: look again.
+                        case .noDeck, .failed: if await !viewModel.refreshDay() { await viewModel.load() }
+                        case .idle, .loading, .needsWorkspace: await viewModel.refreshDay()
+                        }
+                    }
                 }
             }
             // Time on each card, for the style learner (DeckSignals.usage).
@@ -144,8 +151,11 @@ struct DailyDeckView: View {
             }
             .onDisappear { viewModel.screenDisappeared() }
             .onChange(of: viewModel.isTodayFiled, initial: true) { _, filed in
-                // Filing today's brief is the answer the 07:30 and 08:00 notifications wait for.
+                // Filing today's brief is the answer the 07:30 and 08:45 notifications wait for.
                 if filed { Task { await DailyBriefReminder.noteFiled() } }
+            }
+            .onChange(of: viewModel.isTodayStarted, initial: true) { _, started in
+                if started { Task { await DailyBriefReminder.noteStarted() } }
             }
             .onChange(of: viewModel.sessionID, initial: true) {
                 weeks = viewModel.makeWeeksModel()
@@ -196,7 +206,7 @@ struct DailyDeckView: View {
             ContentUnavailableView {
                 Label { Text(verbatim: "No brief yet today") } icon: { Image(systemName: "sun.horizon") }
             } description: {
-                Text(verbatim: "The morning brief writes today's deck to briefs/ in \(viewModel.workspace ?? "the workspace").")
+                Text(verbatim: "Atlas writes it around 5:30 each morning.")
             } actions: {
                 Button { Task { await viewModel.load() } } label: { Text(verbatim: "Check Again") }
                 if let latest = viewModel.availableDates.first(where: { $0 != viewModel.date }) {

@@ -283,7 +283,8 @@ struct DeckCardView: View {
                              practice: viewModel.mandarinPractice(for: card),
                              answered: viewModel.answer(for: card)?.text, onAnswer: answerMandarin)
         }
-        if !card.isMandarin, let lead = text.lead {
+        // A question that leads is the one on screen: Regenerate or his own replaces it here too.
+        if !card.isMandarin, let lead = text.leadIsQuestion ? viewModel.question(for: card) : text.lead {
             Text(card.markdown(lead))
                 .font(DeckCardText.leadFont(for: card, lead: lead))
                 .lineSpacing(3)
@@ -383,13 +384,17 @@ struct DeckCardView: View {
                 .id(question)
                 .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
         }
-        let written = viewModel.answer(for: card)?.text
-        Button { openWriting() } label: {
+        // The words land when the sheet closes, as on every writing card, and light up what they connect to.
+        let written = viewModel.shownText(for: card)
+        Button { openWriting(.answer) } label: {
             DeckAnswerBoxLabel(text: written, prompt: "Your take", palette: palette)
         }
         .buttonStyle(.chatTactile(.card))
         .padding(.top, 12)
         .accessibilityLabel(Text(verbatim: written.flatMap { $0.isEmpty ? nil : "Your take: \($0). Edit" } ?? "Write your take"))
+        if let found = viewModel.connections[card.id], openBrainRoute.isAvailable, !isOpenCard {
+            connections(found).padding(.top, HXSpace.md)
+        }
         if !isOpen, viewModel.currentCardID == card.id, viewModel.index < viewModel.visiblePages.count - 1 {
             Button {
                 withAnimation(reduceMotion ? HXMotion.crossfade : HXMotion.card(reduceMotion: reduceMotion)) { viewModel.index += 1 }
@@ -567,6 +572,26 @@ struct DeckCardView: View {
                       isOnAnotherPaper: palette.wearsAnotherPaper(than: source?.colors ?? .knowledge))
     }
 
+    /// "You saved · <title>", which opens the page it names when it has one.
+    @ViewBuilder
+    private func savedChip(_ saved: DeckSaved) -> some View {
+        let chip = HXChip(paper: .knowledge, symbol: "lightbulb", label: "You saved · \(saved.title)", lines: 2,
+                          isOnAnotherPaper: palette.wearsAnotherPaper(than: .knowledge))
+        if let route = saved.route, openBrainRoute.isAvailable, !isOpenCard {
+            Button {
+                guard swipeGuard.allowsTap() else { return }
+                viewModel.opened("source", on: card.id)
+                openBrainRoute(route)
+            } label: {
+                chip.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.hxPress(.capsule))
+            .accessibilityHint(Text(verbatim: "Opens the page"))
+        } else {
+            chip
+        }
+    }
+
     /// An act card's body: a check-in's or letter's thread, then the message that leads into its question (under
     /// its speaker when that isn't the card's voice); a year-ago entry's later words; anything else its
     /// attribution and detail. An idea card has its own layout (`idea`).
@@ -596,8 +621,7 @@ struct DeckCardView: View {
                 .padding(.top, 18)
             }
             if let saved = card.saved {
-                HXChip(paper: .knowledge, symbol: "lightbulb", label: "You saved · \(saved.title)", lines: 2)
-                    .padding(.top, 14)
+                savedChip(saved).padding(.top, 14)
             }
         } else if isYearAgo {
             if let later = card.body, later != card.title {
@@ -761,7 +785,7 @@ struct DeckCardView: View {
                 .foregroundStyle(palette.secondaryInk)
             FlowRow(spacing: 6) {
                 ForEach(card.returns) { option in
-                    ChoiceButton(title: option.label, isSelected: chosen == option.id) {
+                    ChoiceButton(title: option.label, isSelected: chosen == option.id, minHitHeight: 44) {
                         viewModel.setReturns(option.id, for: card)
                     }
                     .accessibilityLabel(Text(verbatim: "Comes back in \(option.label)"))
@@ -780,7 +804,7 @@ struct DeckCardView: View {
                         .font(AppFont.subheadline(weight: .semibold))
                     FlowRow(spacing: 4) {
                         ForEach(1...10, id: \.self) { score in
-                            ChoiceButton(title: "\(score)", isSelected: scores[trait] == score, compact: true) {
+                            ChoiceButton(title: "\(score)", isSelected: scores[trait] == score, compact: true, minHitHeight: 44) {
                                 viewModel.rateTrait(trait, score, for: card)
                             }
                             .accessibilityLabel(Text(verbatim: "\(trait) \(score) of 10"))
@@ -805,7 +829,7 @@ struct DeckCardView: View {
             .padding(.trailing, 30)
         FlowRow(spacing: 8) {
             ForEach(Array(card.scale.enumerated()), id: \.offset) { index, label in
-                ChoiceButton(title: label, isSelected: rating == index + 1) {
+                ChoiceButton(title: label, isSelected: rating == index + 1, minHitHeight: 44) {
                     // The first rating opens last night's numbers under the chips.
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.rate(index + 1, for: card) }
                 }
@@ -819,7 +843,7 @@ struct DeckCardView: View {
                 .padding(.top, 20)
             FlowRow(spacing: 8) {
                 ForEach(card.tags) { tag in
-                    ChoiceButton(title: tag.label, isSelected: tapped.contains(tag.id)) {
+                    ChoiceButton(title: tag.label, isSelected: tapped.contains(tag.id), minHitHeight: 44) {
                         viewModel.toggleTag(tag.id, for: card)
                     }
                 }
@@ -1783,10 +1807,15 @@ private struct ReflectionSheet: View {
     @ViewBuilder
     private var sheet: some View {
         let answer = viewModel.answer(for: card)
+        let title = viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts"
+        let line = card.writingCue(under: title)
         DeckWritingSheet(
-            title: viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts",
+            title: title,
             placeholder: "Write as much or as little as you like",
             palette: palette,
+            cue: DeckWritingCue(photo: card.photo.flatMap { viewModel.hiddenPhotos.contains($0.id) ? nil : $0 },
+                                line: line?.text, isSavedWords: line?.isSavedWords ?? false,
+                                server: viewModel.server, load: { await viewModel.deckPhotoData(id: $0) }),
             initial: (target == .telling ? answer?.notes?["transcript"] : answer?.text) ?? ""
         ) { new in
             switch target {
@@ -1807,12 +1836,15 @@ private struct FollowUpsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: cards.count == 1 ? "1 follow-up" : "\(cards.count) follow-ups")
-                    .font(AppFont.display(style: .title, weight: .semibold))
-                    .padding(.bottom, 20)
+                // One alone leads with the person; several share a heading.
+                if cards.count > 1 {
+                    Text(verbatim: "\(cards.count) follow-ups")
+                        .font(AppFont.display(style: .title, weight: .semibold))
+                        .padding(.bottom, 20)
+                }
                 ForEach(Array(cards.enumerated()), id: \.element.id) { offset, card in
                     if offset > 0 { Divider().padding(.vertical, 16) }
-                    FollowUpRow(card: card, viewModel: viewModel)
+                    FollowUpRow(card: card, viewModel: viewModel, isPage: cards.count == 1)
                 }
             }
             .padding(.horizontal, 24)
@@ -2164,7 +2196,7 @@ struct DeckAheadRow: View {
             Text(verbatim: title)
                 .font(AppFont.subheadline())
                 .foregroundStyle(Color.hxTextPrimary)
-                .lineLimit(1)
+                .lineLimit(2)
             Spacer(minLength: 8)
             Text(verbatim: kind)
                 .font(AppFont.caption())
@@ -2179,7 +2211,7 @@ struct DeckAheadRow: View {
     static func title(_ page: DeckPage) -> String {
         switch page {
         case .followUps(let cards):
-            return cards.count == 1 ? "1 follow-up" : "\(cards.count) follow-ups"
+            return cards.count == 1 ? cards[0].title ?? "1 follow-up" : "\(cards.count) follow-ups"
         case .card(let card):
             // A year-ago card's title is his own opening words; its row names the day instead.
             if let day = card.dateLabel { return day }

@@ -198,6 +198,7 @@ struct ChatShellView: View {
             .environment(feedbackAvailability)
             .environment(dailyAsk)
             .task { await feedbackAvailability.check() }
+            .task { await prefetchBrief() }
             .task { await recoverMockProfileIfNeeded() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background {
@@ -207,6 +208,7 @@ struct ChatShellView: View {
                     Task { await recoverMockProfileIfNeeded() }
                 }
                 if phase == .active, wasBackgrounded {
+                    Task { await prefetchBrief() }
                     wasBackgrounded = false
                     // Back on home: what each section holds may have changed while away.
                     if navigation.isDrawerOpen, !viewModel.isViewingCachedData {
@@ -1192,6 +1194,12 @@ struct ChatShellView: View {
             await Task.yield()
             searchFieldIsFocused = true
         }
+    }
+
+    /// This morning's brief, read while he is still on home so it opens at once.
+    private func prefetchBrief() async {
+        await DailyDeckViewModel.prefetchToday(
+            server: server, client: APIClientDailyDeckAdapter(apiClient: APIClient(baseURL: server)))
     }
 
     private func refreshAfterReturningIfNeeded() {

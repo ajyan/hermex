@@ -327,10 +327,13 @@ final class DailyDeckViewModel {
         return visible.indices.contains(index) ? visible[index] : nil
     }
 
-    /// The card on screen, for usage timing; nil on a page that isn't a card.
+    /// The card on screen, for usage timing: a follow-ups page counts for its first card. Nil off the deck.
     var currentCardID: String? {
-        guard case .card(let card) = currentPage else { return nil }
-        return card.id
+        switch currentPage {
+        case .card(let card): card.id
+        case .followUps(let cards): cards.first?.id
+        case nil: nil
+        }
     }
 
     /// Cards on this deck marked "Not for Me".
@@ -357,6 +360,9 @@ final class DailyDeckViewModel {
 
     /// Today's morning brief is on screen and filed: the Daily Brief notifications stop for today.
     var isTodayFiled: Bool { state == .ready && !isReview && date == today && isFiled }
+
+    /// Today's morning brief has an answer in it: the reminder that it is waiting has nothing left to say.
+    var isTodayStarted: Bool { state == .ready && !isReview && date == today && answeredCount > 0 }
 
     /// Whether the answers differ from what was filed (always true before the first filing).
     var hasChanges: Bool {
@@ -471,6 +477,7 @@ final class DailyDeckViewModel {
 
     /// Reload from the menu: reads everything again, the journal, sleep and spending too.
     func reload() async {
+        savePlace()
         clearReadCaches()
         await load()
     }
@@ -564,6 +571,9 @@ final class DailyDeckViewModel {
         signals = drafted.isEmpty ? filedSignals : drafted
         if let anchor, let position = visiblePages.firstIndex(where: { $0.id == anchor }) {
             index = position
+        } else if !inPlace, index == 0, !isFiled, let place = store.place(for: server, date: date, kind: kind),
+                  let position = visiblePages.firstIndex(where: { $0.id == place }) {
+            index = position  // back where he left it; a filed deck opens from the top to be reread
         } else {
             index = min(index, max(visiblePages.count - 1, 0))
         }
@@ -587,6 +597,7 @@ final class DailyDeckViewModel {
         today = day
         clearReadCaches()  // a new day can bring a new journal month and another night's sleep
         guard wasOnToday else { return false }
+        savePlace()
         saveDraft()
         showCard(nil)
         date = day
@@ -598,6 +609,7 @@ final class DailyDeckViewModel {
     /// Opens another deck: a past day's brief to reread or edit, or a review.
     func show(date: String, kind: String = "morning") async {
         if date != self.date || kind != self.kind || state != .ready {
+            savePlace()
             saveDraft()
             showCard(nil)  // the card leaving keeps its time on the deck it belongs to
             self.date = date
@@ -606,6 +618,25 @@ final class DailyDeckViewModel {
             weekPhotoError = nil
             await load()
         }
+    }
+
+    /// Reads this morning's brief onto the device ahead of the first open, so it opens from its copy at once.
+    /// Quiet: nothing without a chosen workspace and a session to read through, nothing when the copy is
+    /// already here, and a failure leaves the open to read it as before.
+    static func prefetchToday(server: URL, client: any DailyDeckDataClient, store: DailyDeckStore = DailyDeckStore(),
+                              now: Date = Date()) async {
+        let day = DailyDeckPaths.day(now)
+        guard let workspace = store.workspace(for: server), let session = store.latestSession(for: server)?.id,
+              store.deckCopy(for: server, date: day, kind: "morning") == nil,
+              let names = try? await client.entryNames(sessionID: session, path: DailyDeckPaths.directory),
+              names.contains("\(day).morning.json"), !names.contains("\(day).morning.answers.json"),
+              let content = try? await client.fileContent(sessionID: session, path: DailyDeckPaths.deck(date: day, kind: "morning")),
+              (try? DailyDeck.decode(content)) != nil,
+              !Task.isCancelled, store.workspace(for: server) == workspace,
+              // Opened, and maybe filed, while this read was on its way: that copy is the newer one.
+              store.deckCopy(for: server, date: day, kind: "morning") == nil
+        else { return }
+        store.setDeckCopy(DailyDeckStore.SavedDeck(date: day, kind: "morning", deck: content), for: server)
     }
 
     /// A deck as read from the server: its file, its decode, the filed answers file when there is
@@ -1262,6 +1293,13 @@ final class DailyDeckViewModel {
         scheduleDraftSave()
     }
 
+    /// Remembers the page on screen so an unfiled deck reopens there: the screen is leaving or backgrounding,
+    /// or another deck is opening. The first page and a filed deck leave nothing to come back to.
+    private func savePlace() {
+        guard state == .ready, deck != nil else { return }
+        store.setPlace(isFiled || index == 0 ? nil : currentPage?.id, for: server, date: date, kind: kind)
+    }
+
     /// The answers waiting to be written, with the deck they belong to.
     @ObservationIgnored private var pendingDraft: (date: String, kind: String, answers: [String: DeckAnswer])?
     /// Writes `pendingDraft` once the typing pauses for `draftDelay`.
@@ -1575,7 +1613,10 @@ final class DailyDeckViewModel {
     /// The app became active or left the foreground: only time in the foreground counts.
     func scenePhaseChanged(active: Bool) {
         sceneActive = active
-        if !active { saveDraft() }
+        if !active {
+            saveDraft()
+            savePlace()
+        }
         syncClock()
     }
 
@@ -1589,6 +1630,7 @@ final class DailyDeckViewModel {
     func screenDisappeared() {
         screensShowing = max(0, screensShowing - 1)
         saveDraft()
+        savePlace()
         syncClock()
     }
 
@@ -1741,6 +1783,9 @@ final class DailyDeckViewModel {
         guard canFile, let deck, let workspace else { return nil }
         filing = .filing
         saveDraft()
+        // The card on screen keeps its time in what is filed, then the clock runs on.
+        if let (card, seconds) = usageTracker.pause(at: now()) { addSeconds(seconds, to: card) }
+        syncClock()
         // What is sent: the user can type or open another day while it's in flight.
         if !signals.usage.isEmpty {  // each read card's answer length, as filed
             updateSignals { signals in

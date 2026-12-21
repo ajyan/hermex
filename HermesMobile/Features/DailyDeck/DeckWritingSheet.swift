@@ -1,7 +1,17 @@
 import SwiftUI
 
+/// What the question is about, kept in sight over the words: the card's photo, or a line of what it said.
+struct DeckWritingCue {
+    var photo: DeckPhoto?
+    var line: String?
+    /// The line is a quote, a highlight or a past entry, so it keeps the serif.
+    var isSavedWords = false
+    let server: URL
+    let load: @MainActor (String) async -> Data?
+}
+
 /// The deck's one writing sheet (DESIGN.md § Screens, The deck): the question on the card's
-/// paper, the whole sheet for words, and a foot bar at the thumb with the mic as its largest
+/// paper with its cue (`DeckWritingCue`), the whole sheet for words, and a foot bar at the thumb with the mic as its largest
 /// control, Original once words were tidied, and the sheet's one Done. Text saves as he types
 /// through `onChange`, so closing the sheet any way keeps it. Done waits for dictation to land
 /// and be tidied; a swipe can't close the sheet mid-dictation.
@@ -13,6 +23,7 @@ struct DeckWritingSheet: View {
     /// `serif` for words he keeps (a value's line, the note).
     var serif = false
     let palette: DeckPalette
+    var cue: DeckWritingCue?
     /// The words the sheet opens with.
     let initial: String
     /// Called with the new words on every edit, never for loading `initial`.
@@ -33,19 +44,12 @@ struct DeckWritingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.lg) {
-            VStack(alignment: .leading, spacing: HXSpace.xs) {
-                Text(verbatim: title)
-                    .font(AppFont.display(style: .title3, weight: .semibold))
-                    .foregroundStyle(palette.headline(for: title))
-                if let subtitle {
-                    Text(verbatim: subtitle)
-                        .font(AppFont.subheadline())
-                        .foregroundStyle(palette.secondaryInk)
-                }
+            if dynamicTypeSize.isAccessibilitySize {
+                // At the largest sizes the question alone can fill the sheet: it scrolls, and the words keep room.
+                ScrollView { header }.frame(maxHeight: Self.largeTextHeader)
+            } else {
+                header
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
             TextEditor(text: $text)
                 .font(bodyFont)
                 .foregroundStyle(Color.hxTextPrimary)
@@ -83,6 +87,40 @@ struct DeckWritingSheet: View {
         }
         .onChange(of: dictation.writes) { hearPhrase() }
         .presentationDragIndicator(.visible)
+    }
+
+    private static let largeTextHeader: CGFloat = 200
+    private static let cuePhoto: CGFloat = 64
+
+    /// The question, with the photo it asks about beside it or a line of the card under it.
+    private var header: some View {
+        HStack(alignment: .top, spacing: HXSpace.md) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                Text(verbatim: title)
+                    .font(AppFont.display(style: .title3, weight: .semibold))
+                    .foregroundStyle(palette.headline(for: title))
+                if let line = subtitle ?? cue?.line {
+                    Text(verbatim: line)
+                        .font(subtitle == nil && cue?.isSavedWords == true ? AppFont.serif(style: .subheadline) : AppFont.subheadline())
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(subtitle == nil && !dynamicTypeSize.isAccessibilitySize ? 3 : nil)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            if let cue, let photo = cue.photo {
+                WeekPhotoImage(server: cue.server, sessionID: nil, path: "photos/\(photo.id)", thumbnailPixels: 1200,
+                               load: { _ in await cue.load(photo.id) }) {
+                    Image(systemName: "photo").foregroundStyle(palette.ink)
+                }
+                .frame(width: Self.cuePhoto, height: Self.cuePhoto)
+                .clipShape(RoundedRectangle(cornerRadius: HXRadius.xs, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: photo.spokenLabel))
+            }
+        }
     }
 
     private var bodyFont: Font { serif ? AppFont.serif(style: .body) : AppFont.body() }
