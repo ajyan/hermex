@@ -38,15 +38,15 @@ final class LabelQueueViewModel {
     static let windowDays = 14
     /// Cards to rate a day: a few, never a backlog. Cards labeled earlier today count.
     static let dailyBatch = 3
-    /// The Deck eval judges' newest calibrations (`deck_evals.py calibrate`, Sundays), in the workspace.
-    static let calibrationPaths = ["evals/deck/calibration.json", "evals/deck/calibration-card.json"]
+    /// The question judge's newest calibration (`deck_evals.py calibrate`, Sundays), in the workspace.
+    static let calibrationPath = "evals/deck/calibration.json"
 
     private(set) var state: State = .idle
     /// Fixed once built, so "N of M" holds still while cards are labeled.
     private(set) var items: [LabelQueueItem] = []
     private(set) var index = 0
-    /// Whether both judges said calibrated at the last build; a missing or unreadable file says no.
-    private(set) var judgesCalibrated = false
+    /// Whether the question judge said calibrated at the last build; a missing or unreadable file says no.
+    private(set) var judgeCalibrated = false
     let labels: LabelsViewModel
 
     private let server: URL
@@ -75,8 +75,8 @@ final class LabelQueueViewModel {
         Self.hasLabel(item) { labels.verdict(for: $0) != nil }
     }
 
-    /// Whether the evals still want labels: until both judges agree with them.
-    var evalsWantLabels: Bool { !judgesCalibrated }
+    /// Whether the evals still want labels: until the question judge agrees with them.
+    var evalsWantLabels: Bool { !judgeCalibrated }
 
     /// Moves to the next card, labeled or skipped.
     func next() {
@@ -134,11 +134,11 @@ final class LabelQueueViewModel {
         } catch let error as APIError where error.isNotFound {
             return [] // No `briefs/` yet: nothing to label.
         }
-        judgesCalibrated = await readCalibrated(sessionID: sessionID)
+        judgeCalibrated = await readCalibrated(sessionID: sessionID)
         try Task.checkCancellation() // a stopped build fails to retry, never reads as calibrated or empty
         let today = DailyDeckPaths.day(now())
         let left = max(0, Self.dailyBatch - labels.tappedItemCount(feature: LabelKey.dailyDeckFeature, on: today))
-        guard left > 0, !judgesCalibrated else { return [] }
+        guard left > 0, !judgeCalibrated else { return [] }
         let dates = Self.windowDates(DailyDeckViewModel.deckDates(in: names, kind: "morning"), now: now())
         let filed = DailyDeckViewModel.filedDates(in: names, kind: "morning")
         let decks = try await read(dates: dates, sessionID: sessionID)
@@ -156,13 +156,10 @@ final class LabelQueueViewModel {
                           })
     }
 
-    /// Whether every judge's calibration file says `calibrated: true`.
+    /// Whether the judge's calibration file says `calibrated: true`.
     private func readCalibrated(sessionID: String) async -> Bool {
-        for path in Self.calibrationPaths {
-            guard !Task.isCancelled, let content = try? await deckClient.fileContent(sessionID: sessionID, path: path),
-                  Self.isCalibrated(content) else { return false }
-        }
-        return true
+        guard let content = try? await deckClient.fileContent(sessionID: sessionID, path: Self.calibrationPath) else { return false }
+        return Self.isCalibrated(content)
     }
 
     /// A calibration file's verdict: `{"calibrated": true, …}`; anything else is not calibrated.
