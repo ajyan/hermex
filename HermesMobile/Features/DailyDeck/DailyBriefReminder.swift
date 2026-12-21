@@ -1,8 +1,8 @@
 import Foundation
 import UserNotifications
 
-/// The 07:30 "your Daily Brief is ready" notification and an 08:00 reminder, each only on
-/// days the brief hasn't been filed by then. Local notifications only: nothing leaves the device.
+/// The 07:30 "your Daily Brief is ready" notification and an 08:45 reminder, each only on
+/// days the brief hasn't been filed by then, the reminder only when it hasn't been started either. Local notifications only: nothing leaves the device.
 ///
 /// Notifications can't be cancelled by a condition the system checks, so both are scheduled
 /// per day for the next week and filing today's brief removes what's left of today's. The
@@ -14,6 +14,8 @@ enum DailyBriefReminder {
     static let enabledKey = "dailyBrief.notificationsEnabled"
     /// `yyyy-MM-dd` of the last day the brief was filed.
     static let filedOnKey = "dailyBrief.filedOn"
+    /// `yyyy-MM-dd` of the last day the brief got its first answer.
+    static let startedOnKey = "dailyBrief.startedOn"
     /// Marks the notification so a tap opens the Daily Brief.
     static let userInfoKey = "dailyBrief"
 
@@ -22,7 +24,8 @@ enum DailyBriefReminder {
     /// Sundays and the month's last day: "Your weekly (monthly) review is ready", opening that review.
     static let reviewPrefix = "dailyBrief.review."
     static let readyTime = (hour: 7, minute: 30)
-    static let reminderTime = (hour: 8, minute: 0)
+    /// After he has usually finished it (about 8:15), so it only speaks on a morning that got away.
+    static let reminderTime = (hour: 8, minute: 45)
     static let reminderDays = 7
 
     /// One scheduled notification, as plain values so the schedule is testable.
@@ -40,9 +43,10 @@ enum DailyBriefReminder {
         let kind: String
     }
 
-    /// What should be pending at `now`: a 07:30 ready notification and an 08:00 reminder for
-    /// each of the next `reminderDays` days still ahead, skipping today's once the brief was filed.
-    static func plan(now: Date, filedOn: String?, calendar: Calendar = .current) -> [Planned] {
+    /// What should be pending at `now`: a 07:30 ready notification and an 08:45 reminder for
+    /// each of the next `reminderDays` days still ahead, skipping today's once the brief was filed, and
+    /// today's reminder once it was started.
+    static func plan(now: Date, filedOn: String?, startedOn: String? = nil, calendar: Calendar = .current) -> [Planned] {
         var planned: [Planned] = []
         let today = calendar.startOfDay(for: now)
         for (prefix, time, isReminder) in [(readyPrefix, readyTime, false), (reminderPrefix, reminderTime, true)] {
@@ -52,7 +56,7 @@ enum DailyBriefReminder {
                       fireDate > now
                 else { continue }
                 let key = DailyDeckPaths.day(day, calendar: calendar)
-                if offset == 0 && filedOn == key { continue }
+                if offset == 0 && (filedOn == key || (isReminder && startedOn == key)) { continue }
                 planned.append(Planned(
                     id: prefix + key,
                     components: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate),
@@ -121,6 +125,14 @@ enum DailyBriefReminder {
         await refresh(now: now, defaults: defaults)
     }
 
+    /// Records that today's brief has an answer: today's "still waiting" reminder is dropped.
+    static func noteStarted(now: Date = Date(), defaults: UserDefaults = .standard) async {
+        let today = DailyDeckPaths.day(now)
+        guard defaults.string(forKey: startedOnKey) != today else { return }
+        defaults.set(today, forKey: startedOnKey)
+        await refresh(now: now, defaults: defaults)
+    }
+
     /// Replaces every pending Daily Brief notification with `plan`, or removes them all
     /// when the notifications are off.
     static func refresh(now: Date = Date(), defaults: UserDefaults = .standard) async {
@@ -130,12 +142,13 @@ enum DailyBriefReminder {
         // "windDown.daily" was the removed repeating wind-down notification, still queued on phones that had it.
         center.removePendingNotificationRequests(withIdentifiers: pending + ["windDown.daily"])
         guard isEnabled(defaults) else { return }
-        for item in plan(now: now, filedOn: defaults.string(forKey: filedOnKey)) {
+        for item in plan(now: now, filedOn: defaults.string(forKey: filedOnKey),
+                         startedOn: defaults.string(forKey: startedOnKey)) {
             let content = UNMutableNotificationContent()
             if let review = item.review {
                 content.title = review.kind == "weekly" ? "Your weekly review is ready" : "Your monthly review is ready"
                 content.body = review.kind == "weekly"
-                    ? "Look back on the week and set up the next one."
+                    ? "Look back on your week while it's fresh."
                     : "Look back on the month and pick next month's priorities."
                 content.userInfo = [userInfoKey: true, "date": review.date, "kind": review.kind]
             } else {

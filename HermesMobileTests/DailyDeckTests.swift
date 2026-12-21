@@ -752,7 +752,7 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(card.thread?.lines, [DeckThread.Line(quote: "Then.", at: "Sep 13, 2024 · Journal"),
                                             DeckThread.Line(quote: "Now.", at: "Dec 12, 2026 · Letter to her")],
                        "a blank or quoteless line drops alone")
-        XCTAssertEqual(card.saved, DeckSaved(title: "Talk to Yourself Like a Buddhist"))
+        XCTAssertEqual(card.saved, DeckSaved(title: "Talk to Yourself Like a Buddhist", path: "wiki/sources/a.md"))
         XCTAssertEqual(DeckPalette.of(card).name, "Looking back")
         let plain = try JSONDecoder().decode(DeckCard.self, from: Data(#"{"id": "a", "type": "prompt", "thread": {"quote": "Hi."}}"#.utf8))
         XCTAssertEqual(plain.thread, DeckThread(label: nil, quote: "Hi.", at: nil), "a thread without lines decodes as before")
@@ -1136,6 +1136,47 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(cards.map(\.id), ["f1", "f2"])
         XCTAssertEqual(DeckAheadRow.title(pages[0]), "2 follow-ups")
         XCTAssertEqual(cards[0].decisionBody, nil)
+    }
+
+    func testABirthdayHasItsOwnPageAndNamesThePerson() throws {
+        let deck = try DailyDeck.decode(#"""
+        {"date":"d","kind":"morning","cards":[{"id":"birthday-linda-chen","type":"decision","title":"Linda turns 31 today"},
+          {"id":"a","type":"prompt"},{"id":"followup-2","type":"decision","title":"Brian McGovern"}]}
+        """#)
+        let pages = DeckPage.pages(for: deck.cards)
+        XCTAssertEqual(pages.map(\.id), ["followups-birthday-linda-chen", "a", "followups-followup-2"])
+        XCTAssertEqual(DeckAheadRow.title(pages[0]), "Linda turns 31 today")
+        XCTAssertEqual(DeckAheadRow.title(pages[2]), "Brian McGovern", "one follow-up is named, not counted")
+        XCTAssertTrue(pages[0].answersInPlace)
+    }
+
+    func testWritingCardsOfferAQuestionSwapFromTheSwipeUp() throws {
+        let cards = try DailyDeck.decode(#"""
+        {"date":"d","kind":"morning","cards":[
+          {"id":"idea","type":"reflect","question":"Q?","gist":"Saying it back lets them correct you.","alt_questions":["R?"]},
+          {"id":"past","type":"prompt","question":"Q?","context":"Q?"},
+          {"id":"plain","type":"item","title":"No question"},
+          {"id":"zh","type":"prompt","kind":"mandarin","question":"Q?"},
+          {"id":"sleep","type":"sleep","question":"How did you sleep?"},
+          {"id":"pattern-1","type":"month_question","question":"Q?","alt_questions":["R?"]},
+          {"id":"proud","type":"month_question","question":"Q?"}]}
+        """#).cards
+        XCTAssertEqual(cards.filter(\.takesQuestionSwap).map(\.id), ["idea", "past", "pattern-1"])
+        XCTAssertEqual(cards[0].writingCue(under: "Q?")?.text, "Saying it back lets them correct you.")
+        XCTAssertNil(cards[1].writingCue(under: "Q?"), "a cue never repeats the question")
+        let quote = try XCTUnwrap(DailyDeck.decode(#"""
+        {"date":"d","kind":"morning","cards":[{"id":"q","type":"reflect","kind":"book","body":"Habit is a flywheel. It keeps us."}]}
+        """#).cards.first)
+        XCTAssertNil(quote.writingCue(under: "“Habit is a flywheel. It keeps us.”"), "nor the words that lead the sheet")
+        XCTAssertEqual(quote.writingCue(under: "Q?")?.isSavedWords, true)
+    }
+
+    func testAThreadCardsSavedChipOpensItsPage() throws {
+        let card = try XCTUnwrap(DailyDeck.decode(#"""
+        {"date":"d","kind":"morning","cards":[{"id":"t","type":"prompt","saved":{"title":"Deep work","path":"wiki/focus.md"}}]}
+        """#).cards.first)
+        XCTAssertEqual(card.saved?.route, .page(.wiki, "wiki/focus.md"))
+        XCTAssertNil(DeckSaved(title: "Old").route)
     }
 
     func testFollowUpsShareOnePageWhereTheFirstOneSat() throws {
@@ -2218,6 +2259,61 @@ final class DailyDeckTests: XCTestCase {
         viewModel.showCard(nil)
         _ = await viewModel.file()
         XCTAssertEqual(client.fileRequests.first?.answers.usage?.first?.answerChars, 12)
+    }
+
+    @MainActor
+    func testFilingCountsTheTimeOnTheCardOnScreen() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.feedbackDeckJSON)
+        var clock = morning
+        let viewModel = DailyDeckViewModel(server: server, client: client, store: store, now: { clock })
+        await viewModel.load()
+        viewModel.screenAppeared()
+        viewModel.showCard("book")
+        clock += 30
+        _ = await viewModel.file()
+        XCTAssertEqual(client.fileRequests.first?.answers.usage?.first { $0.card == "book" }?.seconds, 30)
+        clock += 5
+        viewModel.showCard(nil)
+        XCTAssertEqual(viewModel.signals.usage["book"]?.seconds, 35, "the clock runs on after filing")
+    }
+
+    @MainActor
+    func testAnUnfiledDeckReopensOnThePageHeLeft() async throws {
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.feedbackDeckJSON)
+        let first = makeViewModel(client)
+        await first.load()
+        first.screenAppeared()
+        first.index = 2
+        let page = try XCTUnwrap(first.currentPage?.id)
+        first.screenDisappeared()
+
+        let again = makeViewModel(client)
+        again.showKeptCopy()
+        XCTAssertEqual(again.currentPage?.id, page, "from the device copy, before any read")
+        await again.appeared()
+        XCTAssertEqual(again.currentPage?.id, page)
+        XCTAssertNil(store.place(for: URL(string: "https://other.example")!, date: "2026-10-04", kind: "morning"))
+
+        again.index = 0
+        again.screenDisappeared()
+        XCTAssertNil(store.place(for: server, date: "2026-10-04", kind: "morning"), "the first page is where it opens anyway")
+    }
+
+    @MainActor
+    func testPrefetchKeepsTodaysBriefOnceAndOnlyBeforeItIsFiled() async throws {
+        let client = ScriptedDailyDeckClient(workspaces: [], names: ["2026-10-04.morning.json"], deck: Self.feedbackDeckJSON)
+        await DailyDeckViewModel.prefetchToday(server: server, client: client, store: store, now: morning)
+        XCTAssertTrue(client.listedPaths.isEmpty, "no workspace chosen, nothing read")
+        store.setWorkspace("/vault", for: server)
+        store.setSession("s1", for: server, date: "2026-10-03")
+        await DailyDeckViewModel.prefetchToday(server: server, client: client, store: store, now: morning)
+        XCTAssertNotNil(store.deckCopy(for: server, date: "2026-10-04", kind: "morning"))
+        let reads = client.readPaths.count
+        await DailyDeckViewModel.prefetchToday(server: server, client: client, store: store, now: morning)
+        XCTAssertEqual(client.readPaths.count, reads, "the copy is here")
+        XCTAssertTrue(client.createdWorkspaces.isEmpty, "a prefetch never makes a session")
     }
 
     @MainActor
@@ -3509,7 +3605,7 @@ final class DailyBriefReminderTests: XCTestCase {
         calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute))!
     }
 
-    func testAWeekOfHalfPastSevenNotificationsAndEightOClockRemindersFollow() {
+    func testAWeekOfHalfPastSevenNotificationsAndQuarterToNineRemindersFollow() {
         let plan = DailyBriefReminder.plan(now: at(8, 5), filedOn: nil, calendar: calendar)
         let ready = plan.filter { !$0.isReminder && $0.review == nil }
         let reminders = plan.filter(\.isReminder)
@@ -3519,7 +3615,7 @@ final class DailyBriefReminderTests: XCTestCase {
         XCTAssertEqual(reminders.map(\.id).first, "dailyBrief.reminder.2026-10-08")
         XCTAssertEqual([ready.count, reminders.count], [7, 7])
         XCTAssertTrue(ready.allSatisfy { !$0.repeats && $0.components.hour == 7 && $0.components.minute == 30 })
-        XCTAssertTrue(reminders.allSatisfy { !$0.repeats && $0.components.hour == 8 && $0.components.minute == 0 })
+        XCTAssertTrue(reminders.allSatisfy { !$0.repeats && $0.components.hour == 8 && $0.components.minute == 45 })
     }
 
     func testFilingTodaysBriefSkipsOnlyTodaysNotifications() {
@@ -3528,6 +3624,13 @@ final class DailyBriefReminderTests: XCTestCase {
         XCTAssertEqual(plan.filter(\.isReminder).map(\.id).first, "dailyBrief.reminder.2026-10-09")
         XCTAssertEqual(plan.filter(\.isReminder).count, 6)
         XCTAssertEqual(plan.compactMap(\.review), [.init(date: "2026-10-11", kind: "weekly")], "Sunday's review")
+    }
+
+    func testStartingTodaysBriefDropsOnlyTodaysReminder() {
+        let plan = DailyBriefReminder.plan(now: at(8, 6, 30), filedOn: nil, startedOn: "2026-10-08", calendar: calendar)
+        XCTAssertEqual(plan.filter { !$0.isReminder && $0.review == nil }.map(\.id).first, "dailyBrief.ready.2026-10-08")
+        XCTAssertEqual(plan.filter(\.isReminder).map(\.id).first, "dailyBrief.reminder.2026-10-09")
+        XCTAssertEqual(plan.filter(\.isReminder).count, 6)
     }
 
     func testUnfiledAtQuarterToEightOnlyTodaysReminderIsLeft() {

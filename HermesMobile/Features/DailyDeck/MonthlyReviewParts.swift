@@ -845,7 +845,7 @@ struct MonthQuestionCard: View {
         }
         .monthReveal(card, viewModel, $revealed)
         .sheet(isPresented: $isEditing) {
-            WeekEditorSheet(title: card.title ?? "Reflect", subtitle: card.question, placeholder: "In your words", serif: true,
+            WeekEditorSheet(title: card.title ?? "Reflect", subtitle: viewModel.question(for: card), placeholder: "In your words", serif: true,
                             palette: palette, initial: answer) { viewModel.setText($0, for: card) }
         }
     }
@@ -864,7 +864,8 @@ struct MonthQuestionCard: View {
     private func answerBlock(_ answer: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             // A question that is already the card's title isn't asked twice.
-            if let question = card.question, question != card.title {
+            // The one he swapped in with Regenerate or his own shows instead.
+            if let question = viewModel.question(for: card), question != card.title {
                 WeekCardHeading(title: question, palette: palette)
             }
             WeekWordsBox(text: answer, placeholder: "In your words", palette: palette) { isEditing = true }

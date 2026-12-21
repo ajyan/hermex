@@ -211,6 +211,31 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// The Sunday review's close of the week's question: his answers as `entries`, Still open / Settled.
     var isViewTake: Bool { self.type == .decision && self.itemKind == "view_take" }
 
+    /// The line under `title` in the writing sheet: what the question is about, when the title alone doesn't
+    /// say. Nil when it would repeat the title. Saved words (a quote, a highlight, a past entry) are marked so.
+    func writingCue(under title: String) -> (text: String, isSavedWords: Bool)? {
+        let said = self.gist ?? (self.type == .prompt ? self.context : self.body)
+        guard let line = said?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
+        let bare = title.trimmingCharacters(in: CharacterSet(charactersIn: "“”\"").union(.whitespacesAndNewlines))
+        guard !line.hasPrefix(bare) else { return nil }
+        let isSaved = self.gist == nil && ["quote", "book", "on_this_day", "journal"].contains(self.itemKind ?? "")
+        return (String(self.markdown(line).characters), isSaved)
+    }
+
+    /// A birthday to answer (`birthday-<name>`): its day is today, so it never waits inside "2 follow-ups".
+    var isBirthday: Bool { self.type == .decision && id.hasPrefix("birthday-") }
+
+    /// Whether the card asks something he answers in writing, so its question can be swapped from the swipe up.
+    /// The live Mandarin card, the photo story's pick and a card rated 1 to 10 keep their own.
+    var takesQuestionSwap: Bool {
+        guard self.question?.isEmpty == false, !isMandarin, !isStoryPick, selfRatings == nil else { return false }
+        switch self.type {
+        case .prompt, .reflect, .item: return true
+        case .monthQuestion: return !self.altQuestions.isEmpty
+        default: return false
+        }
+    }
+
     /// A decision that belongs on the shared follow-ups page: every decision but the view-take.
     var isFollowUp: Bool { self.type == .decision && !isViewTake }
 
@@ -717,6 +742,10 @@ extension DeckThread {
 /// What a Thread card's topic connects to in what he saved (vault `threads.py`), for its "You saved" chip.
 struct DeckSaved: Decodable, Equatable {
     let title: String
+    /// Its vault file, which the chip opens as a Brain page.
+    var path: String?
+
+    var route: BrainRoute? { path.flatMap(DeckCard.brainRoute(forLink:)) }
 }
 
 /// Last night from the user's watch, already written by the brief: `headline` is hours against need
@@ -1245,13 +1274,16 @@ enum DeckPage: Identifiable, Equatable {
         }
     }
 
-    /// Cards in deck order, with all follow-ups gathered onto one page where the first sat. The
-    /// Sunday view-take is a decision too, but it is the week's question, so it keeps its own page.
+    /// Cards in deck order, with all follow-ups gathered onto one page where the first sat. A birthday is
+    /// today's, so it has a page to itself. The Sunday view-take is a decision too, but it is the week's
+    /// question, so it keeps its own page.
     static func pages(for cards: [DeckCard]) -> [DeckPage] {
-        let followUps = cards.filter(\.isFollowUp)
+        let followUps = cards.filter { $0.isFollowUp && !$0.isBirthday }
         var pages: [DeckPage] = []
         for card in cards {
-            if card.isFollowUp {
+            if card.isBirthday {
+                pages.append(.followUps([card]))
+            } else if card.isFollowUp {
                 if card.id == followUps.first?.id { pages.append(.followUps(followUps)) }
             } else {
                 pages.append(.card(card))
@@ -1501,6 +1533,20 @@ struct DailyDeckStore {
     }
 
     static let draftDays = 7
+
+    /// The page he was on when he left a deck he hasn't filed, by its id. One deck per server: the last one left.
+    func place(for server: URL, date: String, kind: String) -> String? {
+        let stored = defaults.dictionary(forKey: key("place", server)) as? [String: String]
+        return stored?["\(date).\(kind)"]
+    }
+
+    func setPlace(_ page: String?, for server: URL, date: String, kind: String) {
+        if let page {
+            defaults.set(["\(date).\(kind)": page], forKey: key("place", server))
+        } else if place(for: server, date: date, kind: kind) != nil {
+            defaults.removeObject(forKey: key("place", server))
+        }
+    }
 
     /// The deck's style signals (`DeckSignals`), kept like the answers' drafts.
     func signals(for server: URL, date: String, kind: String) -> DeckSignals {

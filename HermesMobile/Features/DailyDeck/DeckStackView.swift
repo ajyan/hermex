@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Daily Deck's cards in a `CardStack`, plus what the deck adds to it: "Not for Me"
 /// drops a card out of the stack with an Undo toast, and its sheet takes the reason; pulling
-/// up past a card's end opens Send feedback on it, with the card's ✓/✗ rows (on the Us card, its
+/// up past a card's end opens Send feedback on it, with its question to swap and the card's ✓/✗ rows (on the Us card, its
 /// "Not for Me" sheet, which also votes More like this).
 struct DeckStackView: View {
     let viewModel: DailyDeckViewModel
@@ -81,7 +81,8 @@ struct DeckStackView: View {
             if let availability {
                 FeedbackSheet(context: sheet.context, client: availability.client, screenshot: sheet.screenshot,
                               ratings: sheet.ratings, labels: labels,
-                              style: sheet.styleCard.map { DeckStyleChipsSection(card: $0, viewModel: viewModel) })
+                              style: sheet.styleCard.map { DeckStyleChipsSection(card: $0, viewModel: viewModel) },
+                              question: sheet.questionCard.map { DeckQuestionRows(card: $0, viewModel: viewModel, inList: true) })
             }
         }
     }
@@ -94,6 +95,8 @@ struct DeckStackView: View {
         let ratings: [FeedbackRating]
         /// The card whose writing style chips can rate; nil off a card or on one without a kind.
         let styleCard: DeckCard?
+        /// The card whose question can be regenerated or replaced; nil on one that asks nothing in writing.
+        let questionCard: DeckCard?
         let screenshot: UIImage?
     }
 
@@ -105,15 +108,18 @@ struct DeckStackView: View {
         }
         var ratings: [FeedbackRating] = []
         var styleCard: DeckCard?
+        var questionCard: DeckCard?
         if case .card(let card) = page {
             ratings = FeedbackRating.deck(card: card, date: viewModel.date, kind: viewModel.kind,
                                           showsQuestion: viewModel.question(for: card) == card.question)
             styleCard = DeckStyleChip.styleCards(card.type, deckKind: viewModel.kind) ? card : nil
+            questionCard = card.takesQuestionSwap ? card : nil
         }
         swipeFeedback = SwipeFeedback(
             context: .dailyDeck(title: viewModel.title, date: viewModel.date, kind: viewModel.kind, page: page),
             ratings: ratings,
             styleCard: styleCard,
+            questionCard: questionCard,
             // Taken before the sheet covers the card.
             screenshot: FeedbackScreenshot.capture(FeedbackScreenshot.keyWindow())
         )

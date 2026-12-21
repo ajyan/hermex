@@ -11,11 +11,8 @@ struct DeckFeedbackSheet: View {
     let onDismissCard: (DeckFeedback) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reasons: Set<String> = []
     @State private var note = ""
-    @State private var isAskingOwn = false
-    @State private var ownQuestion = ""
 
     /// The card's More like this vote, already recorded.
     private var votedMore: Bool { viewModel.answer(for: card)?.feedback?.verdict == .more }
@@ -49,19 +46,7 @@ struct DeckFeedbackSheet: View {
                         .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
 
                     VStack(spacing: 0) {
-                        if !card.altQuestions.isEmpty {
-                            row("Regenerate question", systemImage: "arrow.triangle.2.circlepath") {
-                                dismiss()
-                                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) {
-                                    viewModel.regenerateQuestion(for: card)
-                                }
-                            }
-                            Divider()
-                        }
-                        row("Ask my own question", systemImage: "pencil") {
-                            ownQuestion = viewModel.question(for: card) ?? ""
-                            isAskingOwn = true
-                        }
+                        DeckQuestionRows(card: card, viewModel: viewModel, closesSheet: !hasNote)
                     }
                     .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
 
@@ -88,16 +73,6 @@ struct DeckFeedbackSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasNote)
-        .alert(Text(verbatim: "Your question"), isPresented: $isAskingOwn) {
-            TextField(text: $ownQuestion) { Text(verbatim: "What do you want to answer?") }
-            Button(role: .cancel) {} label: { Text(verbatim: "Cancel") }
-            Button {
-                viewModel.setOwnQuestion(ownQuestion, for: card)
-                dismiss()
-            } label: { Text(verbatim: "Use it") }
-        } message: {
-            Text(verbatim: "It replaces this card's question and is filed with your answer.")
-        }
     }
 
     @ViewBuilder
@@ -145,13 +120,77 @@ struct DeckFeedbackSheet: View {
         .buttonStyle(.hxPress(.row))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
+
+/// "Regenerate question" (when the brief wrote more than one) and "Ask my own question", as rows for the
+/// sheet that holds them: "Not for me", and Send feedback, which a swipe up on any writing card opens.
+/// Either one closes the sheet, so the new question is the next thing he sees; with a note typed in the
+/// sheet it stays open and shows the new question here instead, so the note is never lost.
+struct DeckQuestionRows: View {
+    let card: DeckCard
+    let viewModel: DailyDeckViewModel
+    /// Inside a List, which draws its own dividers and insets.
+    var inList = false
+    var closesSheet = true
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isAskingOwn = false
+    @State private var ownQuestion = ""
+    /// Swapped with the sheet left open: the question now on the card shows over the rows.
+    @State private var showsSwapped = false
+
+    var body: some View {
+        if showsSwapped, let question = viewModel.question(for: card) {
+            Text(verbatim: question)
+                .font(AppFont.subheadline())
+                .foregroundStyle(.hxSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inList ? 0 : HXSpace.md)
+                .padding(.vertical, HXSpace.sm)
+        }
+        if !card.altQuestions.isEmpty {
+            row("Regenerate question", systemImage: "arrow.triangle.2.circlepath") {
+                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) {
+                    viewModel.regenerateQuestion(for: card)
+                }
+                swapped()
+            }
+            if !inList { HXRowDivider() }
+        }
+        row("Ask my own question", systemImage: "pencil") {
+            ownQuestion = viewModel.question(for: card) ?? ""
+            isAskingOwn = true
+        }
+        .alert(Text(verbatim: "Your question"), isPresented: $isAskingOwn) {
+            TextField(text: $ownQuestion) { Text(verbatim: "What do you want to answer?") }
+            Button(role: .cancel) {} label: { Text(verbatim: "Cancel") }
+            Button {
+                viewModel.setOwnQuestion(ownQuestion, for: card)
+                swapped()
+            } label: { Text(verbatim: "Use it") }
+        } message: {
+            Text(verbatim: "It replaces this card's question and is filed with your answer.")
+        }
+    }
+
+    /// The same rows, leaving the sheet open after a swap when `keeps`.
+    func keepingSheet(_ keeps: Bool) -> Self {
+        var rows = self
+        rows.closesSheet = !keeps
+        return rows
+    }
+
+    private func swapped() {
+        if closesSheet { dismiss() } else { showsSwapped = true }
+    }
 
     private func row(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label { Text(verbatim: title) } icon: { Image(systemName: systemImage) }
                 .font(AppFont.body())
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, inList ? 0 : 12)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))

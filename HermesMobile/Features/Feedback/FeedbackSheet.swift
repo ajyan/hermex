@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Send feedback about the screen it was opened from: ✓/✗ rows for what it shows (when given), a deck card's
-/// style chips (when given),
+/// question to swap and style chips (when given),
 /// the screen's context in plain words, what goes along (a removable screenshot, screen state),
 /// then what should change. Presented by `.feedbackContext(_:)` and by swiping up on a Daily
 /// Deck card. Copy is English-only (personal fork).
@@ -10,19 +10,31 @@ struct FeedbackSheet: View {
     private let ratings: [FeedbackRating]
     private let labels: LabelsViewModel?
     private let style: DeckStyleChipsSection?
+    private let question: DeckQuestionRows?
     @FocusState private var isEditing: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(context: FeedbackContext, client: any FeedbackDataClient, screenshot: UIImage? = nil,
-         ratings: [FeedbackRating] = [], labels: LabelsViewModel? = nil, style: DeckStyleChipsSection? = nil) {
+         ratings: [FeedbackRating] = [], labels: LabelsViewModel? = nil, style: DeckStyleChipsSection? = nil,
+         question: DeckQuestionRows? = nil) {
         _viewModel = State(initialValue: FeedbackSheetViewModel(context: context, client: client, screenshot: screenshot))
         self.ratings = labels == nil ? [] : ratings
         self.labels = labels
         self.style = style
+        self.question = question
     }
 
     var body: some View {
         List {
+            if let question {
+                Section {
+                    question.keepingSheet(viewModel.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                        .listRowBackground(Color.hxSurface)
+                } header: {
+                    Text(verbatim: "Question")
+                }
+            }
+
             if let labels, !ratings.isEmpty {
                 Section {
                     ForEach(ratings) { rating in
@@ -81,8 +93,8 @@ struct FeedbackSheet: View {
         .presentationBackground(Color.hxCanvas)
         // A send in flight finishes or fails in view, so its result is never lost.
         .interactiveDismissDisabled(viewModel.isSending)
-        // With ratings to tap, the keyboard waits until the note is chosen.
-        .onAppear { isEditing = ratings.isEmpty }
+        // With ratings or a question to tap, the keyboard waits until the note is chosen.
+        .onAppear { isEditing = ratings.isEmpty && question == nil }
         .onDisappear {
             style?.keepNote(viewModel.text)
             viewModel.dismiss()
