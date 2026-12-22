@@ -472,6 +472,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let fromIdea: DeckFromIdea?
         /// A Thread card's closest save (wire `saved`), for its "You saved" chip.
         let saved: DeckSaved?
+        /// A second look's steps (wire `look`), on the Looking back card that has them (`DeckLookCard`).
+        let look: DeckLook?
         /// An idea card's take on its source, in a sentence or two; older decks have only the `gist`.
         let take: String?
         /// Whether an idea card was written from a summary, with none of the source's own text on hand (wire
@@ -495,7 +497,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
             case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, saved, dateLabel, month
-            case take, summary, sourceText, calendar, photo
+            case take, summary, sourceText, calendar, photo, look
             case valueID = "value"
             case itemKind = "kind"
         }
@@ -616,6 +618,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             linked = (try? c.decodeIfPresent(DeckThread.self, forKey: .linked)).flatMap { $0.quote.isEmpty ? nil : $0 }
             fromIdea = (try? c.decodeIfPresent(DeckFromIdea.self, forKey: .fromIdea)).flatMap { $0.title.isEmpty ? nil : $0 }
             saved = (try? c.decodeIfPresent(DeckSaved.self, forKey: .saved)).flatMap { $0.title.isEmpty ? nil : $0 }
+            look = try? c.decodeIfPresent(DeckLook.self, forKey: .look)
             take = Self.nonEmpty(try? c.decodeIfPresent(String.self, forKey: .take))
             photo = (try? c.decodeIfPresent(DeckPhoto.self, forKey: .photo)).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
             isFromSummary = (try? c.decodeIfPresent(Bool.self, forKey: .summary))
