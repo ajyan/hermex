@@ -692,7 +692,7 @@ struct PrepRunCompleteView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: HXSpace.xl) {
-                SectionCard {
+                SectionCard(rows: true) {
                     HXRow(
                         title: PrepCopy.streakTitle(days: streak.days),
                         subtitle: PrepCopy.streakSubtitle(days: streak.days, freezes: streak.freezes))

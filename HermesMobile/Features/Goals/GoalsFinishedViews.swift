@@ -162,7 +162,7 @@ struct GoalsFinishedListView: View {
                     ForEach(GoalsFinishedCopy.byYear(home.finished), id: \.year) { group in
                         VStack(alignment: .leading, spacing: HXSpace.sm) {
                             HXSectionHeader(title: group.year)
-                            SectionCard {
+                            SectionCard(rows: true) {
                                 VStack(spacing: 0) {
                                     ForEach(Array(group.goals.enumerated()), id: \.element.id) { offset, goal in
                                         if offset > 0 { PrepRowDivider() }

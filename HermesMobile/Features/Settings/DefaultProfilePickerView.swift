@@ -28,7 +28,7 @@ struct DefaultProfilePickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList(rows: .hxCanvas) {
                 if let saveError {
                     Text(verbatim: saveError)
                         .font(AppFont.caption())
@@ -133,10 +133,7 @@ struct DefaultProfilePickerView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)
         .padding(.horizontal, 12)
-        .background(
-            Color(.tertiarySystemFill),
-            in: RoundedRectangle(cornerRadius: PickerRowMetrics.cornerRadius, style: .continuous)
-        )
+        .hxCard(cornerRadius: PickerRowMetrics.cornerRadius)
         .disabled(isLoading || isSaving)
         .accessibilityHint("Opens the new profile form.")
     }
@@ -346,7 +343,7 @@ struct DefaultProfilePickerView: View {
     }
 }
 
-private struct CreateProfileSheet: View {
+struct CreateProfileSheet: View {
     let server: URL
     /// Called with the server-reported profile on success (nil if the response
     /// omitted it); the picker reconciles with a fresh `/api/profiles` fetch.
@@ -366,7 +363,7 @@ private struct CreateProfileSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField("Profile name", text: $name)
                         .autocorrectionDisabled()

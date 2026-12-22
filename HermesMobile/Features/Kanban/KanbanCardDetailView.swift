@@ -109,7 +109,7 @@ private struct KanbanCardDetailContent: View {
     }
 
     private var detailList: some View {
-        List {
+        HXList {
             if featureModel.isOffline || featureModel.loadedDetailIsStale {
                 Label("Offline—showing previously loaded data", systemImage: "wifi.slash")
                     .foregroundStyle(.hxWarning)
@@ -131,7 +131,7 @@ private struct KanbanCardDetailContent: View {
         .scrollContentBackground(.hidden)
         .background(Color.hxCanvas)
         // Wide tables fade into the grouped row they sit on.
-        .environment(\.markdownTableEdgeFadeColor, Color(.secondarySystemGroupedBackground))
+        .environment(\.markdownTableEdgeFadeColor, Color.hxSurface)
     }
 
     @ViewBuilder
@@ -495,7 +495,7 @@ private struct KanbanCardDetailContent: View {
                 workerLogContent
             }
         } header: {
-            HXSectionHeader(title: String(localized: "Operational History")).hxListSectionHeader(gutter: 0)
+            HXSectionHeader(title: String(localized: "Operational history")).hxListSectionHeader(gutter: 0)
         }
     }
 

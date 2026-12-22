@@ -275,12 +275,14 @@ import SwiftUI
 
     private func capabilityPicker(_ field: BotProfileEditor.Field) -> some View {
         NavigationStack {
-            List(capabilities(field)) { item in
-                Toggle(isOn: Binding(get: { capability(field, id: item.id)?.enabled == true },
-                                     set: { editor.setEnabled($0, field: field, id: item.id) })) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name)
-                        if let detail = item.detail, !detail.isEmpty { Text(detail).font(AppFont.caption()).foregroundStyle(Color.hxTextSecondary) }
+            HXList {
+                ForEach(capabilities(field)) { item in
+                    Toggle(isOn: Binding(get: { capability(field, id: item.id)?.enabled == true },
+                                         set: { editor.setEnabled($0, field: field, id: item.id) })) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.name)
+                            if let detail = item.detail, !detail.isEmpty { Text(detail).font(AppFont.caption()).foregroundStyle(.hxSecondary) }
+                        }
                     }
                 }
             }

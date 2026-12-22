@@ -167,7 +167,7 @@ struct GoalDetailView: View {
                 }
                 .pickerStyle(.segmented)
             }
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(d.summary.week.commitments.enumerated()), id: \.element.id) { offset, row in
                         if offset > 0 { PrepRowDivider() }
@@ -306,7 +306,7 @@ private struct GoalDetailPlaceholder: View {
                     Capsule()
                         .fill(Color(.tertiarySystemFill))
                         .frame(width: 120, height: 12)
-                    SectionCard {
+                    SectionCard(rows: true) {
                         VStack(spacing: 0) {
                             ForEach(0..<2, id: \.self) { index in
                                 if index > 0 { PrepRowDivider() }

@@ -71,12 +71,28 @@ struct GoalSubmissionSheet: View {
     @Binding var goalDraft: String
     let isSubmitting: Bool
     let onSubmit: (String) -> Void
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         NavigationStack {
             TextEditor(text: $goalDraft)
-                .font(.body)
+                .font(AppFont.body())
+                .focused($isFocused)
+                .overlay(alignment: .topLeading) {
+                    if goalDraft.isEmpty {
+                        // The editor's own text inset, so the words start at the cursor.
+                        Text("What should Atlas keep working toward?")
+                            .font(AppFont.body())
+                            .foregroundStyle(.hxSecondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, HXSpace.sm)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel(Text("Goal"))
                 .padding()
+                .onAppear { isFocused = true }
                 .scrollContentBackground(.hidden)
                 .background(Color.hxCanvas)
                 .hxNavigationTitle(String(localized: "Set Goal"))

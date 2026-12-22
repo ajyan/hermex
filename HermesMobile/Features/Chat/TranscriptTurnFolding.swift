@@ -251,7 +251,6 @@ struct TranscriptTurnFoldRowView: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
             .frame(minHeight: Self.minimumHeight)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {

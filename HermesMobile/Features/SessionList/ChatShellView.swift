@@ -681,6 +681,10 @@ struct ChatShellView: View {
     @ViewBuilder
     private func pushedView(_ destination: ShellPushDestination) -> some View {
         switch destination {
+        #if DEBUG
+        case .devScreen(let name):
+            DevScreenGallery(name: name, server: server, authManager: authManager, sessions: viewModel, ask: askAtlas)
+        #endif
         case .settings(let scrollTo):
             settingsDestination(scrollTo)
         case .tasks:

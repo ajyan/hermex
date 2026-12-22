@@ -23,14 +23,15 @@ struct PrepPipelineSection: View {
                 if pipeline.pack == nil, let next = pipeline.upcoming.first {
                     JobNextInterviewCard(slot: next)
                 }
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         if pipeline.applications.isEmpty {
                             Text(verbatim: "No applications yet. Add the first company you're talking to.")
                                 .font(AppFont.subheadline())
                                 .foregroundStyle(Color.hxTextSecondary)
-                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .padding(.vertical, HXSpace.sm)
+                                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                         }
                         ForEach(Array(pipeline.applications.enumerated()), id: \.element.id) { offset, row in
                             if offset > 0 { PrepRowDivider() }
@@ -302,7 +303,7 @@ struct JobAddSheet: View {
     var body: some View {
         let c = trimmed(company), v = trimmed(via)
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField(text: $company) { Text(verbatim: "Company") }
                     TextField(text: $role) { Text(verbatim: "Role") }
@@ -315,7 +316,7 @@ struct JobAddSheet: View {
                     Text(verbatim: "A recruiter lead can skip the company: it starts at Recruiter screen.")
                 }
                 Section {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], alignment: .leading, spacing: 8) {
+                    FlowRow(spacing: HXSpace.sm) {
                         ForEach(Self.stages, id: \.id) { option in
                             ChoiceButton(title: option.name, isSelected: (stage ?? (c.isEmpty ? "screen" : "applied")) == option.id) {
                                 stage = option.id
@@ -323,7 +324,7 @@ struct JobAddSheet: View {
                         }
                     }
                 } header: {
-                    Text(verbatim: "Where it is now")
+                    HXSectionHeader(title: "Where it is now").hxListSectionHeader(gutter: 0)
                 }
                 if let error = model.error {
                     Text(verbatim: error).font(AppFont.footnote()).foregroundStyle(Color.hxDanger)

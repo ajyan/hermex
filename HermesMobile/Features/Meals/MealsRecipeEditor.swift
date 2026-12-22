@@ -31,7 +31,7 @@ struct MealsRecipeEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField(text: $name) { Text(verbatim: "Name") }
                     Picker(selection: $side) {
@@ -49,7 +49,7 @@ struct MealsRecipeEditor: View {
                         .frame(minHeight: 160)
                         .accessibilityLabel(Text(verbatim: "Ingredients"))
                 } header: {
-                    Text(verbatim: "Ingredients")
+                    HXSectionHeader(title: "Ingredients").hxListSectionHeader(gutter: 0)
                 } footer: {
                     Text(verbatim: "One per line, amount first, for \(serves) servings: 1 1/2 lb pork riblets.")
                 }
@@ -59,7 +59,7 @@ struct MealsRecipeEditor: View {
                         .frame(minHeight: 200)
                         .accessibilityLabel(Text(verbatim: "Steps"))
                 } header: {
-                    Text(verbatim: "Steps")
+                    HXSectionHeader(title: "Steps").hxListSectionHeader(gutter: 0)
                 } footer: {
                     Text(verbatim: "One step per line.")
                 }
@@ -77,7 +77,7 @@ struct MealsRecipeEditor: View {
                     }
                     TextField(text: $occasions) { Text(verbatim: "Occasions, like New Year's Eve") }
                 } header: {
-                    Text(verbatim: "Bring it back")
+                    HXSectionHeader(title: "Bring it back").hxListSectionHeader(gutter: 0)
                 } footer: {
                     Text(verbatim: "No season means any time.")
                 }

@@ -142,14 +142,9 @@ final class ChatNavigationBackgroundTests: XCTestCase {
         let item = try XCTUnwrap(navigation.topViewController?.navigationItem)
         let appearance = item.scrollEdgeAppearance ?? navigation.navigationBar.scrollEdgeAppearance
             ?? navigation.navigationBar.standardAppearance
-        if #available(iOS 26, *), !reduceTransparency {
-            XCTAssertTrue(appearance.backgroundEffect is UIBlurEffect,
-                          "Chat must request a native material behind the title even at the scroll edge")
-        } else {
-            XCTAssertEqual(appearance.backgroundColor?.resolvedColor(with: host.traitCollection),
-                           UIColor(Color.hxCanvas).resolvedColor(with: host.traitCollection),
-                           "Reduce Transparency and older systems must cover the navigation and status-bar region with the opaque canvas")
-        }
+        XCTAssertEqual(appearance.backgroundColor?.resolvedColor(with: host.traitCollection),
+                       UIColor(Color.hxCanvas).resolvedColor(with: host.traitCollection),
+                       "Chat must cover the title and status bar with the canvas even at the scroll edge")
     }
 
     private func findNavigation(in controller: UIViewController) -> UINavigationController? {

@@ -89,6 +89,7 @@ struct FileBrowserView: View {
                 )
                 .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                 .listRowSeparator(.hidden)
+                .listRowBackground(Color.hxCanvas)
             }
             // A folder opening or closing, or its listing arriving after the tap, slides
             // its rows in place. Keyed on the row count, not the rows, so a big tree pays
@@ -140,40 +141,9 @@ struct FileBrowserView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(AppFont.caption())
-                .foregroundStyle(.secondary)
-
-            TextField("Search files", text: $searchText)
-                .font(AppFont.subheadline())
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-            if !searchText.isEmpty {
-                Button {
-                    searchText = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(AppFont.caption())
-                        .foregroundStyle(.secondary)
-                        .chatMinimumHitTarget(horizontalPadding: 14, verticalPadding: 14, in: Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear file search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(minHeight: 40)
-        .background(Color(.tertiarySystemFill).opacity(0.5), in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(Color.hxCanvas)
-        .overlay(alignment: .bottom) {
-            Divider()
-                .overlay(Color.hxSeparator)
-        }
+        HXSearchField(prompt: String(localized: "Search files"), text: $searchText)
+            .padding(.horizontal, HXSpace.gutter)
+            .padding(.vertical, HXSpace.sm)
     }
 
     private func open(_ node: FileTreeNode) {

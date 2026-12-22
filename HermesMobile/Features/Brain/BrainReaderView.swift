@@ -6,6 +6,8 @@ import SwiftUI
 /// `BrainPageViewModel`, not on every reader render.
 struct BrainReaderPageLayout {
     let meta: String
+    /// The page's Markdown as the reader shows it.
+    let content: String
     let hubPages: [BrainRef]
     let digest: BrainArticleDigest?
     let linkCards: [BrainRef]
@@ -33,6 +35,7 @@ struct BrainReaderPageLayout {
     init(page: BrainPage, person: BrainPersonPage?) {
         hubPages = BrainConnectionsLayout.hubPages(page)
         meta = BrainReaderLayout.metaLine(for: page.item, hubPageCount: hubPages.count, nested: page.hub != nil)
+        content = page.item.module == .journal ? BrainReaderLayout.withoutEmptySections(page.content) : page.content
         digest = BrainReaderLayout.digest(for: page)
         linkCards = BrainConnectionsLayout.linkCards(page)
         let personLayout = person?.layout
@@ -103,6 +106,51 @@ enum BrainReaderLayout {
             .joined(separator: " · ")
     }
 
+    /// Pages he wrote himself, set in serif like the shelf's cards. The journal isn't one: Atlas writes in it too.
+    static func isSavedWords(_ module: BrainModuleID) -> Bool {
+        module == .letters || module == .memories
+    }
+
+    /// A journal day without the template headings nothing was written under, nor the template's rules. A
+    /// heading stays while it has words, or a deeper heading that has some. Code fences are left alone, and a
+    /// day of headings alone shows as written.
+    static func withoutEmptySections(_ markdown: String) -> String {
+        let lines = markdown.components(separatedBy: "\n")
+        var isFenced = false
+        let kinds = lines.map { line -> SectionLine in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                isFenced.toggle()
+                return .words
+            }
+            if isFenced { return .words }
+            if trimmed.isEmpty { return .blank }
+            if ["---", "***", "___"].contains(trimmed) { return .rule }
+            let hashes = trimmed.prefix { $0 == "#" }.count
+            return (1...6).contains(hashes) && trimmed.dropFirst(hashes).first == " " ? .heading(hashes) : .words
+        }
+        guard kinds.contains(.words) else { return markdown }
+        var kept: [String] = []
+        // Bottom up: a heading is empty when nothing, or only a heading as high or higher, follows it.
+        var next = 0 // 0 at the end of the page; `Int.max` for words; else the level of the heading below.
+        for (line, kind) in zip(lines, kinds).reversed() {
+            switch kind {
+            case .heading(let level):
+                guard next > level else { continue }
+                next = level
+            case .rule: continue
+            case .words: next = .max
+            case .blank: break
+            }
+            kept.append(line)
+        }
+        return kept.reversed().joined(separator: "\n")
+    }
+
+    private enum SectionLine: Equatable {
+        case blank, rule, words, heading(Int)
+    }
+
     /// The line under a page's title. A page whose date the server labels (a wiki page) says
     /// how long ago: "Concept · updated 3 wk ago", "Source · added today"; any other page
     /// keeps `metaLine(kind:date:)`.
@@ -112,6 +160,8 @@ enum BrainReaderLayout {
                          calendar: Calendar = .current, locale: Locale = .current) -> String {
         let hubPart = nested ? "\(hubPageCount) pages under this one" : "Hub · \(hubPageCount) pages"
         let kind = hubPageCount > 0 ? hubPart : metaLine(kind: item.kind, date: "", locale: locale)
+        // A letter's title is its date, like a journal day's.
+        if hubPageCount == 0, item.title == BrainStyle.displayDate(item.date, locale: locale) { return kind }
         guard !item.dateLabel.isEmpty, let age = BrainListLayout.age(item.date, today: today, calendar: calendar) else {
             return hubPageCount > 0 ? kind : metaLine(kind: item.kind, date: item.date, locale: locale)
         }
@@ -199,7 +249,7 @@ struct BrainReaderView: View {
     @State private var viewModel: BrainPageViewModel
     /// The page the pager is loading; it replaces `viewModel` once it lands.
     @State private var stepTask: Task<Void, Never>?
-    @State private var stepEdge: Edge = .trailing
+    @State private var stepEdge: Edge?
     /// Bumped when the pager's next page couldn't load; plays an error haptic.
     @State private var failedSteps = 0
     /// The hub's page list, opened from the pager.
@@ -252,9 +302,11 @@ struct BrainReaderView: View {
             .hxLoadSwap(viewModel.state.phase)
             .id(viewModel.id)
             // A pager or journal step: the next page slides in from the side it sits on (`move`); under
-            // Reduce Motion it snaps.
-            .transition(reduceMotion ? .opacity : .asymmetric(
-                insertion: .move(edge: stepEdge).combined(with: .opacity), removal: .opacity))
+            // Reduce Motion it snaps. Before the first step there is no side: opening the page only fades.
+            .transition(stepEdge.flatMap { edge in
+                reduceMotion ? nil : AnyTransition.asymmetric(
+                    insertion: .move(edge: edge).combined(with: .opacity), removal: .opacity)
+            } ?? .opacity)
             // The saved copy before the first frame, so the zoom into the page lands on it.
             .onAppear { viewModel.showSavedCopy() }
             .hxNavigationTitle(viewModel.page?.item.title ?? "")
@@ -672,7 +724,8 @@ struct BrainReaderContent: View {
                 if let digest {
                     BrainArticleDigestView(digest: digest, focusIdea: focusIdea, paper: page.item.module.paper)
                 } else {
-                    MarkdownRenderer(content: page.content)
+                    MarkdownRenderer(content: layout.content)
+                        .environment(\.markdownIsSavedWords, BrainReaderLayout.isSavedWords(page.item.module))
                 }
             }
             .environment(\.openURL, brainLinks)

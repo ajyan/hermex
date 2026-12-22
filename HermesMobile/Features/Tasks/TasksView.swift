@@ -7,14 +7,14 @@ struct TasksView: View {
     @State private var viewModel: TasksViewModel
     @State private var isPresentingCreateTask = false
     @State private var jobPendingDeletion: CronJob?
-    /// "Ran Recently" shows a few rows until the user asks for the rest. View
+    /// "Ran recently" shows a few rows until the user asks for the rest. View
     /// state only: every fresh visit starts compact.
     @State private var isShowingAllRecentRuns = false
     /// False until the first load settles, so the frame before `.task` starts
     /// shows the placeholder rather than flashing "No Tasks".
     @State private var hasLoadedOnce = false
 
-    /// Rows "Ran Recently" shows before it needs a "Show all" row.
+    /// Rows "Ran recently" shows before it needs a "Show all" row.
     private static let compactRecentRunCount = 3
 
     init(server: URL, onAPIError: @escaping (Error) -> Void) {
@@ -134,7 +134,7 @@ struct TasksView: View {
                 noMatchingTasks
             } else {
                 // The list stays mounted while the feed has rows, so switching
-                // to a filter with no tasks does not take "Ran Recently" away.
+                // to a filter with no tasks does not take "Ran recently" away.
                 List {
                     recentRunsSection
 
@@ -232,7 +232,7 @@ struct TasksView: View {
                     .hxListCardRow(HXListCardPosition(isFirst: false))
                 }
             } header: {
-                HXSectionHeader(title: String(localized: "Ran Recently")).hxListSectionHeader()
+                HXSectionHeader(title: String(localized: "Ran recently")).hxListSectionHeader()
             }
         }
     }

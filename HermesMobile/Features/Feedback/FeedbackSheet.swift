@@ -31,7 +31,7 @@ struct FeedbackSheet: View {
                     question.keepingSheet(viewModel.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                         .listRowBackground(Color.hxSurface)
                 } header: {
-                    Text(verbatim: "Question")
+                    HXSectionHeader(title: "Question").hxListSectionHeader(gutter: 0)
                 }
             }
 
@@ -42,7 +42,7 @@ struct FeedbackSheet: View {
                             .listRowBackground(Color.hxSurface)
                     }
                 } header: {
-                    Text(verbatim: "Rate")
+                    HXSectionHeader(title: "Rate").hxListSectionHeader(gutter: 0)
                 }
             }
 
@@ -61,7 +61,7 @@ struct FeedbackSheet: View {
                         .listRowBackground(Color.hxSurface)
                 }
             } header: {
-                Text(verbatim: "About")
+                HXSectionHeader(title: "About").hxListSectionHeader(gutter: 0)
             }
 
             Section {
@@ -80,7 +80,7 @@ struct FeedbackSheet: View {
                         .listRowBackground(Color.hxSurface)
                 }
             } header: {
-                Text(verbatim: "What should change?")
+                HXSectionHeader(title: "What should change?").hxListSectionHeader(gutter: 0)
             } footer: {
                 Text(verbatim: "A plan comes back tonight. Nothing changes until you approve it.")
             }

@@ -31,7 +31,7 @@ import Observation
     }
 
     var body: some View {
-        Form {
+        HXForm {
             if let saved = setup.saved { statusSection(saved) }
             Section {
                 Text("Connect to your dashboard").font(AppFont.display(style: .title3))

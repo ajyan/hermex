@@ -172,7 +172,7 @@ struct CronJobProfilePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList(rows: .hxCanvas) {
                 if trimmedSearchQuery.isEmpty {
                     serverDefaultRow
                         .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 12))

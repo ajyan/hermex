@@ -100,7 +100,7 @@ struct BotsInboxHome {
     /// The rows alone. The list, its sheets and its lifecycle each sit in their
     /// own expression: together they were too much for the CI type-checker.
     private var list: some View {
-        List {
+        HXList(rows: .hxCanvas) {
             if inbox.connection != nil {
                 if let message = inbox.errorMessage ?? inbox.routeAdvice {
                     Text(message).font(AppFont.subheadline())
@@ -625,7 +625,7 @@ private struct BotSectionOrderView: View {
     var body: some View {
         let sections = inbox.reorderableSectionNames
         NavigationStack {
-            List {
+            HXList {
                 Section {
                     ForEach(sections) { section in
                         Text(verbatim: section.name).lineLimit(1)

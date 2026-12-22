@@ -27,7 +27,7 @@ struct WorkspaceManagerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 if let errorMessage = viewModel.errorMessage {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle")
@@ -79,7 +79,7 @@ struct WorkspaceManagerView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.hxCanvas)
-            .hxNavigationTitle(String(localized: "Manage Workspaces"))
+            .hxNavigationTitle(String(localized: "Workspaces"))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Done") {
@@ -227,7 +227,7 @@ private struct WorkspaceAddSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 Section {
                     TextField("Workspace path", text: $path)
                         .textInputAutocapitalization(.never)

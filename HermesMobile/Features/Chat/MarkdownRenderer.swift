@@ -161,7 +161,18 @@ struct MarkdownTableEdgeFadeColorKey: EnvironmentKey {
     static let defaultValue: SwiftUI.Color? = SwiftUI.Color(.systemBackground)
 }
 
+/// Whether the page's text is his own saved words, which are set in serif (DESIGN.md § Type).
+private struct MarkdownSavedWordsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// Set on a `MarkdownRenderer` whose content he wrote (a letter, a memory).
+    var markdownIsSavedWords: Bool {
+        get { self[MarkdownSavedWordsKey.self] }
+        set { self[MarkdownSavedWordsKey.self] = newValue }
+    }
+
     var markdownTableEdgeFadeColor: SwiftUI.Color? {
         get { self[MarkdownTableEdgeFadeColorKey.self] }
         set { self[MarkdownTableEdgeFadeColorKey.self] = newValue }
@@ -200,12 +211,13 @@ private struct ChatMarkdownView: View {
     let colorScheme: ColorScheme
     let isStreaming: Bool
     @Environment(\.transcriptServerOrigin) private var serverOrigin
+    @Environment(\.markdownIsSavedWords) private var isSavedWords
 
     var body: some View {
         let parsed = ChatMarkdownParseCache.parsed(content, caches: !isStreaming)
         return Markdown(parsed.content)
             .environment(\.containsInlineMath, parsed.containsInlineMath)
-            .markdownTheme(MarkdownUI.Theme.chat(colorScheme: colorScheme, isStreaming: isStreaming))
+            .markdownTheme(MarkdownUI.Theme.chat(colorScheme: colorScheme, isStreaming: isStreaming, isSavedWords: isSavedWords))
             .markdownTextStyle {
                 ForegroundColor(.primary)
                 BackgroundColor(nil)
@@ -1216,12 +1228,13 @@ enum ChatMarkdownInlineStyle {
 }
 
 private extension MarkdownUI.Theme {
-    static func chat(colorScheme: ColorScheme, isStreaming: Bool) -> MarkdownUI.Theme {
+    static func chat(colorScheme: ColorScheme, isStreaming: Bool, isSavedWords: Bool) -> MarkdownUI.Theme {
         MarkdownUI.Theme.gitHub
             .text {
                 ForegroundColor(.primary)
                 BackgroundColor(nil)
-                FontSize(16)
+                FontFamily(.system(isSavedWords ? .serif : .default))
+                FontSize(isSavedWords ? 17 : 16)
             }
             .paragraph { configuration in
                 MathMarkdownLabel(content: configuration.content, label: configuration.label)

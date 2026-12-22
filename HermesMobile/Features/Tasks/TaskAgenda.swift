@@ -45,15 +45,15 @@ enum TaskAgendaGroup: Int, CaseIterable, Identifiable {
         case .now:
             return String(localized: "Now")
         case .laterToday:
-            return String(localized: "Later Today")
+            return String(localized: "Later today")
         case .tomorrow:
             return String(localized: "Tomorrow")
         case .thisWeek:
-            return String(localized: "This Week")
+            return String(localized: "This week")
         case .later:
             return String(localized: "Later")
         case .needsAttention:
-            return String(localized: "Needs Attention")
+            return String(localized: "Needs attention")
         case .paused:
             return String(localized: "Paused")
         }
@@ -73,7 +73,7 @@ enum TaskAgenda {
     /// The single group a job belongs to.
     ///
     /// Precedence is what keeps the buckets disjoint: a running job is always
-    /// "Now", a failed last run is always "Needs Attention" whatever the job's
+    /// "Now", a failed last run is always "Needs attention" whatever the job's
     /// enabled state, and everything that is neither running nor scheduled
     /// falls to "Paused".
     static func group(

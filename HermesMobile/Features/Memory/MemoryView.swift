@@ -249,7 +249,7 @@ private struct MemorySectionContent: View {
     }
 }
 
-private struct MemoryEditSheet: View {
+struct MemoryEditSheet: View {
     let section: MemorySection
     let isSaving: Bool
     let errorMessage: String?
@@ -277,7 +277,7 @@ private struct MemoryEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextEditor(text: $content)
                         .font(AppFont.mono(style: .body))

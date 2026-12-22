@@ -122,7 +122,7 @@ struct GoalsHomeView: View {
                 goalRow(goal, home: home)
             }
             if !home.errors.isEmpty {
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(home.errors.enumerated()), id: \.element.id) { offset, error in
                             if offset > 0 { PrepRowDivider() }
@@ -232,11 +232,13 @@ private struct GoalsAgentList: View {
 
     var body: some View {
         NavigationStack {
-            List(goals) { goal in
-                LabeledContent {
-                    Text(verbatim: goal.status.capitalized)
-                } label: {
-                    Text(verbatim: goal.title)
+            HXList {
+                ForEach(goals) { goal in
+                    LabeledContent {
+                        Text(verbatim: goal.status.capitalized)
+                    } label: {
+                        Text(verbatim: goal.title)
+                    }
                 }
             }
             .hxNavigationTitle("Atlas's projects")

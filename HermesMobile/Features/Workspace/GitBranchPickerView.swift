@@ -94,7 +94,7 @@ private struct GitBranchPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 if !localBranches.isEmpty {
                     Section {
                         ForEach(localBranches, id: \.name) { branch in

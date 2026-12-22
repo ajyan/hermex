@@ -15,7 +15,7 @@ struct MealsDishPicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 if !trimmed.isEmpty, !hasExactMatch {
                     Section {
                         createButton(side: false)
@@ -25,8 +25,12 @@ struct MealsDishPicker: View {
                 if let library = viewModel.library {
                     let mains = matches(library).filter { !$0.isSide }
                     let sides = matches(library).filter(\.isSide)
-                    if !mains.isEmpty { Section("Mains") { ForEach(mains) { row($0) } } }
-                    if !sides.isEmpty { Section("Sides") { ForEach(sides) { row($0) } } }
+                    if !mains.isEmpty { Section { ForEach(mains) { row($0) } } header: {
+                        HXSectionHeader(title: "Mains").hxListSectionHeader(gutter: 0)
+                    } }
+                    if !sides.isEmpty { Section { ForEach(sides) { row($0) } } header: {
+                        HXSectionHeader(title: "Sides").hxListSectionHeader(gutter: 0)
+                    } }
                 } else {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowBackground(Color.clear)

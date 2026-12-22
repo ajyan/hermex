@@ -140,7 +140,7 @@ One voice, three faces, all Dynamic Type through `AppFont`:
 
 - **Display: SF Pro Rounded** (`AppFont.display`): screen titles, card headlines, Brief questions, Goal titles, and headings in Atlas's replies (the Markdown theme's headings use `FontFamily(.system(.rounded))`). Semibold.
 - **Body: SF Pro**: everything you read at length, controls, metadata.
-- **Saved words: New York** (`AppFont.serif`), only for words a person saved: quotes, book highlights, past journal entries, recap answers, and his answer on a Brief card once written. Prep's story scripts (behind "Show script" on a story rep, and the sample telling after it) and a boss's sample answer count, because they are built from Andrew's own stories; a lesson question's worked answer is not, so it stays in the body font. Nothing else is serif.
+- **Saved words: New York** (`AppFont.serif`), only for words a person saved: quotes, book highlights, past journal entries, recap answers, and his answer on a Brief card once written. Prep's story scripts (behind "Show script" on a story rep, and the sample telling after it) and a boss's sample answer count, because they are built from Andrew's own stories; a lesson question's worked answer is not, so it stays in the body font. Nothing else is serif. A letter or a memory opened in the Brain is his saved words too, so its page reads in serif; every other page is SF Pro.
 
 No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size control (a round button, a media control) keeps a fixed point size, since a growing glyph would break the control.
 
@@ -177,7 +177,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 ## Surfaces
 
 - **Neutral card** (`.hxCard()`): `hxSurface`, an `hxSeparator` hairline, `lg` corners. Grouped rows on any screen.
-- **Rows in a long list** (`.hxListCardRow(_:)`). A list that needs `List` (paging, swipes) draws the same neutral card one row at a time: 16 pt from the screen's edges, rounded at the first and last row, a hairline between, from the row's content edge. Rows never run full-bleed across the screen.
+- **Rows in a long list** (`.hxListCardRow(_:)`). A list that needs `List` (paging, swipes) draws the same neutral card one row at a time: 16 pt from the screen's edges, rounded at the first and last row, a hairline between, from the row's content edge. Rows never run full-bleed across the screen. A grouped settings-style list or a form uses `HXList` or `HXForm` instead of `List` or `Form`: they put the canvas behind and `hxSurface` on every row, where the system's own fill is black or gray in dark. A section header in one is `HXSectionHeader` with `.hxListSectionHeader(gutter: 0)`.
 - **Glow card** (`HXCard`, `.hxCardSurface(_:)`): the object's `card` fill, `edge` hairline, `xl` corners, the `paper` shadow. A card sets its paper as the tint and as `\.hxPaper`, so the controls inside take its color.
 - **Request card** (`HXNeedsYouCard`, `.glowSurface(.request, …)`): anything waiting on the user.
 - **Card foot.** A card's main action is pinned to the foot of the card, under a hairline on the card's own paper, so it is at the same height on every card and the words scroll above it. The deck's writing cards do this (`DeckCardView`'s `foot`).

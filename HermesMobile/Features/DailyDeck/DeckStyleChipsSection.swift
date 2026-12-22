@@ -16,7 +16,7 @@ struct DeckStyleChipsSection: View {
             .padding(.vertical, 4)
             .listRowBackground(Color.hxSurface)
         } header: {
-            Text(verbatim: "How it's written")
+            HXSectionHeader(title: "How it's written").hxListSectionHeader(gutter: 0)
         }
     }
 

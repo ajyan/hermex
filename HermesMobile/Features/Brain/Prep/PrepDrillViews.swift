@@ -67,7 +67,7 @@ struct PrepChoiceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: title)
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(options.enumerated()), id: \.offset) { offset, option in
                         if offset > 0 { PrepRowDivider() }
@@ -239,7 +239,7 @@ struct PrepJudgmentGradeView: View {
         if !grade.pointsHit.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "What landed")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(grade.pointsHit.enumerated()), id: \.offset) { offset, hit in
                             if offset > 0 { PrepRowDivider() }
@@ -267,7 +267,7 @@ struct PrepJudgmentGradeView: View {
         if !grade.pointsMissed.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "What was missing")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(grade.pointsMissed.enumerated()), id: \.offset) { offset, miss in
                             if offset > 0 { PrepRowDivider() }
@@ -307,12 +307,12 @@ struct PrepJudgmentLessonCards: View {
 
     var body: some View {
         if let repeatText = lesson.repeatText {
-            SectionCard { HXRow(title: repeatText, titleLineLimit: nil) }
+            SectionCard(rows: true) { HXRow(title: repeatText, titleLineLimit: nil) }
         }
         if let repeats = lesson.repeats, !repeats.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "Missed before")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(repeats.enumerated()), id: \.offset) { offset, item in
                             if offset > 0 { PrepRowDivider() }

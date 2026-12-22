@@ -12,11 +12,12 @@ struct BotQuickRepliesEditorView: View {
 
     var body: some View {
         let replies = BotQuickReplyStore.decode(storedReplies)
-        List {
+        HXList {
             if replies.isEmpty {
                 Section {
                     ContentUnavailableView("No Quick Replies", systemImage: "text.bubble",
                                            description: Text("Add a reply, or start from a suggestion."))
+                        .listRowSeparator(.hidden)
                     addButton
                 }
             } else {
@@ -144,7 +145,7 @@ private struct BotQuickReplyEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField("Quick Reply", text: $text, axis: .vertical)
                         .lineLimit(1...8)

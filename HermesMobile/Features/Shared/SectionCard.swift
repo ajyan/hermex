@@ -15,6 +15,9 @@ struct SectionCard<Content: View, Footer: View>: View {
     /// Set by the initializer rather than inferred from `Footer`, so an empty
     /// footer never leaves a divider hanging under the content.
     private let hasFooter: Bool
+    /// Whether the content is a list of rows, which bring their own height and padding. The card then
+    /// adds only a sliver above and below, so its first and last rows sit as close as the ones between.
+    private let isRows: Bool
 
     init(
         title: String? = nil,
@@ -25,6 +28,7 @@ struct SectionCard<Content: View, Footer: View>: View {
         self.content = content()
         self.footer = footer()
         self.hasFooter = true
+        self.isRows = false
     }
 
     var body: some View {
@@ -39,7 +43,7 @@ struct SectionCard<Content: View, Footer: View>: View {
             VStack(spacing: 0) {
                 content
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, isRows ? HXSpace.xs : 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if hasFooter {
@@ -55,10 +59,11 @@ struct SectionCard<Content: View, Footer: View>: View {
 }
 
 extension SectionCard where Footer == EmptyView {
-    init(title: String? = nil, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, rows: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
         self.footer = EmptyView()
         self.hasFooter = false
+        self.isRows = rows
     }
 }

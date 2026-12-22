@@ -76,7 +76,7 @@ struct UsageTopSessionsCard: View {
     let sessions: [SessionSummary]
 
     var body: some View {
-        SectionCard(title: String(localized: "Top Sessions")) {
+        SectionCard(title: String(localized: "Top sessions")) {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(sessions.prefix(10)) { session in
                     VStack(alignment: .leading, spacing: 2) {

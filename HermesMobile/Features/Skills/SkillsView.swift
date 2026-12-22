@@ -164,7 +164,7 @@ private struct SkillCategorySection: View {
                         )
                     }
                     .buttonStyle(.chatTactile(.card))
-                    .opacity(skill.disabled == true ? 0.55 : 1)
+                    .opacity(skill.disabled == true ? 0.75 : 1)
                     .contextMenu {
                         if canToggle(skill) {
                             let isDisabled = skill.disabled == true
@@ -429,7 +429,7 @@ private struct SkillLinkedFilesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: String(localized: "Linked Files"))
+            HXSectionHeader(title: String(localized: "Linked files"))
                 .padding(.horizontal, HXSpace.gutter)
 
             VStack(spacing: 0) {

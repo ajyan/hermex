@@ -44,11 +44,13 @@ struct VoiceCallSourcesSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List(request.sources) { source in
-                if let route = source.brainRoute {
-                    NavigationLink(value: route) { row(source) }
-                } else {
-                    row(source)
+            HXList {
+                ForEach(request.sources) { source in
+                    if let route = source.brainRoute {
+                        NavigationLink(value: route) { row(source) }
+                    } else {
+                        row(source)
+                    }
                 }
             }
             .scrollContentBackground(.hidden)

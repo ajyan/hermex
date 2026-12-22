@@ -22,7 +22,7 @@ struct PrepMockSection: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "Practice out loud")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.element.kind) { offset, row in
                             if offset > 0 { PrepRowDivider() }
@@ -165,7 +165,7 @@ struct PrepMockBriefView: View {
         if !results.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "Recent", count: results.count)
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(results.enumerated()), id: \.element.id) { offset, result in
                             if offset > 0 { PrepRowDivider() }
@@ -373,7 +373,7 @@ private struct PrepMockGradedView: View {
         if !dims.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "Scored")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(dims.enumerated()), id: \.element.name) { offset, dim in
                             if offset > 0 { PrepRowDivider() }
@@ -387,7 +387,7 @@ private struct PrepMockGradedView: View {
         if !points.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "Points")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(points.enumerated()), id: \.offset) { offset, point in
                             if offset > 0 { PrepRowDivider() }

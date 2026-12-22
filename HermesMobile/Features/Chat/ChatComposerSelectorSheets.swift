@@ -22,7 +22,7 @@ struct ComposerWorkspacePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 Section {
                     TextField("Workspace path", text: $prefix)
                         .textInputAutocapitalization(.never)

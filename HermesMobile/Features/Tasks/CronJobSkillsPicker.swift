@@ -82,7 +82,7 @@ struct CronJobSkillsPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList(rows: .hxCanvas) {
                 if trimmedSearchQuery.isEmpty {
                     clearRow
                         .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 12))
@@ -193,10 +193,7 @@ struct CronJobSkillsPickerSheet: View {
                 .font(AppFont.body())
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: PickerRowMetrics.minHeight, alignment: .leading)
-                .background(
-                    Color(.tertiarySystemFill),
-                    in: RoundedRectangle(cornerRadius: PickerRowMetrics.cornerRadius, style: .continuous)
-                )
+                .hxCard(cornerRadius: PickerRowMetrics.cornerRadius)
 
             Button {
                 onToggle(name)

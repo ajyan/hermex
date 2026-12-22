@@ -124,7 +124,7 @@ struct GoalRecordContent: View {
                 .font(AppFont.display(style: .subheadline, weight: .medium))
                 .foregroundStyle(Color.hxTextPrimary)
             if let lead = GoalRecordCopy.firstSentence(r.reflection) {
-                Text(verbatim: lead)
+                Text(verbatim: GoalRecordCopy.words(lead))
                     .font(AppFont.serif())
                     .foregroundStyle(Color.hxTextPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -155,7 +155,7 @@ struct GoalRecordContent: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: "What you did")
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                             if offset > 0 { PrepRowDivider() }
@@ -309,7 +309,7 @@ private struct GoalStorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "The story", trailing: record.days == 1 ? "1 day" : "\(record.days) days")
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(story.enumerated()), id: \.offset) { offset, moment in
                         row(moment, isLast: offset == story.count - 1)
@@ -373,7 +373,7 @@ private struct GoalReflectionSection: View {
                     .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextPrimary)
             } else {
-                Text(verbatim: record.reflection).font(AppFont.serif()).foregroundStyle(Color.hxTextPrimary)
+                Text(verbatim: GoalRecordCopy.words(record.reflection)).font(AppFont.serif()).foregroundStyle(Color.hxTextPrimary)
             }
             if !record.why.isEmpty {
                 Text(verbatim: "Why: \(record.why)")
@@ -439,6 +439,13 @@ enum GoalRecordCopy {
     static func finisherLine(_ r: GoalRecord) -> String {
         if let race = r.runs?.race { return GoalFinishCopy.raceLine(race) }
         return GoalFinishCopy.showedUpLine(r)
+    }
+
+    /// His words without Markdown's marks: "**5:09**" reads "5:09".
+    static func words(_ text: String) -> String {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard let parsed = try? AttributedString(markdown: text, options: options) else { return text }
+        return String(parsed.characters)
     }
 
     /// The first sentence (or line) of his words, for the finisher card; nil when he wrote none.
