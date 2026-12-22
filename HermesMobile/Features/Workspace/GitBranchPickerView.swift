@@ -101,8 +101,7 @@ private struct GitBranchPickerSheet: View {
                             branchButton(branch, mode: .local)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Local"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Local")).hxListSectionHeader(gutter: 0)
                     }
                 }
 
@@ -112,8 +111,7 @@ private struct GitBranchPickerSheet: View {
                             branchButton(branch, mode: .remote)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Remote"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Remote")).hxListSectionHeader(gutter: 0)
                     }
                 }
 

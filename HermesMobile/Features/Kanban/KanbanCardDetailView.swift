@@ -145,8 +145,7 @@ private struct KanbanCardDetailContent: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            HXSectionHeader(title: String(localized: "Description"))
-                .textCase(nil)
+            HXSectionHeader(title: String(localized: "Description")).hxListSectionHeader(gutter: 0)
         }
     }
 
@@ -183,8 +182,7 @@ private struct KanbanCardDetailContent: View {
                 }
             }
         } header: {
-            HXSectionHeader(title: String(localized: "Metadata"))
-                .textCase(nil)
+            HXSectionHeader(title: String(localized: "Metadata")).hxListSectionHeader(gutter: 0)
         }
     }
 
@@ -234,8 +232,7 @@ private struct KanbanCardDetailContent: View {
 
             commentSubmissionMessage
         } header: {
-            HXSectionHeader(title: KanbanCountFormatter.comments(state.detail?.comments?.count ?? 0))
-                .textCase(nil)
+            HXSectionHeader(title: KanbanCountFormatter.comments(state.detail?.comments?.count ?? 0)).hxListSectionHeader(gutter: 0)
         } footer: {
             if !featureModel.canAddComments, featureModel.isOffline {
                 Text("Offline Data")
@@ -288,8 +285,7 @@ private struct KanbanCardDetailContent: View {
                 ids: state.detail?.links?.dependents ?? []
             )
         } header: {
-            HXSectionHeader(title: String(localized: "Dependencies"))
-                .textCase(nil)
+            HXSectionHeader(title: String(localized: "Dependencies")).hxListSectionHeader(gutter: 0)
         }
     }
 
@@ -392,8 +388,7 @@ private struct KanbanCardDetailContent: View {
                     }
                 }
             } header: {
-                HXSectionHeader(title: String(localized: "Update"))
-                    .textCase(nil)
+                HXSectionHeader(title: String(localized: "Update")).hxListSectionHeader(gutter: 0)
             }
         }
     }
@@ -500,8 +495,7 @@ private struct KanbanCardDetailContent: View {
                 workerLogContent
             }
         } header: {
-            HXSectionHeader(title: String(localized: "Operational History"))
-                .textCase(nil)
+            HXSectionHeader(title: String(localized: "Operational History")).hxListSectionHeader(gutter: 0)
         }
     }
 

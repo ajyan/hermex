@@ -287,8 +287,7 @@ private struct MemoryEditSheet: View {
                         .disabled(isSaving)
                         .accessibilityLabel(section.title)
                 } header: {
-                    HXSectionHeader(title: section.title)
-                        .textCase(nil)
+                    HXSectionHeader(title: section.title).hxListSectionHeader(gutter: 0)
                 }
 
                 if let errorMessage {

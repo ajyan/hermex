@@ -325,9 +325,9 @@ final class BrainVisualsTests: XCTestCase {
     func testCardMetaLineFormatsTheDate() {
         let us = Locale(identifier: "en_US")
         let item = BrainItem(module: .articles, id: "a.md", title: "A", subtitle: "Daily Stoic", date: "2025-03-01")
-        XCTAssertEqual(BrainCard.metaLine(for: item, locale: us), "Daily Stoic · Mar 1, 2025")
+        XCTAssertEqual(BrainCard.metaParts(for: item, locale: us), ["Daily Stoic", "Mar 1, 2025"])
         let undated = BrainItem(module: .articles, id: "b.md", title: "B", subtitle: "Daily Stoic")
-        XCTAssertEqual(BrainCard.metaLine(for: undated, locale: us), "Daily Stoic")
+        XCTAssertEqual(BrainCard.metaParts(for: undated, locale: us), ["Daily Stoic"])
     }
 
     func testCachedCopyFooterSaysRemovedWhenMissing() {

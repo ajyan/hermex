@@ -146,7 +146,7 @@ struct PlanEditView: View {
                         viewModel.move(day: day, section: section, from: source, to: destination)
                     }
                 } header: {
-                    HXSectionHeader(title: WorkoutCopy.sectionTitle(section)).textCase(nil)
+                    HXSectionHeader(title: WorkoutCopy.sectionTitle(section)).hxListSectionHeader(gutter: 0)
                 }
             }
             Section {
@@ -164,6 +164,7 @@ struct PlanEditView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, HXSpace.lg, for: .scrollContent)
         // Drag handles show all the time, as on the board.
         .environment(\.editMode, .constant(.active))
         .scrollDismissesKeyboard(.interactively)

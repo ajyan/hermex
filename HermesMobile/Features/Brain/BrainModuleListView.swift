@@ -363,26 +363,26 @@ struct BrainModuleListView: View {
         if query.isEmpty {
             ForEach(peopleHome.sections) { section in
                 Section {
-                    ForEach(section.rows) { row in
+                    ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
                         NavigationLink(value: link(row.id)) {
                             BrainPeopleSectionRow(row: row)
                                 .brainZoomSource(.page(.people, row.id),
                                                  owns: zoom.owns(.page(.people, row.id), section: section.id))
                         }
-                        .brainListRow()
+                        .hxListCardRow(HXListCardPosition(index, of: section.rows.count))
                     }
                 } header: {
-                    HXSectionHeader(title: section.title)
+                    HXSectionHeader(title: section.title).hxListSectionHeader()
                 }
             }
         }
         Section {
-            ForEach(items, id: \.id) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 NavigationLink(value: link(item.id)) {
                     BrainPeopleRow(item: item)
                         .brainZoomSource(.page(.people, item.id), owns: zoom.isFree(.page(.people, item.id)))
                 }
-                .brainListRow()
+                .hxListCardRow(HXListCardPosition(index, of: items.count))
                 .onAppear { if item.id == lastID { loadMore() } }
             }
             if items.isEmpty, !query.isEmpty {
@@ -390,7 +390,7 @@ struct BrainModuleListView: View {
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .brainListRow()
+                    .hxListCardRow(.only)
             } else if items.isEmpty, let relationship, list.nextCursor == nil {
                 // Every page is in and no one has this relationship (any more): say so, with the way back.
                 let label = BrainPeopleLayout.relationshipLabel(relationship, in: relationships)
@@ -404,7 +404,7 @@ struct BrainModuleListView: View {
                     }
                     .frame(minHeight: HXSpace.rowCompact)
                 }
-                .brainListRow()
+                .hxListCardRow(.only)
             }
         } header: {
             if query.isEmpty {
@@ -413,6 +413,7 @@ struct BrainModuleListView: View {
                     relationships: relationships,
                     selected: $relationship
                 )
+                .hxListSectionHeader()
             }
         }
         // A search or a relationship covers everyone, so pages past the first load while one is set.
@@ -456,21 +457,22 @@ struct BrainModuleListView: View {
     private func wikiMatches(_ list: BrainList, query: String) -> some View {
         let matches = BrainListLayout.wikiMatches(list.items, query: query)
         return Section {
-            ForEach(matches, id: \.id) { item in
+            ForEach(Array(matches.enumerated()), id: \.element.id) { index, item in
                 NavigationLink(value: link(item.id)) {
                     BrainWikiRow(item: item)
                         .brainZoomSource(.page(.wiki, item.id))
                 }
-                .brainListRow()
+                .hxListCardRow(HXListCardPosition(index, of: matches.count, hasMore: true))
             }
             NavigationLink(value: ShellPushDestination.brainRoute(.searchAll(.wiki, query: query))) {
                 HXRow(leading: { BrainModuleIcon(systemName: "text.magnifyingglass") },
                          title: "Search inside pages for \u{201C}\(query)\u{201D}")
                     .brainZoomSource(.searchAll(.wiki, query: query))
             }
-            .brainListRow()
+            .hxListCardRow(HXListCardPosition(isFirst: matches.isEmpty))
         } header: {
             HXSectionHeader(title: matches.isEmpty ? "No pages match" : "Pages", count: matches.isEmpty ? nil : matches.count)
+                .hxListSectionHeader()
         }
     }
 
@@ -480,18 +482,18 @@ struct BrainModuleListView: View {
         let lastID = sections.last?.items.last?.id
         return ForEach(sections, id: \.title) { section in
             Section {
-                ForEach(section.items, id: \.id) { item in
+                ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
                     NavigationLink(value: link(item.id)) {
                         BrainWikiRow(item: item)
                             .brainZoomSource(.page(module, item.id),
                                              owns: zoom.owns(.page(module, item.id), section: section.title))
                     }
-                    .brainListRow()
+                    .hxListCardRow(HXListCardPosition(index, of: section.items.count))
                     .onAppear { if item.id == lastID { loadMore() } }
                 }
             } header: {
                 if !section.title.isEmpty {
-                    HXSectionHeader(title: section.title, count: section.count)
+                    HXSectionHeader(title: section.title, count: section.count).hxListSectionHeader()
                 }
             }
         }
@@ -521,7 +523,7 @@ struct BrainModuleListView: View {
         let lastID = sections.last?.items.last?.id
         return ForEach(sections, id: \.title) { section in
             Section {
-                ForEach(section.items, id: \.id) { item in
+                ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
                     NavigationLink(value: link(item.id)) {
                         HXRow(
                             leading: { BrainModuleIcon(systemName: module.symbolName, paper: module.paper) },
@@ -531,12 +533,12 @@ struct BrainModuleListView: View {
                         .brainZoomSource(.page(module, item.id),
                                          owns: zoom.owns(.page(module, item.id), section: section.title))
                     }
-                    .brainListRow()
+                    .hxListCardRow(HXListCardPosition(index, of: section.items.count))
                     .onAppear { if item.id == lastID { loadMore() } }
                 }
             } header: {
                 if !section.title.isEmpty {
-                    HXSectionHeader(title: section.title, count: section.items.count)
+                    HXSectionHeader(title: section.title, count: section.items.count).hxListSectionHeader()
                 }
             }
         }

@@ -184,7 +184,6 @@ struct BrainShelfHomeSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Your writing")
-                .padding(.horizontal, 4)
             BrainHomeCard {
                 ForEach(rows) { row in
                     let destination = ShellPushDestination.brainRoute(.shelf(row.kind))

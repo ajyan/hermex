@@ -265,9 +265,10 @@ enum GoalsCopy {
         days == 1 ? "1-day show-up streak" : "\(days)-day show-up streak"
     }
 
-    /// "12-day show-up streak", with "show up today to keep it" while it's at risk.
+    /// "12-day show-up streak", with "show up today to keep it" while it's at risk; an invitation at zero.
     static func streakLine(_ streak: GoalStreak) -> String {
-        streak.atRisk ? "\(streakTitle(streak.days)) · show up today to keep it" : streakTitle(streak.days)
+        guard streak.days > 0 else { return "Show up today to start a streak" }
+        return streak.atRisk ? "\(streakTitle(streak.days)) · show up today to keep it" : streakTitle(streak.days)
     }
 
     /// A commitment's short name: the last word of its action before any parenthesis

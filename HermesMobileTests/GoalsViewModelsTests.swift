@@ -837,6 +837,7 @@ final class GoalsCopyTests: XCTestCase {
     }
 
     func testStreakLineSaysWhenAtRisk() {
+        XCTAssertEqual(GoalsCopy.streakLine(GoalStreak(days: 0, atRisk: true)), "Show up today to start a streak")
         XCTAssertEqual(GoalsCopy.streakLine(GoalStreak(days: 12)), "12-day show-up streak")
         XCTAssertEqual(GoalsCopy.streakLine(GoalStreak(days: 1, atRisk: true)),
                        "1-day show-up streak · show up today to keep it")

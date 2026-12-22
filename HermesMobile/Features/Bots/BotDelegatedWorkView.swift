@@ -33,7 +33,7 @@ import UIKit
                             workerRow(worker)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Active workers")).textCase(nil)
+                        HXSectionHeader(title: String(localized: "Active workers")).hxListSectionHeader(gutter: 0)
                     } footer: {
                         if work.omittedWorkerCount > 0 {
                             Text("Showing the first \(BotDelegatedWork.maximumWorkers) workers. \(work.omittedWorkerCount) more are active.")

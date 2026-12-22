@@ -270,8 +270,7 @@ private struct WorkspaceAddSheet: View {
                             .buttonStyle(.plain)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Suggestions"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Suggestions")).hxListSectionHeader(gutter: 0)
                     }
                 }
             }

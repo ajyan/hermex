@@ -30,8 +30,9 @@ struct ProjectsView: View {
 
     var body: some View {
         List {
-            ForEach(viewModel.projects) { project in
+            ForEach(Array(viewModel.projects.enumerated()), id: \.element.id) { index, project in
                 row(for: project)
+                    .hxListCardRow(HXListCardPosition(index, of: viewModel.projects.count))
             }
         }
         .listStyle(.plain)
@@ -43,10 +44,11 @@ struct ProjectsView: View {
                 if viewModel.isLoadingProjects {
                     ProgressView("Loading projects...")
                 } else {
-                    ContentUnavailableView {
-                        Label("No projects", systemImage: "folder")
-                    } actions: {
+                    HXEmptyState(symbol: "folder", title: String(localized: "No projects"),
+                                 message: String(localized: "Group chats about the same thing in a project.")) {
                         Button("New Project", action: createProject)
+                            .buttonStyle(.hxPrimary)
+                            .fixedSize()
                             .disabled(viewModel.isViewingCachedData || viewModel.isCreatingProject)
                     }
                 }
@@ -94,8 +96,7 @@ struct ProjectsView: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .listRowBackground(Color.hxCanvas)
+        .buttonStyle(.hxPress(.row))
         .accessibilityValue(String(localized: "\(count) sessions"))
         .contextMenu {
             Button { renameProject(project) } label: { Label("Rename Project", systemImage: "pencil") }

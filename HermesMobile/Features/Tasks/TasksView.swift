@@ -142,21 +142,22 @@ struct TasksView: View {
                         Section {
                             noMatchingTasks
                                 .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
                     }
 
                     ForEach(sections) { section in
                         Section {
-                            ForEach(section.jobs) { job in
+                            ForEach(Array(section.jobs.enumerated()), id: \.element.id) { index, job in
                                 row(for: job, in: section.group)
-                                    .listRowBackground(Color.hxSurface)
+                                    .hxListCardRow(HXListCardPosition(index, of: section.jobs.count))
                             }
                         } header: {
-                            HXSectionHeader(title: section.group.title)
-                                .textCase(nil)
+                            HXSectionHeader(title: section.group.title).hxListSectionHeader()
                         }
                     }
                 }
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .refreshable {
                     await loadTasks()
@@ -199,34 +200,39 @@ struct TasksView: View {
             let isTruncated = recentRuns.count > Self.compactRecentRunCount && !isShowingAllRecentRuns
             let visibleRuns = isTruncated ? Array(recentRuns.prefix(Self.compactRecentRunCount)) : recentRuns
 
+            let hasToggle = recentRuns.count > Self.compactRecentRunCount
+
             Section {
-                ForEach(visibleRuns) { completion in
-                    if let job = viewModel.job(for: completion) {
-                        NavigationLink {
-                            detail(for: job)
-                        } label: {
+                ForEach(Array(visibleRuns.enumerated()), id: \.element.id) { index, completion in
+                    Group {
+                        if let job = viewModel.job(for: completion) {
+                            NavigationLink {
+                                detail(for: job)
+                            } label: {
+                                TaskRecentRunRowView(completion: completion)
+                            }
+                        } else {
+                            // The feed named a job the list does not have: no link,
+                            // no chevron, and nothing that reads as a button.
                             TaskRecentRunRowView(completion: completion)
                         }
-                    } else {
-                        // The feed named a job the list does not have: no link,
-                        // no chevron, and nothing that reads as a button.
-                        TaskRecentRunRowView(completion: completion)
                     }
+                    .hxListCardRow(HXListCardPosition(index, of: visibleRuns.count, hasMore: hasToggle))
                 }
-                .listRowBackground(Color.hxSurface)
 
-                if recentRuns.count > Self.compactRecentRunCount {
+                if hasToggle {
                     Button {
                         isShowingAllRecentRuns.toggle()
                     } label: {
                         Text(isTruncated ? "Show All (\(recentRuns.count))" : "Show Less")
                             .font(AppFont.subheadline())
+                            .foregroundStyle(.tint)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
                     }
-                    .listRowBackground(Color.hxSurface)
+                    .hxListCardRow(HXListCardPosition(isFirst: false))
                 }
             } header: {
-                HXSectionHeader(title: String(localized: "Ran Recently"))
-                    .textCase(nil)
+                HXSectionHeader(title: String(localized: "Ran Recently")).hxListSectionHeader()
             }
         }
     }
@@ -363,13 +369,13 @@ private struct TasksLoadingPlaceholder: View {
                         }
                     }
                     .padding(.vertical, 4)
-                    .listRowBackground(Color.hxSurface)
+                    .hxListCardRow(HXListCardPosition(index, of: Self.rows.count))
                 }
             } header: {
-                HXSectionHeader(title: "Later today")
-                    .textCase(nil)
+                HXSectionHeader(title: "Later today").hxListSectionHeader()
             }
         }
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollDisabled(true)
         .background(Color.hxCanvas)

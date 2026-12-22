@@ -1973,8 +1973,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.changeStatus(status)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Change Status"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Change Status")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -1990,8 +1989,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.assignProfile(profile)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Assign Profile"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Assign Profile")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -2007,8 +2005,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.setPriority(priority)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Set Priority"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Set Priority")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -2070,8 +2067,7 @@ private struct KanbanFiltersView: View {
                             if enabled { draft.profile = nil }
                         }
                 } header: {
-                    HXSectionHeader(title: String(localized: "Profile"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Profile")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -2082,22 +2078,19 @@ private struct KanbanFiltersView: View {
                         }
                     }
                 } header: {
-                    HXSectionHeader(title: String(localized: "Tenant"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Tenant")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
                     Toggle("Include Archived Cards", isOn: $draft.includesArchived)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Archived Cards"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Archived Cards")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
                     Toggle("Group by Profile", isOn: $draft.groupsByProfile)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Display"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Display")).hxListSectionHeader(gutter: 0)
                 }
 
                 if model.hasActiveFilters {

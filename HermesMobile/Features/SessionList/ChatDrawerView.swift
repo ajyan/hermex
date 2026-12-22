@@ -187,7 +187,7 @@ struct ChatDrawerView<ServerMenu: View>: View {
             }
             .padding(.horizontal, HXSpace.sm)
             .frame(maxWidth: .infinity, minHeight: HXSpace.row, alignment: .leading)
-            .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            .hxCard(cornerRadius: HXRadius.md)
             .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
             // Notes land as their reads return, often with the drawer already open.
             .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: note)
@@ -241,11 +241,12 @@ struct ChatDrawerView<ServerMenu: View>: View {
         Button(action: onReviewArchiveCandidates) {
             HStack(spacing: 10) {
                 Image(systemName: "archivebox")
-                    .foregroundStyle(.secondary)
+                    .font(AppFont.footnote())
+                    .foregroundStyle(.hxSecondary)
                     .accessibilityHidden(true)
                 Text("\(count) chats to review before archiving")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(AppFont.footnote())
+                    .foregroundStyle(.hxSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
@@ -254,7 +255,6 @@ struct ChatDrawerView<ServerMenu: View>: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))

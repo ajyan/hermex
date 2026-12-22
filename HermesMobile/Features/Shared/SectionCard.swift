@@ -33,7 +33,6 @@ struct SectionCard<Content: View, Footer: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 HXSectionHeader(title: title)
-                    .padding(.horizontal, 4)
                     .padding(.bottom, 8)
             }
 

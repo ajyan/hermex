@@ -163,8 +163,7 @@ struct ActivityView: View {
 
     /// A day's section title in sentence case (DESIGN.md § Section header).
     private func dayHeader(_ day: Date) -> some View {
-        HXSectionHeader(title: ActivityPresentation.dayHeader(for: day, now: .now, calendar: .current))
-            .textCase(nil)
+        HXSectionHeader(title: ActivityPresentation.dayHeader(for: day, now: .now, calendar: .current)).hxListSectionHeader(gutter: 0)
     }
 
     private func banner(_ text: String, detail: String? = nil) -> some View {
@@ -217,8 +216,7 @@ private struct ActivityLoadingPlaceholder: View {
                     .listRowBackground(Color.hxSurface)
                 }
             } header: {
-                HXSectionHeader(title: "Today")
-                    .textCase(nil)
+                HXSectionHeader(title: "Today").hxListSectionHeader(gutter: 0)
             }
         }
         .scrollDisabled(true)

@@ -16,7 +16,6 @@ struct ProviderLimitsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HXSectionHeader(title: String(localized: "Limits"))
-                .padding(.horizontal, 4)
 
             if !cards.isEmpty {
                 ForEach(cards) { card in

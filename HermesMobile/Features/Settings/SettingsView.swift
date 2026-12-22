@@ -1785,7 +1785,6 @@ private struct SettingsCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HXSectionHeader(title: title)
-                .padding(.horizontal, 4)
                 .padding(.bottom, 8)
 
             VStack(alignment: .leading, spacing: contentSpacing) {

@@ -145,7 +145,6 @@ private struct SkillCategorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: category)
-                .padding(.horizontal, 4)
 
             VStack(spacing: 0) {
                 ForEach(Array(skills.enumerated()), id: \.offset) { index, skill in
@@ -431,7 +430,7 @@ private struct SkillLinkedFilesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HXSectionHeader(title: String(localized: "Linked Files"))
-                .padding(.horizontal, 24)
+                .padding(.horizontal, HXSpace.gutter)
 
             VStack(spacing: 0) {
                 ForEach(Array(fileNames.enumerated()), id: \.element) { index, fileName in
@@ -468,9 +467,9 @@ private struct SkillLinkedFilesSection: View {
                     }
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HXSpace.cardInset)
             .hxCard()
-            .padding(.horizontal, 20)
+            .padding(.horizontal, HXSpace.gutter)
         }
     }
 }
@@ -531,7 +530,6 @@ private struct SkillsLoadingPlaceholder: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 HXSectionHeader(title: "Writing")
-                    .padding(.horizontal, 4)
 
                 VStack(spacing: 0) {
                     ForEach(Self.skills.indices, id: \.self) { index in

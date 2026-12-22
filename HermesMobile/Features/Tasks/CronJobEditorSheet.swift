@@ -79,8 +79,7 @@ struct CronJobEditorSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } header: {
-                    HXSectionHeader(title: String(localized: "Task"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Task")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -105,8 +104,7 @@ struct CronJobEditorSheet: View {
 
                     Toggle("Toast Notifications", isOn: $draft.toastNotifications)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Delivery"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Delivery")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -131,8 +129,7 @@ struct CronJobEditorSheet: View {
                         onRetry: { Task { await configuration.loadProfiles() } }
                     )
                 } header: {
-                    HXSectionHeader(title: String(localized: "Configuration"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Configuration")).hxListSectionHeader(gutter: 0)
                 } footer: {
                     // States what upstream already does rather than
                     // reimplementing it: `_selected_profile_snapshot_updates`

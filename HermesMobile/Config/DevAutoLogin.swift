@@ -10,7 +10,8 @@ import Foundation
 /// - `HERMEX_DEV_SERVER_URL`, `HERMEX_DEV_PASSWORD`: the webui server.
 /// - `HERMEX_DEV_BOT_ADDRESS`, `HERMEX_DEV_BOT_USERNAME`, `HERMEX_DEV_BOT_PASSWORD`:
 ///   the Bot connection saved under that server. Also turns Bot Mode on.
-/// - `HERMEX_DEV_OPEN=brief|brain|goals|body|meals|money`: the screen to open once signed in.
+/// - `HERMEX_DEV_OPEN=<screen>`: the screen to open once signed in (`launchScreen` lists the names; `goal:<slug>`,
+///   `lift:<id>` and `brain:<module>` take a value).
 /// - `HERMEX_DEV_HERMES_SERVER=1` (`scripts/sim-login --hermes`): also adds a Hermes
 ///   server at the Bot address with the same sign-in, and opens it once per launch.
 @MainActor
@@ -31,13 +32,29 @@ enum DevAutoLogin {
     ) -> ShellPushDestination? {
         guard !didOpenLaunchScreen, let name = environment["HERMEX_DEV_OPEN"] else { return nil }
         didOpenLaunchScreen = true
-        switch name {
+        let parts = name.split(separator: ":", maxSplits: 1).map(String.init)
+        let value = parts.count > 1 ? parts[1] : nil
+        switch parts[0] {
         case "brief": return .dailyDeck
+        case "brain" where value != nil: return BrainModuleID(rawValue: value ?? "").map { .brainRoute(.module($0)) }
         case "brain": return .brain
         case "goals": return .goals
         case "body": return .body
         case "meals": return .meals
         case "money": return .money
+        case "book": return .mealsBook
+        case "plan": return .bodyPlan
+        case "workout": return .bodyWorkout(value)
+        case "lift": return value.map { .bodyLift($0) }
+        case "goal": return value.map { .goal($0) }
+        case "review": return .brainRoute(.review)
+        case "prep": return .brainRoute(.prep(.home))
+        case "tasks": return .tasks
+        case "kanban": return .kanban
+        case "projects": return .projects
+        case "feedback": return .feedback
+        case "status": return .status
+        case "settings": return .settings(nil)
         default: return nil
         }
     }

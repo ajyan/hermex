@@ -122,8 +122,7 @@ private struct ProjectFormSheet: View {
                     }
                     .padding(.vertical, 4)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Color"))
-                        .textCase(nil)
+                    HXSectionHeader(title: String(localized: "Color")).hxListSectionHeader(gutter: 0)
                 }
             }
             .scrollContentBackground(.hidden)
