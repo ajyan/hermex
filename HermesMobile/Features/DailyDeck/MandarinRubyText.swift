@@ -27,6 +27,7 @@ struct MandarinRubyText: View {
                                 .foregroundStyle(token.emphasized ? ink : Color.hxTextPrimary)
                         }
                         .fixedSize()
+                        .layoutValue(key: MandarinClings.self, value: Self.clings(token))
                     }
                 }
             } else {
@@ -42,6 +43,27 @@ struct MandarinRubyText: View {
         let text: String
         let pinyin: String
         let emphasized: Bool
+    }
+
+    /// Closing punctuation stays with the character before it: a line never starts with "？".
+    static func clings(_ token: Token) -> Bool {
+        token.pinyin.isEmpty && (token.text.first.map { "？?！!。.，,、；;：:）)」』》】〉”’…".contains($0) } ?? false)
+    }
+
+    /// The index each line starts at, for columns this wide: a column that clings brings the one before it along.
+    static func lineStarts(widths: [CGFloat], clings: [Bool], width: CGFloat) -> [Int] {
+        var starts = [0]
+        var x: CGFloat = 0
+        for i in widths.indices {
+            if x > 0, x + widths[i] > width, let line = starts.last {
+                // Take the character before it too, unless that would leave the line empty or the two don't fit.
+                let start = clings[i] && i - 1 > line && widths[i - 1] + widths[i] <= width ? i - 1 : i
+                starts.append(start)
+                x = widths[start..<i].reduce(0, +)
+            }
+            x += widths[i]
+        }
+        return starts
     }
 
     /// One token per Chinese character with its syllable; a run of anything else (Latin, digits,
@@ -73,16 +95,27 @@ struct MandarinRubyText: View {
     }
 }
 
+/// Whether a column must not start a line (`MandarinRubyText.clings`).
+private struct MandarinClings: LayoutValueKey {
+    static let defaultValue = false
+}
+
 /// A flow of character columns: tight across, `lineSpacing` between lines.
 private struct MandarinRubyLayout: Layout {
     var lineSpacing: CGFloat
 
+    private func starts(_ sizes: [CGSize], _ subviews: Subviews, width: CGFloat) -> Set<Int> {
+        Set(MandarinRubyText.lineStarts(widths: sizes.map(\.width), clings: subviews.map { $0[MandarinClings.self] },
+                                        width: width))
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { x = 0; y += row + lineSpacing; row = 0 }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let starts = starts(sizes, subviews, width: width)
+        for (index, size) in sizes.enumerated() {
+            if index > 0, starts.contains(index) { x = 0; y += row + lineSpacing; row = 0 }
             x += size.width
             widest = max(widest, x)
             row = max(row, size.height)
@@ -92,9 +125,10 @@ private struct MandarinRubyLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + lineSpacing; row = 0 }
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let starts = starts(sizes, subviews, width: bounds.width)
+        for (index, (view, size)) in zip(subviews, sizes).enumerated() {
+            if index > 0, starts.contains(index) { x = bounds.minX; y += row + lineSpacing; row = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width
             row = max(row, size.height)

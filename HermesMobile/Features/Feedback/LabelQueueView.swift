@@ -13,7 +13,7 @@ struct RateRecentCardsLink: View {
         VStack(spacing: 0) {
             if queue.state == .ready, queue.evalsWantLabels, queue.unlabeledCount > 0 {
                 Button { isOpen = true } label: {
-                    VStack(spacing: 2) {
+                    VStack(alignment: .leading, spacing: HXSpace.xxs) {
                         Label {
                             Text(verbatim: queue.unlabeledCount == 1 ? "Rate 1 earlier card" : "Rate \(queue.unlabeledCount) earlier cards")
                         } icon: {
@@ -22,10 +22,10 @@ struct RateRecentCardsLink: View {
                         .font(AppFont.subheadline(weight: .semibold))
                         Text(verbatim: "Teaches the deck's judges what lands for you")
                             .font(AppFont.footnote())
-                            .opacity(0.7)
+                            .foregroundStyle(palette.secondaryInk)
                     }
                     .foregroundStyle(palette.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.hxPress(.row))
             }

@@ -1566,6 +1566,12 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(tokens?.map(\.emphasized), [false, true, true, false])
         XCTAssertNil(MandarinRubyText.tokens("你好", ruby: ["nǐ"], emphasis: []), "ruby that doesn't line up shows plain")
         XCTAssertNil(MandarinRubyText.tokens("你好", ruby: nil, emphasis: []))
+        // A closing mark that doesn't fit brings the character before it to the next line.
+        XCTAssertEqual(MandarinRubyText.lineStarts(widths: [10, 10, 10, 10], clings: [false, false, false, true], width: 30), [0, 2])
+        XCTAssertEqual(MandarinRubyText.lineStarts(widths: [10, 10, 10], clings: [false, false, false], width: 20), [0, 2])
+        XCTAssertEqual(MandarinRubyText.lineStarts(widths: [30, 10], clings: [false, true], width: 30), [0, 1])
+        XCTAssertEqual(MandarinRubyText.lineStarts(widths: [10, 10, 28], clings: [false, false, true], width: 30), [0, 2], "never wider than the line")
+        XCTAssertEqual(DeckKindLabel.bound("Saved email · 44 min read"), "Saved email · 44\u{00A0}min\u{00A0}read")
     }
 
     func testMandarinCardWearsItsPaper() throws {

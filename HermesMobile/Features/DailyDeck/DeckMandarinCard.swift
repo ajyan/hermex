@@ -23,7 +23,7 @@ struct DeckMandarinCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            stepBar.padding(.trailing, 30)
+            stepBar
             switch practice.step {
             case .tell: tellStep
             case .hear: hearStep
@@ -43,7 +43,8 @@ struct DeckMandarinCard: View {
             ForEach(MandarinPractice.Step.allCases, id: \.self) { step in
                 let isCurrent = practice.step == step
                 let isDone = practice.isDone(step)
-                Button { change { reviewing = false; practice.step = step } } label: {
+                let isOpen = practice.canOpen(step)
+                Button { if isOpen { change { reviewing = false; practice.step = step } } } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Capsule()
                             .fill(palette.ink.opacity(isCurrent ? 1 : isDone ? 0.5 : 0.15))
@@ -58,8 +59,9 @@ struct DeckMandarinCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
-                .disabled(!practice.canOpen(step))
-                .accessibilityLabel(Text(verbatim: title(step) + (isDone ? ", done" : "")))
+                // Not `.disabled`, which fades the step's name below a readable contrast.
+                .allowsHitTesting(isOpen)
+                .accessibilityLabel(Text(verbatim: title(step) + (isDone ? ", done" : isOpen ? "" : ", not open yet")))
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
@@ -549,7 +551,8 @@ struct MandarinMic: View {
 
     private var typing: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField(text: $text, axis: .vertical) { Text(verbatim: "Type in Mandarin") }
+            TextField(text: $text, prompt: Text(verbatim: "Type in Mandarin").foregroundStyle(palette.colors.secondaryInk),
+                      axis: .vertical) { Text(verbatim: "Type in Mandarin") }
                 .font(AppFont.body())
                 .focused($isFocused)
                 .padding(12)
@@ -570,21 +573,24 @@ struct MandarinMic: View {
                     .buttonStyle(.hxPress(.icon))
                     .accessibilityLabel(Text(verbatim: "Speak instead"))
                 }
-                Button { send(said) } label: {
+                let isEmpty = said.isEmpty && !isBusy
+                Button { if !said.isEmpty, !isBusy { send(said) } } label: {
                     ZStack {
-                        Circle().fill(palette.ink)
+                        // Nothing to send yet: the wash with a readable arrow, not a faded glow.
+                        Circle().fill(isEmpty ? palette.colors.wash : palette.ink)
                         if isBusy {
                             ProgressView().tint(palette.onInk)
                         } else {
-                            Image(systemName: "arrow.up").font(AppFont.title3(weight: .semibold)).foregroundStyle(palette.onInk)
+                            Image(systemName: "arrow.up").font(AppFont.title3(weight: .semibold))
+                                .foregroundStyle(isEmpty ? palette.colors.secondaryInk : palette.onInk)
                         }
                     }
                     .frame(width: 56, height: 56)
                 }
                 .buttonStyle(.hxPress(.icon))
-                .disabled(isBusy || said.isEmpty)
-                .opacity(said.isEmpty && !isBusy ? 0.4 : 1)
+                .allowsHitTesting(!isBusy && !said.isEmpty)
                 .accessibilityLabel(Text(verbatim: "Check"))
+                .accessibilityValue(Text(verbatim: isEmpty ? "Nothing to check yet" : ""))
             }
         }
     }
