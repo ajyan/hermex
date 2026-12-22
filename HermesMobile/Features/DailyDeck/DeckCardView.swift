@@ -149,6 +149,8 @@ struct DeckCardView: View {
     @State private var endInView = false
     /// The card's main invitation ("Write a reflection"), pinned to the card's foot until he has written.
     @State private var footInvitation: String?
+    /// A lesson card's step, which its foot button walks.
+    @State private var lessonStep = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Between rows of 44 pt choice chips: none, since the touch height already parts them, until large text
@@ -170,6 +172,11 @@ struct DeckCardView: View {
                 case .search:
                     DeckSearchCard(card: card, palette: palette, deckDate: viewModel.date)
                     DeckFootnote(card: card, palette: palette)
+                case .lesson:
+                    if let lesson = card.lesson {
+                        DeckLessonCard(card: card, lesson: lesson, palette: palette,
+                                       isCurrent: isOpen || viewModel.currentCardID == card.id, step: $lessonStep)
+                    } else { reading }
                 case .dinner: dinner
                 case .habits: habits
                 case .decision:
@@ -402,10 +409,8 @@ struct DeckCardView: View {
         if let found = viewModel.connections[card.id], openBrainRoute.isAvailable, !isOpenCard {
             connections(found).padding(.top, HXSpace.md)
         }
-        if !isOpen, viewModel.currentCardID == card.id, viewModel.index < viewModel.visiblePages.count - 1 {
-            Button {
-                withAnimation(reduceMotion ? HXMotion.crossfade : HXMotion.card(reduceMotion: reduceMotion)) { viewModel.index += 1 }
-            } label: {
+        if let nextCard {
+            Button(action: nextCard) {
                 Text(verbatim: "Next")
                     .font(AppFont.body(weight: .semibold))
                     .foregroundStyle(palette.onInk)
@@ -416,6 +421,12 @@ struct DeckCardView: View {
             .padding(.top, 16)
             .accessibilityHint(Text(verbatim: "Shows the next card"))
         }
+    }
+
+    /// Turns to the next card, from the card on top; nil when it's open by itself or the last one.
+    private var nextCard: (() -> Void)? {
+        guard !isOpen, viewModel.currentCardID == card.id, viewModel.index < viewModel.visiblePages.count - 1 else { return nil }
+        return { withAnimation(reduceMotion ? HXMotion.crossfade : HXMotion.card(reduceMotion: reduceMotion)) { viewModel.index += 1 } }
     }
 
     // MARK: Deck by job
@@ -430,6 +441,7 @@ struct DeckCardView: View {
         case .close: DeckAct.isByJob(viewModel.visiblePages)
         case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStoryPick || card.look != nil
         case .training, .weekMoney, .habits: true
+        case .lesson: card.lesson != nil
         default: false
         }
     }
@@ -778,16 +790,22 @@ struct DeckCardView: View {
     @ViewBuilder
     private var foot: some View {
         if let footInvitation {
-            VStack(spacing: 0) {
-                Rectangle().fill(palette.edge).frame(height: 0.5)
-                writeButton(footInvitation)
-                    .padding(.horizontal, HXSpace.glowInset)
-                    .padding(.top, HXSpace.md)
-                    .padding(.bottom, HXSpace.xl)
-            }
-            .background(palette.paper)
-            .transition(HXMotion.bottomOverlayTransition(reduceMotion: reduceMotion))
+            footBar { writeButton(footInvitation) }
+        } else if let lesson = card.lesson, DeckLessonFoot.hasButton(lesson, step: lessonStep, next: nextCard) {
+            footBar { DeckLessonFoot(lesson: lesson, step: $lessonStep, next: nextCard) }
         }
+    }
+
+    private func footBar(@ViewBuilder _ button: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(palette.edge).frame(height: 0.5)
+            button()
+                .padding(.horizontal, HXSpace.glowInset)
+                .padding(.top, HXSpace.md)
+                .padding(.bottom, HXSpace.xl)
+        }
+        .background(palette.paper)
+        .transition(HXMotion.bottomOverlayTransition(reduceMotion: reduceMotion))
     }
 
     /// When a message to future him comes back: one chip each, the chosen one filled (a year until he picks).

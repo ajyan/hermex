@@ -85,6 +85,7 @@ final class ObjectKeyTests: XCTestCase {
             (.advisor, .advisor, "DESIGN.md: the Check-in wears advisor"),
             (.mood, .advisor, "DESIGN.md: Energy and mood wears advisor"),
             (.lessons, .notes, "DESIGN.md: Lessons wear notes"),
+            (.lesson, .prep, "DESIGN.md: the Brief's lesson card wears Prep's paper"),
             (.mandarin, .mandarin, "DESIGN.md: the Mandarin practice card wears mandarin"),
             (.us, .rose, "DESIGN.md: the Us card wears rose"),
         ]
@@ -232,7 +233,7 @@ final class ObjectKeyTests: XCTestCase {
         let palettes: [DeckPalette] = [
             .opener, .section, .weekQuestion, .tracker, .habits, .quote, .book, .wiki, .reading, .notes, .video, .past, .journal,
             .money, .training, .sleep, .advisor, .letter, .lookingBack, .lookingAhead, .story, .mandarin, .dinner, .dream,
-            .plain, .people, .followUps, .theme, .mood, .lessons, .recap, .changes, .week, .ask, .search, .us,
+            .plain, .people, .followUps, .theme, .mood, .lessons, .recap, .changes, .week, .ask, .search, .us, .lesson,
         ]
         worn += palettes.map { ($0.colors, "DeckPalette \($0.name)") }
         worn += GoalPaper.choices.map { ($0.colors, "GoalPaper \($0.name)") }

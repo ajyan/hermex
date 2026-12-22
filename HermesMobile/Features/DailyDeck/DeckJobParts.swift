@@ -171,6 +171,7 @@ extension DeckCard {
     /// A card that brings an idea from something he saved: a deck by job's `ideas` act, and before acts, every
     /// reflect card but a year-ago entry and a weekly review's own.
     var isIdea: Bool {
+        if self.type == .lesson { return false }
         if let act = self.act { return act == "ideas" && !isMandarin }
         return self.type == .reflect && self.itemKind != "on_this_day" && self.chapter == nil && self.month == nil
     }

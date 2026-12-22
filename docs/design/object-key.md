@@ -13,6 +13,7 @@ Named in `Config/HermexStyle.swift`. Every tool step wears `.tool` (`HermexPaper
 | A call memory: a node in the call's constellation and its chip under the cloud (journal day, wiki page, person, note, article, book highlight) | `VoiceCallSourceKind.paper` | `wiki` for a journal day, wiki page, article and book highlight (the Brain's), `advisor` for a person, `notes` for a loose note (the file paper) |
 | A filed page: a chip in a reply's filing receipt or in the receipt after a call (person, journal day, wiki page, letter, story, note) | `FiledPageKind.paper` | `advisor` (person, letter), `wiki` (journal day, wiki page), `orchid` (a story wears Prep's), `notes` (a loose note, the file paper) |
 | Interview prep: its drawer and Brain home rows, and every Prep card and screen (readiness card, path, runs, stories, mocks, gaps, the tutor) | `.prep` | `orchid` |
+| The Daily Brief's lesson card (an AI week's topic, a part a morning, in place of the idea cards) | `DeckPalette.lesson` = `.prep` | `orchid` |
 | Brain review bite: idea or takeaway, quote, book highlight | `BrainBite.paper` | `wiki`, every kind (the Brain's); the kicker and symbol name the kind |
 | Inside the Brain, a page of each kind: wiki, person, journal day, article, highlight, letter to his daughter, photo story (`memories/`, with its photo under the title; a story row on a person's timeline) | `BrainModuleID.paper` | `wiki` for wiki, journal, articles, highlights and photo stories (`.knowledge`; a story lives in the Brain, like the shelf's Memories); `advisor` for a person and for letters (a letter is to a person) |
 | The shelf for his writing, in the Brain: a letter in the Letters book, a take on an idea in My takes, a memory in Memories; and their three Brain home rows | `BrainShelfKind.paper` | `advisor` for Letters, `wiki` for My takes and Memories (they live in the Brain) |
@@ -54,7 +55,7 @@ These papers carry more than one kind. Each group is related (a person, saved th
 - `advisor`: the advisor's Check-in, Letter to her and letters in the Brain (the module and the shelf's Letters book), a person (People pages, Catch up, From your people), the Memory and Skills screens, Energy and mood.
 - `book`: the Goals drawer row.
 - `notes`: Lessons, files as objects, the Feedback inbox, the Brief's Tell a story card.
-- `orchid`: Interview prep, the Daily Ask and the Brief's search card.
+- `orchid`: Interview prep, the Daily Ask, the Brief's search card and its lesson card.
 - `video`: Body, Sleep.
 - `dusk` also carries Looking back and Theme.
 - `rose`: Us, alone (the Brief's Us card and Brain › Us).

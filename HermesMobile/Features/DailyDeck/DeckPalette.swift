@@ -125,6 +125,8 @@ struct DeckPalette: Equatable {
     /// The Daily Ask and the search card are the job search, kin to Interview prep: they wear its paper, so they no
     /// longer read as "From your notes" (2026-11-06 review).
     static let ask = DeckPalette(.prep, symbol: "briefcase", name: "Today's Ask", shortName: "Ask")
+    /// A morning of an AI week's lesson: kin to Prep's lessons, so it wears their paper.
+    static let lesson = DeckPalette(.prep, symbol: "graduationcap", name: "Lesson", shortName: "Lesson")
     static let search = DeckPalette(.prep, symbol: "chart.bar", name: "Your job search", shortName: "Search")
 
     static func of(_ page: DeckPage) -> DeckPalette {
@@ -191,6 +193,7 @@ struct DeckPalette: Equatable {
             return DeckPalette(goal.colors, symbol: "flag", name: "Goals", shortName: "Goals")
         case .ask: return .ask
         case .search: return .search
+        case .lesson: return .lesson
         case .dinner: return .dinner
         case .habits: return .habits
         case .decision: return card.isViewTake ? .weekQuestion : .followUps

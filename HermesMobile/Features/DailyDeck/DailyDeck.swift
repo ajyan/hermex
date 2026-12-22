@@ -65,6 +65,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case headline, prompt, decision, reflect, item, sleep, goal, changes, ask, dinner, habits, section, close
         /// The job search at a glance: coming interviews and the pipeline's numbers, read live (`DeckSearchCard`).
         case search
+        /// A morning of an AI week's lesson (`DeckLessonCard`), in place of the idea cards.
+        case lesson
         /// A season front's divider: where it stands, its week as dots, and its one thing today.
         case front
         /// The weekly review's cards (`WeeklyReviewModels.swift`): the cover of moments, last week's
@@ -94,6 +96,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case "changes": self = .changes
             case "ask": self = .ask
             case "search": self = .search
+            case "lesson": self = .lesson
             case "dinner": self = .dinner
             case "habits": self = .habits
             case "section": self = .section
@@ -298,7 +301,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     var takesFeedback: Bool {
         switch self.type {
         case .prompt, .reflect, .item, .unknown: true
-        case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .dinner, .habits, .section, .close, .front: false
+        case .headline, .decision, .sleep, .goal, .changes, .ask, .search, .lesson, .dinner, .habits, .section, .close, .front: false
         case .cover, .lastIntention, .value, .intention, .keepsakes, .training, .weekMoney: false
         case .monthCover, .monthWeeks, .monthDots, .monthInsight, .monthSleep, .monthQuestion, .weekHeld, .weekPlan, .weekLetter, .weekValues: false
         }
@@ -474,6 +477,8 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         let saved: DeckSaved?
         /// A second look's steps (wire `look`), on the Looking back card that has them (`DeckLookCard`).
         let look: DeckLook?
+        /// A lesson card's part and its visual (wire `lesson`).
+        let lesson: DeckLesson?
         /// An idea card's take on its source, in a sentence or two; older decks have only the `gist`.
         let take: String?
         /// Whether an idea card was written from a summary, with none of the source's own text on hand (wire
@@ -497,7 +502,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             case habitsDay = "yesterday"
             case moments, spares, ended, text, ifThen, name, fact, changes, intention
             case act, gist, quotes, parts, weekQuestion, thread, linked, fromIdea, saved, dateLabel, month
-            case take, summary, sourceText, calendar, photo, look
+            case take, summary, sourceText, calendar, photo, look, lesson
             case valueID = "value"
             case itemKind = "kind"
         }
@@ -619,6 +624,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             fromIdea = (try? c.decodeIfPresent(DeckFromIdea.self, forKey: .fromIdea)).flatMap { $0.title.isEmpty ? nil : $0 }
             saved = (try? c.decodeIfPresent(DeckSaved.self, forKey: .saved)).flatMap { $0.title.isEmpty ? nil : $0 }
             look = try? c.decodeIfPresent(DeckLook.self, forKey: .look)
+            lesson = try? c.decodeIfPresent(DeckLesson.self, forKey: .lesson)
             take = Self.nonEmpty(try? c.decodeIfPresent(String.self, forKey: .take))
             photo = (try? c.decodeIfPresent(DeckPhoto.self, forKey: .photo)).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
             isFromSummary = (try? c.decodeIfPresent(Bool.self, forKey: .summary))
@@ -1679,7 +1685,7 @@ struct DeckCardText: Equatable {
             // The check-ins, the week's fixes and the Ask are drawn (`DeckGoalCard`, `DeckChangesCard`,
             // `DeckAskCard`).
             lead = card.title ?? card.fallback
-        case .headline, .decision, .section, .close, .front:
+        case .headline, .decision, .section, .close, .front, .lesson:
             lead = card.title
             detail = card.body
         }
