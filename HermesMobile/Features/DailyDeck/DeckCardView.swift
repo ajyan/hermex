@@ -201,6 +201,8 @@ struct DeckCardView: View {
                         DeckStoryCard(card: card, palette: palette, viewModel: viewModel, isOpen: isOpen) { target in
                             openWriting(target)
                         }
+                    } else if let look = card.look {
+                        DeckLookCard(card: card, look: look, palette: palette, viewModel: viewModel) { openWriting($0) }
                     } else if card.isIdea { idea } else if isJobCard { jobReading } else { reading }
                 }
                 // Reaching the end of the card counts toward the style learner's usage (`DeckSignals`). A short card's
@@ -426,7 +428,7 @@ struct DeckCardView: View {
     private var showsKindLabel: Bool {
         switch card.type {
         case .close: DeckAct.isByJob(viewModel.visiblePages)
-        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStoryPick
+        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStoryPick || card.look != nil
         case .training, .weekMoney, .habits: true
         default: false
         }
@@ -763,7 +765,9 @@ struct DeckCardView: View {
 
     /// The invitation to write, from `reflection()` or pinned to the foot for it.
     private func writeButton(_ invitation: String) -> some View {
-        Button { openWriting(.answer) } label: {
+        // A second look writes the step that waits; every other card has the one answer.
+        let step = card.look.flatMap { _ in DeckLookStep.current(viewModel.answer(for: card)) }
+        return Button { openWriting(step?.target ?? .answer) } label: {
             Label { Text(verbatim: invitation) } icon: { Image(systemName: "square.and.pencil") }
         }
         .buttonStyle(.hxPrimary(.large))
@@ -1789,10 +1793,13 @@ enum ReflectionTarget: Identifiable {
     /// sheet to close and land there.
     case answer
     case telling
+    /// A second look's first and last steps (`DeckLookStep`), in the answer's notes.
+    case situation
+    case retelling
 }
 
 /// The invitation a card pins to its foot; nil when it has none or he has already written.
-private struct DeckFootInvitationKey: PreferenceKey {
+struct DeckFootInvitationKey: PreferenceKey {
     static let defaultValue: String? = nil
     static func reduce(value: inout String?, nextValue: () -> String?) {
         value = nextValue() ?? value
@@ -1814,7 +1821,7 @@ private struct ReflectionSheet: View {
         sheet
             // The sheet's own lifetime brackets the hold, so the card is released however it closes.
             .onAppear {
-                guard target == .answer, !holdsCard else { return }
+                guard target == .answer || card.look != nil, !holdsCard else { return }
                 holdsCard = true
                 viewModel.beginWriting(card)
             }
@@ -1828,21 +1835,35 @@ private struct ReflectionSheet: View {
     @ViewBuilder
     private var sheet: some View {
         let answer = viewModel.answer(for: card)
-        let title = viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts"
-        let line = card.writingCue(under: title)
+        let question = viewModel.question(for: card) ?? DeckCardText(card).lead ?? "Your thoughts"
+        let title = target == .situation ? card.look?.ask ?? question : target == .retelling ? card.look?.retell ?? question : question
+        // A second look keeps the situation, as he first told it, in view while he answers and retells it.
+        let situation = target == .situation ? nil : DeckLookStep.situation.words(in: answer)
+        let line = card.look == nil ? card.writingCue(under: title) : situation.map { (text: $0, isSavedWords: true) }
         DeckWritingSheet(
             title: title,
-            placeholder: "Write as much or as little as you like",
+            placeholder: target == .situation || target == .retelling ? "A line or two is enough" : "Write as much or as little as you like",
             palette: palette,
             cue: DeckWritingCue(photo: card.photo.flatMap { viewModel.hiddenPhotos.contains($0.id) ? nil : $0 },
                                 line: line?.text, isSavedWords: line?.isSavedWords ?? false,
                                 server: viewModel.server, load: { await viewModel.deckPhotoData(id: $0) }),
-            initial: (target == .telling ? answer?.notes?["transcript"] : answer?.text) ?? ""
+            initial: words(in: answer) ?? ""
         ) { new in
             switch target {
             case .text, .answer: viewModel.setText(new, for: card)
             case .telling: viewModel.setWrittenTelling(new, for: card)
+            case .situation: viewModel.setNote(DeckLookStep.situationKey, new, for: card)
+            case .retelling: viewModel.setNote(DeckLookStep.retellingKey, new, for: card)
             }
+        }
+    }
+
+    private func words(in answer: DeckAnswer?) -> String? {
+        switch target {
+        case .text, .answer: answer?.text
+        case .telling: answer?.notes?["transcript"]
+        case .situation: answer?.notes?[DeckLookStep.situationKey]
+        case .retelling: answer?.notes?[DeckLookStep.retellingKey]
         }
     }
 }

@@ -113,7 +113,9 @@ struct DeckStackView: View {
             ratings = FeedbackRating.deck(card: card, date: viewModel.date, kind: viewModel.kind,
                                           showsQuestion: viewModel.question(for: card) == card.question)
             styleCard = DeckStyleChip.styleCards(card.type, deckKind: viewModel.kind) ? card : nil
-            questionCard = card.takesQuestionSwap ? card : nil
+            // A second look's question isn't on the card until he has named the situation.
+            let hidesQuestion = card.look != nil && DeckLookStep.current(viewModel.answer(for: card)) == .situation
+            questionCard = card.takesQuestionSwap && !hidesQuestion ? card : nil
         }
         swipeFeedback = SwipeFeedback(
             context: .dailyDeck(title: viewModel.title, date: viewModel.date, kind: viewModel.kind, page: page),

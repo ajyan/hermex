@@ -901,14 +901,20 @@ final class DailyDeckViewModel {
 
     /// The writing sheet opened on `card`.
     func beginWriting(_ card: DeckCard) {
-        writingHold = DeckWritingHold(card: card.id, text: answers[card.id]?.text,
+        writingHold = DeckWritingHold(card: card.id, answer: answers[card.id],
                                       wasAnswered: answers[card.id]?.isAnswer(for: card) == true)
     }
 
     /// The words `card` shows: the ones it had when its sheet opened, until the sheet closes.
     func shownText(for card: DeckCard) -> String? {
-        if let writingHold, writingHold.card == card.id { return writingHold.text }
+        if let writingHold, writingHold.card == card.id { return writingHold.answer?.text }
         return answers[card.id]?.text
+    }
+
+    /// The whole answer `card` shows, held the same way: a second look's steps move on when the sheet closes.
+    func shownAnswer(for card: DeckCard) -> DeckAnswer? {
+        if let writingHold, writingHold.card == card.id { return writingHold.answer }
+        return answers[card.id]
     }
 
     /// Whether `card` counts as answered on screen: as it stood when its sheet opened, until the sheet closes.
@@ -923,7 +929,15 @@ final class DailyDeckViewModel {
     func endWriting(_ card: DeckCard, now: Date = Date()) -> Bool {
         guard let hold = writingHold, hold.card == card.id else { return false }
         writingHold = nil
-        let old = Self.landed(hold.text), new = Self.landed(answers[card.id]?.text)
+        if card.look != nil {
+            // Any step can land. A second look is private, so it is never sent to look for connections.
+            let steps = { (answer: DeckAnswer?) in DeckLookStep.allCases.map { Self.landed($0.words(in: answer)) } }
+            let old = steps(hold.answer), new = steps(answers[card.id])
+            guard zip(old, new).contains(where: { $0 != $1 && !$1.isEmpty }) else { return false }
+            landing.land(card.id, at: now)
+            return true
+        }
+        let old = Self.landed(hold.answer?.text), new = Self.landed(answers[card.id]?.text)
         guard new != old else { return false }
         connectionLookups[card.id]?.cancel()
         connectionLookups[card.id] = nil
@@ -1983,7 +1997,7 @@ private struct DailyDeckSendError: LocalizedError {
 /// A card as it stood when its writing sheet opened (`DailyDeckViewModel.beginWriting`).
 struct DeckWritingHold: Equatable {
     let card: String
-    let text: String?
+    let answer: DeckAnswer?
     let wasAnswered: Bool
 }
 
