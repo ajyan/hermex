@@ -49,8 +49,8 @@ struct DeckDot: View {
                 Circle().strokeBorder(ink.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
             case "off":
                 Circle().fill(ink.opacity(0.2)).frame(width: size / 4, height: size / 4)
-            default:  // missed
-                Circle().strokeBorder(ink.opacity(0.35), lineWidth: 1)
+            default:  // missed; half ink keeps the empty ring near 3:1 on a dark card
+                Circle().strokeBorder(ink.opacity(0.55), lineWidth: 1) // design-drift: allow an empty ring is a mark, not text
             }
         }
         .frame(width: size, height: size)

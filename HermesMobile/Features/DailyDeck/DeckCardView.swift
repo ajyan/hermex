@@ -149,6 +149,11 @@ struct DeckCardView: View {
     @State private var endInView = false
     /// The card's main invitation ("Write a reflection"), pinned to the card's foot until he has written.
     @State private var footInvitation: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Between rows of 44 pt choice chips: none, since the touch height already parts them, until large text
+    /// fills that height.
+    private var chipRowGap: CGFloat { dynamicTypeSize.isAccessibilitySize ? HXSpace.sm : 0 }
 
     var body: some View {
         ScrollView {
@@ -421,8 +426,8 @@ struct DeckCardView: View {
     private var showsKindLabel: Bool {
         switch card.type {
         case .close: DeckAct.isByJob(viewModel.visiblePages)
-        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea
-        case .training, .weekMoney: true
+        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStoryPick
+        case .training, .weekMoney, .habits: true
         default: false
         }
     }
@@ -449,7 +454,8 @@ struct DeckCardView: View {
         }
         if let title {
             Text(card.markdown(title))
-                .font(isYearAgo ? AppFont.serif(style: .title2) : AppFont.display(style: .title2, weight: .bold))
+                .font(isYearAgo ? AppFont.serif(style: .title2)
+                      : AppFont.display(style: .title2, weight: card.asksInTitle ? .semibold : .bold))
                 .foregroundStyle(palette.headline(for: title))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -527,7 +533,8 @@ struct DeckCardView: View {
                 }
             } else {
                 DeckPhotoView(photo: photo, server: viewModel.server, paper: palette.colors,
-                              load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true)
+                              load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true,
+                              showsDate: !(photo.when.map { card.kindLabel(palette, advisor: viewModel.deck?.advisor).hasSuffix($0) } ?? false))
                 ChoiceButton(title: "Not this one", isSelected: false) {
                     // A swipe that hid a photo for good is worse than one that flashed a sheet.
                     guard swipeGuard.allowsTap() else { return }
@@ -677,10 +684,13 @@ struct DeckCardView: View {
             let found = viewModel.connections[card.id]
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 Button { openWriting(.answer) } label: {
-                    VStack(alignment: .leading, spacing: HXSpace.sm) {
+                    VStack(alignment: .leading, spacing: HXSpace.md) {
                         Text(verbatim: text)
-                            // A weekly review's answers are words he keeps (proud, the lesson).
-                            .font(card.chapter == nil ? AppFont.body() : AppFont.serif(style: .body))
+                            // His own words, in the saved-words face and in ink: a paragraph in the card's hue
+                            // is slow to read (DESIGN.md § Type).
+                            .font(AppFont.serif(style: .body))
+                            .lineSpacing(3)
+                            .foregroundStyle(Color.hxTextPrimary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: HXSpace.sm) {
@@ -783,7 +793,7 @@ struct DeckCardView: View {
             Text(verbatim: "Comes back to you in")
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(palette.secondaryInk)
-            FlowRow(spacing: 6) {
+            FlowRow(spacing: 6, rowSpacing: chipRowGap) {
                 ForEach(card.returns) { option in
                     ChoiceButton(title: option.label, isSelected: chosen == option.id, minHitHeight: 44) {
                         viewModel.setReturns(option.id, for: card)
@@ -827,7 +837,7 @@ struct DeckCardView: View {
             .foregroundStyle(palette.headline(for: card.question ?? ""))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 30)
-        FlowRow(spacing: 8) {
+        FlowRow(spacing: 8, rowSpacing: chipRowGap) {
             ForEach(Array(card.scale.enumerated()), id: \.offset) { index, label in
                 ChoiceButton(title: label, isSelected: rating == index + 1, minHitHeight: 44) {
                     // The first rating opens last night's numbers under the chips.
@@ -841,7 +851,7 @@ struct DeckCardView: View {
             Text(verbatim: "Anything that played a part?")
                 .font(AppFont.subheadline(weight: .semibold))
                 .padding(.top, 20)
-            FlowRow(spacing: 8) {
+            FlowRow(spacing: 8, rowSpacing: chipRowGap) {
                 ForEach(card.tags) { tag in
                     ChoiceButton(title: tag.label, isSelected: tapped.contains(tag.id), minHitHeight: 44) {
                         viewModel.toggleTag(tag.id, for: card)
@@ -974,7 +984,7 @@ struct DeckCardView: View {
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(.hxSecondary)
                 .padding(.top, HXSpace.md)
-            FlowRow(spacing: HXSpace.sm) {
+            FlowRow(spacing: HXSpace.sm, rowSpacing: chipRowGap) {
                 ForEach(offered, id: \.self) { option in
                     ChoiceButton(title: DeckClock.label(option), isSelected: time == option, minHitHeight: 44) {
                         viewModel.setTime(time == option ? nil : option, for: card)
@@ -1032,15 +1042,22 @@ struct DeckCardView: View {
             // A rule is a sentence to read, not a label: body size, in ink.
             Text(verbatim: underHeading && rule.isLearned ? rule.text : rule.line).font(AppFont.body())
                 .foregroundStyle(Color.hxTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if rule.offersUndo {
                 let undone = viewModel.signals.undo.contains(rule.id)
                 Button {
                     viewModel.undoLearned(rule.id)
                 } label: {
-                    Text(verbatim: undone ? "Undone" : "Undo").font(AppFont.footnote(weight: .semibold))
+                    Text(verbatim: undone ? "Undone" : "Undo")
+                        .font(AppFont.subheadline(weight: .semibold))
+                        .foregroundStyle(palette.isNeutralCard ? Color.accentColor : palette.ink) // design-drift: allow a neutral card's control is Nous blue
+                        // The word sits on the rule's first line; the finger gets the full 44 pt.
+                        .padding(HXSpace.md)
+                        .contentShape(Rectangle())
+                        .padding(-HXSpace.md)
                 }
-                .buttonStyle(.borderless)
-                .tint(Color.accentColor)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: undone ? "Undone. Tap to keep the rule" : rule.id.hasPrefix("week.") ? "Undo this week's learning" : "Undo this rule"))
             }
         }
@@ -1091,8 +1108,11 @@ struct DeckCardView: View {
             ForEach(card.lines, id: \.self) { line in
                 Text(verbatim: line).font(AppFont.footnote())
             }
-            ForEach(card.learned) { rule in
-                learnedRow(rule)
+            // Far enough apart that two rules' Undo targets never overlap.
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
+                ForEach(card.learned) { rule in
+                    learnedRow(rule)
+                }
             }
         }
         .foregroundStyle(palette.ink)
@@ -1308,7 +1328,7 @@ struct DeckCardView: View {
             // Reads the model, not `note`: dictation holds the binding across renders.
             let noteBinding = Binding(get: { viewModel.answer(for: card)?.text ?? "" },
                                       set: { viewModel.setNote($0, for: card) })
-            TextField(text: noteBinding) {
+            TextField(text: noteBinding, prompt: Text(verbatim: "Why? (optional)").foregroundStyle(palette.colors.secondaryInk)) {
                 Text(verbatim: "Why? (optional)")
             }
             .font(AppFont.body())
@@ -1371,11 +1391,12 @@ struct DeckCardView: View {
                 .padding(.top, 20)
                 .accessibilityAddTraits(.isHeader)
         }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             if learned.isEmpty {
                 Text(verbatim: "Nothing new since yesterday.").font(AppFont.body())
             }
-            ForEach(learned) { rule in
+            ForEach(Array(learned.enumerated()), id: \.element.id) { index, rule in
+                if index > 0 { Rectangle().fill(palette.edge).frame(height: 0.5) }
                 learnedRow(rule, underHeading: true)
             }
         }

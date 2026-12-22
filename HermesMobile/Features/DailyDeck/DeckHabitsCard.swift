@@ -106,7 +106,13 @@ enum DeckHabitMarks {
         shown == "missed" && habit.isDueToday
     }
 
-    /// "12:30 PM weekdays", "8:30 PM daily": the chip under a habit with a fixed reminder.
+    /// "12:30 PM M–F", "8:30 PM daily": the chip under a habit with a fixed reminder, short enough for the
+    /// name column.
+    static func reminderChip(_ habit: DeckHabit) -> String? {
+        reminderLabel(habit)?.replacingOccurrences(of: "weekdays", with: "M–F")
+    }
+
+    /// "12:30 PM weekdays", "8:30 PM daily": the reminder as VoiceOver says it.
     static func reminderLabel(_ habit: DeckHabit) -> String? {
         guard let remind = habit.remind else { return nil }
         return "\(DeckClock.label(remind)) \(habit.remindDays == "weekdays" ? "weekdays" : "daily")"
@@ -268,7 +274,7 @@ struct DeckHabitsCard: View {
                     if counts {
                         HXChip(paper: paper, label: "Today counts").padding(.top, HXSpace.xxs)
                     }
-                    if let reminder = DeckHabitMarks.reminderLabel(habit) {
+                    if let reminder = DeckHabitMarks.reminderChip(habit) {
                         HXChip(paper: paper, symbol: "bell", label: reminder, lines: 2).padding(.top, HXSpace.xxs)
                     }
                 }
@@ -313,7 +319,7 @@ struct DeckHabitsCard: View {
             Text(verbatim: "What got in the way\(yesterdayName.map { " on \($0)" } ?? "")?")
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(.hxSecondary)
-            FlowRow(spacing: HXSpace.sm) {
+            FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.isAccessibilitySize ? HXSpace.sm : 0) {
                 ForEach(card.habitReasons, id: \.self) { reason in
                     let chosen = why[habit.id] == reason
                     ChoiceButton(title: reason, isSelected: chosen, minHitHeight: 44) {

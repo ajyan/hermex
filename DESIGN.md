@@ -140,7 +140,7 @@ One voice, three faces, all Dynamic Type through `AppFont`:
 
 - **Display: SF Pro Rounded** (`AppFont.display`): screen titles, card headlines, Brief questions, Goal titles, and headings in Atlas's replies (the Markdown theme's headings use `FontFamily(.system(.rounded))`). Semibold.
 - **Body: SF Pro**: everything you read at length, controls, metadata.
-- **Saved words: New York** (`AppFont.serif`), only for words a person saved: quotes, book highlights, past journal entries, and recap answers. Prep's story scripts (behind "Show script" on a story rep, and the sample telling after it) and a boss's sample answer count, because they are built from Andrew's own stories; a lesson question's worked answer is not, so it stays in the body font. Nothing else is serif.
+- **Saved words: New York** (`AppFont.serif`), only for words a person saved: quotes, book highlights, past journal entries, recap answers, and his answer on a Brief card once written. Prep's story scripts (behind "Show script" on a story rep, and the sample telling after it) and a boss's sample answer count, because they are built from Andrew's own stories; a lesson question's worked answer is not, so it stays in the body font. Nothing else is serif.
 
 No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size control (a round button, a media control) keeps a fixed point size, since a growing glyph would break the control.
 
@@ -149,7 +149,7 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 | Role | Font |
 |---|---|
 | Screen title (the header) | `AppFont.display(.headline)` |
-| Card headline, Brief question | `AppFont.display(.title3)`; `.title2` on a hero |
+| Card headline | `AppFont.display(.title3)`; `.title2` on a hero and on a Brief card, whose question is semibold and whose idea is the one bold |
 | Section header | `AppFont.display(.subheadline)` |
 | Row title | `AppFont.body()`; `.subheadline(.semibold)` in a dense card |
 | Row detail, metadata | `AppFont.subheadline()` or `.footnote()` in `.hxSecondary` |
@@ -157,7 +157,7 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 | Kicker, chip, trailing note | `AppFont.caption(.medium)` |
 | Button | `AppFont.body(.semibold)` |
 
-**A card's headline** (its title or its question, on the card and in the writing sheet) is in the card's hue while it is short, and in `hxTextPrimary` once it runs past about two lines (`DeckPalette.headline(for:)`): a long question in a hue is slower to read, and in dark a pastel headline and the pale button fight for the eye. The kicker, chips and button still carry the color.
+**A card's headline** (its title or its question, on the card and in the writing sheet) is in the card's hue while it is short, and in `hxTextPrimary` once it runs past about two lines (`DeckPalette.headline(for:)`): a long question in a hue is slower to read, and in dark a pastel headline and the pale button fight for the eye. The kicker, chips and button still carry the color. The same goes for anything of a paragraph's length: his own answer is serif in `hxTextPrimary` on the wash, never in the hue.
 
 ## Controls
 
@@ -273,6 +273,7 @@ Cards and saved words are the one place Atlas shows that it is thinking with you
 
 - Every text style is Dynamic Type through `AppFont`. A row that cannot fit at accessibility sizes stacks; it never truncates the thing the user came for.
 - `glow` and `secondaryInk` clear 4.5:1 on `wash` and `card` in both appearances (`DesignSystemTests`).
+- On a paper, a placeholder and a control that is waiting (Mandarin's later steps, its empty send button) wear `secondaryInk`, never a faded glow or the system placeholder gray. An empty day ring is the ink at 55%, about 3:1 in dark.
 - Every curve takes `reduceMotion`. Movement becomes a fade or a snap, never a shorter ease.
 - Marks drawn as dots and pips carry a VoiceOver value in words ("3 of 5 this week").
 - Touch targets are 44 pt or more, including icon buttons in a row.

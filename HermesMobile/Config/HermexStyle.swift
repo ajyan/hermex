@@ -613,13 +613,16 @@ struct HXFailedView: View {
 /// offered the row's width so it truncates instead of running off the edge.
 struct FlowRow: Layout {
     var spacing: CGFloat
+    /// The gap between rows when it differs from the one between chips: zero for chips that carry their own
+    /// 44 pt touch height, whose margins already part the rows.
+    var rowSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
             let size = Self.size(of: view, maxWidth: width)
-            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + (rowSpacing ?? spacing); rowHeight = 0 }
             x += size.width + spacing
             widest = max(widest, x - spacing)
             rowHeight = max(rowHeight, size.height)
@@ -631,7 +634,7 @@ struct FlowRow: Layout {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for view in subviews {
             let size = Self.size(of: view, maxWidth: bounds.width)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + (rowSpacing ?? spacing); rowHeight = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)

@@ -198,6 +198,8 @@ private struct SleepHRVChart: View {
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .frame(height: 84)
+            // The highest night's number clears the box's title.
+            .padding(.top, HXSpace.sm)
             // The plot spans seven equal slots (-0.5...6.5), so seven equal-width labels sit under the points.
             HStack(spacing: 0) {
                 ForEach(Array(nights.enumerated()), id: \.offset) { index, night in

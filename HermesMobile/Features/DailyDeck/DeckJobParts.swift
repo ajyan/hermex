@@ -43,10 +43,15 @@ struct DeckKindLabel: View {
     let text: String
     let ink: Color
 
+    /// "44 min read" kept whole when the label wraps, so its number never ends a line.
+    static func bound(_ text: String) -> String {
+        text.replacingOccurrences(of: " min read", with: "\u{00A0}min\u{00A0}read")
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol).accessibilityHidden(true)
-            Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: Self.bound(text)).fixedSize(horizontal: false, vertical: true)
         }
         .font(AppFont.footnote(weight: .semibold))
         .foregroundStyle(ink)
@@ -249,13 +254,15 @@ struct DeckAnswerBoxLabel: View {
     var body: some View {
         let written = text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         Text(verbatim: written ?? prompt)
-            .font(AppFont.body())
+            .font(written == nil ? AppFont.body() : AppFont.serif(style: .body))
+            .lineSpacing(written == nil ? 0 : 3)
             .foregroundStyle(written == nil ? Color.hxTextSecondary : Color.hxTextPrimary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
-            .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            // Written, it sits on the card's wash like his answer on every other card; empty, it reads as a field.
+            .background(written == nil ? Color.hxSurface : palette.colors.wash, in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous).strokeBorder(palette.colors.edge, lineWidth: 0.5)
             }
@@ -386,7 +393,7 @@ struct DeckQuoteRow: View {
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(palette.ink)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Text(verbatim: text)
                     .font(AppFont.serif(style: .body))
                     .lineSpacing(3)
@@ -414,6 +421,9 @@ struct DeckPhotoView: View {
     let paper: HermexPaper
     let load: @MainActor (String) async -> Data?
     var opensFull: Bool = false
+    /// Off when the card's kind label already says when it was taken ("Looking back · July 2025"): the line
+    /// under the photo then names only the people.
+    var showsDate = true
 
     @State private var showsFull = false
     @Environment(\.deckSwipeGuard) private var swipeGuard
@@ -449,8 +459,9 @@ struct DeckPhotoView: View {
                 .clipShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
                 .accessibilityHidden(true)
-            if !photo.caption.isEmpty {
-                Text(verbatim: photo.caption)
+            let caption = showsDate ? photo.caption : photo.people.joined(separator: ", ")
+            if !caption.isEmpty {
+                Text(verbatim: caption)
                     .font(AppFont.footnote())
                     .foregroundStyle(.hxSecondary)
             }
