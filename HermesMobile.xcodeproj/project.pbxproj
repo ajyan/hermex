@@ -883,6 +883,8 @@
 		A7DF3DE7F9D84FF59E5ED096 /* StoryPickCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45C392F31FB40E5B2E30192 /* StoryPickCard.swift */; };
 		537FF5CF8B6644A8A34D46AE /* DeckStoryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620EE7ADBBCC4FB885CFD87F /* DeckStoryCard.swift */; };
 		61ED33ABAFCABFB77D8B14C2 /* DeckLookCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B238C13FC1E7A7188259D89 /* DeckLookCard.swift */; };
+		61ED33ABAFCABFB77D8B14D2 /* LessonClipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B238C13FC1E7A7188259DD2 /* LessonClipView.swift */; };
+		61ED33ABAFCABFB77D8B14D1 /* DeckLessonCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B238C13FC1E7A7188259DD1 /* DeckLessonCard.swift */; };
 		900A2A32C06B243E5E952458 /* DailyAskModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE286E9D44D3D280A038AFAE /* DailyAskModel.swift */; };
 		754960F45562E3D0663233FC /* DailyAskModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446FC64957B2A7BF327BEA73 /* DailyAskModels.swift */; };
 		2D040393A5D1598FA7E58E97 /* DeckMandarinCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E500908D2992BBA8212DC303 /* DeckMandarinCard.swift */; };
@@ -939,6 +941,7 @@
 		2A8CB7ACCDBA9BBE34E57FDC /* DailyDeckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A997D807C262D12E5491E89 /* DailyDeckTests.swift */; };
 		E2020FEF2C47E8977864F6CA /* DeckUsCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A765B41155DF52E4E19606 /* DeckUsCardTests.swift */; };
 		2207DB6FA5FBE78BE0206F12 /* DeckLookCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81139128F2DB3224CB9D42E /* DeckLookCardTests.swift */; };
+		2207DB6FA5FBE78BE0206FD1 /* DeckLessonCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81139128F2DB3224CB9D4D1 /* DeckLessonCardTests.swift */; };
 		4519A50BF0A64825A0A6A66E /* StoryVideoStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 361866F0B4774CDC8D18B315 /* StoryVideoStoreTests.swift */; };
 		9AC49A7A3C5145FBAF4EEF85 /* DeckUsageTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C4D1E4C3794E56AB908D80 /* DeckUsageTrackerTests.swift */; };
 		6B599C8305B64083B8126079 /* DeckVariantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B4449B2B5BF4465BD83E9C7 /* DeckVariantTests.swift */; };
@@ -1895,6 +1898,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		E45C392F31FB40E5B2E30192 /* StoryPickCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPickCard.swift; sourceTree = "<group>"; };
 		620EE7ADBBCC4FB885CFD87F /* DeckStoryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckStoryCard.swift; sourceTree = "<group>"; };
 		3B238C13FC1E7A7188259D89 /* DeckLookCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLookCard.swift; sourceTree = "<group>"; };
+		3B238C13FC1E7A7188259DD2 /* LessonClipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonClipView.swift; sourceTree = "<group>"; };
+		3B238C13FC1E7A7188259DD1 /* DeckLessonCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLessonCard.swift; sourceTree = "<group>"; };
 		EE286E9D44D3D280A038AFAE /* DailyAskModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyAskModel.swift; sourceTree = "<group>"; };
 		446FC64957B2A7BF327BEA73 /* DailyAskModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyAskModels.swift; sourceTree = "<group>"; };
 		E500908D2992BBA8212DC303 /* DeckMandarinCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckMandarinCard.swift; sourceTree = "<group>"; };
@@ -1950,6 +1955,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		3A997D807C262D12E5491E89 /* DailyDeckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyDeckTests.swift; sourceTree = "<group>"; };
 		88A765B41155DF52E4E19606 /* DeckUsCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckUsCardTests.swift; sourceTree = "<group>"; };
 		A81139128F2DB3224CB9D42E /* DeckLookCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLookCardTests.swift; sourceTree = "<group>"; };
+		A81139128F2DB3224CB9D4D1 /* DeckLessonCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLessonCardTests.swift; sourceTree = "<group>"; };
 		361866F0B4774CDC8D18B315 /* StoryVideoStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryVideoStoreTests.swift; sourceTree = "<group>"; };
 		82C4D1E4C3794E56AB908D80 /* DeckUsageTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckUsageTrackerTests.swift; sourceTree = "<group>"; };
 		4B4449B2B5BF4465BD83E9C7 /* DeckVariantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckVariantTests.swift; sourceTree = "<group>"; };
@@ -2305,6 +2311,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				3A997D807C262D12E5491E89 /* DailyDeckTests.swift */,
 				88A765B41155DF52E4E19606 /* DeckUsCardTests.swift */,
 				A81139128F2DB3224CB9D42E /* DeckLookCardTests.swift */,
+				A81139128F2DB3224CB9D4D1 /* DeckLessonCardTests.swift */,
 				361866F0B4774CDC8D18B315 /* StoryVideoStoreTests.swift */,
 				82C4D1E4C3794E56AB908D80 /* DeckUsageTrackerTests.swift */,
 				4B4449B2B5BF4465BD83E9C7 /* DeckVariantTests.swift */,
@@ -3288,6 +3295,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				E45C392F31FB40E5B2E30192 /* StoryPickCard.swift */,
 				620EE7ADBBCC4FB885CFD87F /* DeckStoryCard.swift */,
 				3B238C13FC1E7A7188259D89 /* DeckLookCard.swift */,
+				3B238C13FC1E7A7188259DD2 /* LessonClipView.swift */,
+				3B238C13FC1E7A7188259DD1 /* DeckLessonCard.swift */,
 				EE286E9D44D3D280A038AFAE /* DailyAskModel.swift */,
 				446FC64957B2A7BF327BEA73 /* DailyAskModels.swift */,
 				E500908D2992BBA8212DC303 /* DeckMandarinCard.swift */,
@@ -3659,6 +3668,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				A7DF3DE7F9D84FF59E5ED096 /* StoryPickCard.swift in Sources */,
 				537FF5CF8B6644A8A34D46AE /* DeckStoryCard.swift in Sources */,
 				61ED33ABAFCABFB77D8B14C2 /* DeckLookCard.swift in Sources */,
+				61ED33ABAFCABFB77D8B14D2 /* LessonClipView.swift in Sources */,
+				61ED33ABAFCABFB77D8B14D1 /* DeckLessonCard.swift in Sources */,
 				900A2A32C06B243E5E952458 /* DailyAskModel.swift in Sources */,
 				754960F45562E3D0663233FC /* DailyAskModels.swift in Sources */,
 				2D040393A5D1598FA7E58E97 /* DeckMandarinCard.swift in Sources */,
@@ -4268,6 +4279,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				2A8CB7ACCDBA9BBE34E57FDC /* DailyDeckTests.swift in Sources */,
 				E2020FEF2C47E8977864F6CA /* DeckUsCardTests.swift in Sources */,
 				2207DB6FA5FBE78BE0206F12 /* DeckLookCardTests.swift in Sources */,
+				2207DB6FA5FBE78BE0206FD1 /* DeckLessonCardTests.swift in Sources */,
 				4519A50BF0A64825A0A6A66E /* StoryVideoStoreTests.swift in Sources */,
 				9AC49A7A3C5145FBAF4EEF85 /* DeckUsageTrackerTests.swift in Sources */,
 				6B599C8305B64083B8126079 /* DeckVariantTests.swift in Sources */,

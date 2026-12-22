@@ -65,7 +65,7 @@ Each paper is one hue rendered as a glow that adapts to the appearance:
 | `advisor` | `#DCE8F8` / `#0F2E4D` | `#175782` / `#82C8F7` | Check-in, Letter to her, From your people |
 | `plain` | `#F4F0E8` / `#2A2A28` | `#5E5646` / `#D6CDBB` | Follow-ups, Atlas's own cards, every tool step |
 | `mandarin` | `#FFDDD6` / `#5E1A0E` | `#B03A22` / `#FF9C85` | Mandarin practice |
-| `orchid` | `#F3DDFB` / `#45105A` | `#8A2BB0` / `#DDA2F2` | Interview prep, everywhere, and the Brief's Daily Ask and search cards (the job search) |
+| `orchid` | `#F3DDFB` / `#45105A` | `#8A2BB0` / `#DDA2F2` | Interview prep, everywhere, and the Brief's Daily Ask, search and lesson cards |
 | `ledger` | `#EEF3D6` / `#2F3A0A` | `#4F6300` / `#C2DA6E` | (unused since 2026-11-13; a goal may still name it) |
 | `dusk` | `#F3E4EE` / `#4A1F3D` | `#8C3D74` / `#E7A3CF` | The weekly review's cards, Looking ahead |
 | `rose` | `#FFDADD` / `#5C1420` | `#B0203A` / `#FF8A96` | Us: the Brief's Us card, Brain › Us |
