@@ -61,7 +61,7 @@ struct PrepReadinessRow: View {
             }
             SectionCard {
                 let columns = dynamicTypeSize.isAccessibilitySize ? 2 : 4
-                Grid(alignment: .topLeading, horizontalSpacing: HXSpace.md, verticalSpacing: HXSpace.md) {
+                Grid(alignment: .topLeading, horizontalSpacing: HXSpace.sm, verticalSpacing: HXSpace.md) {
                     ForEach(Array(stride(from: 0, to: checks.count, by: columns)), id: \.self) { start in
                         GridRow {
                             ForEach(checks[start..<min(start + columns, checks.count)]) { check in
@@ -102,7 +102,7 @@ private struct PrepReadinessPip: View {
             .frame(width: side, height: side)
             HStack(spacing: 2) {
                 Text(verbatim: PrepCopy.readinessLabel(check))
-                    .font(AppFont.subheadline().weight(.semibold))
+                    .font(AppFont.footnote().weight(.semibold))
                     .foregroundStyle(Color.hxTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)

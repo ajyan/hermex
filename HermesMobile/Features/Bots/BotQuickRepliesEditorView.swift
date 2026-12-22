@@ -42,7 +42,7 @@ struct BotQuickRepliesEditorView: View {
                     }
                     addButton
                 } header: {
-                    HXSectionHeader(title: String(localized: "Replies")).textCase(nil)
+                    HXSectionHeader(title: String(localized: "Replies")).hxListSectionHeader(gutter: 0)
                 } footer: {
                     Text("Shown above the Bot Chat composer when the draft is empty and the bot is idle. Same list on every server and bot. A tap fills the draft; it never sends.")
                 }
@@ -66,7 +66,7 @@ struct BotQuickRepliesEditorView: View {
                     .disabled(isAdded)
                 }
             } header: {
-                HXSectionHeader(title: String(localized: "Suggestions")).textCase(nil)
+                HXSectionHeader(title: String(localized: "Suggestions")).hxListSectionHeader(gutter: 0)
             } footer: {
                 Text("Adding a suggestion saves it as your own text. Edit it freely.")
             }

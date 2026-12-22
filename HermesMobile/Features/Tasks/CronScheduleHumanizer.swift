@@ -48,6 +48,15 @@ enum CronScheduleHumanizer {
             return CronScheduleDescription(recurrence: recurrence, sentence: recurrence)
         }
 
+        // `0 8-21 * * *`: on the hour between two hours, every day.
+        if minuteField == "0", dayOfMonthField == "*", dayOfWeekField == "*",
+           let hours = hourRange(hourField) {
+            let from = timeText(hour: hours.lowerBound, minute: 0, locale: locale, calendar: calendar)
+            let to = timeText(hour: hours.upperBound, minute: 0, locale: locale, calendar: calendar)
+            let recurrence = String(localized: "Hourly, \(from) to \(to)")
+            return CronScheduleDescription(recurrence: recurrence, sentence: recurrence)
+        }
+
         guard let minute = fixedValue(minuteField, in: 0...59),
               let hour = fixedValue(hourField, in: 0...23),
               let recurrence = calendarRecurrence(
@@ -126,6 +135,17 @@ enum CronScheduleHumanizer {
     private static func fixedValue(_ field: String, in range: ClosedRange<Int>) -> Int? {
         guard let value = Int(field), range.contains(value) else { return nil }
         return value
+    }
+
+    /// An hour range such as `8-21`. Lists and stepped ranges are not recognised.
+    private static func hourRange(_ field: String) -> ClosedRange<Int>? {
+        let bounds = field.split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2,
+              let lower = fixedValue(String(bounds[0]), in: 0...23),
+              let upper = fixedValue(String(bounds[1]), in: 0...23),
+              lower < upper
+        else { return nil }
+        return lower...upper
     }
 
     /// The `N` of `*/N`, valid only when the rest of the field is unrestricted.

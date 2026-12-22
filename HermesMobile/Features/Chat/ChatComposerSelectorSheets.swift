@@ -43,8 +43,7 @@ struct ComposerWorkspacePickerSheet: View {
                     Section {
                         workspaceButton(path: effectiveSelectedWorkspacePath, name: String(localized: "Current Workspace"))
                     } header: {
-                        HXSectionHeader(title: String(localized: "Current"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Current")).hxListSectionHeader(gutter: 0)
                     }
                 }
 
@@ -54,8 +53,7 @@ struct ComposerWorkspacePickerSheet: View {
                             workspaceButton(path: row.path, name: row.name)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Saved workspaces"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Saved workspaces")).hxListSectionHeader(gutter: 0)
                     }
                 }
 
@@ -65,8 +63,7 @@ struct ComposerWorkspacePickerSheet: View {
                             workspaceButton(path: path, name: nil)
                         }
                     } header: {
-                        HXSectionHeader(title: String(localized: "Suggestions"))
-                            .textCase(nil)
+                        HXSectionHeader(title: String(localized: "Suggestions")).hxListSectionHeader(gutter: 0)
                     }
                 }
 

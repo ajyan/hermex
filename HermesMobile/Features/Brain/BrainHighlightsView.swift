@@ -97,12 +97,12 @@ struct BrainHighlightsView: View {
                     onLastAppear: loadMore
                 )
             } else {
-                ForEach(items, id: \.id) { item in
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     NavigationLink(value: ShellPushDestination.brainRoute(.page(.highlights, item.id))) {
                         BrainCoverRow(item: item)
                             .brainZoomSource(.page(.highlights, item.id))
                     }
-                    .brainListRow()
+                    .hxListCardRow(HXListCardPosition(index, of: items.count))
                     .onAppear { if item.id == lastID { loadMore() } }
                 }
             }

@@ -99,12 +99,10 @@ struct MealsHomeView: View {
                     // The module home order (DESIGN.md § Module home): tonight, then the week
                     // and its planner, then what's coming up and what he ate a year ago.
                     tonightCard(home)
-                    // With nothing planned, planning the week is the screen's one action, so it
-                    // leads as the primary; otherwise it follows the week, quietly.
-                    let weekIsEmpty = home.days.allSatisfy { $0.night == nil && $0.logged == nil }
-                    if weekIsEmpty { planButton(leads: true) }
                     week(home)
-                    if !weekIsEmpty { planButton(leads: false) }
+                    // With nothing planned, planning the week is the screen's one action and leads on
+                    // the Tonight card; otherwise it follows the week, quietly.
+                    if !weekIsEmpty(home) { planButton.buttonStyle(.hxSecondary(.large)) }
                     if !home.occasions.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             HXSectionHeader(title: "Coming up")
@@ -193,10 +191,13 @@ struct MealsHomeView: View {
     @ViewBuilder
     private func tonightButtons(_ home: MealsHome) -> some View {
         if home.tonight == nil {
+            if weekIsEmpty(home) {
+                planButton.buttonStyle(.hxPrimary(.large))
+            }
             Button { pickingFor = PickerTarget(day: home.day) } label: {
                 Label { Text(verbatim: "Add dinner") } icon: { Image(systemName: "plus") }
                     .font(AppFont.subheadline(weight: .semibold))
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: weekIsEmpty(home) ? .infinity : nil, minHeight: 44)
             }
             .tint(paper.glow)
         } else if home.tonightLogged {
@@ -327,12 +328,15 @@ struct MealsHomeView: View {
 
     // MARK: The week
 
+    private func weekIsEmpty(_ home: MealsHome) -> Bool {
+        home.days.allSatisfy { $0.night == nil && $0.logged == nil }
+    }
+
     /// Opens the weekend planner: next week from Friday on, else the rest of this week.
-    private func planButton(leads: Bool) -> some View {
+    private var planButton: some View {
         Button { planning = true } label: {
             Label { Text(verbatim: MealsCopy.planTitle(Date())) } icon: { Image(systemName: "calendar.badge.plus") }
         }
-        .buttonStyle(leads ? .hxPrimary(.large) : .hxSecondary(.large))
         .accessibilityHint(Text(verbatim: "Review this week, what's left, fill the nights and send groceries"))
     }
 
@@ -431,7 +435,7 @@ struct MealsHomeView: View {
 }
 
 /// One day of the week: its date, the meal (main, then sides), and its `DeckDot` (`MealsCopy.dayDot`),
-/// drawn as the planner's review draws days. An open night offers a plus beside its mark.
+/// drawn as the planner's review draws days. An open night offers a plus in its place.
 private struct MealsDayRow: View {
     let day: MealsDay
     /// The phone's day, YYYY-MM-DD.
@@ -485,7 +489,7 @@ private struct MealsDayRow: View {
                 }
             }
         }
-        // A night with nothing planned says so once, through its off dot and the plus: seven
+        // A night with nothing planned says so once, through the plus: seven
         // rows of "Nothing planned" say nothing.
     }
 
@@ -496,20 +500,23 @@ private struct MealsDayRow: View {
         }
         if day.night == nil && day.logged == nil {
             Button(action: onAdd) {
-                Image(systemName: "plus.circle")
-                    .font(AppFont.title3())
+                Image(systemName: "plus")
+                    .font(AppFont.subheadline(weight: .semibold))
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.hxPress(.icon))
             .foregroundStyle(Color.accentColor)
+            // Centers the 44 pt target on the 22 pt column the other days' dots use.
+            .padding(.trailing, -11)
             .accessibilityLabel(Text(verbatim: "Plan \(MealsCopy.weekdayName(day.day))"))
+        } else {
+            let dot = MealsCopy.dayDot(day, today: today)
+            DeckDot(state: dot, ink: paper.glow, column: 22, size: 22)
+                // A night logged lands its dot on `pop`; DeckDot's done case animates inside this transaction.
+                .animation(HXMotion.pop(reduceMotion: reduceMotion), value: dot)
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: MealsCopy.dayDotLabel(day, today: today)))
         }
-        let dot = MealsCopy.dayDot(day, today: today)
-        DeckDot(state: dot, ink: paper.glow, column: 22, size: 22)
-            // A night logged lands its dot on `pop`; DeckDot's done case animates inside this transaction.
-            .animation(HXMotion.pop(reduceMotion: reduceMotion), value: dot)
-            .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: MealsCopy.dayDotLabel(day, today: today)))
     }
 }
 

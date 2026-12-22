@@ -427,7 +427,7 @@ struct HXSearchField: View {
         .padding(.leading, HXSpace.md)
         .padding(.trailing, text.isEmpty ? HXSpace.md : 0)
         .frame(minHeight: 40)
-        .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+        .hxCard(cornerRadius: HXRadius.sm)
     }
 
     @ViewBuilder

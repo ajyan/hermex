@@ -120,6 +120,14 @@ final class TaskAgendaTests: XCTestCase {
         }
     }
 
+    func testHumaniserDescribesAnHourlyWindow() {
+        XCTAssertEqual(sentence("0 8-21 * * *"), "Hourly, 8:00 AM to 9:00 PM")
+        XCTAssertNil(describe("0 21-8 * * *"))
+        XCTAssertNil(describe("0 8-21/2 * * *"))
+        XCTAssertNil(describe("30 8-21 * * *"))
+        XCTAssertNil(describe("0 8-21 * * 1-5"))
+    }
+
     func testHumaniserIsNilForAMissingExpression() {
         XCTAssertNil(CronScheduleHumanizer.describe(nil, locale: Self.locale, calendar: Self.calendar))
     }

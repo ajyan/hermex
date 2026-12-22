@@ -114,7 +114,7 @@ import Observation
                     Text("Open each bot’s Bot Chat in Desktop first. Do not start a second backend using the same Profile storage.")
                 }
             } header: {
-                HXSectionHeader(title: String(localized: "Need your connection details?")).textCase(nil)
+                HXSectionHeader(title: String(localized: "Need your connection details?")).hxListSectionHeader(gutter: 0)
             }
             Section {
                 DisclosureGroup("Connection name · optional") {
@@ -230,7 +230,7 @@ import Observation
             }
             .disabled(setup.hostStatus == .checking)
         } header: {
-            HXSectionHeader(title: String(localized: "Status")).textCase(nil)
+            HXSectionHeader(title: String(localized: "Status")).hxListSectionHeader(gutter: 0)
         } footer: {
             if live != nil {
                 Text("The messaging gateway runs scheduled Tasks and messaging platforms. Bot chat notifications still arrive while it is stopped.")

@@ -63,6 +63,8 @@ struct GoalHeroCard: View {
                                                    metrics: metrics, stacked: stacked)
                             }
                         case .lastWeek:
+                            HXRowDivider()
+                                .padding(.top, HXSpace.sm)
                             GoalWeekLabel(text: "Last week", ink: palette.ink)
                                 .padding(.top, HXSpace.xs)
                             ForEach(lastWeek) { row in
@@ -72,6 +74,7 @@ struct GoalHeroCard: View {
                         }
                     }
                 }
+                .padding(.top, HXSpace.sm)
             }
         }
         .foregroundStyle(palette.ink)

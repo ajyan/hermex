@@ -61,6 +61,8 @@ struct BrainAskSuggestion: Identifiable {
 struct BrainHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A `BrainMonogram`'s width, which grows with the text.
+    @ScaledMetric(relativeTo: .body) private var avatarWidth = BrainStyle.thumbnailSize
     @State private var viewModel: BrainHomeViewModel
     @State private var searchViewModel: BrainSearchViewModel
     /// Due catch-ups for Today.
@@ -154,7 +156,7 @@ struct BrainHomeView: View {
                     BrainAskRow(question: BrainHomeLayout.askDraft(searchViewModel.query)) {
                         ask(BrainHomeLayout.askDraft(searchViewModel.query))
                     }
-                    .brainListRow()
+                    .hxListCardRow(.only)
                 }
                 BrainSearchResults(
                     query: searchViewModel.query,
@@ -245,7 +247,6 @@ struct BrainHomeView: View {
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Ask Atlas")
-                .padding(.horizontal, 4)
             // One row that slides sideways, running to the screen's edges.
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
@@ -272,7 +273,6 @@ struct BrainHomeView: View {
         let bites = viewModel.home.bites.count
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Today")
-                .padding(.horizontal, 4)
             BrainHomeCard {
                 if bites > 0 {
                     link(.review) {
@@ -290,7 +290,9 @@ struct BrainHomeView: View {
     /// Review with today's bites as dots: filled for the ones swiped past, a ring on the next one.
     private func reviewRow(bites: Int, paper: HermexPaper) -> some View {
         HStack(alignment: .center, spacing: HXSpace.md) {
+            // As wide as the avatars below it, so the card's titles share one edge.
             BrainModuleIcon(systemName: "rectangle.stack", paper: paper)
+                .frame(width: dueCatchUps.isEmpty ? nil : avatarWidth)
             VStack(alignment: .leading, spacing: HXSpace.xs) {
                 Text(verbatim: "Review").hxText(.rowTitle).lineLimit(1)
                 HStack(spacing: 0) {
@@ -320,7 +322,6 @@ struct BrainHomeView: View {
                                                      showingShelf: !shelf.rows.isEmpty)
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Browse")
-                .padding(.horizontal, 4)
             BrainHomeCard {
                 ForEach(modules, id: \.id) { module in
                     if module.id != modules.first?.id { BrainHomeDivider() }

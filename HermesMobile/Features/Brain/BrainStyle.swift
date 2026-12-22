@@ -130,12 +130,6 @@ extension View {
             .background(Color.hxCanvas.ignoresSafeArea())
     }
 
-    /// The one Brain list row background: `.hxSurface`.
-    func brainListRow() -> some View {
-        listRowBackground(Color.hxSurface)
-            .listRowSeparatorTint(Color.hxSeparator)
-    }
-
     /// A list row that sits on the canvas without a separator: chip bars, pickers,
     /// banners, card rows and inline states. `edgeToEdge` drops the row insets, for
     /// content that scrolls sideways and pads itself.
@@ -305,20 +299,20 @@ struct BrainCard: View {
     private let style: Style
     /// Built once per card, never in `body`.
     private let cover: BrainCoverSpec
+    private let metaParts: [String]
     private let meta: String
 
     init(item: BrainItem, style: Style = .standard) {
         self.item = item
         self.style = style
         self.cover = BrainCoverSpec.make(id: item.id, tag: item.tags.first)
-        self.meta = Self.metaLine(for: item)
+        self.metaParts = Self.metaParts(for: item)
+        self.meta = metaParts.joined(separator: " · ")
     }
 
-    /// The meta line: subtitle (source, kind) and date, whichever are present.
-    static func metaLine(for item: BrainItem, locale: Locale = .current) -> String {
-        [item.subtitle, BrainStyle.displayDate(item.date, locale: locale)]
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+    /// The lines under the title: subtitle (source, kind) and date, whichever are present.
+    static func metaParts(for item: BrainItem, locale: Locale = .current) -> [String] {
+        [item.subtitle, BrainStyle.displayDate(item.date, locale: locale)].filter { !$0.isEmpty }
     }
 
     var body: some View {
@@ -337,11 +331,13 @@ struct BrainCard: View {
                     .hxText(.rowTitle)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                if style == .standard, !meta.isEmpty {
-                    Text(verbatim: meta)
-                        .hxText(.meta)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+                if style == .standard {
+                    // The source and the date each keep a line, so a date never breaks across two.
+                    VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                        ForEach(metaParts, id: \.self) { part in
+                            Text(verbatim: part).hxText(.meta).lineLimit(1)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, padding)
@@ -388,7 +384,7 @@ struct BrainListPlaceholder: View {
         }
     }
 
-    /// `HXRow`s with stand-in words, redacted, on the list's row surface, leading as the module's
+    /// `HXRow`s with stand-in words, redacted, on the list's neutral card, leading as the module's
     /// rows do: a monogram for People, the module tile for Letters, nothing for the wiki.
     private var rows: some View {
         VStack(spacing: 0) {
@@ -405,7 +401,8 @@ struct BrainListPlaceholder: View {
             }
         }
         .redacted(reason: .placeholder)
-        .background(inline ? Color.clear : Color.hxSurface)
+        .hxCard()
+        .padding(.horizontal, inline ? 0 : HXSpace.gutter)
     }
 
     @ViewBuilder

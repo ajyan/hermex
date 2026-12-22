@@ -103,7 +103,7 @@ struct BrainSearchResults: View {
             EmptyView()
         case .failed:
             HXFailedView(title: "Couldn't search", message: "Check your connection.", style: .inline, retry: onRetry)
-                .brainListRow()
+                .hxListCardRow(.only)
         case .searching:
             progressRow
         case .noMatches:
@@ -129,12 +129,13 @@ struct BrainSearchResults: View {
     private func section(for group: BrainSearchGroup, showsProgress: Bool) -> some View {
         Section {
             // The server sends each page once per module, so a hit's route is its row's alone.
-            ForEach(group.items, id: \.id) { ref in
+            ForEach(Array(group.items.enumerated()), id: \.element.id) { index, ref in
                 NavigationLink(value: ShellPushDestination.brainRoute(.page(ref.module, ref.id))) {
                     BrainSearchResultRow(ref: ref)
                         .brainZoomSource(.page(ref.module, ref.id))
                 }
-                .brainListRow()
+                .hxListCardRow(HXListCardPosition(index, of: group.items.count,
+                                                  hasMore: showsSeeAll && group.total > group.items.count))
             }
             if showsSeeAll, group.total > group.items.count {
                 NavigationLink(
@@ -146,14 +147,13 @@ struct BrainSearchResults: View {
                         .frame(minHeight: HXSpace.rowCompact)
                         .brainZoomSource(.searchAll(group.module, query: Self.trimmed(query)))
                 }
-                .brainListRow()
+                .hxListCardRow(HXListCardPosition(isFirst: group.items.isEmpty))
             }
         } header: {
             HXSectionHeader(
                 title: moduleTitles[group.module] ?? group.module.defaultTitle,
                 count: group.total
             )
-            .textCase(nil)
             // An overlay, so the mark coming and going never changes the header's height.
             .overlay(alignment: .trailing) {
                 if showsProgress {
@@ -163,6 +163,7 @@ struct BrainSearchResults: View {
                         .transition(.opacity)
                 }
             }
+            .hxListSectionHeader()
         }
     }
 }

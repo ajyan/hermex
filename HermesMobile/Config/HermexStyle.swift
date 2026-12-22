@@ -14,11 +14,13 @@ enum HXRadius {
     static let xl: CGFloat = 28
 }
 
-/// The 0.5 pt `hxSeparator` hairline between rows inside a neutral card.
+/// The 0.5 pt hairline between rows inside a card: `hxSeparator`, or the paper's `edge` on a colored one.
 struct HXRowDivider: View {
+    @Environment(\.hxPaper) private var paper
+
     var body: some View {
         Rectangle()
-            .fill(Color.hxSeparator)
+            .fill(paper?.edge ?? Color.hxSeparator)
             .frame(height: 0.5)
             .accessibilityHidden(true)
     }
@@ -178,6 +180,68 @@ extension View {
     /// The neutral card clipped to its shape, for content that runs to the edge (a cover).
     func hxClippedCard(cornerRadius radius: CGFloat = HXRadius.lg) -> some View {
         clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous)).hxCard(cornerRadius: radius)
+    }
+}
+
+/// Where a `List` row sits in its section's card, which decides the corners and lines it draws.
+struct HXListCardPosition: Equatable {
+    var isFirst = true
+    var isLast = true
+
+    /// A row that is a card by itself.
+    static let only = HXListCardPosition()
+
+    init(isFirst: Bool = true, isLast: Bool = true) {
+        self.isFirst = isFirst
+        self.isLast = isLast
+    }
+
+    /// The place of the row at `index` of `count`; `hasMore` when other rows follow these in the card.
+    init(_ index: Int, of count: Int, hasMore: Bool = false) {
+        self.init(isFirst: index == 0, isLast: index == count - 1 && !hasMore)
+    }
+}
+
+/// One row's slice of a neutral card: rounded and edged at the card's ends, open where rows meet.
+private struct HXListCardBackground: View {
+    let position: HXListCardPosition
+
+    var body: some View {
+        let top = position.isFirst ? HXRadius.lg : 0
+        let bottom = position.isLast ? HXRadius.lg : 0
+        let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                           bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+        shape.fill(Color.hxSurface)
+            .overlay {
+                // The stroke runs past an open end and is clipped there, so only the card's outside is drawn.
+                shape.strokeBorder(Color.hxSeparator, lineWidth: 0.5)
+                    .padding(.top, position.isFirst ? 0 : -1)
+                    .padding(.bottom, position.isLast ? 0 : -1)
+            }
+            .clipped()
+            .padding(.horizontal, HXSpace.gutter)
+    }
+}
+
+extension View {
+    /// A row of a plain `List` drawn as part of its section's neutral card (`.hxCard`), for long lists that
+    /// need `List`'s laziness and swipes. Pair it with `.listStyle(.plain)` and `.hxListSectionHeader()`.
+    func hxListCardRow(_ position: HXListCardPosition) -> some View {
+        let inset = HXSpace.gutter + HXSpace.cardInset
+        return alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            .listRowInsets(EdgeInsets(top: HXSpace.xs, leading: inset, bottom: HXSpace.xs, trailing: inset))
+            .listRowBackground(HXListCardBackground(position: position))
+            .listRowSeparatorTint(Color.hxSeparator)
+            .listRowSeparator(.hidden, edges: .top)
+            .listRowSeparator(position.isLast ? .hidden : .visible, edges: .bottom)
+    }
+
+    /// A `List` section's `HXSectionHeader`, starting at the card's edge like every other header. `gutter` is
+    /// zero in an inset-grouped list, which already insets its sections.
+    func hxListSectionHeader(gutter: CGFloat = HXSpace.gutter) -> some View {
+        textCase(nil)
+            .padding(.bottom, HXSpace.sm)
+            .listRowInsets(EdgeInsets(top: 0, leading: gutter, bottom: 0, trailing: gutter))
     }
 }
 

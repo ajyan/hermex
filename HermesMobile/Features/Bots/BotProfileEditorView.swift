@@ -306,7 +306,7 @@ import SwiftUI
     }
 
     private func sectionLabel(_ title: String.LocalizationValue) -> some View {
-        HXSectionHeader(title: String(localized: title)).padding(.leading, 10).padding(.top, 24).padding(.bottom, 8)
+        HXSectionHeader(title: String(localized: title)).padding(.top, HXSpace.xl).padding(.bottom, HXSpace.sm)
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {

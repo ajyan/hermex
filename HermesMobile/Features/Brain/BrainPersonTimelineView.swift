@@ -170,7 +170,6 @@ struct BrainPersonAbout: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: "About")
-                .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                     if index > 0 {
@@ -292,7 +291,6 @@ struct BrainPersonTimeline: View {
         }
         VStack(alignment: .leading, spacing: HXSpace.xs) {
             HXSectionHeader(title: "Timeline", trailing: entries.count > Self.shown ? "\(entries.count)" : nil)
-                .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(visible) { row in
                     VStack(alignment: .leading, spacing: 0) {
