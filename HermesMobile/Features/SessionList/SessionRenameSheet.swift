@@ -22,7 +22,7 @@ struct SessionRenameSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField("Session title", text: $sessionTitle)
                         .textInputAutocapitalization(.sentences)

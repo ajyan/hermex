@@ -27,7 +27,7 @@ struct PrepStorySection: View {
                     onAct: { onAct(candidate, $0) })
             }
             if !list.stories.isEmpty {
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         rows(Array(list.activeStories.prefix(showsAll ? list.activeStories.count : Self.shown)))
                         if list.activeStories.count > Self.shown || !list.benchStories.isEmpty {
@@ -64,7 +64,7 @@ struct PrepStorySection: View {
 private extension PrepStorySection {
     /// "Dismissed (N)", tapping to show or hide the set-aside candidates.
     var dismissedCard: some View {
-        SectionCard {
+        SectionCard(rows: true) {
             VStack(spacing: 0) {
                 Button {
                     showsDismissed.toggle()
@@ -378,7 +378,7 @@ struct PrepStoryPageView: View {
     private func practice(_ page: PrepStoryPage) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Practice")
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     NavigationLink(value: ShellPushDestination.brainRoute(.prep(.story(page.id)))) {
                         actionRow(symbol: "timer", title: "Drill it",
@@ -432,7 +432,7 @@ struct PrepStoryPageView: View {
     private func prompts(_ page: PrepStoryPage) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Questions it answers")
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(page.prompts.enumerated()), id: \.offset) { offset, prompt in
                         if offset > 0 { PrepRowDivider() }

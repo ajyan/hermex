@@ -109,4 +109,34 @@ final class BrainArticleDigestTests: XCTestCase {
         XCTAssertTrue(BrainArticleDigest.isLong(String(repeating: "word ", count: 61)))
         XCTAssertEqual(BrainReaderLayout.displayTags(["email", "system-design", "YouTube", "ai"]), ["system-design", "ai"])
     }
+
+    func testEmptyTemplateSectionsAreLeftOut() {
+        let day = "# Dec 20\n\n## Morning\n\nLegs today.\n\n## Meals\n\n## Evening\n\n### Mood\n\nGood.\n\n## Tomorrow\n"
+        let shown = BrainReaderLayout.withoutEmptySections(day)
+        XCTAssertTrue(shown.contains("## Morning"))
+        XCTAssertTrue(shown.contains("## Evening"), "A heading over a filled subsection stays")
+        XCTAssertFalse(shown.contains("## Meals"))
+        XCTAssertFalse(shown.contains("## Tomorrow"))
+    }
+
+    func testTheVaultsJournalTemplateIsEmptyExceptWhatWasWritten() {
+        let day = "# 2026-12-20\n\n## Morning Check-in\n\n---\n\n## Key Events\n\n## Notes\n\nSaw Sam."
+        let shown = BrainReaderLayout.withoutEmptySections(day)
+        XCTAssertFalse(shown.contains("Morning Check-in"))
+        XCTAssertFalse(shown.contains("---"))
+        XCTAssertTrue(shown.contains("## Notes\n\nSaw Sam."))
+    }
+
+    func testEmptySectionsLeaveCodeAndBareHeadingsAlone() {
+        let code = "## Notes\n\n```\n# a\n# b\n```"
+        XCTAssertEqual(BrainReaderLayout.withoutEmptySections(code), code)
+        XCTAssertEqual(BrainReaderLayout.withoutEmptySections("# Day\n\n## Notes"), "# Day\n\n## Notes")
+    }
+
+    func testOnlySavedWordsReadInSerif() {
+        XCTAssertTrue(BrainReaderLayout.isSavedWords(.letters))
+        XCTAssertTrue(BrainReaderLayout.isSavedWords(.memories))
+        XCTAssertFalse(BrainReaderLayout.isSavedWords(.wiki))
+        XCTAssertFalse(BrainReaderLayout.isSavedWords(.journal))
+    }
 }

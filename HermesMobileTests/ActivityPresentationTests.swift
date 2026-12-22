@@ -169,4 +169,17 @@ final class ActivityPresentationTests: XCTestCase {
             from: Data("\"\(iso)\"".utf8)
         )
     }
+
+    func testSummaryReadsWhatTheCallWasAbout() {
+        XCTAssertEqual(ActivityPresentation.summary(#"{"path": "notes/a.md"}"#), "notes/a.md")
+        XCTAssertEqual(ActivityPresentation.summary(#"{"limit": 8, "query": "say \"hi\" now"}"#), #"say "hi" now"#)
+        // The server cuts long arguments short, so the JSON often never closes.
+        XCTAssertEqual(ActivityPresentation.summary(#"{"command": "git status --sho"#), "git status --sho")
+        XCTAssertEqual(ActivityPresentation.summary("git status"), "git status")
+        XCTAssertEqual(ActivityPresentation.summary(#"{"path": ".", "pattern": "TODO"}"#), "TODO")
+        XCTAssertEqual(ActivityPresentation.summary(#"{"action": "add", "content": "Likes tea"}"#), "Likes tea")
+        XCTAssertEqual(ActivityPresentation.summary(#"{"urls": ["https://a.example"]}"#), "https://a.example")
+        XCTAssertEqual(ActivityPresentation.summary(#"{"full": true, "ref": "e12"}"#), "e12")
+        XCTAssertNil(ActivityPresentation.summary(#"{"limit": 8}"#), "Raw JSON never reaches the row")
+    }
 }

@@ -106,7 +106,7 @@ private struct ProjectFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField("Project name", text: $projectName)
                         .textInputAutocapitalization(.words)

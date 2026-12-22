@@ -8,7 +8,7 @@ import UIKit
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 if let error = work.errorMessage {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle")

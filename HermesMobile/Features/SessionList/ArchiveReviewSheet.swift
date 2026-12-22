@@ -14,7 +14,7 @@ struct ArchiveReviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            HXList {
                 Section {
                     ForEach(viewModel.archiveReviewCandidates) { session in
                         row(session)
@@ -73,12 +73,13 @@ struct ArchiveReviewSheet: View {
                         Text("Summarize & Archive")
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.hxSecondary)
+                .fixedSize()
 
                 Button("Archive") {
                     Task { await archive(session) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderless)
 
                 Spacer(minLength: 0)
 

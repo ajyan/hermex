@@ -227,7 +227,7 @@ struct PrepWeakSpotsSection: View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Weak spots", trailing: PrepCopy.weakSpotsHeader(
                 gaps: gaps.filter { $0.status == .open || $0.status == .improving }.count, missed: missed.count))
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     if spots.isEmpty {
                         HXRow(title: "Nothing open",
@@ -388,7 +388,7 @@ struct PrepGapView: View {
     private func evidence(_ rows: [PrepGapEvidence]) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Your answers", count: rows.count)
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { offset, row in
                         if offset > 0 { PrepRowDivider() }
@@ -412,7 +412,7 @@ struct PrepGapView: View {
     private func cards(_ rows: [PrepGapCard]) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Cards that target it", count: rows.count)
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { offset, card in
                         if offset > 0 { PrepRowDivider() }

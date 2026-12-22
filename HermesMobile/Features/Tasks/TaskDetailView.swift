@@ -150,7 +150,7 @@ struct TaskDetailView: View {
            let output = viewModel.outputs.first,
            let content = output.content,
            !content.isEmpty {
-            SectionCard(title: String(localized: "Run Output")) {
+            SectionCard(title: String(localized: "Run output")) {
                 Text(content.strippingANSIEscapes())
                     .font(AppFont.mono(style: .footnote))
                     .textSelection(.enabled)

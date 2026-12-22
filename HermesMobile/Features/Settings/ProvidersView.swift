@@ -21,7 +21,7 @@ struct ProvidersView: View {
     }
 
     var body: some View {
-        List {
+        HXList(rows: .hxCanvas) {
             if viewModel.providers.isEmpty {
                 statusRow
                     .frame(maxWidth: .infinity)

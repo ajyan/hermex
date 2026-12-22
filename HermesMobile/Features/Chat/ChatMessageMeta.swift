@@ -87,7 +87,8 @@ struct ChatMessageMetaRow<Accessory: View>: View {
                 time
             }
         }
-        .padding(.horizontal, 2)
+        // The 44 pt touch area reaches past the glyph; pull it out so the glyph sits on the message's edge.
+        .padding(.horizontal, onCopy == nil ? 2 : -7)
         .frame(maxWidth: .infinity, alignment: isUserMessage ? .trailing : .leading)
     }
 

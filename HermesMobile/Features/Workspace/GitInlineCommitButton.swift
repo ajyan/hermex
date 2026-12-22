@@ -44,10 +44,10 @@ struct GitInlineCommitButton: View {
                 .frame(width: 18, height: 18)
 
                 Text(title)
-                    .font(AppFont.mono(style: .subheadline))
+                    .font(AppFont.subheadline(weight: .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.hxSecondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .adaptiveGlass(.regular, isInteractive: true, fallbackMaterial: .ultraThinMaterial, in: shape)

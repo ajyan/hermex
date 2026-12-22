@@ -94,25 +94,7 @@ struct MealsBookView: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.hxTextSecondary)
-                .accessibilityHidden(true)
-            TextField(text: $viewModel.query) { Text(verbatim: "Search recipes") }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            if !viewModel.query.isEmpty {
-                Button { viewModel.query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.hxTextSecondary)
-                }
-                .buttonStyle(.hxPress(.row))
-                .accessibilityLabel(Text(verbatim: "Clear search"))
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
-        .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+        HXSearchField(prompt: "Search recipes", text: $viewModel.query)
     }
 
     private var filters: some View {

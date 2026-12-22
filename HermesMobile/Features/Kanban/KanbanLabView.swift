@@ -1553,7 +1553,7 @@ private struct KanbanBoardManagementView: View {
     @State private var pendingActivation: KanbanBoard?
 
     var body: some View {
-        List {
+        HXList {
             if let mutation = model.boardMutationState {
                 Section {
                     boardMutationStatus(mutation)
@@ -1856,7 +1856,7 @@ private struct KanbanBoardEditorView: View {
     }
 
     var body: some View {
-        Form {
+        HXForm {
             Section {
                 TextField("Slug", text: $slug)
                     .textInputAutocapitalization(.never)
@@ -1955,7 +1955,7 @@ private struct KanbanBulkActionsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     Text(KanbanCountFormatter.cards(model.selectedCardCount))
                         .font(AppFont.headline())
@@ -1973,7 +1973,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.changeStatus(status)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Change Status")).hxListSectionHeader(gutter: 0)
+                    HXSectionHeader(title: String(localized: "Change status")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -1989,7 +1989,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.assignProfile(profile)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Assign Profile")).hxListSectionHeader(gutter: 0)
+                    HXSectionHeader(title: String(localized: "Assign profile")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -2005,7 +2005,7 @@ private struct KanbanBulkActionsView: View {
                     .disabled(!model.canSubmitBulkAction(.setPriority(priority)))
                     .frame(minHeight: 44)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Set Priority")).hxListSectionHeader(gutter: 0)
+                    HXSectionHeader(title: String(localized: "Set priority")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {
@@ -2053,7 +2053,7 @@ private struct KanbanFiltersView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     Picker("Assigned Profile", selection: $draft.profile) {
                         Text("All Profiles").tag(String?.none)
@@ -2084,7 +2084,7 @@ private struct KanbanFiltersView: View {
                 Section {
                     Toggle("Include Archived Cards", isOn: $draft.includesArchived)
                 } header: {
-                    HXSectionHeader(title: String(localized: "Archived Cards")).hxListSectionHeader(gutter: 0)
+                    HXSectionHeader(title: String(localized: "Archived cards")).hxListSectionHeader(gutter: 0)
                 }
 
                 Section {

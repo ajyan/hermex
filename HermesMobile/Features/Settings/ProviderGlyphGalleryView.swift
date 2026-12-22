@@ -85,7 +85,7 @@ struct ProviderGlyphGalleryView: View {
     }
 
     var body: some View {
-        List {
+        HXList {
             Section {
                 Button {
                     showsPicker = true

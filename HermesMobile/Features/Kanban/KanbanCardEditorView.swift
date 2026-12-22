@@ -18,7 +18,7 @@ struct KanbanCardEditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 primaryFields
                 assignmentFields
                 if state.isEditing {
@@ -93,7 +93,7 @@ struct KanbanCardEditorView: View {
                     .accessibilityHint(Text("A whole number from -100 through 100."))
             }
         } header: {
-            Text("Card")
+            HXSectionHeader(title: "Card").hxListSectionHeader(gutter: 0)
         } footer: {
             if state.isEditing, let originalStatus = state.originalStatus,
                !KanbanCardEditorState.createStatuses.contains(originalStatus) {
@@ -125,7 +125,7 @@ struct KanbanCardEditorView: View {
                 }
             }
         } header: {
-            Text("Assignment")
+            HXSectionHeader(title: "Assignment").hxListSectionHeader(gutter: 0)
         }
     }
 
@@ -177,7 +177,7 @@ struct KanbanCardEditorView: View {
                 }
             }
         } header: {
-            Text("Execution")
+            HXSectionHeader(title: "Execution").hxListSectionHeader(gutter: 0)
         } footer: {
             if state.isEditing {
                 Text("Workspace, Skills, Maximum Runtime, and Prerequisite are set when the Card is created and cannot be edited here.")

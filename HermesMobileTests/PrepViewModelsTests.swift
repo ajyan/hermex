@@ -716,7 +716,7 @@ final class PrepViewModelsTests: XCTestCase {
     func testStoryMarkCopy() {
         XCTAssertEqual(PrepCopy.storiesSubtitle(ready: 3, total: 8), "3 of 8 ready")
         XCTAssertEqual(PrepCopy.storyMarkSymbol(true), "\u{2713}")
-        XCTAssertEqual(PrepCopy.storyMarkSymbol(false), "\u{25CC}")
+        XCTAssertEqual(PrepCopy.storyMarkSymbol(false), "\u{25CB}")
         XCTAssertEqual(PrepCopy.storyMarkSymbol(nil), "\u{2013}")
         XCTAssertEqual(PrepCopy.storyMarkLabel(.time, true), "Time: under 4 minutes")
         XCTAssertEqual(PrepCopy.storyMarkLabel(.time, false), "Time: not yet")

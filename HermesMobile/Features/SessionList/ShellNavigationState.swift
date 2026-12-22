@@ -56,6 +56,10 @@ enum ShellPushDestination: Hashable {
     /// One Status tile opened, by its id.
     case statusTile(String)
     case settings(SettingsScrollAnchor?)
+    #if DEBUG
+    /// A screen or sheet from `DevScreenGallery`, by name.
+    case devScreen(String)
+    #endif
 }
 
 /// Navigation for the chat-first shell: one chat root, a push path over it, and
@@ -310,6 +314,9 @@ extension ShellPushDestination {
         case .meals, .mealsBook, .mealsDish, .mealsSeason: "Meals"
         case .status, .statusTile: "Status"
         case .settings: "Settings"
+        #if DEBUG
+        case .devScreen(let name): name
+        #endif
         }
     }
 }
@@ -428,6 +435,9 @@ extension ShellPushDestination {
         case .projects, .project, .tasks, .kanban, .dailyDeck, .goals, .goal, .finishedGoal, .finishedGoals, .money,
              .feedback, .body, .bodyLift, .bodyLiftForm, .bodyPlan, .bodySession, .bodyWorkout, .bodyReopen, .meals, .mealsBook, .mealsDish,
              .mealsSeason, .status, .statusTile, .settings: false
+        #if DEBUG
+        case .devScreen: false
+        #endif
         }
     }
 
@@ -445,6 +455,9 @@ extension ShellPushDestination {
         case .projects, .project, .tasks, .kanban, .dailyDeck, .brain, .goals, .finishedGoals, .money, .feedback,
              .body, .bodyLift, .bodyLiftForm, .bodyPlan, .bodySession, .bodyWorkout, .bodyReopen, .meals, .mealsBook, .mealsDish,
              .mealsSeason, .status, .statusTile, .settings: false
+        #if DEBUG
+        case .devScreen: false
+        #endif
         }
     }
 }

@@ -110,6 +110,7 @@ final class GoalFinishTests: XCTestCase {
         XCTAssertEqual(GoalRecordCopy.finisherLine(r), "26.2 mi in 4:56:40")
         XCTAssertEqual(GoalRecordCopy.firstSentence(r.reflection), "It was an inspirational start.")
         XCTAssertEqual(GoalRecordCopy.firstSentence("One line only\nsecond"), "One line only")
+        XCTAssertEqual(GoalRecordCopy.words("Finished in **5:09**, *uninjured*"), "Finished in 5:09, uninjured")
         XCTAssertNil(GoalRecordCopy.firstSentence("  \n"))
         XCTAssertEqual(GoalRecordCopy.finisherLine(try Self.record(["runs": NSNull()])), "Showed up 20 of 23 days · 3 of 3 weeks hit")
     }

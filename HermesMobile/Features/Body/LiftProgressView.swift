@@ -84,7 +84,7 @@ struct LiftProgressView: View {
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextPrimary)
             }
-            if !points.isEmpty { stepLine(points, lift: lift) }
+            if !points.isEmpty { stepLine(points, lift: lift).padding(.top, HXSpace.md) }
         } footer: {
             EmptyView()
         }

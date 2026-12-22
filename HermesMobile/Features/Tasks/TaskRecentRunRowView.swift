@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One row of the Tasks list's "Ran Recently" group: an ok/failed dot, the
+/// One row of the Tasks list's "Ran recently" group: an ok/failed dot, the
 /// job's name, and how long ago it finished. The list decides whether the row
 /// links to Task Detail; this view only draws it.
 struct TaskRecentRunRowView: View {

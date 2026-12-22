@@ -215,14 +215,16 @@ import SwiftUI
     }
 
     private var expressionPicker: some View {
-        List(BotAvatarExpression.allCases) { expression in
-            Button { creator.setExpression(expression); showsExpressions = false } label: {
-                HStack(spacing: 14) {
-                    BotAvatarMarkView(name: creator.name, appearance: appearance(expression: expression), size: 40)
-                    Text(expression.localizedName).foregroundStyle(.primary)
-                    Spacer()
-                    if BotAvatarExpression.resolve(creator.draft.appearance.expression) == expression {
-                        Image(systemName: "checkmark").foregroundStyle(.tint)
+        HXList {
+            ForEach(BotAvatarExpression.allCases) { expression in
+                Button { creator.setExpression(expression); showsExpressions = false } label: {
+                    HStack(spacing: 14) {
+                        BotAvatarMarkView(name: creator.name, appearance: appearance(expression: expression), size: 40)
+                        Text(expression.localizedName).foregroundStyle(Color.hxTextPrimary)
+                        Spacer()
+                        if BotAvatarExpression.resolve(creator.draft.appearance.expression) == expression {
+                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                        }
                     }
                 }
             }

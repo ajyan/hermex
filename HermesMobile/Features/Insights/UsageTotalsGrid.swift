@@ -43,7 +43,7 @@ private struct UsageMetricCell: View {
             if let detail = cell.detail {
                 Text(detail)
                     .font(AppFont.caption2())
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.hxSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

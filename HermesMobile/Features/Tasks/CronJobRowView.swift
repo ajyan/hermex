@@ -13,7 +13,7 @@ struct CronJobRowView: View {
     @Environment(\.calendar) private var calendar
 
     var body: some View {
-        // Same dot as the Ran Recently rows, so status reads one way across the screen.
+        // Same dot as the Ran recently rows, so status reads one way across the screen.
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Circle()
                 .fill(tint)
@@ -126,7 +126,7 @@ struct CronJobRowView: View {
         case .now:
             return String(localized: "Running")
         case .needsAttention:
-            return String(localized: "Needs Attention")
+            return String(localized: "Needs attention")
         case .paused:
             return String(localized: "Paused")
         case .laterToday, .tomorrow, .thisWeek, .later:

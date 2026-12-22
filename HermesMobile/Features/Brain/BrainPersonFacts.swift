@@ -195,7 +195,7 @@ struct BrainPersonFactsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField(text: $draft.relationship) { Text(verbatim: "Friend (met at school)") }
                         .accessibilityLabel(Text(verbatim: "Relationship"))
@@ -206,7 +206,7 @@ struct BrainPersonFactsSheet: View {
                         }
                     } label: { Text(verbatim: "Kind") }
                 } header: {
-                    Text(verbatim: "Relationship")
+                    HXSectionHeader(title: "Relationship").hxListSectionHeader(gutter: 0)
                 } footer: {
                     problem(draft.relationshipProblem) ?? Text(verbatim: "Atlas calls \(firstName) only what this says.")
                 }
@@ -215,7 +215,7 @@ struct BrainPersonFactsSheet: View {
                         .keyboardType(.numbersAndPunctuation)
                         .accessibilityLabel(Text(verbatim: "Birthday"))
                 } header: {
-                    Text(verbatim: "Birthday")
+                    HXSectionHeader(title: "Birthday").hxListSectionHeader(gutter: 0)
                 } footer: {
                     problem(draft.birthdayProblem) ?? Text(verbatim: "Year first, or 05-02 when you don't know the year.")
                 }
@@ -228,7 +228,7 @@ struct BrainPersonFactsSheet: View {
                         } label: { Text(verbatim: label) }
                     }
                 } header: {
-                    Text(verbatim: "Family")
+                    HXSectionHeader(title: "Family").hxListSectionHeader(gutter: 0)
                 } footer: {
                     Text(verbatim: "Full names, with commas between. Clear a line to remove it.")
                 }

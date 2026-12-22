@@ -1595,7 +1595,7 @@ enum PrepCopy {
     static func storyMarkSymbol(_ mark: Bool?) -> String {
         switch mark {
         case true: "\u{2713}"
-        case false: "\u{25CC}"
+        case false: "\u{25CB}"
         default: "\u{2013}"
         }
     }

@@ -44,7 +44,7 @@ import SwiftUI
     }
 
     private var membersStep: some View {
-        List {
+        HXList {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("To:").foregroundStyle(Color.hxTextSecondary)

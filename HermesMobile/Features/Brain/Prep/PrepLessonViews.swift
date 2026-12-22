@@ -160,7 +160,7 @@ struct PrepBossResultView: View {
         if !hits.isEmpty || !misses.isEmpty {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HXSectionHeader(title: PrepCopy.keyPointsLine(hit: hits.count, total: hits.count + misses.count))
-                SectionCard {
+                SectionCard(rows: true) {
                     VStack(spacing: 0) {
                         ForEach(Array((hits.map { ($0, true) } + misses.map { ($0, false) }).enumerated()),
                                 id: \.element.0) { offset, row in
@@ -248,7 +248,7 @@ struct PrepDayCompleteView: View {
                 if !summary.learned.isEmpty || summary.reviews > 0 {
                     VStack(alignment: .leading, spacing: HXSpace.sm) {
                         HXSectionHeader(title: "Today")
-                        SectionCard {
+                        SectionCard(rows: true) {
                             VStack(spacing: 0) {
                                 ForEach(Array(summary.learned.enumerated()), id: \.offset) { offset, title in
                                     if offset > 0 { PrepRowDivider() }
@@ -270,7 +270,7 @@ struct PrepDayCompleteView: View {
                 if let next = summary.nextUp {
                     VStack(alignment: .leading, spacing: HXSpace.sm) {
                         HXSectionHeader(title: "Tomorrow")
-                        SectionCard { HXRow(title: next) }
+                        SectionCard(rows: true) { HXRow(title: next) }
                     }
                 }
                 VStack(spacing: HXSpace.sm) {

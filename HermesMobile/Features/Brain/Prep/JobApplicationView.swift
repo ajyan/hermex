@@ -138,7 +138,7 @@ struct JobApplicationView: View {
     private func interviews(_ app: JobApplication) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Interviews")
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(app.interviews.enumerated()), id: \.element.key) { offset, interview in
                         if offset > 0 { PrepRowDivider() }
@@ -171,7 +171,7 @@ struct JobApplicationView: View {
             : app.plan.isEmpty ? nil : "\(told) of \(app.plan.count) told"
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: Self.planTitle(app), trailing: trailing)
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     if app.onepager != nil {
                         NavigationLink(value: ShellPushDestination.brainRoute(.prep(.onePager(app.row.id)))) {
@@ -257,7 +257,7 @@ struct JobApplicationView: View {
     private func also(_ app: JobApplication) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Also asking about")
-            SectionCard {
+            SectionCard(rows: true) {
                 VStack(spacing: 0) {
                     ForEach(Array(app.also.enumerated()), id: \.offset) { offset, other in
                         if offset > 0 { PrepRowDivider() }
@@ -341,7 +341,7 @@ struct JobInterviewSheet: View {
     var body: some View {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
         NavigationStack {
-            Form {
+            HXForm {
                 TextField(text: $label) { Text(verbatim: "First round, Hello call, Onsite") }
                 DatePicker(selection: $day, displayedComponents: .date) { Text(verbatim: "Day") }
                 if let interview = draft.interview {

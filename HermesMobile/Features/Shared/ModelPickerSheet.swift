@@ -61,7 +61,7 @@ struct ModelPickerSheet: View {
         let groups = filteredModelGroups
 
         NavigationStack {
-            List {
+            HXList(rows: .hxCanvas) {
                 if let errorMessage {
                     Text(verbatim: errorMessage)
                         .font(AppFont.caption())
@@ -776,10 +776,7 @@ private struct CustomModelFieldStyle: ViewModifier {
             .font(AppFont.body())
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: PickerRowMetrics.minHeight, alignment: .leading)
-            .background(
-                Color(.tertiarySystemFill),
-                in: RoundedRectangle(cornerRadius: PickerRowMetrics.cornerRadius, style: .continuous)
-            )
+            .hxCard(cornerRadius: PickerRowMetrics.cornerRadius)
     }
 }
 

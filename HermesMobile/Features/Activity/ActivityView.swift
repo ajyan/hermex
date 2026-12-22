@@ -253,10 +253,12 @@ private struct ActivityRow: View {
                 Text(ActivityPresentation.toolTitle(event.toolName))
                     .font(AppFont.subheadline(weight: .semibold))
                     .foregroundStyle(Color.hxTextPrimary)
-                Text(event.summary)
-                    .font(AppFont.mono(style: .caption))
-                    .foregroundStyle(.hxTextSecondary)
-                    .lineLimit(2)
+                if let summary = ActivityPresentation.summary(event.summary) {
+                    Text(summary)
+                        .font(AppFont.mono(style: .caption))
+                        .foregroundStyle(.hxSecondary)
+                        .lineLimit(2)
+                }
                 if let display = event.display {
                     // Newer sidecars send a human-readable projection; prefer it
                     // over the raw rule id when it carries a sentence.

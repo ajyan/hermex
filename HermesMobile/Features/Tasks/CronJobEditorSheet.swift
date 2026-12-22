@@ -68,7 +68,7 @@ struct CronJobEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            HXForm {
                 Section {
                     TextField("Name", text: $draft.name)
 
@@ -143,6 +143,7 @@ struct CronJobEditorSheet: View {
                         Text(formMessage)
                             .font(AppFont.footnote())
                             .foregroundStyle(messageColor)
+                            .listRowBackground(Color.clear)
                     }
                 }
             }

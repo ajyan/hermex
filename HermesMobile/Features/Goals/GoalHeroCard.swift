@@ -46,6 +46,7 @@ struct GoalHeroCard: View {
             if !isCompact, !why.isEmpty {
                 Text(verbatim: why)
                     .font(whyInSerif ? AppFont.serif(style: .subheadline) : AppFont.subheadline())
+                    .foregroundStyle(Color.hxTextPrimary)
 
                     .fixedSize(horizontal: false, vertical: true)
             }

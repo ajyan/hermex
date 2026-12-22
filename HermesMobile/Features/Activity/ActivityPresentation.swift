@@ -61,6 +61,41 @@ enum ActivityPresentation {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
+    /// What a call was about, from its raw arguments: the command, search words, link, or path.
+    /// `{"path": "notes/a.md"}` reads "notes/a.md". The server cuts long arguments short, so this
+    /// reads one quoted value rather than parsing the JSON: a telling key first, else the first
+    /// words it finds. Nil when the arguments hold no words. Text that isn't JSON shows as sent.
+    static func summary(_ raw: String) -> String? {
+        guard raw.hasPrefix("{") else { return raw.isEmpty ? nil : raw }
+        let telling = ["command", "query", "pattern", "url", "urls", "file_path", "path", "title", "name", "question",
+                       "content", "code"]
+        for key in telling.map({ "\"\($0)\"" }) + [""] {
+            guard let start = raw.range(of: key + "\\s*:\\s*\\[?\\s*\"", options: .regularExpression)?.upperBound else { continue }
+            let value = quotedValue(raw[start...])
+            if !value.isEmpty { return value }
+        }
+        return nil
+    }
+
+    /// The words up to the closing quote, or to the end when the server cut them off.
+    private static func quotedValue(_ text: Substring) -> String {
+        var value = ""
+        var escaped = false
+        for character in text {
+            if escaped {
+                value.append(character == "n" || character == "t" ? " " : character)
+                escaped = false
+            } else if character == "\\" {
+                escaped = true
+            } else if character == "\"" {
+                break
+            } else {
+                value.append(character)
+            }
+        }
+        return value.trimmingCharacters(in: .whitespaces)
+    }
+
     static func filterTitle(_ filter: AtlasActivityFilter) -> String {
         switch filter {
         case .all: String(localized: "All")

@@ -183,6 +183,40 @@ extension View {
     }
 }
 
+/// A `List` on the app's canvas. A row that sets no background of its own gets `rows`: `hxSurface` in a
+/// grouped list, `hxCanvas` for `.listStyle(.plain)`. The system's row colors are black and gray in dark,
+/// which show as a second canvas next to the navy one.
+struct HXList<Content: View>: View {
+    private let rows: Color
+    private let content: Content
+
+    init(rows: Color = .hxSurface, @ViewBuilder content: () -> Content) {
+        self.rows = rows
+        self.content = content()
+    }
+
+    var body: some View {
+        List { Group { content }.listRowBackground(rows) }
+            .scrollContentBackground(.hidden)
+            .background(Color.hxCanvas.ignoresSafeArea())
+    }
+}
+
+/// A `Form` on the app's canvas with `hxSurface` rows, for the same reason as `HXList`.
+struct HXForm<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        Form { Group { content }.listRowBackground(Color.hxSurface) }
+            .scrollContentBackground(.hidden)
+            .background(Color.hxCanvas.ignoresSafeArea())
+    }
+}
+
 /// Where a `List` row sits in its section's card, which decides the corners and lines it draws.
 struct HXListCardPosition: Equatable {
     var isFirst = true
@@ -240,6 +274,8 @@ extension View {
     /// zero in an inset-grouped list, which already insets its sections.
     func hxListSectionHeader(gutter: CGFloat = HXSpace.gutter) -> some View {
         textCase(nil)
+            // An inset-grouped section above may end in a footer, which leaves no gap of its own.
+            .padding(.top, gutter == 0 ? HXSpace.sm : 0)
             .padding(.bottom, HXSpace.sm)
             .listRowInsets(EdgeInsets(top: 0, leading: gutter, bottom: 0, trailing: gutter))
     }
@@ -718,7 +754,8 @@ private struct OpensAsFullCard<Full: View>: ViewModifier {
     private func tappable(_ content: Content) -> some View {
         let source = content
             .matchedTransitionSource(id: Self.sourceID, in: zoom) { source in
-                source.clipShape(role.shape)
+                // A row fills its card edge to edge: the card's corners would cut into its icon.
+                source.clipShape(RoundedRectangle(cornerRadius: press == nil ? role.radius : 0, style: .continuous))
             }
             .contentShape(role.shape)
         if let press {

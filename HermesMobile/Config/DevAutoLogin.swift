@@ -10,8 +10,8 @@ import Foundation
 /// - `HERMEX_DEV_SERVER_URL`, `HERMEX_DEV_PASSWORD`: the webui server.
 /// - `HERMEX_DEV_BOT_ADDRESS`, `HERMEX_DEV_BOT_USERNAME`, `HERMEX_DEV_BOT_PASSWORD`:
 ///   the Bot connection saved under that server. Also turns Bot Mode on.
-/// - `HERMEX_DEV_OPEN=<screen>`: the screen to open once signed in (`launchScreen` lists the names; `goal:<slug>`,
-///   `lift:<id>` and `brain:<module>` take a value).
+/// - `HERMEX_DEV_OPEN=<screen>`: the screen to open once signed in (`launchScreen` lists the names; the detail
+///   screens take a value, as in `goal:<slug>` or `page:people/<id>`).
 /// - `HERMEX_DEV_HERMES_SERVER=1` (`scripts/sim-login --hermes`): also adds a Hermes
 ///   server at the Bot address with the same sign-in, and opens it once per launch.
 @MainActor
@@ -47,6 +47,22 @@ enum DevAutoLogin {
         case "workout": return .bodyWorkout(value)
         case "lift": return value.map { .bodyLift($0) }
         case "goal": return value.map { .goal($0) }
+        case "finished": return value.map { .finishedGoal($0) } ?? .finishedGoals
+        case "form": return value.map { .bodyLiftForm($0) }
+        case "session": return value.map { .bodySession($0) }
+        case "dish": return value.map { .mealsDish(MealsDishRoute(slug: $0)) }
+        case "season": return value.map { .mealsSeason($0) }
+        case "tile": return value.map { .statusTile($0) }
+        case "shelf": return BrainShelfKind(rawValue: value ?? "").map { .brainRoute(.shelf($0)) }
+        case "page":
+            // `page:people/alex-fisher`: a module, then the page's id.
+            let page = (value ?? "").split(separator: "/", maxSplits: 1).map(String.init)
+            guard page.count == 2, let module = BrainModuleID(rawValue: page[0]) else { return nil }
+            return .brainRoute(.page(module, page[1]))
+        case "mock": return PrepMockKind(rawValue: value ?? "").map { .brainRoute(.prep(.mockLadder($0))) }
+        case "lesson": return value.map { .brainRoute(.prep(.lesson($0))) }
+        case "story": return value.map { .brainRoute(.prep(.storyPage($0))) }
+        case "gap": return value.map { .brainRoute(.prep(.gap($0))) }
         case "review": return .brainRoute(.review)
         case "prep": return .brainRoute(.prep(.home))
         case "tasks": return .tasks
@@ -55,6 +71,7 @@ enum DevAutoLogin {
         case "feedback": return .feedback
         case "status": return .status
         case "settings": return .settings(nil)
+        case "screen": return value.map { .devScreen($0) }
         default: return nil
         }
     }

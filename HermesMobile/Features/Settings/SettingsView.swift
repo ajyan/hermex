@@ -2062,7 +2062,7 @@ private struct SettingsAccessoryRow: View {
     }
 }
 
-private struct CustomHeadersSettingsView: View {
+struct CustomHeadersSettingsView: View {
     @Bindable var authManager: AuthManager
     @State private var headers: [CustomHeader]
     @Environment(\.scenePhase) private var scenePhase
