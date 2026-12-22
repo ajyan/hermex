@@ -206,7 +206,7 @@ final class WeekTrainingCardTests: XCTestCase {
 }
 
 /// A SwiftUI view hosted in a real window, driven through its accessibility elements as VoiceOver
-/// would (the `PrepDrillViewsTests` pattern). Pair with `XCTestCase.settle(_:)`.
+/// would (the the hosted view tests pattern). Pair with `XCTestCase.settle(_:)`.
 @MainActor
 enum HostedWindow {
     static func show<V: View>(_ view: V) throws -> UIWindow {
