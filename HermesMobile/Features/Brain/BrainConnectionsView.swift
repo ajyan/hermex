@@ -263,6 +263,31 @@ struct BrainMentionSection: View {
     }
 }
 
+/// The topics a page belongs to, drawn as its mentions are: each topic, then his line from this page (on a
+/// person's, his newest line naming them; for something he saved, what the topic is about). A row opens the topic: his other lines on it, and what else belongs there.
+struct BrainTopicsSection: View {
+    let page: BrainPage
+    /// The page's zoom claims, which name this section's rows.
+    let zoom: BrainZoomClaims
+
+    /// The claims of a page whose only rows are its topics (a book).
+    static func claims(_ topics: [BrainRef]) -> BrainZoomClaims {
+        var claims = BrainZoomClaims()
+        for (row, ref) in topics.enumerated() {
+            claims.claim(.page(ref.module, ref.id), section: BrainReaderPageLayout.ZoomSection.topics, row: row)
+        }
+        return claims
+    }
+
+    var body: some View {
+        if !page.topics.isEmpty {
+            BrainMentionSection(title: "Topics", count: page.topics.count, refs: page.topics,
+                                paper: page.item.module.paper, zoom: zoom,
+                                zoomSection: BrainReaderPageLayout.ZoomSection.topics)
+        }
+    }
+}
+
 /// One mention: a kind dot and the source's title, then the snippet with the mention marked.
 struct BrainMentionRow: View {
     let ref: BrainRef

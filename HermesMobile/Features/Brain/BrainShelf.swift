@@ -272,6 +272,7 @@ enum BrainShelfLayout {
         case .letters: "Open the letter"
         case .memories: "Open the story"
         case .us: "Open in Us"
+        case .threads: "Open the topic"
         case nil: ""
         }
     }

@@ -199,6 +199,8 @@ extension BrainModuleID {
         case .memories: .knowledge
         // The Us page and the retros wear the Daily Deck's Us card paper.
         case .us: .us
+        // A topic gathers what he wrote and saved, all of it the Brain's.
+        case .threads: .knowledge
         }
     }
 
@@ -213,6 +215,7 @@ extension BrainModuleID {
         case .letters: "Letter"
         case .memories: "Memory"
         case .us: "Retro"
+        case .threads: "Topic"
         }
     }
 
@@ -227,6 +230,7 @@ extension BrainModuleID {
         case .letters: "heart"
         case .memories: "photo"
         case .us: "heart.text.square"
+        case .threads: "circle.grid.cross"
         }
     }
 }
@@ -380,7 +384,7 @@ struct BrainListPlaceholder: View {
         switch module {
         case .articles, .highlights: cards
         case .journal: month
-        case .people, .wiki, .letters, .memories, .us: rows
+        case .people, .wiki, .letters, .memories, .us, .threads: rows
         }
     }
 
