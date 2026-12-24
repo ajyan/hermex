@@ -23,6 +23,7 @@ struct BrainReaderPageLayout {
     /// The reader's sections that open pages, as `zoom` names them.
     enum ZoomSection {
         static let linkCards = "links"
+        static let topics = "topics"
         static let trail = "trail"
         static let hubPages = "hub"
         static let backlinks = "backlinks"
@@ -50,7 +51,7 @@ struct BrainReaderPageLayout {
     }
 
     /// One zoom source per page the reader links to. The link cards always carry theirs, so they claim
-    /// first; then the trail's hub, the hub's own pages, the mentions, Further reading and a journal
+    /// first; then the trail's hub, the hub's own pages, the topics, the mentions, Further reading and a journal
     /// day's neighbours, in reading order. The backlinks under "Show all" claim last: until it is
     /// tapped they aren't on screen, so a page among them that a later section also shows opens from
     /// that section's row.
@@ -65,6 +66,7 @@ struct BrainReaderPageLayout {
         for (row, ref) in hubPages.enumerated() {
             claims.claim(.pageInHub(ref.module, ref.id, hub: page.item.id), section: ZoomSection.hubPages, row: row)
         }
+        claim(page.topics, ZoomSection.topics)
         let shownBacklinks = BrainReaderLayout.backlinkPreviewCount
         claim(Array(backlinks.prefix(shownBacklinks)), ZoomSection.backlinks)
         claim(unlinked, ZoomSection.unlinked)
@@ -533,7 +535,7 @@ struct BrainReaderView: View {
 }
 
 /// A loaded page, top to bottom: the cover (only without links), the trail, title block
-/// (or person card), tags, the linked-page cards, body, linked and unlinked mentions,
+/// (or person card), tags, the linked-page cards, body, topics, linked and unlinked mentions,
 /// Further reading, and journal paging. A person page the server structured (`page.person`)
 /// adds the rhythm strip and profile chips under its header, then Catch up, the timeline deck
 /// and About, then the leftover Markdown, with the timeline's journal days left out of the
@@ -730,6 +732,7 @@ struct BrainReaderContent: View {
             }
             .environment(\.openURL, brainLinks)
         }
+        BrainTopicsSection(page: page, zoom: layout.zoom)
         linkedFrom
         unlinked
     }

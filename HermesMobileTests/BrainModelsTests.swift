@@ -486,4 +486,30 @@ extension BrainModelsTests {
         XCTAssertEqual(route, .page(.memories, "memories/2021-06-12-aaaaaaaaaaaa.md"))
         XCTAssertEqual(route.map(DeckCard.openTitle(for:)), "Open the story")
     }
+
+    func testAPageCarriesItsTopicsAndATopicOpensAsAPage() throws {
+        let json = """
+        {"item": {"module": "journal", "id": "journal/a.md", "title": "Oct 6, 2026", "kind": "day"},
+         "topics": [{"module": "threads", "id": "threads/patience.md", "title": "Learning patience",
+                     "snippet": "I want to be patient."}, {"module": "unknown", "id": "x"}]}
+        """
+        let page = try JSONDecoder().decode(BrainPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.topics, [BrainRef(module: .threads, id: "threads/patience.md", title: "Learning patience",
+                                              snippet: "I want to be patient.")])
+        let cached = try JSONDecoder().decode(BrainPage.self, from: JSONEncoder().encode(page))
+        XCTAssertEqual(cached.topics, page.topics, "the saved copy keeps the topics")
+        let older = #"{"item": {"module": "journal", "id": "x", "title": "x"}}"#
+        XCTAssertEqual(try JSONDecoder().decode(BrainPage.self, from: Data(older.utf8)).topics, [], "an older server has none")
+        XCTAssertEqual(DeckCard.brainRoute(forLink: "threads/patience"), .page(.threads, "threads/patience.md"))
+        XCTAssertEqual(BrainLink.ref(from: URL(string: "brain://threads/threads%2Fpatience.md")!)?.0, .threads)
+    }
+
+    func testATopicRowIsWhereItsPageZoomsFrom() {
+        let topic = BrainRef(module: .threads, id: "threads/patience.md", title: "Learning patience")
+        let page = BrainPage(item: BrainItem(module: .journal, id: "journal/a.md"), topics: [topic])
+        let zoom = BrainReaderPageLayout(page: page, person: nil).zoom
+        XCTAssertTrue(zoom.owns(.page(.threads, topic.id), section: BrainReaderPageLayout.ZoomSection.topics, row: 0))
+        XCTAssertTrue(BrainTopicsSection.claims([topic]).owns(
+            .page(.threads, topic.id), section: BrainReaderPageLayout.ZoomSection.topics, row: 0), "a book's topics too")
+    }
 }

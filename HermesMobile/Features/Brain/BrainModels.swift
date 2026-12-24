@@ -16,6 +16,9 @@ enum BrainModuleID: String, CaseIterable, Codable, Hashable, Sendable {
     /// Us (the vault's `us/`): the Us page, then the monthly retros, read like the letters. The daily
     /// Us card's answers are private and never listed.
     case us
+    /// A topic his own writing keeps coming back to (the vault's nightly `threads/`): opened from the pages it
+    /// touches, never listed in Browse or found by search.
+    case threads
 }
 
 /// A snake_case field read as written. `APIClient` decodes with `.convertFromSnakeCase`, so
@@ -438,17 +441,21 @@ struct BrainPage: Codable, Hashable, Sendable {
     let diagram: BrainDiagram?
     /// A photo story's photo (`GET /api/photos/<id>`); nil for every other page and older servers.
     let photo: DeckPhoto?
+    /// The topics this page belongs to (module `threads`), each with his line from the page, or the topic's sentence
+    /// for something he saved; empty on a topic's own page and from an older server.
+    let topics: [BrainRef]
 
     private enum CodingKeys: String, CodingKey {
         case item, content, links, backlinks, further, prev, next, highlights, facts, unlinked, hub, unlinkedCount, person
-        case diagram, hubPages, photo
+        case diagram, hubPages, photo, topics
     }
 
     init(item: BrainItem, content: String = "", links: [BrainRef] = [], backlinks: [BrainRef] = [],
          further: [BrainRef] = [], prev: BrainRef? = nil, next: BrainRef? = nil,
          highlights: [BrainHighlight] = [], facts: [BrainFact] = [], unlinked: [BrainRef] = [],
          unlinkedCount: Int? = nil, hub: BrainHubContext? = nil, person: BrainPerson? = nil,
-         diagram: BrainDiagram? = nil, hubPages: [BrainRef] = [], photo: DeckPhoto? = nil) {
+         diagram: BrainDiagram? = nil, hubPages: [BrainRef] = [], photo: DeckPhoto? = nil,
+         topics: [BrainRef] = []) {
         self.item = item
         self.content = content
         self.links = links
@@ -465,6 +472,7 @@ struct BrainPage: Codable, Hashable, Sendable {
         self.diagram = diagram
         self.hubPages = hubPages
         self.photo = photo
+        self.topics = topics
     }
 
     init(from decoder: Decoder) throws {
@@ -486,6 +494,7 @@ struct BrainPage: Codable, Hashable, Sendable {
         diagram = c.optional(BrainDiagram.self, .diagram)
         hubPages = c.lossy(BrainRef.self, .hubPages)
         photo = c.optional(DeckPhoto.self, .photo).flatMap { DeckPhoto.isValidID($0.id) ? $0 : nil }
+        topics = c.lossy(BrainRef.self, .topics)
     }
 }
 
@@ -783,6 +792,7 @@ extension BrainModuleID {
         case .letters: "Letters"
         case .memories: "Memories"
         case .us: "Us"
+        case .threads: "Topics"
         }
     }
 }

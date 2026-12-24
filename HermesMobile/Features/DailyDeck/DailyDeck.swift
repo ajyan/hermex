@@ -168,6 +168,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             ("wiki/", .wiki), ("journal/", .journal), ("email_ingest/summaries/", .articles),
             ("crm/contacts/", .people), ("youtube_highlights/summaries/", .highlights),
             ("daughter/letters/", .letters), ("memories/", .memories), ("us/", .us),
+            ("threads/", .threads),
         ]
         let path = link.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let module = folders.first(where: { path.hasPrefix($0.0) })?.1 else { return nil }
@@ -186,6 +187,7 @@ struct DeckCard: Decodable, Equatable, Identifiable {
         case .letters: return "Open the letter"
         case .memories: return "Open the story"
         case .us: return "Open in Us"
+        case .threads: return "Open the topic"
         }
     }
 
