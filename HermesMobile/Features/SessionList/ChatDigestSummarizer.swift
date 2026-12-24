@@ -36,8 +36,10 @@ struct ChatDigestSummarizer {
         ## Follow-ups
         ## People
 
-        Then, only for people named in this chat who already have a file in \
-        ~/Code/second-brain/crm/contacts, add a dated one-line note to that file. Reply with just the digest's path.
+        Then, for each person I said I saw, called or texted who already has a file in \
+        ~/Code/second-brain/crm/contacts, run \
+        ~/Code/second-brain/bin/brain crm log "<Full Name>" "<what happened>" --date <YYYY-MM-DD>. \
+        Never edit a contact file by hand. Reply with just the digest's path.
         """
     }
 

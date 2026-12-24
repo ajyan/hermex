@@ -1424,7 +1424,7 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
         return """
         \(refiling ? "File my edits to the" : "File the") \(date) \(kind) brief: save the JSON below to \
         \(DailyDeckPaths.answers(date: date, kind: kind)) exactly (replacing any earlier copy), then run \
-        `bin/brain brief file \(date) \(kind)` and do what it prints.
+        `bin/brain brief file \(date) \(kind) --run-steps`, then do only the "Agent steps" it prints, in order.
         ```json
         \(json)
         ```
@@ -1442,7 +1442,8 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
     /// After the server filed the deck: the follow-ups only the agent can do, in order.
     /// Carries no JSON, since the answers are already filed.
     func followUpMessage(steps: [String]) -> String {
-        (["Finish filing the \(date) \(kind) brief. Do these follow-up steps in order, per followups/AGENTS.md:"]
+        let rules = kind == "monthly" ? "monthly-checkins/AGENTS.md" : "followups/AGENTS.md"
+        return (["Finish filing the \(date) \(kind) brief. Its answers are already filed. Do these follow-up steps in order, per \(rules):"]
             + steps.map { "- \($0)" }).joined(separator: "\n")
     }
 }
