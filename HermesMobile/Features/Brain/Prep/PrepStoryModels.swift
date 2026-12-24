@@ -359,7 +359,7 @@ extension PrepCopy {
         return "Let's work on my interview story \u{201C}\(page.title)\u{201D}\(file). Read it, then coach me on it "
             + "like a hiring manager: ask one question at a time, push on the weakest beats, and tell me what a "
             + "stronger version would say. When we change what the story says, update that file in place, keep "
-            + "its JSON shape, and run tools/prep_course.py verify."
+            + "its JSON shape, and run python3 tools/prep_course.py verify."
     }
 }
 

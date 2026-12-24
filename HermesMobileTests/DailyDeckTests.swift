@@ -279,12 +279,22 @@ final class DailyDeckTests: XCTestCase {
         let payload = DeckAnswersPayload(deck: deck, answers: ["advisor": DeckAnswer(card: "advisor", text: "Ship it.")], completedAt: morning)
         let message = try payload.message()
         XCTAssertTrue(message.contains("briefs/2026-10-04.morning.answers.json"))
-        XCTAssertTrue(message.contains("`bin/brain brief file 2026-10-04 morning`"))
+        XCTAssertTrue(message.contains("`bin/brain brief file 2026-10-04 morning --run-steps`"))
         let json = try XCTUnwrap(message.components(separatedBy: "```json\n").last?.components(separatedBy: "\n```").first)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         XCTAssertEqual(object["version"] as? Int, 1)
         XCTAssertNotNil(object["completed_at"])
         XCTAssertEqual((object["answers"] as? [[String: Any]])?.first?["text"] as? String, "Ship it.")
+    }
+
+    func testFollowUpMessageNamesTheRulesForItsKindOfBrief() throws {
+        func message(kind: String) throws -> String {
+            let deck = try DailyDeck.decode(Self.deckJSON.replacingOccurrences(of: "\"morning\"", with: "\"\(kind)\""))
+            return DeckAnswersPayload(deck: deck, answers: [:], completedAt: morning).followUpMessage(steps: ["Text Sam"])
+        }
+        XCTAssertTrue(try message(kind: "morning").contains("per followups/AGENTS.md"))
+        XCTAssertTrue(try message(kind: "monthly").contains("per monthly-checkins/AGENTS.md"))
+        XCTAssertTrue(try message(kind: "monthly").hasSuffix("- Text Sam"))
     }
 
     // MARK: - Store
@@ -1269,7 +1279,7 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(result, .openSession("new-2"))
         XCTAssertEqual(client.sent.map(\.sessionID), ["new-2"])
         XCTAssertEqual(client.sent.first?.message, """
-        Finish filing the 2026-10-04 morning brief. Do these follow-up steps in order, per followups/AGENTS.md:
+        Finish filing the 2026-10-04 morning brief. Its answers are already filed. Do these follow-up steps in order, per followups/AGENTS.md:
         - Install the plugin
         - Email Sam
         """)
@@ -3696,7 +3706,7 @@ final class DeckReviewTests: XCTestCase {
         XCTAssertTrue(client.readPaths.contains("briefs/2026-10-04.weekly.json"))
         viewModel.setText("Ran 18 miles.", for: viewModel.cards[0])
         _ = await viewModel.file()
-        XCTAssertTrue(client.sent.last?.message.contains("`bin/brain brief file 2026-10-04 weekly`") == true)
+        XCTAssertTrue(client.sent.last?.message.contains("`bin/brain brief file 2026-10-04 weekly --run-steps`") == true)
         XCTAssertEqual(DailyDeckViewModel.sessionTitle(for: "2026-10-04", kind: "weekly"), "Weekly Review · Oct 4")
     }
 
