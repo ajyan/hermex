@@ -83,7 +83,19 @@ struct PlanEditView: View {
     private var content: some View {
         switch viewModel.phase {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 0) {
+                ForEach(0..<6, id: \.self) { index in
+                    if index > 0 { HXRowDivider() }
+                    HXPlaceholderLines(trailingInsets: [CGFloat(40 + index % 3 * 36), 160])
+                        .frame(minHeight: HXSpace.row)
+                }
+            }
+            .padding(.horizontal, HXSpace.cardInset)
+            .hxCard()
+            .padding(HXSpace.gutter)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "Loading Plan"))
         case .unavailable:
             ContentUnavailableView {
                 Label { Text(verbatim: "No Body on this server") } icon: { Image(systemName: "figure.strengthtraining.traditional") }
@@ -275,7 +287,7 @@ private struct PlanExerciseRow: View {
                     if isOpen {
                         Image(systemName: "chevron.up")
                             .font(AppFont.caption(weight: .semibold))
-                            .foregroundStyle(Color.hxTextSecondary)
+                            .foregroundStyle(paper.secondaryInk)
                             .accessibilityHidden(true)
                     } else {
                         Text(verbatim: PlanEditCopy.summary(exercise))
@@ -384,10 +396,10 @@ private struct PlanExerciseRow: View {
             Text(verbatim: title).font(AppFont.body())
             Spacer(minLength: 8)
             if let detail {
-                Text(verbatim: detail).font(AppFont.footnote()).foregroundStyle(Color.hxTextSecondary)
+                Text(verbatim: detail).font(AppFont.footnote()).foregroundStyle(paper.secondaryInk)
             }
             PlanNumberField(title: title, value: value)
-            Text(verbatim: suffix).font(AppFont.footnote()).foregroundStyle(Color.hxTextSecondary)
+            Text(verbatim: suffix).font(AppFont.footnote()).foregroundStyle(paper.secondaryInk)
         }
         .frame(minHeight: 44)
     }

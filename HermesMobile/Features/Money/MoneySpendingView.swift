@@ -63,7 +63,7 @@ struct MoneySpendingView: View {
     var body: some View {
         ScrollView {
             if let spending = viewModel.spending {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     if viewModel.spendingError != nil {
                         Text(verbatim: "Couldn't refresh spending; showing the last read.")
                             .font(AppFont.caption())
@@ -265,7 +265,7 @@ struct MoneySpendingView: View {
                 // Payday's bills all come out of the account the Left line names.
                 ForEach(payday.due) { billRow($0, account: nil) }
                 if let left = payday.left {
-                    Divider().overlay(HermexPaper.money.edge)
+                    HXRowDivider()
                     HStack(alignment: .firstTextBaseline) {
                         Text(verbatim: MoneySpendingCopy.leftLabel(payday, spending))
                             .font(AppFont.subheadline(weight: .semibold))
@@ -292,7 +292,7 @@ struct MoneySpendingView: View {
         let later = MoneySpendingCopy.laterBills(spending)
         if !later.isEmpty {
             if showsAllBills {
-                Divider().overlay(HermexPaper.money.edge) // design-drift: allow the paper's edge hairline, like the Left line's above (HXRowDivider is a neutral card's)
+                HXRowDivider()
                 Text(verbatim: "Also due in the next 30 days")
                     .font(AppFont.caption(weight: .medium))
                     .foregroundStyle(.hxSecondary)
@@ -341,7 +341,7 @@ struct MoneySpendingView: View {
             HXSectionHeader(title: "Coming up", trailing: "next 30 days")
             VStack(spacing: 0) {
                 ForEach(Array(spending.due.enumerated()), id: \.element.id) { offset, bill in
-                    if offset > 0 { Divider().overlay(Color.hxSeparator).padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     HStack(spacing: 10) {
                         Text(verbatim: MoneyPoint.label(day: bill.day))
                             .font(AppFont.subheadline(weight: .medium))
@@ -359,7 +359,7 @@ struct MoneySpendingView: View {
                             .foregroundStyle(Color.hxTextPrimary)
                             .monospacedDigit()
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, HXSpace.cardInset)
                     .padding(.vertical, 9)
                     .accessibilityElement(children: .combine)
                 }
@@ -412,7 +412,7 @@ struct MoneySpendingView: View {
                     .font(AppFont.caption())
                     .foregroundStyle(.hxSecondary)
             }
-            .padding(12)
+            .padding(HXSpace.cardInset)
             .hxCard()
         }
     }

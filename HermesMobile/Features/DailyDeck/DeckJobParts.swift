@@ -257,7 +257,7 @@ struct DeckAnswerBoxLabel: View {
         Text(verbatim: written ?? prompt)
             .font(written == nil ? AppFont.body() : AppFont.serif(style: .body))
             .lineSpacing(written == nil ? 0 : 3)
-            .foregroundStyle(written == nil ? Color.hxTextSecondary : Color.hxTextPrimary)
+            .foregroundStyle(written == nil ? palette.secondaryInk : Color.hxTextPrimary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(12)
@@ -295,10 +295,10 @@ struct DeckPartsList: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                         foldedRow(index: index, part: part)
-                            .overlay(alignment: .top) { Rectangle().fill(palette.edge).frame(height: 0.5) }
+                            .overlay(alignment: .top) { HXRowDivider() }
                     }
                 }
-                .overlay(alignment: .bottom) { Rectangle().fill(palette.edge).frame(height: 0.5) }
+                .overlay(alignment: .bottom) { HXRowDivider() }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(parts.enumerated()), id: \.offset) { _, part in

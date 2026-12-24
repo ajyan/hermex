@@ -55,7 +55,7 @@ struct CoachProposalCard: View {
             BodyCoachKicker(text: "Hulcher suggests")
         } content: {
             Text(verbatim: proposal.title)
-                .font(AppFont.display(style: .title2, weight: .bold))
+                .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(paper.glow)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -67,7 +67,8 @@ struct CoachProposalCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
-            buttons.padding(.top, 4)
+            HXRowDivider()
+            buttons
         }
     }
 
@@ -211,7 +212,7 @@ struct BodyChevron: View {
     var body: some View {
         Image(systemName: "chevron.right")
             .font(AppFont.caption(weight: .semibold))
-            .foregroundStyle(Color.hxTextSecondary)
+            .foregroundStyle(.hxSecondary)
             .accessibilityHidden(true)
     }
 }

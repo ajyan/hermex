@@ -11,6 +11,8 @@ struct WeekMoneyCard: View {
 
     @State private var week: MoneySpending.WeekDetail?
     @State private var loaded = false
+    /// Why the read failed, so a server that can't be reached never reads as a week with no spending.
+    @State private var failure: String?
     @State private var revealed = false
     /// The group whose slice the ring lights up, picked by a tap on its row.
     @State private var picked: String?
@@ -54,10 +56,13 @@ struct WeekMoneyCard: View {
                 .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(palette.headline(for: week?.headline ?? card.title ?? ""))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
+                .padding(.top, HXSpace.md)
                 .accessibilityAddTraits(.isHeader)
             if let week {
                 content(week)
+            } else if let failure {
+                HXFailedView(title: "Couldn't load the week's money", message: failure, style: .inline) { Task { await load() } }
+                    .padding(.top, HXSpace.md)
             } else if loaded {
                 Text(verbatim: "This week's spending isn't in yet. It comes in with the morning money run.")
                     .font(AppFont.body())
@@ -69,12 +74,21 @@ struct WeekMoneyCard: View {
         }
         .task(id: card.id) {
             guard !loaded else { return }
-            let spending = try? await viewModel.spending()
-            week = spending?.week(starting: card.weekStart)
-            loaded = true
+            await load()
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { revealed = false } }
         .onDisappear { revealed = false }
+    }
+
+    private func load() async {
+        do {
+            week = try await viewModel.spending()?.week(starting: card.weekStart)
+            (loaded, failure) = (true, nil)
+        } catch {
+            // Swiping past the card cancels the read; it runs again when the card is back.
+            guard !Task.isCancelled else { return }
+            failure = error.localizedDescription
+        }
     }
 
     @ViewBuilder
@@ -162,7 +176,7 @@ struct WeekMoneyCard: View {
     }
 
     private var rule: some View {
-        Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5)
+        HXRowDivider()
     }
 
     private func averageRow(title: String, meta: String, amount: Double, delta: String?) -> some View {

@@ -273,8 +273,7 @@ struct DeckHabitsCard: View {
                         .multilineTextAlignment(.leading)
                     if counts {
                         HXChip(paper: paper, label: "Today counts").padding(.top, HXSpace.xxs)
-                    }
-                    if let reminder = DeckHabitMarks.reminderChip(habit) {
+                    } else if let reminder = DeckHabitMarks.reminderChip(habit) {
                         HXChip(paper: paper, symbol: "bell", label: reminder, lines: 2).padding(.top, HXSpace.xxs)
                     }
                 }
@@ -322,7 +321,7 @@ struct DeckHabitsCard: View {
             FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.isAccessibilitySize ? HXSpace.sm : 0) {
                 ForEach(card.habitReasons, id: \.self) { reason in
                     let chosen = why[habit.id] == reason
-                    ChoiceButton(title: reason, isSelected: chosen, minHitHeight: 44) {
+                    ChoiceButton(title: reason, isSelected: chosen) {
                         viewModel.setNote(habit.id, chosen ? "" : reason, for: card)
                     }
                 }

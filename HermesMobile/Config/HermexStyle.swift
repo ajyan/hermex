@@ -423,7 +423,7 @@ struct HXNeedsYouCard<Content: View>: View {
     var body: some View {
         HXCard(.wash(.request), title: title, spacing: 8) {
             Text(verbatim: kicker)
-                .font(AppFont.footnote(weight: .semibold))
+                .font(AppFont.caption(weight: .semibold))
                 .foregroundStyle(HermexPaper.request.glow)
         } content: {
             content
@@ -796,9 +796,11 @@ private struct HXFullCard<Content: View>: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var hasOpened = false
+    @State private var contentHasFoot = false
 
     var body: some View {
         content()
+            .onPreferenceChange(HXCardHasFootKey.self) { contentHasFoot = $0 }
             .environment(\.hxIsOpenCard, true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .safeAreaInset(edge: .top, spacing: 0) { header }
@@ -845,42 +847,43 @@ private struct HXFullCard<Content: View>: View {
         .padding(.vertical, 6)
     }
 
+    /// The card's link to its module, at the foot like every card's main action (DESIGN.md § Surfaces).
+    /// Under a card that has a main action of its own it is the quieter button and shares that foot.
     private func foot(_ action: HXCardAction) -> some View {
-        Button {
-            action.perform()
-            dismiss()
-        } label: {
-            HStack(spacing: 6) {
-                Text(verbatim: action.title)
-                Image(systemName: "chevron.forward").accessibilityHidden(true)
+        VStack(spacing: 0) {
+            if !contentHasFoot { HXRowDivider() }
+            Button {
+                action.perform()
+                dismiss()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(verbatim: action.title)
+                    Image(systemName: "chevron.forward").accessibilityHidden(true)
+                }
             }
-            .font(AppFont.body(weight: .semibold))
-            .foregroundStyle(onFill)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(fill, in: Capsule())
+            .buttonStyle(HXButtonStyle(emphasis: contentHasFoot ? .secondary : .primary, size: .large))
+            .padding(.horizontal, HXSpace.glowInset)
+            .padding(.top, contentHasFoot ? 0 : HXSpace.md)
+            .padding(.bottom, HXSpace.sm)
         }
-        .buttonStyle(.hxPress(.capsule))
-        .padding(.horizontal, 24)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .environment(\.hxPaper, paper)
         // The card's own fill behind the button, so the words scroll under it, not around it.
         .background(role.fill.ignoresSafeArea(edges: .bottom))
     }
 
-    /// A colored card's primary button fills with its glow; a neutral one's with Nous blue.
-    private var fill: Color {
+    /// The paper the foot's button wears; a neutral card's is Nous blue.
+    private var paper: HermexPaper? {
         switch role {
-        case .glow(let paper), .wash(let paper): paper.glow
-        case .neutral, .summary: .accentColor
+        case .glow(let paper), .wash(let paper): paper
+        case .neutral, .summary: nil
         }
     }
+}
 
-    private var onFill: Color {
-        switch role {
-        case .glow(let paper), .wash(let paper): paper.onGlow
-        case .neutral, .summary: .white
-        }
-    }
+/// True when the words in an open card pin a main action of their own to its foot.
+struct HXCardHasFootKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 // MARK: Placeholders

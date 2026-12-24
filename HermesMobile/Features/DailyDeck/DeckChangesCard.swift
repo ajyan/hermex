@@ -16,6 +16,7 @@ struct DeckChangesCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: card.title ?? "What changed")
                 .font(AppFont.display(style: .title2, weight: .semibold))
+                .foregroundStyle(palette.headline(for: card.title ?? ""))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, 30)
                 .padding(.bottom, 16)
@@ -27,7 +28,7 @@ struct DeckChangesCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(card.rows) { row in
-                Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5)
+                HXRowDivider()
                 rowView(row)
             }
         }
@@ -85,18 +86,10 @@ struct DeckChangesCard: View {
                     // A secondary in the card's paper: its wash and edge, the label in its glow.
                     Button { confirming = row } label: {
                         Text(verbatim: "Undo")
-                            .font(AppFont.subheadline(weight: .semibold))
-                            .foregroundStyle(palette.ink)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 36)
-                            .background(palette.colors.wash, in: Capsule())
-                            .overlay(Capsule().strokeBorder(palette.colors.edge, lineWidth: 0.5))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
                     }
-                        .buttonStyle(.hxPress(.row))
+                        .buttonStyle(.hxSecondary)
+                        .fixedSize()
                         .disabled(viewModel.undoingChangeID != nil)
-                        .opacity(viewModel.undoingChangeID != nil ? 0.5 : 1)
                         .accessibilityLabel(Text(verbatim: row.change.isEmpty ? "Undo this fix" : "Undo \(row.change)"))
                         .accessibilityHint(Text(verbatim: "Reverts this change on the vault's main branch."))
                 }

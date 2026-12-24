@@ -37,7 +37,7 @@ struct MonthSnippets: View {
         } content: {
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { index, snippet in
-                    if index > 0 { WeekHairline(palette: palette) }
+                    if index > 0 { HXRowDivider() }
                     VStack(alignment: .leading, spacing: HXSpace.xs) {
                         Text(verbatim: "\u{201C}\(snippet.text)\u{201D}")
                             .font(AppFont.serif(style: .body))
@@ -107,7 +107,7 @@ struct MonthAdvisors: View {
         } content: {
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
-                    if index > 0 { WeekHairline(palette: palette) }
+                    if index > 0 { HXRowDivider() }
                     VStack(alignment: .leading, spacing: 3) {
                         if notes.count > 1 {
                             Text(verbatim: note.name)
@@ -202,7 +202,7 @@ struct MonthLibrary: View {
         } content: {
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 ForEach(Array(quotes.enumerated()), id: \.offset) { index, quote in
-                    if index > 0 { WeekHairline(palette: palette) }
+                    if index > 0 { HXRowDivider() }
                     VStack(alignment: .leading, spacing: HXSpace.xs) {
                         Text(verbatim: Self.quoted(quote.text))
                             .font(AppFont.serif(style: .body))
@@ -294,7 +294,7 @@ struct MonthThemes: View {
             ForEach(Array(themes.enumerated()), id: \.offset) { index, theme in
                 let isOpen = open.contains(theme.title)
                 VStack(alignment: .leading, spacing: 0) {
-                    if index > 0 { WeekHairline(palette: palette) }
+                    if index > 0 { HXRowDivider() }
                     if theme.line == nil {
                         themeTitle(theme.title)
                             .frame(minHeight: HXSpace.rowCompact)
@@ -352,18 +352,12 @@ struct MonthValueCard: View {
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
 
     var body: some View {
         let month = card.month
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.name ?? WeekValues.shortName(card.valueID ?? "") ?? "")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.name ?? WeekValues.shortName(card.valueID ?? "") ?? "", palette: palette)
             if month?.scored == true, month?.inputFirst == true { scoreRow.padding(.top, 16) }
             // Cared for my body carries the workouts: the week on the weekly review, the month on the monthly.
             if let week = month?.bodyWeek { ReviewBodyWeek(week: week).padding(.top, 20) }
@@ -539,19 +533,13 @@ struct MonthSleepCard: View {
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 20
     @State private var revealed = false
 
     var body: some View {
         let month = card.month
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "Your sleep")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.title ?? "Your sleep", palette: palette)
             if let body = WeekLastIntentionCard.nonBlank(card.body) {
                 Text(verbatim: body)
                     .font(AppFont.body())
@@ -564,17 +552,7 @@ struct MonthSleepCard: View {
                 MonthWeekDots(rows: month.rows, labels: month.labels, revealed: revealed, paper: palette.colors)
                     .padding(.top, 20)
                 ForEach(month.pips) { row in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: row.label)
-                            .font(AppFont.subheadline(weight: .semibold))
-                            .foregroundStyle(Color.hxTextPrimary)
-                        Spacer()
-                        MonthCountUp(value: row.count, revealed: revealed, delay: 0.3)
-                            .font(AppFont.subheadline(weight: .bold))
-                            .foregroundStyle(palette.ink)
-                    }
-                    .padding(.top, 12)
-                    .accessibilityElement(children: .combine)
+                    MonthPipRow(row: row, revealed: revealed, delay: 0.3, paper: palette.colors).padding(.top, HXSpace.md)
                 }
                 Text(verbatim: "Sleep")
                     .font(AppFont.title3(weight: .semibold))
@@ -787,25 +765,23 @@ struct MonthQuestionCard: View {
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
     @State private var isEditing = false
+    /// The words the card had when its sheet opened: it shows them until the sheet closes, so new ones land then.
+    @State private var held: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let month = card.month
-        let answer = viewModel.answer(for: card)?.text ?? ""
+        let saved = viewModel.answer(for: card)?.text ?? ""
+        let answer = held ?? saved
         VStack(alignment: .leading, spacing: 0) {
             // A weekly pattern names where it sits ("Pattern 1 of 2") above its title.
             if let kicker = card.lines.first { WeekKicker(text: kicker, palette: palette) }
             if let title = card.title {
                 // The same header as the month's insight and sleep cards.
-                Text(verbatim: title)
-                    .font(AppFont.display(style: .largeTitle, weight: .bold))
-                    .foregroundStyle(palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.trailing, clearance)
+                WeekCardHeading(title: title, palette: palette)
                     .padding(.bottom, WeekLastIntentionCard.nonBlank(card.body) == nil ? 18 : 10)
-                    .accessibilityAddTraits(.isHeader)
             }
             // A weekly pattern's one line on what kept showing up.
             if let line = WeekLastIntentionCard.nonBlank(card.body) {
@@ -815,8 +791,8 @@ struct MonthQuestionCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 20)
             }
-            if month?.inputFirst == true {
-                answerBlock(answer).padding(.bottom, 24)
+            if month?.inputFirst == true, asksAgain || !answer.isEmpty {
+                answerBlock(answer).padding(.bottom, HXSpace.xl)
             }
             if let tiles = month?.tiles, !tiles.isEmpty {
                 MonthHighlights(tiles: tiles, palette: palette, revealed: revealed).padding(.bottom, 20)
@@ -843,10 +819,14 @@ struct MonthQuestionCard: View {
             }
             if month?.inputFirst != true { answerBlock(answer) }
         }
+        .preference(key: DeckFootActionKey.self, value: answer.isEmpty
+            ? DeckFootAction(title: DeckCopy.invitation(for: card), symbol: "square.and.pencil") { write() } : nil)
         .monthReveal(card, viewModel, $revealed)
-        .sheet(isPresented: $isEditing) {
+        .sheet(isPresented: $isEditing, onDismiss: {
+            withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { held = nil }
+        }) {
             WeekEditorSheet(title: card.title ?? "Reflect", subtitle: viewModel.question(for: card), placeholder: "In your words", serif: true,
-                            palette: palette, initial: answer) { viewModel.setText($0, for: card) }
+                            palette: palette, initial: saved) { viewModel.setText($0, for: card) }
         }
     }
 
@@ -861,14 +841,24 @@ struct MonthQuestionCard: View {
         }
     }
 
+    private func write() {
+        held = viewModel.answer(for: card)?.text ?? ""
+        isEditing = true
+    }
+
+    /// Whether the question shows over the answer. One that is already the card's title isn't asked twice;
+    /// the one he swapped in with Regenerate or his own shows instead.
+    private var asksAgain: Bool { viewModel.question(for: card).map { $0 != card.title } ?? false }
+
     private func answerBlock(_ answer: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            // A question that is already the card's title isn't asked twice.
-            // The one he swapped in with Regenerate or his own shows instead.
-            if let question = viewModel.question(for: card), question != card.title {
+            if asksAgain, let question = viewModel.question(for: card) {
                 WeekCardHeading(title: question, palette: palette)
             }
-            WeekWordsBox(text: answer, placeholder: "In your words", palette: palette) { isEditing = true }
+            // Until he writes, the way in is the card's foot, as on every writing card.
+            if !answer.isEmpty {
+                WeekWordsBox(text: answer, placeholder: "In your words", palette: palette) { write() }
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 /// again whenever the app or the screen goes away, so the app can be shown without showing them.
 /// Pushed from the drawer as `.money`.
 struct MoneyView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel: MoneyViewModel
     @State private var showsMarket = false
     @State private var showsSpending = false
@@ -92,7 +93,7 @@ struct MoneyView: View {
 
     /// The Daily Brief's own question, asked here so Money is never a dead end. The choice is shared.
     private func workspacePicker(_ paths: [String]) -> some View {
-        List {
+        HXList {
             Section {
                 ForEach(paths, id: \.self) { path in
                     Button { Task { await viewModel.chooseWorkspace(path) } } label: {
@@ -290,10 +291,10 @@ struct MoneyView: View {
 
     private func accounts(_ snapshot: MoneySnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HXSectionHeader(title: "Accounts", trailing: "\(snapshot.accounts.count)")
+            HXSectionHeader(title: "Accounts", count: snapshot.accounts.count)
             VStack(spacing: 0) {
                 ForEach(Array(snapshot.accounts.enumerated()), id: \.element.id) { offset, account in
-                    if offset > 0 { Divider().overlay(Color.hxSeparator).padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     accountRow(account, staleDays: snapshot.staleEntry(for: account)?.ageDays)
                 }
             }
@@ -308,7 +309,7 @@ struct MoneyView: View {
                 Text(verbatim: account.name)
                     .font(AppFont.subheadline(weight: .medium))
                     .foregroundStyle(Color.hxTextPrimary)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 HStack(spacing: 4) {
                     if let staleDays {
                         Circle().fill(Color.hxWarning).frame(width: 6, height: 6).accessibilityHidden(true)
@@ -322,7 +323,8 @@ struct MoneyView: View {
                 .lineLimit(staleDays == nil ? 1 : 2)
             }
             Spacer(minLength: 4)
-            MoneySparkline(values: account.spark, color: color)
+            // At accessibility sizes the name needs the sparkline's room.
+            if !dynamicTypeSize.isAccessibilitySize { MoneySparkline(values: account.spark, color: color) }
             VStack(alignment: .trailing, spacing: 3) {
                 Text(verbatim: MoneyFormat.balance(account, hidden: viewModel.isHidden))
                     .font(AppFont.subheadline())
@@ -335,7 +337,7 @@ struct MoneyView: View {
             .monospacedDigit()
             .frame(minWidth: 84, alignment: .trailing)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
@@ -396,6 +398,7 @@ private struct MoneyHeadline: View {
             Text(verbatim: "Net worth")
                 .font(AppFont.caption(weight: .semibold))
                 .foregroundStyle(HermexPaper.money.glow)
+                .padding(.bottom, HXSpace.sm)
             // Not a button: a tap on the number is the first thing someone shown the phone does.
             Text(verbatim: MoneyFormat.amount(viewModel.displayedValue, hidden: viewModel.isHidden))
                 .font(AppFont.display(style: .largeTitle, weight: .semibold))

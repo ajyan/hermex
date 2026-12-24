@@ -240,3 +240,149 @@ enum HostedWindow {
         return nil
     }
 }
+
+/// What a card's own view pins to the deck's foot, and that a failed read says so.
+@MainActor
+final class DeckCardFootTests: XCTestCase {
+    static let ideaJSON = """
+    {"version": 1, "date": "2026-11-10", "kind": "morning", "cards": [
+      {"id": "idea", "type": "reflect", "kind": "idea", "act": "ideas", "source": "A sample book", "title": "Small steps outlast big plans",
+       "body": "A plan you can start today beats one you admire.", "question": "What could you start today?"},
+      {"id": "story", "type": "prompt", "kind": "story", "files_to": "story", "title": "Tell it in a minute", "question": "When did a plan change on you?",
+       "techniques": [{"id": "pause", "name": "The pause", "how": "Stop before the turn."}, {"id": "hands", "name": "Open hands", "how": "Keep them in the shot."}]},
+      {"id": "money", "type": "week_money", "title": "Your week in money", "week_start": "2026-10-12"}
+    ]}
+    """
+
+    static func deck(_ json: String, name: String = "2026-11-10.morning.json", contents: [String: String] = [:],
+                     now: Date = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 9))!) async throws -> DailyDeckViewModel {
+        let suite = "DeckCardFootTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let store = DailyDeckStore(defaults: defaults)
+        let server = URL(string: "https://card-foot-tests.invalid")!
+        store.setWorkspace("/vault", for: server)
+        let client = ScriptedDailyDeckClient(workspaces: [], names: [name], deck: json)
+        client.files = contents
+        let model = DailyDeckViewModel(server: server, client: client, store: store, now: { now })
+        await model.load()
+        return model
+    }
+
+    /// The foot redraws when the choice it acts on changes, not only when its words do.
+    func testFootActionChangesWithWhatItActsOn() {
+        let monday = DeckFootAction(title: "Keep this one", symbol: "checkmark", id: "mon") {}
+        XCTAssertEqual(monday, DeckFootAction(title: "Keep this one", symbol: "checkmark", id: "mon") {})
+        XCTAssertNotEqual(monday, DeckFootAction(title: "Keep this one", symbol: "checkmark", id: "tue") {})
+    }
+
+    /// A night with no hours or rating leaves them out instead of reading "– h".
+    func testStackedNightLeavesOutWhatIsMissing() throws {
+        let history = try SleepHistory.decode(Data("""
+        {"generated":"2026-10-18","columns":["date","sleep_hours","bed","awake_count","quality"],
+         "nights":[["2026-10-17",null,"2026-10-16T23:40",1,null],["2026-10-18",7.4,"2026-10-17T23:05",2,3]],"stages":{}}
+        """.utf8))
+        let lines = history.nights.sorted { $0.date < $1.date }.map {
+            SleepNightsTable.stackedLine($0, cells: ["", "11:40 pm", "7.4", "\(Int($0.wakeUps ?? 0))", "Good"])
+        }
+        XCTAssertEqual(lines, ["Bedtime 11:40 pm · 1 wake-up", "Bedtime 11:40 pm · 7.4 h · 2 wake-ups · Good"])
+    }
+
+    func testStoryPinsRecordToTheFoot() async throws {
+        let model = try await Self.deck(Self.ideaJSON)
+        let index = try XCTUnwrap(model.visiblePages.firstIndex { $0.id == "story" })
+        model.index = index
+        let window = try HostedWindow.show(VStack {
+            Button("Hosted probe") {}
+            DeckPageView(page: model.visiblePages[index], viewModel: model, file: {})
+        })
+        defer { HostedWindow.close(window) }
+        await settle(window, passes: 20)
+        try XCTSkipUnless(HostedWindow.element("Hosted probe", in: window) != nil,
+                          "This toolchain does not expose the SwiftUI accessibility tree")
+        let record = try XCTUnwrap(HostedWindow.element("Record · 1 min", in: window))
+        XCTAssertGreaterThan(record.accessibilityFrame.minY, 700, "at the card's foot, not in its words")
+    }
+
+    /// A read that failed offers Try again instead of saying the week has no spending.
+    func testWeekMoneySaysWhenItsReadFailed() async throws {
+        let model = try await Self.deck(Self.ideaJSON, contents: [MoneyPaths.spending: "not json"])
+        let index = try XCTUnwrap(model.visiblePages.firstIndex { $0.id == "money" })
+        model.index = index
+        let window = try HostedWindow.show(VStack {
+            Button("Hosted probe") {}
+            DeckPageView(page: model.visiblePages[index], viewModel: model, file: {})
+        })
+        defer { HostedWindow.close(window) }
+        await settle(window, passes: 20)
+        try XCTSkipUnless(HostedWindow.element("Hosted probe", in: window) != nil,
+                          "This toolchain does not expose the SwiftUI accessibility tree")
+        XCTAssertNotNil(HostedWindow.element(HXFailedView.retryLabel, in: window))
+    }
+
+    /// Writes the idea, story, review, Sleep and Body cards as PNGs, light and dark, only when `DECK_RENDERS`
+    /// names a folder (`TEST_RUNNER_DECK_RENDERS=<folder>`). Invented data only.
+    func testRenderCardsForReview() async throws {
+        guard let folder = ProcessInfo.processInfo.environment["DECK_RENDERS"] else {
+            throw XCTSkip("Set TEST_RUNNER_DECK_RENDERS to write review renders")
+        }
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(true) }
+        let directory = URL(fileURLWithPath: folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        func day(_ month: Int, _ day: Int) -> Date { Calendar.current.date(from: DateComponents(year: 2026, month: month, day: day, hour: 9))! }
+
+        for (name, json, file, now) in [("day", Self.ideaJSON, "2026-11-10.morning.json", day(11, 10)),
+                                        ("week", WeeklyReviewV4Tests.deckJSON, "2026-11-01.morning.json", day(11, 1)),
+                                        ("week5", WeeklyReviewV4Tests.v5JSON, "2026-12-13.morning.json", day(12, 13)),
+                                        ("month", MonthlyReviewModelTests.deckJSON, "2026-10-31.morning.json", day(10, 31))] {
+            let model = try await Self.deck(json, name: file, now: now)
+            XCTAssertFalse(model.visiblePages.isEmpty, name)
+            for (index, page) in model.visiblePages.enumerated() {
+                model.index = index
+                try await render(DeckPageView(page: page, viewModel: model, file: {}).padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color.hxCanvas.ignoresSafeArea()), height: 874, to: directory, name: "\(name)-\(page.id)")
+            }
+        }
+
+        let home = try PrepDecoding.decode(BodyHome.self, from: BodyModelsTests.fixture("home.json"))
+        let client = FakeBodyClient()
+        client.homeResults = [.success(home)]
+        try await render(NavigationStack { BodyHomeView(client: client, onOpen: { _ in }) }, height: 1500, to: directory, name: "body")
+
+        let calendar = Calendar.current
+        let nights = (0..<30).reversed().map { back -> String in
+            let date = calendar.date(byAdding: .day, value: -back, to: day(10, 18))!
+            let wake = SleepNight.dayFormatter.string(from: date)
+            let bed = SleepNight.dayFormatter.string(from: calendar.date(byAdding: .day, value: -1, to: date)!)
+            let hours = 7.0 + Double(back % 4) * 0.3
+            return "[\"\(wake)\",\(hours),8.0,\"\(bed)T23:0\(back % 9)\",\"\(wake)T07:1\(back % 9)\",\(back % 4),\(84 + back % 7),[85,104],\(2 + back % 4),\"Woke once\",90,[]]"
+        }
+        let sleep = """
+        {"generated":"2026-10-18","columns":["date","sleep_hours","sleep_need_hours","bed","wake","awake_count","hrv","hrv_band","quality","felt","performance","flags"],
+         "nights":[\(nights.joined(separator: ","))],
+         "stages":{"2026-10-18":[[0,40,"light"],[40,60,"deep"],[100,80,"light"],[180,30,"rem"],[210,8,"awake"],[218,120,"light"],[338,60,"rem"],[398,70,"light"]]}}
+        """
+        let history = try SleepHistory.decode(Data(sleep.utf8))
+        let sleepModel = SleepViewModel(today: day(10, 18)) { history }
+        await sleepModel.load()
+        for (size, name) in [(DynamicTypeSize.large, "sleep"), (.accessibility2, "sleep-large")] {
+            try await render(SleepView(viewModel: sleepModel).dynamicTypeSize(size), height: 1900, to: directory, name: name)
+        }
+    }
+
+    private func render<V: View>(_ view: V, height: CGFloat, to directory: URL, name: String) async throws {
+        for (style, suffix) in [(UIUserInterfaceStyle.light, "light"), (.dark, "dark")] {
+            let window = try HostedWindow.show(view)
+            defer { HostedWindow.close(window) }
+            window.frame = CGRect(x: 0, y: 0, width: 402, height: height)
+            window.overrideUserInterfaceStyle = style
+            // Lets the reveals, counts and the foot finish; review renders only, so nothing asserts on it.
+            try await Task.sleep(for: .seconds(2))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            try XCTUnwrap(image.pngData()).write(to: directory.appendingPathComponent("\(name)-\(suffix).png"))
+        }
+    }
+}

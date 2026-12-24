@@ -3,7 +3,7 @@ import XCTest
 
 final class MonthlyReviewModelTests: XCTestCase {
     /// A trimmed v2 monthly review as the vault's `build_monthly` writes it: one card of each kind.
-    private static let deckJSON = """
+    static let deckJSON = """
     {"version": 2, "date": "2026-10-31", "kind": "monthly", "wrapped": true,
      "cards": [
       {"id": "cover", "type": "month_cover", "title": "Slow and steady", "range": "Oct 1–31",

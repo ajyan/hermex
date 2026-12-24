@@ -125,7 +125,7 @@ struct MoneyFixQueueRow: View {
                 }
                 MoneyFixPips(filled: Array(repeating: true, count: count))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -242,7 +242,7 @@ struct MoneyFixQueueSheet: View {
     }
 
     private func page(_ merchant: MoneySpending.Unplaced) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
             header(merchant)
             if !model.unsupported {
                 VStack(alignment: .leading, spacing: 8) {
@@ -298,7 +298,7 @@ struct MoneyFixQueueSheet: View {
                         Text(verbatim: "and \(charges.count - Self.shownCharges) more")
                             .font(AppFont.caption())
                             .foregroundStyle(.hxSecondary)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, HXSpace.cardInset)
                             .padding(.vertical, 6)
                     }
                 }

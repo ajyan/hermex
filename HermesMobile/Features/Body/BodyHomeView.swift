@@ -14,11 +14,15 @@ struct BodyHomeView: View {
     private let onOpen: (ShellPushDestination) -> Void
 
     init(server: URL, onAPIError: @escaping (Error) -> Void, onOpen: @escaping (ShellPushDestination) -> Void) {
+        self.init(client: APIClientBodyAdapter(apiClient: APIClient(baseURL: server)), onAPIError: onAPIError,
+                  cache: ModuleHomeCache.shared.slot(for: server), onOpen: onOpen)
+    }
+
+    init(client: BodyDataClient, onAPIError: @escaping (Error) -> Void = { _ in }, cache: ModuleHomeCache.Slot? = nil,
+         onOpen: @escaping (ShellPushDestination) -> Void) {
         self.onOpen = onOpen
-        let client = APIClientBodyAdapter(apiClient: APIClient(baseURL: server))
         self.client = client
-        _viewModel = State(initialValue: BodyHomeViewModel(
-            client: client, onAPIError: onAPIError, cache: ModuleHomeCache.shared.slot(for: server)))
+        _viewModel = State(initialValue: BodyHomeViewModel(client: client, onAPIError: onAPIError, cache: cache))
     }
 
     private var paper: HermexPaper { .training }
@@ -162,7 +166,7 @@ struct BodyHomeView: View {
     private func upNext(_ home: BodyHome) -> some View {
         let doneToday = BodyHomeCopy.doneToday(home.sessions, today: BodyHomeCopy.localDay(.now))
         return HXCard(.glow(paper), title: home.next?.label ?? doneToday ?? idleLine(home),
-               titleStyle: home.next == nil ? .title3 : .title, spacing: 12) {
+               titleStyle: home.next == nil ? .title3 : .title2, spacing: 12) {
             if home.next != nil {
                 Text(verbatim: doneToday.map { "\($0) · Up next" } ?? "Up next")
                     .font(AppFont.caption(weight: .semibold))
@@ -202,10 +206,7 @@ struct BodyHomeView: View {
             if let next = home.next {
                 let others = BodyHomeCopy.otherDays(
                     than: next.day, sessions: home.sessions, today: BodyHomeCopy.localDay(.now))
-                // Side by side when they fit; stacked at large text sizes.
-                VStack(spacing: 4) { startButtons(next, others: others) }
-                    .environment(\.hxPaper, paper)
-                    .padding(.top, 4)
+                VStack(spacing: HXSpace.md) { startButtons(next, others: others) }
             } else {
                 let days = BodyHomeCopy.otherDays(
                     than: "", sessions: home.sessions, today: BodyHomeCopy.localDay(.now))
@@ -244,14 +245,17 @@ struct BodyHomeView: View {
         return "Nothing is scheduled."
     }
 
-    /// Start, and the Other day menu when a day is left to switch to.
+    /// The Other day menu when a day is left to switch to, then Start at the card's foot, under its hairline.
     @ViewBuilder
     private func startButtons(_ next: BodyNext, others: [String]) -> some View {
-        NavigationLink(value: ShellPushDestination.bodyWorkout(nil)) {
-            Text(verbatim: "Start \(next.label)").bodyPrimaryHeight()
+        VStack(spacing: 0) {
+            if !others.isEmpty { otherDayMenu(others) }
+            HXRowDivider()
         }
-        .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
-        if !others.isEmpty { otherDayMenu(others) }
+        NavigationLink(value: ShellPushDestination.bodyWorkout(nil)) {
+            Text(verbatim: "Start \(next.label)")
+        }
+        .buttonStyle(.hxPrimary(.large))
     }
 
     private func otherDayMenu(_ days: [String]) -> some View {
@@ -263,7 +267,7 @@ struct BodyHomeView: View {
             Text(verbatim: "Lift a different day")
                 .font(AppFont.subheadline())
                 .foregroundStyle(paper.glow)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
         }
         .accessibilityHint(Text(verbatim: "Do a different day"))
     }
@@ -292,7 +296,7 @@ struct BodyHomeView: View {
                     BodyActivePips(active: active)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCard()
@@ -330,7 +334,7 @@ struct BodyHomeView: View {
                     .font(AppFont.caption())
                     .foregroundStyle(Color.hxTextSecondary)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, HXSpace.cardInset)
                 .padding(.vertical, 11)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
@@ -352,7 +356,7 @@ struct BodyHomeView: View {
                     Text(verbatim: group.title)
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(paper.glow)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, HXSpace.cardInset)
                         .padding(.top, 12)
                         .padding(.bottom, 2)
                         .accessibilityAddTraits(.isHeader)
@@ -391,7 +395,7 @@ struct BodyHomeView: View {
             .font(AppFont.caption())
             BodyChevron()
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 11)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -467,7 +471,7 @@ struct BodyHomeView: View {
         } label: {
             Label { Text(verbatim: "Log yoga") } icon: { Image(systemName: "plus") }
                 .font(AppFont.subheadline())
-                .padding(.horizontal, 14)
+                .padding(.horizontal, HXSpace.cardInset)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }
@@ -512,7 +516,7 @@ struct BodyHomeView: View {
             }
             if row.isLift { BodyChevron() }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 11)
         .frame(minHeight: 44)
         .contentShape(Rectangle())

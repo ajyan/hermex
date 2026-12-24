@@ -76,7 +76,7 @@ struct LiftFormView: View {
     /// Hulcher's focus on a wash card in Body's paper: the lift's diagram (once it has one), the focus
     /// as the title, why, and a pip per day he has checked it.
     private func focusCard(_ focus: BodyFormFocus) -> some View {
-        HXCard(.wash(paper), title: focus.title, spacing: 10) {
+        HXCard(.wash(paper), title: focus.title, titleStyle: .title3, spacing: 10) {
             BodyCoachKicker(text: "Hulcher · your focus")
             CueDiagramSlot(liftID: id, large: true)
         } content: {
@@ -140,7 +140,7 @@ struct LiftFormView: View {
                         .foregroundStyle(paper.glow)
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
@@ -179,7 +179,7 @@ struct LiftFormView: View {
                             .foregroundStyle(.hxSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, HXSpace.cardInset)
                     .padding(.vertical, 11)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)

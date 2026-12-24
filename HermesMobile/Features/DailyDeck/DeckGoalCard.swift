@@ -54,6 +54,7 @@ struct DeckGoalCard: View {
     private var placeholder: some View {
         Text(verbatim: card.title ?? "Your goals")
             .font(AppFont.display(style: .title2, weight: .semibold))
+            .foregroundStyle(palette.headline(for: card.title ?? ""))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 30)
         if let fallback = card.fallback {
@@ -64,20 +65,13 @@ struct DeckGoalCard: View {
                 .padding(.top, 14)
         }
         if let model, case .failed = model.state {
-            Button {
-                Task { await model.load() }
-            } label: {
-                Label { Text(verbatim: "Try again") } icon: { Image(systemName: "arrow.clockwise") }
-                    .font(AppFont.subheadline(weight: .semibold))
-                    .foregroundStyle(palette.ink)
-            }
-            .buttonStyle(.hxPress(.row))
-            .padding(.top, 14)
+            HXFailedView(title: "Couldn't load your goals", style: .inline) { Task { await model.load() } }
+                .padding(.top, HXSpace.md)
         }
     }
 
     private var divider: some View {
-        Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5)
+        HXRowDivider()
     }
 }
 
@@ -98,6 +92,7 @@ private struct GoalCheckInSection: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: goal.title)
                 .font(AppFont.display(style: .title2, weight: .semibold))
+                .foregroundStyle(palette.headline(for: goal.title))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, 30)
             if let days = goal.daysLeft, days >= 0 {
@@ -108,7 +103,7 @@ private struct GoalCheckInSection: View {
             if !yesterday.isEmpty {
                 header("Yesterday")
                 ForEach(Array(yesterday.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5) }
+                    if index > 0 { HXRowDivider() }
                     GoalCommitmentRow(row: row, day: .yesterday, date: home.yesterday, tint: tint,
                                       isPending: model.isPending(goal.slug, .commitment(row.id)),
                                       atRisk: goal.flags.missTwice.contains(row.id)) { status in
@@ -119,7 +114,7 @@ private struct GoalCheckInSection: View {
             if !items.isEmpty {
                 header("This week")
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5) }
+                    if index > 0 { HXRowDivider() }
                     GoalItemRow(
                         row: row, tint: tint,
                         isPending: model.isPending(goal.slug, .commitment(row.id)),
@@ -132,7 +127,7 @@ private struct GoalCheckInSection: View {
             if !today.isEmpty || !goal.dailyChecks.isEmpty || !cues.isEmpty {
                 header("Today")
                 ForEach(Array(today.enumerated()), id: \.element.id) { index, row in
-                    if index > 0 { Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5) }
+                    if index > 0 { HXRowDivider() }
                     GoalCommitmentRow(row: row, day: .today, date: home.today, tint: tint,
                                       isPending: model.isPending(goal.slug, .commitment(row.id))) { status in
                         Task { await model.checkIn(slug: goal.slug, commitment: row.id, status: status, day: .today) }
@@ -158,8 +153,7 @@ private struct GoalCheckInSection: View {
                 ForEach(cues) { row in
                     Text(verbatim: "\(GoalsCopy.shortTitle(row.action)): \(row.cue)")
                         .font(AppFont.subheadline())
-                        // Supporting text on the paper is its glow, full strength: gray fails on dark cards.
-                        .foregroundStyle(palette.ink)
+                        .foregroundStyle(.hxSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 6)
                 }

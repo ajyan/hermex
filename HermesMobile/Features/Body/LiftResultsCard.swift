@@ -80,7 +80,7 @@ private struct LiftResultRow: View {
             }
             if showsChevron { BodyChevron() }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 11)
         .frame(minHeight: 44)
         .contentShape(Rectangle())

@@ -149,13 +149,13 @@ struct DeckCardView: View {
     @State private var endInView = false
     /// The card's main invitation ("Write a reflection"), pinned to the card's foot until he has written.
     @State private var footInvitation: String?
+    /// A card's own main action ("Record", "Keep this one"), pinned to the foot the same way.
+    @State private var footAction: DeckFootAction?
     /// A lesson card's step, which its foot button walks.
     @State private var lessonStep = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Between rows of 44 pt choice chips: none, since the touch height already parts them, until large text
-    /// fills that height.
-    private var chipRowGap: CGFloat { dynamicTypeSize.isAccessibilitySize ? HXSpace.sm : 0 }
+    private var chipRowGap: CGFloat { dynamicTypeSize.chipRowGap }
 
     var body: some View {
         ScrollView {
@@ -224,12 +224,15 @@ struct DeckCardView: View {
                     }
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, HXSpace.glowInset)
             .padding(.top, 28)
-            .padding(.bottom, 32)
+            .padding(.bottom, HXSpace.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onPreferenceChange(DeckFootInvitationKey.self) { invitation in
                 withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { footInvitation = invitation }
+            }
+            .onPreferenceChange(DeckFootActionKey.self) { action in
+                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { footAction = action }
             }
         }
         .scrollIndicators(.hidden)
@@ -237,11 +240,12 @@ struct DeckCardView: View {
         .moreBelowHint(fill: palette.paper, mark: palette.ink)
         .swipeUpForFeedback(mark: palette.ink, action: feedback)
         .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+        .preference(key: HXCardHasFootKey.self, value: hasFoot)
         .overlay(alignment: .topTrailing) {
             // A card that names its kind in its first line doesn't wear the corner mark too.
             if !showsKindLabel {
                 Image(systemName: palette.symbol)
-                    .font(.system(.body, weight: .medium))
+                    .font(AppFont.body(weight: .medium))
                     .foregroundStyle(palette.ink.opacity(0.35))
                     .padding(18)
                     .accessibilityHidden(true)
@@ -372,7 +376,7 @@ struct DeckCardView: View {
 
     /// An idea card, in the one order every idea card has: its kind line (saying "summary" when it was written
     /// without the source's text), the idea as a sentence, the source's lines in the serif, the take, what he
-    /// wrote that it links to, the diagram, one question, the answer box, and Next at the foot.
+    /// wrote that it links to, the diagram, one question and the answer box. Next is pinned to the foot (`foot`).
     @ViewBuilder
     private var idea: some View {
         let idea = DeckIdea(card, palette: palette)
@@ -383,7 +387,7 @@ struct DeckCardView: View {
                 .foregroundStyle(palette.headline(for: sentence))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
+                .padding(.top, HXSpace.md)
                 .textSelection(.enabled)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -409,24 +413,16 @@ struct DeckCardView: View {
         if let found = viewModel.connections[card.id], openBrainRoute.isAvailable, !isOpenCard {
             connections(found).padding(.top, HXSpace.md)
         }
-        if let nextCard {
-            Button(action: nextCard) {
-                Text(verbatim: "Next")
-                    .font(AppFont.body(weight: .semibold))
-                    .foregroundStyle(palette.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.ink, in: Capsule())
-            }
-            .buttonStyle(.chatTactile(.capsule))
-            .padding(.top, 16)
-            .accessibilityHint(Text(verbatim: "Shows the next card"))
-        }
     }
 
-    /// Turns to the next card, from the card on top; nil when it's open by itself or the last one.
+    /// Turns to the next card; nil when it's open by itself or the last one. The card waiting under the stack has
+    /// it too, so its foot doesn't arrive as the page turns, but only the card on top acts on it.
     private var nextCard: (() -> Void)? {
-        guard !isOpen, viewModel.currentCardID == card.id, viewModel.index < viewModel.visiblePages.count - 1 else { return nil }
-        return { withAnimation(reduceMotion ? HXMotion.crossfade : HXMotion.card(reduceMotion: reduceMotion)) { viewModel.index += 1 } }
+        guard !isOpen, let last = viewModel.visiblePages.last, last.id != card.id else { return nil }
+        return {
+            guard viewModel.currentCardID == card.id, viewModel.index < viewModel.visiblePages.count - 1 else { return }
+            withAnimation(reduceMotion ? HXMotion.crossfade : HXMotion.card(reduceMotion: reduceMotion)) { viewModel.index += 1 }
+        }
     }
 
     // MARK: Deck by job
@@ -439,7 +435,7 @@ struct DeckCardView: View {
     private var showsKindLabel: Bool {
         switch card.type {
         case .close: DeckAct.isByJob(viewModel.visiblePages)
-        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStoryPick || card.look != nil
+        case .prompt, .reflect, .item, .unknown: isJobCard || card.isIdea || card.isMandarin || card.isStory || card.isStoryPick || card.look != nil
         case .training, .weekMoney, .habits: true
         case .lesson: card.lesson != nil
         default: false
@@ -461,10 +457,10 @@ struct DeckCardView: View {
             // there is no "Not this one" and no "Tell Atlas more"; the foot opens the story.
             DeckPhotoView(photo: photo, server: viewModel.server, paper: palette.colors,
                           load: { await viewModel.deckPhotoData(id: $0) }, opensFull: true)
-                .padding(.top, 14)
+                .padding(.top, HXSpace.md)
         } else if let photo = card.photo, card.thread != nil || card.type == .prompt {
             // A Looking back photo, with "Not this one" under it, above the question it asks.
-            photoBlock(photo).padding(.top, 14)
+            photoBlock(photo).padding(.top, HXSpace.md)
         }
         if let title {
             Text(card.markdown(title))
@@ -473,7 +469,7 @@ struct DeckCardView: View {
                 .foregroundStyle(palette.headline(for: title))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
+                .padding(.top, HXSpace.md)
                 .textSelection(.enabled)
                 .id(title)
                 .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
@@ -526,7 +522,7 @@ struct DeckCardView: View {
         .padding(.top, showsInline ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .top) {
-            if showsInline { Rectangle().fill(palette.edge).frame(height: 0.5) }
+            if showsInline { HXRowDivider() }
         }
         .padding(.top, showsInline ? 24 : 0)
     }
@@ -791,14 +787,33 @@ struct DeckCardView: View {
     private var foot: some View {
         if let footInvitation {
             footBar { writeButton(footInvitation) }
+        } else if let footAction {
+            footBar {
+                Button { if swipeGuard.allowsTap() { footAction.perform() } } label: {
+                    Label { Text(verbatim: footAction.title) } icon: { Image(systemName: footAction.symbol) }
+                }
+                .buttonStyle(.hxPrimary(.large))
+            }
         } else if let lesson = card.lesson, DeckLessonFoot.hasButton(lesson, step: lessonStep, next: nextCard) {
             footBar { DeckLessonFoot(lesson: lesson, step: $lessonStep, next: nextCard) }
+        } else if card.isIdea, let nextCard {
+            footBar {
+                Button(action: nextCard) { Text(verbatim: "Next") }
+                    .buttonStyle(.hxPrimary(.large))
+                    .accessibilityHint(Text(verbatim: "Shows the next card"))
+            }
         }
+    }
+
+    /// Whether `foot` shows a button, so the open card's own link takes the quieter style under it.
+    private var hasFoot: Bool {
+        footInvitation != nil || footAction != nil || (card.isIdea && nextCard != nil)
+            || card.lesson.map { DeckLessonFoot.hasButton($0, step: lessonStep, next: nextCard) } == true
     }
 
     private func footBar(@ViewBuilder _ button: () -> some View) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(palette.edge).frame(height: 0.5)
+            HXRowDivider()
             button()
                 .padding(.horizontal, HXSpace.glowInset)
                 .padding(.top, HXSpace.md)
@@ -817,7 +832,7 @@ struct DeckCardView: View {
                 .foregroundStyle(palette.secondaryInk)
             FlowRow(spacing: 6, rowSpacing: chipRowGap) {
                 ForEach(card.returns) { option in
-                    ChoiceButton(title: option.label, isSelected: chosen == option.id, minHitHeight: 44) {
+                    ChoiceButton(title: option.label, isSelected: chosen == option.id) {
                         viewModel.setReturns(option.id, for: card)
                     }
                     .accessibilityLabel(Text(verbatim: "Comes back in \(option.label)"))
@@ -836,7 +851,7 @@ struct DeckCardView: View {
                         .font(AppFont.subheadline(weight: .semibold))
                     FlowRow(spacing: 4) {
                         ForEach(1...10, id: \.self) { score in
-                            ChoiceButton(title: "\(score)", isSelected: scores[trait] == score, compact: true, minHitHeight: 44) {
+                            ChoiceButton(title: "\(score)", isSelected: scores[trait] == score, compact: true) {
                                 viewModel.rateTrait(trait, score, for: card)
                             }
                             .accessibilityLabel(Text(verbatim: "\(trait) \(score) of 10"))
@@ -861,7 +876,7 @@ struct DeckCardView: View {
             .padding(.trailing, 30)
         FlowRow(spacing: 8, rowSpacing: chipRowGap) {
             ForEach(Array(card.scale.enumerated()), id: \.offset) { index, label in
-                ChoiceButton(title: label, isSelected: rating == index + 1, minHitHeight: 44) {
+                ChoiceButton(title: label, isSelected: rating == index + 1) {
                     // The first rating opens last night's numbers under the chips.
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.rate(index + 1, for: card) }
                 }
@@ -875,7 +890,7 @@ struct DeckCardView: View {
                 .padding(.top, 20)
             FlowRow(spacing: 8, rowSpacing: chipRowGap) {
                 ForEach(card.tags) { tag in
-                    ChoiceButton(title: tag.label, isSelected: tapped.contains(tag.id), minHitHeight: 44) {
+                    ChoiceButton(title: tag.label, isSelected: tapped.contains(tag.id)) {
                         viewModel.toggleTag(tag.id, for: card)
                     }
                 }
@@ -894,9 +909,11 @@ struct DeckCardView: View {
                     Label { Text(verbatim: "Show last night") } icon: { Image(systemName: "chart.bar") }
                         .font(AppFont.subheadline(weight: .semibold))
                         .foregroundStyle(palette.ink)
+                        .frame(minHeight: HXSpace.rowCompact)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
-                .padding(.top, 22)
+                .padding(.top, HXSpace.md)
             }
         }
         reflection("Add a note").padding(.top, 24)
@@ -914,7 +931,7 @@ struct DeckCardView: View {
             .foregroundStyle(palette.headline(for: card.question ?? ""))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 30)
-        FlowRow(spacing: 8) {
+        FlowRow(spacing: HXSpace.sm, rowSpacing: chipRowGap) {
             ForEach(card.options) { option in
                 ChoiceButton(title: option.label, isSelected: answer?.action == option.id) {
                     // The pick opens "Make it again?" under the chips, or closes it.
@@ -1008,11 +1025,11 @@ struct DeckCardView: View {
                 .padding(.top, HXSpace.md)
             FlowRow(spacing: HXSpace.sm, rowSpacing: chipRowGap) {
                 ForEach(offered, id: \.self) { option in
-                    ChoiceButton(title: DeckClock.label(option), isSelected: time == option, minHitHeight: 44) {
+                    ChoiceButton(title: DeckClock.label(option), isSelected: time == option) {
                         viewModel.setTime(time == option ? nil : option, for: card)
                     }
                 }
-                ChoiceButton(title: "Other", isSelected: isOther, minHitHeight: 44) {
+                ChoiceButton(title: "Other", isSelected: isOther) {
                     viewModel.setTime(isOther ? nil : DeckClock.nextHour(after: Date(), avoiding: offered), for: card)
                 }
             }
@@ -1193,7 +1210,7 @@ struct DeckCardView: View {
                 .monospacedDigit()
         }
         .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5) }
+        .overlay(alignment: .top) { HXRowDivider() }
         .accessibilityElement(children: .combine)
     }
 
@@ -1291,12 +1308,16 @@ struct DeckCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if more {
-                Button(showsFullIntention ? "Less" : "More") {
+                Button {
                     withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { showsFullIntention.toggle() }
+                } label: {
+                    Text(verbatim: showsFullIntention ? "Less" : "More")
+                        .font(AppFont.subheadline(weight: .semibold))
+                        .foregroundStyle(Color.accentColor) // design-drift: allow the opener is a neutral card, and its tint is the ink
+                        .frame(minHeight: HXSpace.rowCompact)
+                        .contentShape(Rectangle())
                 }
-                .font(AppFont.subheadline(weight: .semibold))
-                .buttonStyle(.borderless)
-                .tint(Color.accentColor)
+                .buttonStyle(.hxPress(.row))
                 .accessibilityHint(Text(verbatim: showsFullIntention ? "Shows the short line" : "Shows your intention in full"))
             }
         }
@@ -1334,14 +1355,8 @@ struct DeckCardView: View {
             AccessibilityNotification.Announcement("New question: \(shownQuestion)").post()
         } label: {
             Label { Text(verbatim: "New question") } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
-                .font(AppFont.body(weight: .semibold))
-                .foregroundStyle(palette.ink)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(palette.colors.wash, in: Capsule())
-                .overlay(Capsule().strokeBorder(palette.colors.edge, lineWidth: 0.5))
-                .contentShape(Capsule())
         }
-        .buttonStyle(.chatTactile(.capsule))
+        .buttonStyle(.hxSecondary(.large))
         .padding(.top, 18)
         .accessibilityLabel(Text(verbatim: "New question"))
         .accessibilityHint(Text(verbatim: "Shows another question for this week"))
@@ -1418,7 +1433,7 @@ struct DeckCardView: View {
                 Text(verbatim: "Nothing new since yesterday.").font(AppFont.body())
             }
             ForEach(Array(learned.enumerated()), id: \.element.id) { index, rule in
-                if index > 0 { Rectangle().fill(palette.edge).frame(height: 0.5) }
+                if index > 0 { HXRowDivider() }
                 learnedRow(rule, underHeading: true)
             }
         }
@@ -1597,7 +1612,7 @@ private struct RecapList: View {
             ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
                 let newGroup = index == 0 || entry.label != entries[index - 1].label
                 if newGroup && index > 0 {
-                    Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5).padding(.vertical, 14)
+                    HXRowDivider().padding(.vertical, 14)
                 }
                 if newGroup, let label = entry.label {
                     Text(verbatim: label)
@@ -1824,6 +1839,26 @@ struct DeckFootInvitationKey: PreferenceKey {
     }
 }
 
+/// A main action a card's own view pins to the foot: the button's words and symbol, and what it does.
+/// Equal while the words and `id` are, so pass as `id` whatever `perform` depends on.
+struct DeckFootAction: Equatable {
+    let title: String
+    let symbol: String
+    var id = ""
+    let perform: () -> Void
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.title == rhs.title && lhs.symbol == rhs.symbol && lhs.id == rhs.id
+    }
+}
+
+struct DeckFootActionKey: PreferenceKey {
+    static let defaultValue: DeckFootAction? = nil
+    static func reduce(value: inout DeckFootAction?, nextValue: () -> DeckFootAction?) {
+        value = nextValue() ?? value
+    }
+}
+
 /// Writing a reflection: the card's question on its own paper in the deck's writing sheet.
 private struct ReflectionSheet: View {
     let card: DeckCard
@@ -1899,21 +1934,32 @@ private struct FollowUpsPage: View {
                 // One alone leads with the person; several share a heading.
                 if cards.count > 1 {
                     Text(verbatim: "\(cards.count) follow-ups")
-                        .font(AppFont.display(style: .title, weight: .semibold))
-                        .padding(.bottom, 20)
+                        .font(AppFont.display(style: .title2, weight: .semibold))
+                        .padding(.trailing, 30)
+                        .padding(.bottom, HXSpace.lg)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(Array(cards.enumerated()), id: \.element.id) { offset, card in
-                    if offset > 0 { Divider().padding(.vertical, 16) }
+                    if offset > 0 { HXRowDivider().padding(.vertical, HXSpace.lg) }
                     FollowUpRow(card: card, viewModel: viewModel, isPage: cards.count == 1)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 28)
+            .padding(.horizontal, HXSpace.glowInset)
+            .padding(.top, 28)
+            .padding(.bottom, HXSpace.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .moreBelowHint(fill: DeckPalette.followUps.paper, mark: DeckPalette.followUps.ink)
         .swipeUpForFeedback(mark: DeckPalette.followUps.ink, action: feedback)
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: DeckPalette.followUps.symbol)
+                .font(AppFont.body(weight: .medium))
+                .foregroundStyle(DeckPalette.followUps.ink.opacity(0.35)) // design-drift: allow the corner mark is decorative
+                .padding(18)
+                .accessibilityHidden(true)
+        }
         .foregroundStyle(DeckPalette.followUps.ink)
         .environment(\.hxPaper, DeckPalette.followUps.colors)
     }
@@ -1983,7 +2029,7 @@ private struct FollowUpRow: View {
                         }
                     }
                     .font(AppFont.caption(weight: .semibold))
-                    .foregroundStyle(Color.hxTextSecondary)
+                    .foregroundStyle(palette.secondaryInk)
                     if preview.editable {
                         // The words Text sends: tap to change them before Messages opens.
                         let message = Binding(get: { editedText ?? preview.text }, set: { editedText = $0 })
@@ -2148,8 +2194,6 @@ struct ChoiceButton: View {
     var symbol: String?
     /// A narrow chip for a row of numbers, so ten fit on one line.
     var compact = false
-    /// A taller hit area than the 36 pt capsule, for choices that sit on their own (44 pt).
-    var minHitHeight: CGFloat?
     let action: () -> Void
 
     @Environment(\.hxPaper) private var paper
@@ -2181,7 +2225,8 @@ struct ChoiceButton: View {
             // card, whose fill is the same surface.
             .overlay(Capsule().strokeBorder(isSelected ? Color.clear : (paper?.edge ?? Color.hxSeparator),
                                             lineWidth: paper == nil ? 1 : 0.5))
-            .frame(minHeight: minHitHeight)
+            // The capsule is 36 pt; the touch is 44 (DESIGN.md § Space).
+            .frame(minHeight: HXSpace.rowCompact)
             .contentShape(Rectangle())
             // The pick itself: the fill and the words change on `quickState` wherever the chip is used, so a
             // call site wraps its action in an animation only for what else the pick moves.

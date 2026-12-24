@@ -125,6 +125,7 @@ struct WeekValueCard: View {
 /// Next week: the thread, the intention, the obstacle, and the if-then, drafted from his answers
 /// into the fields he hasn't touched, then the goal coach's changes to accept.
 struct WeekIntentionCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let card: DeckCard
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
@@ -170,7 +171,7 @@ struct WeekIntentionCard: View {
             if !card.changes.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(card.changes.enumerated()), id: \.element.id) { index, change in
-                        if index > 0 { WeekHairline(palette: palette) }
+                        if index > 0 { HXRowDivider() }
                         changeRow(change)
                     }
                 }
@@ -198,7 +199,7 @@ struct WeekIntentionCard: View {
             Text(verbatim: "Next week leads with")
                 .font(AppFont.subheadline(weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
-            FlowRow(spacing: 8) {
+            FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.chipRowGap) {
                 ForEach(card.fronts) { front in
                     ChoiceButton(title: front.label, isSelected: chosen == front.id) {
                         viewModel.setIntentionField("front", front.id, for: card)

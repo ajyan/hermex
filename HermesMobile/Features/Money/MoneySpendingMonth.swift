@@ -36,7 +36,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
 
     var body: some View {
         let worth = MoneySpendingCopy.worthALook(spending, detail)
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
             ForEach(MoneySpendingView.monthSections) { section in
                 switch section {
                 case .headline:
@@ -124,7 +124,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                 .font(AppFont.caption())
                 .foregroundStyle(Color.hxTextSecondary)
         }
-        .padding(12)
+        .padding(HXSpace.cardInset)
         .hxCard()
     }
 
@@ -139,11 +139,11 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             HXSectionHeader(title: "Worth a look", trailing: preview.toggle == nil ? "\(items.count)" : nil)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(preview.shown.enumerated()), id: \.element.id) { offset, item in
-                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     worthRow(item)
                 }
                 if let toggle = preview.toggle {
-                    HXRowDivider().padding(.leading, 12)
+                    HXRowDivider().padding(.leading, HXSpace.cardInset)
                     MoneyShowAllButton(title: toggle, showsAll: $showsAllWorth)
                 }
             }
@@ -195,7 +195,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                     HXRowDivider()
                 }
                 ForEach(Array(detail.summary.categories.enumerated()), id: \.element.id) { offset, category in
-                    if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                    if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     categoryRow(category)
                 }
             }
@@ -215,19 +215,19 @@ struct MoneySpendingMonthSections<Rest: View>: View {
             VStack(spacing: 0) {
                 if let unplaced { MoneyFixQueueRow(count: spending.unplaced.count, open: unplaced) }
                 if let paybacks {
-                    if unplaced != nil { HXRowDivider().padding(.leading, 12) }
+                    if unplaced != nil { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     MoneyFixingLinkRow(title: "Paid back?", count: spending.paybacks.count, waiting: "to match",
                                        spoken: spending.paybacks.count == 1 ? "1 payment in to match" : "\(spending.paybacks.count) payments in to match",
                                        hint: "Links Venmo and Zelle payments to the charges they pay back", open: paybacks)
                 }
                 if let guessed {
-                    if unplaced != nil || paybacks != nil { HXRowDivider().padding(.leading, 12) }
+                    if unplaced != nil || paybacks != nil { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     MoneyFixingLinkRow(title: "Guessed by Atlas", count: spending.guessed.count, waiting: "to look at",
                                        spoken: spending.guessed.count == 1 ? "1 merchant guessed by Atlas" : "\(spending.guessed.count) merchants guessed by Atlas",
                                        hint: "Lists what Atlas placed on its own, to keep or move", open: guessed)
                 }
                 if let openFixes {
-                    if unplaced != nil || paybacks != nil || guessed != nil { HXRowDivider().padding(.leading, 12) }
+                    if unplaced != nil || paybacks != nil || guessed != nil { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                     MoneyYourFixesRow(count: fixCount, open: openFixes)
                 }
             }
@@ -263,7 +263,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                     }
                     .monospacedDigit()
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, HXSpace.cardInset)
                 .padding(.vertical, 10)
                 .background(isOpen ? Color(uiColor: .tertiarySystemFill) : .clear, in: Rectangle())
                 .contentShape(Rectangle())
@@ -292,14 +292,13 @@ struct MoneySpendingMonthSections<Rest: View>: View {
         FlowRow(spacing: 8) {
             ForEach(category.subs) { sub in
                 let id = "\(category.key)|\(sub.id)"
-                ChoiceButton(title: "\(sub.name) \(MoneyFormat.cents(sub.amount, hidden: hidden))", isSelected: pickedSub == id,
-                             minHitHeight: 44) {
+                ChoiceButton(title: "\(sub.name) \(MoneyFormat.cents(sub.amount, hidden: hidden))", isSelected: pickedSub == id) {
                     withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { pickedSub = pickedSub == id ? nil : id }
                 }
                 .accessibilityHint(Text(verbatim: pickedSub == id ? "Shows every charge in the group" : "Shows only these charges"))
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 6)
     }
 
@@ -323,7 +322,7 @@ struct MoneySpendingMonthSections<Rest: View>: View {
                     Text(verbatim: MoneySpendingCopy.weekdayLabel(group.day))
                         .font(AppFont.caption(weight: .medium))
                         .foregroundStyle(Color.hxTextSecondary)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, HXSpace.cardInset)
                         .padding(.top, 8)
                         .padding(.bottom, 2)
                         .accessibilityAddTraits(.isHeader)
@@ -406,7 +405,7 @@ struct MoneyRowsCard<Item: Identifiable, Row: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { offset, item in
-                if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                 row(item)
             }
         }
@@ -581,7 +580,7 @@ struct MoneyTransactionRow: View {
                 .foregroundStyle(Color.hxTextPrimary)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 6)
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)

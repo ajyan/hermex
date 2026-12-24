@@ -16,7 +16,7 @@ struct MoneyChart: View {
         Chart {
             if let first = points.first {
                 RuleMark(y: .value("Start", first.v))
-                    .foregroundStyle(Color.hxTextSecondary.opacity(0.5))
+                    .foregroundStyle(HermexPaper.money.edge)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [1, 4]))
             }
             ForEach(estimated) { point in
@@ -31,7 +31,7 @@ struct MoneyChart: View {
             }
             if let scrubbed {
                 RuleMark(x: .value("Day", scrubbed.date))
-                    .foregroundStyle(Color.hxTextSecondary.opacity(0.6))
+                    .foregroundStyle(HermexPaper.money.secondaryInk)
                     .lineStyle(StrokeStyle(lineWidth: 1))
                 PointMark(x: .value("Day", scrubbed.date), y: .value("Net worth", scrubbed.v))
                     .foregroundStyle(color)

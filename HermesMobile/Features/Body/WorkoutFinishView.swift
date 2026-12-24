@@ -49,7 +49,7 @@ struct WorkoutFinishView: View {
     // MARK: The check
 
     private var checkCard: some View {
-        HXCard(.glow(paper), title: "How did it go?", spacing: 18) {
+        HXCard(.glow(paper), title: "How did it go?", titleStyle: .title3, spacing: HXSpace.lg) {
             question("Effort") {
                 choices($viewModel.effort, [(.easy, "Easy"), (.solid, "Solid"), (.grinder, "Grinder")])
             }
@@ -67,6 +67,7 @@ struct WorkoutFinishView: View {
                     .foregroundStyle(Color.hxDanger)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            HXRowDivider()
             saveButton
         }
         .environment(\.hxPaper, paper)
@@ -112,11 +113,11 @@ struct WorkoutFinishView: View {
                     HStack {
                         Text(verbatim: viewModel.painLifts.first { $0.id == viewModel.painLift }?.name ?? "Choose a lift")
                             .font(AppFont.body())
-                            .foregroundStyle(viewModel.painLift == nil ? Color.hxTextSecondary : Color.hxTextPrimary)
+                            .foregroundStyle(viewModel.painLift == nil ? paper.secondaryInk : Color.hxTextPrimary)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.up.chevron.down")
                             .font(AppFont.caption())
-                            .foregroundStyle(Color.hxTextSecondary)
+                            .foregroundStyle(.hxSecondary)
                             .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 12)
@@ -132,7 +133,9 @@ struct WorkoutFinishView: View {
             (Text(verbatim: "Anything else? ").font(AppFont.subheadline(weight: .semibold)).foregroundStyle(Color.hxTextPrimary)
                 + Text(verbatim: "optional").font(AppFont.subheadline()).foregroundStyle(paper.secondaryInk))
                 .accessibilityAddTraits(.isHeader)
-            TextField(text: $viewModel.note, axis: .vertical) { Text(verbatim: "How it felt, what to watch") }
+            TextField(text: $viewModel.note,
+                      prompt: Text(verbatim: "How it felt, what to watch").foregroundStyle(paper.secondaryInk),
+                      axis: .vertical) { Text(verbatim: "Anything else?") }
                 .lineLimit(1...4)
                 .font(AppFont.body())
                 .padding(.horizontal, 12)
@@ -151,9 +154,8 @@ struct WorkoutFinishView: View {
                     Text(verbatim: "Save workout")
                 }
             }
-            .bodyPrimaryHeight()
         }
-        .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
+        .buttonStyle(.hxPrimary(.large))
         .disabled(!viewModel.canSave)
     }
 
@@ -219,8 +221,8 @@ struct WorkoutFinishView: View {
 
     /// The way out once the workout is saved: back to Body home. It sits on the canvas, so it is Nous blue.
     private var doneButton: some View {
-        Button(action: onDone) { Text(verbatim: "Done").bodyPrimaryHeight() }
-            .buttonStyle(ChatDecisionButtonStyle(emphasis: .primary))
+        Button(action: onDone) { Text(verbatim: "Done") }
+            .buttonStyle(.hxPrimary(.large))
     }
 }
 

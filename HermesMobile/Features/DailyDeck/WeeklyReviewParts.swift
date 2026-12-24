@@ -74,7 +74,7 @@ struct WeekWordsBox: View {
                         .foregroundStyle(palette.ink)
                 }
                 Text(verbatim: words.isEmpty ? placeholder : words)
-                    .font(AppFont.serif(style: .subheadline))
+                    .font(words.isEmpty ? AppFont.subheadline() : AppFont.serif(style: .subheadline))
                     .foregroundStyle(words.isEmpty ? palette.secondaryInk : Color.hxTextPrimary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -125,9 +125,9 @@ struct WeekScoreRow: View {
                 ForEach(1...10, id: \.self) { segment in
                     Button { set(segment) } label: {
                         Capsule()
-                            .fill(segment <= (score ?? 0) ? palette.ink : Color.hxSeparator)
+                            .fill(segment <= (score ?? 0) ? palette.ink : palette.colors.edge)
                             .frame(height: min(segmentHeight, 14))
-                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.hxPress(.row))
@@ -144,15 +144,6 @@ struct WeekScoreRow: View {
             @unknown default: break
             }
         }
-    }
-}
-
-/// A hairline between rows, in the card's hue.
-struct WeekHairline: View {
-    let palette: DeckPalette
-
-    var body: some View {
-        Rectangle().fill(palette.ink.opacity(0.14)).frame(height: 0.5)
     }
 }
 
@@ -206,7 +197,7 @@ struct WeekAddChip: View {
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .overlay(Capsule().strokeBorder(palette.ink.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-                .frame(minHeight: 36)
+                .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))

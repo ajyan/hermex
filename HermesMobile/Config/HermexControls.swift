@@ -593,3 +593,9 @@ struct HXFilterChip: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+
+extension DynamicTypeSize {
+    /// Between rows of 44 pt choice chips: none, since the touch height already parts them, until large
+    /// text fills that height.
+    var chipRowGap: CGFloat { isAccessibilitySize ? HXSpace.sm : 0 }
+}
