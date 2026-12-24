@@ -100,6 +100,10 @@ _Avoid_: Multi-select, bulk mode
 One of the Brain's five sections over the server's second-brain vault: People, Wiki, Articles, Journal or Highlights. Each opens a list of its Brain items.
 _Avoid_: Brain section, category, collection
 
+**Topic**:
+Something his own writing keeps coming back to, gathered each night by the vault (`threads/`): his dated lines about it, and the people, saves, wiki pages and goals that belong with it. A Brain item shows the Topics it belongs to; a Topic opens in the reader. There is no list of them.
+_Avoid_: thread (in the app), theme, hub
+
 **Brain item**:
 One entry in a Brain module, identified by its module and vault id: a person, wiki page, article, journal day, book or video. It opens in the reader (books in the highlights view).
 _Avoid_: note, document, entry, page (for the item itself)

@@ -195,7 +195,7 @@ struct BrainHighlightsBookView: View {
     }
 }
 
-/// The loaded book: a header (title, author, count) over its quote cards.
+/// The loaded book: a header (title, author, count) and the topics it belongs to, over its quote cards.
 struct BrainHighlightsBookContent: View {
     let page: BrainPage
     var isShowingCachedCopy = false
@@ -209,6 +209,11 @@ struct BrainHighlightsBookContent: View {
             LazyVStack(alignment: .leading, spacing: HXSpace.md) {
                 header
                     .padding(.bottom, HXSpace.sm)
+                // Before the quotes: a book can hold hundreds, and nothing after them would be found.
+                if !page.topics.isEmpty {
+                    BrainTopicsSection(page: page, zoom: BrainTopicsSection.claims(page.topics))
+                        .padding(.bottom, HXSpace.sm)
+                }
                 if page.highlights.isEmpty {
                     Text(verbatim: "No highlights in this book yet")
                         .hxText(.rowSubtitle)
