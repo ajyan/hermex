@@ -127,7 +127,7 @@ struct MonthCoverCard: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(card.moments.enumerated()), id: \.element.id) { index, moment in
-                    if index > 0 { WeekHairline(palette: palette) }
+                    if index > 0 { HXRowDivider() }
                     momentRow(moment)
                         .opacity(revealed ? 1 : 0.35)
                         .offset(y: revealed ? 0 : 14)
@@ -343,16 +343,25 @@ struct MonthDotsCard: View {
                 .padding(.top, 18)
             }
             ForEach(Array((month?.pips ?? []).enumerated()), id: \.element.id) { index, row in
-                pips(row, delay: 0.9 + Double(index) * 0.2).padding(.top, index == 0 ? 22 : 12)
+                MonthPipRow(row: row, revealed: revealed, delay: 0.9 + Double(index) * 0.2, paper: palette.colors)
+                    .padding(.top, index == 0 ? 22 : 12)
             }
             DeckFootnote(card: card, palette: palette)
         }
         .monthReveal(card, viewModel, $revealed)
     }
 
-    private func pips(_ row: DeckMonth.PipRow, delay: Double) -> some View {
-        let paper = palette.colors
-        return VStack(alignment: .leading, spacing: 6) {
+}
+
+/// A counted row of the month as pips, one per time, with the count beside its name.
+struct MonthPipRow: View {
+    let row: DeckMonth.PipRow
+    let revealed: Bool
+    let delay: Double
+    let paper: HermexPaper
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: row.label)
                     .font(AppFont.subheadline(weight: .semibold))
@@ -489,18 +498,12 @@ struct MonthInsightCard: View {
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
 
     var body: some View {
         let month = card.month
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.title ?? "", palette: palette)
             if let body = WeekLastIntentionCard.nonBlank(card.body) {
                 ReviewGist(text: body, palette: palette).padding(.top, 12)
             }
@@ -638,7 +641,7 @@ struct MonthDayRows: View {
                 .foregroundStyle(palette.ink)
                 .padding(.bottom, 6)
             ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                if index > 0 { WeekHairline(palette: palette) }
+                if index > 0 { HXRowDivider() }
                 row(day, starred: stars.contains(day.day), stars: stars)
                     .opacity(revealed ? 1 : 0.35)
                     .offset(y: revealed ? 0 : 12)

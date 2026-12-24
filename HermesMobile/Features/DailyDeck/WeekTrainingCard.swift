@@ -72,7 +72,7 @@ struct WeekTrainingCard: View {
                 .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(palette.headline(for: card.headline ?? card.title ?? ""))
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
+                .padding(.top, HXSpace.md)
                 .accessibilityAddTraits(.isHeader)
             if let stats = card.trainingStats {
                 numbers(stats).padding(.top, 16)
@@ -99,7 +99,7 @@ struct WeekTrainingCard: View {
             if !proposals.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(proposals) { proposal in
-                        Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5)
+                        HXRowDivider()
                         row(proposal)
                     }
                 }

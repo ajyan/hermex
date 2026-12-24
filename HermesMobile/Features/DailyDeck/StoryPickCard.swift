@@ -87,7 +87,7 @@ struct DeckStoryPickCard: View {
             Text(verbatim: card.title ?? "Keep your best telling")
                 .font(AppFont.display(style: .title2, weight: .bold))
                 .foregroundStyle(palette.headline(for: card.title ?? ""))
-                .padding(.top, 14)
+                .padding(.top, HXSpace.md)
                 .accessibilityAddTraits(.isHeader)
             columns.padding(.top, 16)
             ForEach(card.tellings) { telling in
@@ -109,6 +109,7 @@ struct DeckStoryPickCard: View {
             }
             keepControls.padding(.top, 20)
         }
+        .preference(key: DeckFootActionKey.self, value: keepAction)
         .task(id: viewModel.date) { refresh() }
         .onChange(of: kept) { refresh() }
         .sheet(item: $playing) { telling in
@@ -127,6 +128,14 @@ struct DeckStoryPickCard: View {
         var found: [String: StoryVideoStore.Telling] = [:]
         for telling in card.tellings { found[telling.date] = store.video(for: telling.date) }
         videos = found
+    }
+
+    /// Keep this one, pinned to the card's foot while the chosen telling is on this phone and not kept yet.
+    private var keepAction: DeckFootAction? {
+        guard !isBusy, !isFailure, let choice, choice != kept, videos[choice] != nil else { return nil }
+        return DeckFootAction(title: "Keep this one", symbol: "checkmark", id: choice) {
+            viewModel.keepTelling(choice, for: card)
+        }
     }
 
     private func remove() {
@@ -210,7 +219,7 @@ struct DeckStoryPickCard: View {
             .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
         .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(palette.colors.edge).frame(height: 0.5) }
+        .overlay(alignment: .top) { HXRowDivider() }
     }
 
     @ViewBuilder
@@ -239,17 +248,6 @@ struct DeckStoryPickCard: View {
                     }
                     .font(AppFont.footnote(weight: .semibold))
                     .frame(minHeight: 44)
-                } else if let choice, videos[choice] != nil, !isFailure {
-                    Button {
-                        viewModel.keepTelling(choice, for: card)
-                    } label: {
-                        Text(verbatim: "Keep this one")
-                            .font(AppFont.body(weight: .semibold))
-                            .foregroundStyle(palette.onInk)
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(palette.ink, in: Capsule())
-                    }
-                    .buttonStyle(.chatTactile(.capsule))
                 }
                 Text(verbatim: "Keeping one saves it to your Mac, in place of any other this week. The rest leave your phone a week after their day.")
                     .font(AppFont.caption())

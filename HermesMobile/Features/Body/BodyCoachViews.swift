@@ -115,7 +115,7 @@ struct BodyPainStepper: View {
         HStack(spacing: 14) {
             button(symbol: "minus", label: "Less pain", delta: -1)
             Text(verbatim: score.map(String.init) ?? "—")
-                .font(AppFont.display(style: .title2, weight: .bold))
+                .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(paper.glow)
                 .monospacedDigit()
                 .frame(minWidth: 44)

@@ -3,7 +3,7 @@ import XCTest
 
 final class WeeklyReviewV4Tests: XCTestCase {
     /// A trimmed v4 weekly review as the vault's `build_weekly` writes it: one card of each weekly kind.
-    private static let deckJSON = """
+    static let deckJSON = """
     {"version": 4, "date": "2026-11-01", "kind": "weekly", "wrapped": true,
      "cards": [
       {"id": "cover", "type": "month_cover", "title": "Bib in hand", "range": "Oct 26 – Nov 1", "color": "dusk",
@@ -97,7 +97,7 @@ final class WeeklyReviewV4Tests: XCTestCase {
     // MARK: v5
 
     /// The v5 review's own shapes: a pattern card and the one values card.
-    private static let v5JSON = """
+    static let v5JSON = """
     {"version": 5, "date": "2026-12-13", "kind": "weekly", "wrapped": true,
      "cards": [
       {"id": "pattern-1", "type": "month_question", "title": "Slowing down to prepare", "color": "dusk",

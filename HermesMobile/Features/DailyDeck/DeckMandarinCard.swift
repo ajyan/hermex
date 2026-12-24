@@ -84,7 +84,7 @@ struct DeckMandarinCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Label { Text(verbatim: card.mandarinScene) } icon: { Image(systemName: "character.bubble") }
                 .font(AppFont.footnote(weight: .semibold))
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(palette.colors.secondaryInk)
             HStack(alignment: .top, spacing: 12) {
                 MandarinRubyText(text: line.hanzi, ruby: line.ruby,
                                  font: AppFont.display(style: .title2, weight: .semibold),
@@ -283,12 +283,8 @@ struct DeckMandarinCard: View {
     private func actions(primary: Action) -> some View {
         Button(action: primary.run) {
             Label { Text(verbatim: primary.label) } icon: { Image(systemName: primary.symbol) }
-                .font(AppFont.body(weight: .semibold))
-                .foregroundStyle(palette.onInk)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(palette.ink, in: Capsule())
         }
-        .buttonStyle(.hxPress(.capsule))
+        .buttonStyle(.hxPrimary(.large))
     }
 
     /// A step, or the retelling, replacing what's on the card.
@@ -610,39 +606,35 @@ struct MandarinMic: View {
             Text(verbatim: "Fix a misheard word before it's checked.")
                 .font(AppFont.footnote())
                 .foregroundStyle(palette.colors.secondaryInk)
-            HStack(spacing: 8) {
-                choice("Edit", "pencil") { heard = nil; startTyping(from: words) }
-                choice("Again", "mic") { heard = nil; text = ""; listen() }
-                Button { send(words) } label: {
-                    Group {
-                        if isBusy {
-                            ProgressView().tint(palette.onInk)
-                        } else {
-                            Label { Text(verbatim: "Check") } icon: { Image(systemName: "checkmark") }
-                        }
-                    }
-                    .font(AppFont.body(weight: .semibold))
-                    .foregroundStyle(palette.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.ink, in: Capsule())
-                }
-                .buttonStyle(.hxPress(.capsule))
+            // Side by side while every word fits on its line, stacked when it can't.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: HXSpace.sm) { heardChoices(words).fixedSize(horizontal: true, vertical: false) }
+                VStack(spacing: HXSpace.sm) { heardChoices(words) }
             }
             .disabled(isBusy)
         }
     }
 
+    @ViewBuilder
+    private func heardChoices(_ words: String) -> some View {
+        choice("Edit", "pencil") { heard = nil; startTyping(from: words) }
+        choice("Again", "mic") { heard = nil; text = ""; listen() }
+        Button { send(words) } label: {
+            if isBusy {
+                // Disabled, the button is the card's wash, so the spinner takes its ink.
+                ProgressView().tint(palette.colors.secondaryInk)
+            } else {
+                Label { Text(verbatim: "Check") } icon: { Image(systemName: "checkmark") }
+            }
+        }
+        .buttonStyle(.hxPrimary(.large))
+    }
+
     private func choice(_ label: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             Label { Text(verbatim: label) } icon: { Image(systemName: symbol) }
-                .font(AppFont.body(weight: .semibold))
-                .foregroundStyle(palette.ink)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 50)
-                .background(palette.colors.wash, in: Capsule())
-                .overlay(Capsule().strokeBorder(palette.edge, lineWidth: 0.5))
         }
-        .buttonStyle(.hxPress(.capsule))
+        .buttonStyle(.hxSecondary(.large))
     }
 
     private func listen() {

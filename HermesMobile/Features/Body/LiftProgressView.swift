@@ -76,7 +76,7 @@ struct LiftProgressView: View {
                 .foregroundStyle(paper.glow)
         } content: {
             Text(verbatim: lift.weightLabel)
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
+                .font(AppFont.display(style: .largeTitle, weight: .semibold))
                 .foregroundStyle(paper.glow)
                 .accessibilityLabel(Text(verbatim: lift.up ? "\(lift.weightLabel), going up next time" : lift.weightLabel))
             if let change = LiftProgressCopy.change(lift.series, unit: lift.unit) {
@@ -139,7 +139,7 @@ struct LiftProgressView: View {
                 Spacer(minLength: 8)
                 BodyChevron()
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
@@ -159,7 +159,7 @@ struct LiftProgressView: View {
                     .font(AppFont.subheadline())
                     .foregroundStyle(Color.hxTextSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(14)
+                    .padding(HXSpace.cardInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .hxCard()
             } else {
@@ -202,7 +202,7 @@ struct LiftProgressView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)

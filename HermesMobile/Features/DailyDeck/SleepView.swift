@@ -181,16 +181,23 @@ private struct SleepNightCard: View {
     private let paper = HermexPaper.training
 
     var body: some View {
-        HXCard(.glow(paper), spacing: 14, kicker: {
+        HXCard(.glow(paper), spacing: HXSpace.md, kicker: {
             HStack {
                 Text(verbatim: kicker)
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(paper.glow)
                 Spacer()
                 if !isLastNight {
-                    Button("Last night", action: showLastNight)
-                        .font(AppFont.caption(weight: .semibold))
-                        .tint(paper.glow)
+                    Button(action: showLastNight) {
+                        Text(verbatim: "Last night")
+                            .font(AppFont.caption(weight: .semibold))
+                            .foregroundStyle(paper.glow)
+                            .frame(minHeight: HXSpace.rowCompact)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.hxPress(.row))
+                    // The touch reaches past the line, so the kicker keeps its height.
+                    .padding(.vertical, -HXSpace.md)
                 }
             }
         }, content: {
@@ -272,7 +279,7 @@ private struct SleepKey: View {
             }
             Text(verbatim: text)
                 .font(AppFont.caption2())
-                .foregroundStyle(Color.hxTextSecondary)
+                .foregroundStyle(.hxSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -310,7 +317,7 @@ private struct SleepAmount: View {
                 if let need {
                     Text(verbatim: "of \(SleepReadout.duration(need)) needed")
                         .font(AppFont.footnote())
-                        .foregroundStyle(Color.hxTextSecondary)
+                        .foregroundStyle(.hxSecondary)
                 }
                 if let shift = against?.shift {
                     HXChip(paper: paper, symbol: shift.symbol, label: shift.text)
@@ -323,7 +330,7 @@ private struct SleepAmount: View {
                 if let inBedMinutes {
                     Text(verbatim: "In bed \(SleepReadout.duration(inBedMinutes / 60))")
                         .font(AppFont.footnote())
-                        .foregroundStyle(Color.hxTextSecondary)
+                        .foregroundStyle(.hxSecondary)
                 }
             }
             Spacer(minLength: 0)
@@ -335,7 +342,7 @@ private struct SleepAmount: View {
         let fraction = full > 0 ? min(hours / full, 1) : 0
         let line = size * 0.11
         return ZStack {
-            Circle().stroke(Color.hxSeparator, lineWidth: line)
+            Circle().stroke(paper.edge, lineWidth: line)
             Circle().trim(from: 0, to: fraction)
                 .stroke(paper.glow, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
@@ -351,7 +358,7 @@ private struct SleepAmount: View {
                     .foregroundStyle(Color.hxTextPrimary)
                 Text(verbatim: need == nil ? "of usual" : "of need")
                     .font(AppFont.caption2())
-                    .foregroundStyle(Color.hxTextSecondary)
+                    .foregroundStyle(.hxSecondary)
             }
         }
         .frame(width: size, height: size)
@@ -374,6 +381,7 @@ private struct SleepWindowTrack: View {
     /// Room for both times side by side, and their line height.
     @ScaledMetric(relativeTo: .subheadline) private var timesWidth: CGFloat = 150
     @ScaledMetric(relativeTo: .subheadline) private var timesHeight: CGFloat = 20
+    @ScaledMetric(relativeTo: .caption2) private var hoursHeight: CGFloat = 14
 
     var body: some View {
         let axis = SleepClockAxis([bed, wake] + [usualBed, usualWake].compactMap { $0 })
@@ -411,7 +419,7 @@ private struct SleepWindowTrack: View {
             GeometryReader { geo in
                 let width = geo.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.hxSeparator).frame(height: 4)
+                    Capsule().fill(paper.edge).frame(height: 4)
                     Capsule().fill(paper.glow)
                         .frame(width: max(width * (end - start), 4), height: 14)
                         .offset(x: width * start)
@@ -434,12 +442,12 @@ private struct SleepWindowTrack: View {
                 ForEach(axis.ticks, id: \.self) { tick in
                     Text(verbatim: Self.hour(tick))
                         .font(AppFont.caption2())
-                        .foregroundStyle(Color.hxTextSecondary)
+                        .foregroundStyle(.hxSecondary)
                         .fixedSize()
-                        .position(x: min(max(geo.size.width * axis.position(tick), 14), geo.size.width - 14), y: 7)
+                        .position(x: min(max(geo.size.width * axis.position(tick), 14), geo.size.width - 14), y: hoursHeight / 2)
                 }
             }
-            .frame(height: 14)
+            .frame(height: hoursHeight)
             FlowRow(spacing: 12) {
                 if let usualBed, let usualWake {
                     SleepKey(mark: .tick, text: "usual \(SleepTrend.clockLabel(usualBed)) · \(SleepTrend.clockLabel(usualWake))", paper: paper)
@@ -526,7 +534,7 @@ private struct SleepGaugeTile: View {
             let width = geo.size.width
             let color = paper.glow.opacity(gauge.shift == nil ? 0.55 : 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.hxSeparator).frame(height: 5)
+                Capsule().fill(paper.edge).frame(height: 5)
                 if let band = gauge.band {
                     Capsule().fill(paper.glow.opacity(0.35))
                         .frame(width: width * (gauge.position(band.upperBound) - gauge.position(band.lowerBound)), height: 5)
@@ -567,19 +575,22 @@ private struct SleepHypnogram: View {
         .chartXScale(domain: 0...(stages.map { $0.start + $0.length }.max() ?? 1))
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine().foregroundStyle(Color.hxSeparator)
+                AxisGridLine().foregroundStyle(paper.edge)
                 AxisValueLabel {
                     if let minutes = value.as(Double.self) {
                         Text(verbatim: bedClock.map { SleepTrend.clockLabel($0 + minutes) } ?? "\(Int(minutes / 60)) h")
+                            .foregroundStyle(paper.secondaryInk)
                     }
                 }
             }
         }
         .chartYAxis {
             // Extended so the lane names sit beside the plot, not over its first bars.
-            AxisMarks(preset: .extended, position: .leading) { _ in AxisValueLabel() }
+            AxisMarks(preset: .extended, position: .leading) { _ in AxisValueLabel().foregroundStyle(paper.secondaryInk) }
         }
         .frame(height: 140)
+        // The axis labels stop growing where they would run into each other.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "Sleep stages"))
         .accessibilityValue(Text(verbatim: summary))

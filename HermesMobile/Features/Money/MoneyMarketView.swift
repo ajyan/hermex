@@ -8,7 +8,7 @@ struct MoneyMarketView: View {
     var body: some View {
         ScrollView {
             if let week = viewModel.snapshot?.week {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     split(week)
                     if !week.indexes.isEmpty { indexes(week.indexes) }
                     drivers
@@ -37,9 +37,9 @@ struct MoneyMarketView: View {
             HXSectionHeader(title: "Your change, split")
             VStack(spacing: 0) {
                 row("Market moves", week.market)
-                Divider().overlay(Color.hxSeparator)
+                HXRowDivider()
                 row("Cash flow", week.cashFlow)
-                Divider().overlay(Color.hxSeparator)
+                HXRowDivider()
                 row("Total", week.change, bold: true)
             }
             .hxCard()
@@ -58,7 +58,7 @@ struct MoneyMarketView: View {
                 .monospacedDigit()
         }
         .font(bold ? AppFont.subheadline(weight: .semibold) : AppFont.subheadline())
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
@@ -92,7 +92,7 @@ struct MoneyMarketView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(12)
+            .padding(HXSpace.cardInset)
             .hxCard()
         }
     }
@@ -106,12 +106,12 @@ struct MoneyMarketView: View {
                     if let story = note.story {
                         Text(verbatim: story)
                             .font(AppFont.subheadline(weight: .medium))
-                            .foregroundStyle(HermexPaper.money.glow)
+                            .foregroundStyle(Color.hxTextPrimary)
                     }
                     ForEach(Array(note.drivers.enumerated()), id: \.offset) { offset, driver in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(verbatim: "\(offset + 1).")
-                                .foregroundStyle(Color.hxTextSecondary)
+                                .foregroundStyle(.hxSecondary)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: driver.text).foregroundStyle(Color.hxTextPrimary)
                                 if let url = driver.url {

@@ -6,6 +6,7 @@ import SwiftUI
 // MARK: Trends
 
 struct SleepTrendSection: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var viewModel: SleepViewModel
     let showNight: (String) -> Void
 
@@ -14,7 +15,7 @@ struct SleepTrendSection: View {
     var body: some View {
         let points = viewModel.points
         let summary = viewModel.summary
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Trends", trailing: summaryText(summary))
             VStack(alignment: .leading, spacing: 12) {
                 metricPicker
@@ -31,6 +32,8 @@ struct SleepTrendSection: View {
                     SleepTrendChart(points: points, metric: viewModel.metric, average: summary.average,
                                     selected: selected(in: points), selection: $selection)
                         .frame(height: 200)
+                        // The axis labels stop growing where they would run into each other.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     selectionLine(selected(in: points))
                 }
             }
@@ -42,20 +45,9 @@ struct SleepTrendSection: View {
     }
 
     private var metricPicker: some View {
-        FlowRow(spacing: 8) {
+        FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.chipRowGap) {
             ForEach(SleepMetric.allCases) { metric in
-                let isOn = metric == viewModel.metric
-                Button { viewModel.metric = metric } label: {
-                    Text(verbatim: metric.title)
-                        .font(AppFont.subheadline(weight: .medium))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(isOn ? Color.white : Color.hxTextPrimary)
-                        .background(isOn ? Color.accentColor : Color.hxCanvas, in: Capsule())
-                        .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.hxSeparator, lineWidth: 0.5))
-                }
-                .buttonStyle(.hxPress(.capsule))
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+                ChoiceButton(title: metric.title, isSelected: metric == viewModel.metric) { viewModel.metric = metric }
             }
         }
     }
@@ -74,8 +66,14 @@ struct SleepTrendSection: View {
                     .foregroundStyle(Color.hxTextPrimary)
                 Spacer()
                 if let night = point.night {
-                    Button("Show night") { showNight(night) }
-                        .font(AppFont.footnote(weight: .semibold))
+                    Button { showNight(night) } label: {
+                        Text(verbatim: "Show night")
+                            .font(AppFont.footnote(weight: .semibold))
+                            .foregroundStyle(.tint)
+                            .frame(minHeight: HXSpace.rowCompact)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.hxPress(.row))
                 }
             }
         } else {
@@ -200,6 +198,7 @@ struct SleepNightsTable: View {
     let viewModel: SleepViewModel
     let showNight: (String) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Each number column's width, so columns line up across rows and grow with Dynamic Type.
     /// Bedtime ("11:40 pm") and his rating ("Very good") get wider ones.
     @ScaledMetric(relativeTo: .subheadline) private var cellWidth: CGFloat = 44
@@ -207,27 +206,34 @@ struct SleepNightsTable: View {
     @ScaledMetric(relativeTo: .subheadline) private var ratingWidth: CGFloat = 78
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
             HXSectionHeader(title: "Nights", trailing: "newest first")
             VStack(spacing: 0) {
-                row(cells: ["Night", "Bedtime", "Hours", "Wakes", "Rated"], isHeader: true)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    row(cells: ["Night", "Bedtime", "Hours", "Wakes", "Rated"], isHeader: true)
+                }
                 ForEach(viewModel.tableNights) { night in
-                    Divider().overlay(Color.hxSeparator)
+                    HXRowDivider()
                     Button { showNight(night.date) } label: {
-                        row(cells: cells(night), isHeader: false, isSelected: night.date == viewModel.night?.date)
+                        let isSelected = night.date == viewModel.night?.date
+                        if dynamicTypeSize.isAccessibilitySize {
+                            stackedRow(night, isSelected: isSelected)
+                        } else {
+                            row(cells: cells(night), isHeader: false, isSelected: isSelected)
+                        }
                     }
                     .buttonStyle(.hxPress(.row))
                     .accessibilityLabel(Text(verbatim: spoken(night)))
                     .accessibilityHint(Text(verbatim: "Shows this night at the top"))
                 }
                 if viewModel.hasMoreNights {
-                    Divider().overlay(Color.hxSeparator)
+                    HXRowDivider()
                     Button("Show more nights") { viewModel.showMoreNights() }
                         .font(AppFont.subheadline(weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, HXSpace.cardInset)
             .hxCard()
         }
     }
@@ -244,9 +250,33 @@ struct SleepNightsTable: View {
                     .frame(width: [nil, clockWidth, cellWidth, cellWidth, ratingWidth][index], alignment: .trailing)
             }
         }
-        .padding(.vertical, isHeader ? 8 : 10)
+        .padding(.vertical, HXSpace.sm)
+        .frame(minHeight: isHeader ? nil : HXSpace.rowCompact)
         .contentShape(Rectangle())
         .accessibilityHidden(isHeader)
+    }
+
+    /// A night at accessibility text sizes: its numbers under its name, since five columns can't fit.
+    private func stackedRow(_ night: SleepNight, isSelected: Bool) -> some View {
+        let cells = cells(night)
+        return VStack(alignment: .leading, spacing: HXSpace.xs) {
+            Text(verbatim: cells[0]).font(AppFont.subheadline(weight: .semibold))
+            Text(verbatim: Self.stackedLine(night, cells: cells))
+                .font(AppFont.subheadline(weight: isSelected ? .semibold : .regular))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Color.hxTextPrimary)
+        .multilineTextAlignment(.leading)
+        .padding(.vertical, HXSpace.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// Bedtime, hours, wake-ups and rating on one line, leaving out what the night has no number for.
+    static func stackedLine(_ night: SleepNight, cells: [String]) -> String {
+        [night.bedClock.map { _ in "Bedtime \(cells[1])" }, night.hours.map { _ in "\(cells[2]) h" },
+         night.wakeUps.map { _ in "\(cells[3]) \(cells[3] == "1" ? "wake-up" : "wake-ups")" }, night.quality.map { _ in cells[4] }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     private func cells(_ night: SleepNight) -> [String] {

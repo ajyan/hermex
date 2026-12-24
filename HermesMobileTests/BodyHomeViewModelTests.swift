@@ -1,7 +1,7 @@
 import XCTest
 @testable import HermesMobile
 
-private final class FakeBodyClient: BodyDataClient, @unchecked Sendable {
+final class FakeBodyClient: BodyDataClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _log: [String] = []
 

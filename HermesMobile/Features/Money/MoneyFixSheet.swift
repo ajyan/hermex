@@ -261,7 +261,7 @@ struct MoneyFixSheet: View {
         let picking = !model.unsupported && !moneyIn && (fix == nil || movingAlone)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: HXSpace.xl) {
                     header
                     if !model.unsupported {
                         if let paid = row.paysBack {
@@ -380,7 +380,7 @@ struct MoneyFixSheet: View {
                     .padding(.top, 8)
                 FlowRow(spacing: 8) {
                     ForEach(target.spending.subs(for: picked).filter { picked.rawValue != currentGroup || $0.key != row.sub }) { sub in
-                        ChoiceButton(title: sub.name, isSelected: pickedSub == sub, minHitHeight: 44) {
+                        ChoiceButton(title: sub.name, isSelected: pickedSub == sub) {
                             withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
                                 pickedSub = pickedSub == sub ? nil : sub
                             }
@@ -469,7 +469,7 @@ struct MoneyFixSheet: View {
                     }
                 }
             }
-            .padding(12)
+            .padding(HXSpace.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCard()
         }
@@ -503,7 +503,7 @@ struct MoneyFixSheet: View {
                         .accessibilityHint(Text(verbatim: "Counts it as not spending again"))
                 }
             }
-            .padding(12)
+            .padding(HXSpace.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .hxCard()
         }
@@ -555,7 +555,7 @@ struct MoneyGroupPicker: View {
         FlowRow(spacing: 8) {
             ForEach(ordered) { group in
                 ChoiceButton(title: group.name, isSelected: isSelected(group),
-                             symbol: group == suggested ? "sparkles" : nil, minHitHeight: 44) { pick(group) }
+                             symbol: group == suggested ? "sparkles" : nil) { pick(group) }
                     .accessibilityValue(group == suggested ? Text(verbatim: "Suggested") : Text(verbatim: ""))
             }
         }

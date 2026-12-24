@@ -11,7 +11,7 @@ struct MoneySpendingYearSections: View {
     let ask: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: HXSpace.xl) {
             headline
             if year.best != nil || !year.places.isEmpty { soFar }
             if year.months.count > 1 { monthByMonth }
@@ -60,7 +60,7 @@ struct MoneySpendingYearSections: View {
                 VStack(spacing: 0) {
                     if let best = year.best { monthRow("Best month", best) }
                     if let toughest = year.toughest {
-                        Divider().overlay(Color.hxSeparator).padding(.leading, 12)
+                        HXRowDivider().padding(.leading, HXSpace.cardInset)
                         monthRow("Toughest month", toughest)
                     }
                 }
@@ -84,7 +84,7 @@ struct MoneySpendingYearSections: View {
                             .foregroundStyle(Color.hxTextPrimary)
                             .monospacedDigit()
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, HXSpace.cardInset)
                     .padding(.vertical, 10)
                     .accessibilityElement(children: .combine)
                 }
@@ -110,7 +110,7 @@ struct MoneySpendingYearSections: View {
                 .foregroundStyle(Color.hxTextPrimary)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
@@ -128,7 +128,7 @@ struct MoneySpendingYearSections: View {
                         .foregroundStyle(Color.hxTextSecondary)
                 }
             }
-            .padding(12)
+            .padding(HXSpace.cardInset)
             .hxCard()
         }
     }
@@ -176,7 +176,7 @@ struct MoneySpendingYearSections: View {
                     .monospacedDigit()
                     .frame(minWidth: 78, alignment: .trailing)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, HXSpace.cardInset)
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)
             }
@@ -212,7 +212,7 @@ struct MoneySpendingYearSections: View {
                         .monospacedDigit()
                 }
                 .font(AppFont.subheadline())
-                .padding(.horizontal, 12)
+                .padding(.horizontal, HXSpace.cardInset)
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)
             }

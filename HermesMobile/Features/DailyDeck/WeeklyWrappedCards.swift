@@ -7,12 +7,12 @@ import SwiftUI
 /// Held / Partly / Didn't (`statuses["held"]`). On Partly or Didn't, what got in the way, tapped from
 /// chips drawn from his entries (`lists["reasons"]`).
 struct WeekHeldCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let card: DeckCard
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
 
     private static let answers = [("held", "Held"), ("partly", "Partly"), ("didnt", "Didn't")]
@@ -23,11 +23,7 @@ struct WeekHeldCard: View {
         let held = answer?.statuses?["held"]
         let reasons = answer?.lists?["reasons"] ?? []
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "Did it hold?")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.title ?? "Did it hold?", palette: palette)
             if let intention = month?.held?.intention {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: "Last week you meant to")
@@ -65,7 +61,7 @@ struct WeekHeldCard: View {
                     Text(verbatim: "What got in the way?")
                         .font(AppFont.subheadline(weight: .semibold))
                         .foregroundStyle(Color.hxTextPrimary)
-                    FlowRow(spacing: 8) {
+                    FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.chipRowGap) {
                         ForEach(options, id: \.self) { reason in
                             ChoiceButton(title: reason, isSelected: reasons.contains(reason)) {
                                 let next = reasons.contains(reason) ? reasons.filter { $0 != reason } : reasons + [reason]
@@ -100,7 +96,6 @@ struct WeekPlanCard: View {
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var editing: Field?
     @State private var revealed = false
 
@@ -125,15 +120,17 @@ struct WeekPlanCard: View {
         return edited.isEmpty ? proposed(id) : edited
     }
 
+    private func setAccepted(_ accepted: Bool) {
+        withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
+            viewModel.setStatus("plan", accepted ? "accepted" : nil, for: card)
+        }
+    }
+
     var body: some View {
         let month = card.month
         let accepted = viewModel.answer(for: card)?.statuses?["plan"] == "accepted"
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "Next week's intention")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.title ?? "Next week's intention", palette: palette)
             if let body = WeekLastIntentionCard.nonBlank(card.body) {
                 Text(verbatim: body)
                     .font(AppFont.body())
@@ -160,26 +157,22 @@ struct WeekPlanCard: View {
                 }
             }
             .padding(.top, 10)
-            Button {
-                withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
-                    viewModel.setStatus("plan", accepted ? nil : "accepted", for: card)
-                }
-            } label: {
-                Label(accepted ? "Set for next week" : "Use this", systemImage: accepted ? "checkmark.circle.fill" : "checkmark")
-                    .font(AppFont.body(weight: .semibold))
-                    .foregroundStyle(accepted ? palette.ink : palette.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(accepted ? palette.colors.wash : palette.ink, in: Capsule())
+            // Use this is pinned to the foot; once taken, its state sits here and undoes it.
+            if accepted {
+                Button { setAccepted(false) } label: { Label("Set for next week", systemImage: "checkmark.circle.fill") }
+                    .buttonStyle(.hxSecondary(.large))
+                    .padding(.top, HXSpace.lg)
+                    .accessibilityHint(Text(verbatim: "Undoes accepting the intention"))
+                    .transition(HXMotion.replaceTransition(reduceMotion: reduceMotion))
             }
-            .buttonStyle(.hxPress(.row))
-            .padding(.top, 18)
-            .accessibilityHint(Text(verbatim: accepted ? "Undoes accepting the intention" : "Sets this as next week's intention"))
             Text(verbatim: "It shows on your morning This week line all week. Tap a line to make it yours.")
                 .font(AppFont.footnote())
                 .foregroundStyle(palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
         }
+        .preference(key: DeckFootActionKey.self, value: accepted ? nil
+            : DeckFootAction(title: "Use this", symbol: "checkmark") { setAccepted(true) })
         .monthReveal(card, viewModel, $revealed)
         .sheet(item: $editing) { field in
             WeekEditorSheet(title: field.label, placeholder: proposed(field.id), serif: true, palette: palette,
@@ -197,7 +190,6 @@ struct WeekLetterCard: View {
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var isWriting = false
     @State private var revealed = false
     @Environment(\.deckSwipeGuard) private var swipeGuard
@@ -205,11 +197,7 @@ struct WeekLetterCard: View {
     var body: some View {
         let letter = viewModel.answer(for: card)?.text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "A letter to next year")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .padding(.trailing, clearance)
-                .accessibilityAddTraits(.isHeader)
+            WeekCardHeading(title: card.title ?? "A letter to next year", palette: palette)
             if let body = WeekLastIntentionCard.nonBlank(card.body) {
                 Text(verbatim: body)
                     .font(AppFont.body())
@@ -318,7 +306,6 @@ struct WeekValuesCard: View {
     let viewModel: DailyDeckViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var clearance: CGFloat = 30
     @State private var revealed = false
     @State private var open: Set<String> = []
 
@@ -328,15 +315,10 @@ struct WeekValuesCard: View {
         VStack(alignment: .leading, spacing: 0) {
             WeekKicker(text: card.lines.first ?? "Your values", palette: palette)
             // The same header as the review's other cards.
-            Text(verbatim: card.title ?? "How you lived them")
-                .font(AppFont.display(style: .largeTitle, weight: .bold))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, clearance)
+            WeekCardHeading(title: card.title ?? "How you lived them", palette: palette)
                 .padding(.bottom, HXSpace.sm)
-                .accessibilityAddTraits(.isHeader)
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 { WeekHairline(palette: palette) }
+                if index > 0 { HXRowDivider() }
                 VStack(alignment: .leading, spacing: HXSpace.sm) {
                     WeekScoreRow(title: row.name, score: scores[row.id], palette: palette) {
                         viewModel.setScore(row.id, $0, for: card)

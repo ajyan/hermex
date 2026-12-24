@@ -296,7 +296,7 @@ struct WorkoutCardHeader: View, Equatable {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: lift.name)
-                    .font(AppFont.display(style: .title2, weight: .bold))
+                    .font(AppFont.display(style: .title2, weight: .semibold))
                     .foregroundStyle(paper.glow)
                     .accessibilityAddTraits(.isHeader)
                 Text(verbatim: WorkoutCopy.scheme(lift))
@@ -352,7 +352,7 @@ struct WorkoutPairHeader: View, Equatable {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: lifts.map(\.name).joined(separator: " + "))
-                    .font(AppFont.display(style: .title2, weight: .bold))
+                    .font(AppFont.display(style: .title2, weight: .semibold))
                     .foregroundStyle(paper.glow)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(lifts) { lift in
@@ -520,12 +520,12 @@ struct WorkoutSetRow: View, Equatable {
         } label: {
             Image(systemName: "checkmark")
                 .font(AppFont.headline(weight: .bold))
-                .foregroundStyle(row.done ? paper.onGlow : Color.hxTextSecondary)
+                .foregroundStyle(row.done ? paper.onGlow : paper.secondaryInk)
                 .frame(width: columns.check, height: columns.check)
                 .background(row.done ? paper.glow : Color.clear,
                             in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous)
-                    .strokeBorder(row.done ? paper.glow : Color.hxTextSecondary.opacity(0.6), lineWidth: 1.5))
+                    .strokeBorder(row.done ? paper.glow : paper.glow.opacity(0.55), lineWidth: 1.5)) // design-drift: allow an empty mark is the ink at 55%
                 .animation(HXMotion.pop(reduceMotion: reduceMotion), value: row.done)
                 .contentShape(Rectangle())
         }

@@ -394,7 +394,7 @@ struct DeckTodaysOne: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
-                .overlay(alignment: .top) { Rectangle().fill(palette.ink.opacity(0.12)).frame(height: 0.5) }
+                .overlay(alignment: .top) { HXRowDivider() }
                 .accessibilityLabel(Text(verbatim: "\(option.label), \(front.name)"))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
             }

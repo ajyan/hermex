@@ -18,7 +18,9 @@ struct DeckSearchCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: card.title ?? "Your job search").font(AppFont.display(style: .title2, weight: .semibold))
+            Text(verbatim: card.title ?? "Your job search")
+                .font(AppFont.display(style: .title2, weight: .semibold))
+                .foregroundStyle(palette.headline(for: card.title ?? ""))
             if let model, let pipeline = model.pipeline, pipeline.today == deckDate {
                 live(pipeline)
             } else if let fallback = card.fallback {
@@ -46,7 +48,7 @@ struct DeckSearchCard: View {
         if !pipeline.upcoming.isEmpty {
             heading("Coming up")
             ForEach(Array(pipeline.upcoming.prefix(3).enumerated()), id: \.offset) { index, slot in
-                if index > 0 { Divider().padding(.vertical, 4) }
+                if index > 0 { HXRowDivider().padding(.vertical, HXSpace.xs) }
                 upcoming(slot)
             }
         }

@@ -152,7 +152,7 @@ struct WeekCoverCard: View {
         let canSwap = viewModel.canSwap(for: card)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(kept.enumerated()), id: \.element.id) { index, moment in
-                if index > 0 { WeekHairline(palette: palette) }
+                if index > 0 { HXRowDivider() }
                 momentRow(moment, canSwap: canSwap, canRemove: viewModel.canRemoveMoment(moment.id, for: card))
             }
             if card.moments.isEmpty {
@@ -204,7 +204,7 @@ struct WeekCoverCard: View {
                     Image(systemName: "xmark")
                         .font(AppFont.caption(weight: .bold))
                         .foregroundStyle(palette.ink)
-                        .frame(minWidth: 28, minHeight: 44)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))

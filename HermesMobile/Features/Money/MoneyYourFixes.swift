@@ -59,7 +59,7 @@ struct MoneyYourFixesRow: View {
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(.hxSecondary)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, HXSpace.cardInset)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

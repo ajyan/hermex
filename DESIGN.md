@@ -103,11 +103,11 @@ One scale, as `HXSpace` (`Config/HermexControls.swift`). New and touched code us
 | `sm` | 8 | Lines in a block, controls side by side |
 | `md` | 12 | Rows in a card, a kicker and its headline |
 | `lg` | 16 | The screen gutter, between blocks, a neutral card's inset |
-| `xl` | 24 | A glow card's inset, between sections |
+| `xl` | 24 | A full-screen glow card's inset, between sections |
 | `xxl` | 32 | Above the first block of a quiet screen |
 
 - **Gutter:** 16 pt on every screen (`HXSpace.gutter`).
-- **Card inset:** 16 pt on a neutral card (`HXSpace.cardInset`), 24 pt on a glow card (`HXSpace.glowInset`).
+- **Card inset:** 16 pt on a neutral card (`HXSpace.cardInset`), 24 pt on a glow card that fills the screen, like the Brief's and its open cards (`HXSpace.glowInset`); a glow card among others on a module home (`HXCard`) keeps 16.
 - **Row height:** 52 pt for a row with an icon tile or two lines, 44 pt for a one-line row (`HXSpace.row`, `HXSpace.rowCompact`). Touch targets are never under 44 pt.
 
 ## Shape
@@ -154,7 +154,8 @@ No `.system(size:)` on text. The one exception: an SF Symbol inside a fixed-size
 | Row title | `AppFont.body()`; `.subheadline(.semibold)` in a dense card |
 | Row detail, metadata | `AppFont.subheadline()` or `.footnote()` in `.hxSecondary` |
 | A sentence to read on a card (a learned rule, an answer played back) | `AppFont.body()`; footnote is for labels and notes, never for a sentence you read |
-| Kicker, chip, trailing note | `AppFont.caption(.medium)` |
+| Kicker | `AppFont.caption(.semibold)`; `.footnote(.semibold)` on a Brief card |
+| Chip, trailing note | `AppFont.caption(.medium)` |
 | Button | `AppFont.body(.semibold)` |
 
 **A card's headline** (its title or its question, on the card and in the writing sheet) is in the card's hue while it is short, and in `hxTextPrimary` once it runs past about two lines (`DeckPalette.headline(for:)`): a long question in a hue is slower to read, and in dark a pastel headline and the pale button fight for the eye. The kicker, chips and button still carry the color. The same goes for anything of a paragraph's length: his own answer is serif in `hxTextPrimary` on the wash, never in the hue.
@@ -180,7 +181,7 @@ All in `Config/HermexControls.swift`. A screen never builds its own button capsu
 - **Rows in a long list** (`.hxListCardRow(_:)`). A list that needs `List` (paging, swipes) draws the same neutral card one row at a time: 16 pt from the screen's edges, rounded at the first and last row, a hairline between, from the row's content edge. Rows never run full-bleed across the screen. A grouped settings-style list or a form uses `HXList` or `HXForm` instead of `List` or `Form`: they put the canvas behind and `hxSurface` on every row, where the system's own fill is black or gray in dark. A section header in one is `HXSectionHeader` with `.hxListSectionHeader(gutter: 0)`.
 - **Glow card** (`HXCard`, `.hxCardSurface(_:)`): the object's `card` fill, `edge` hairline, `xl` corners, the `paper` shadow. A card sets its paper as the tint and as `\.hxPaper`, so the controls inside take its color.
 - **Request card** (`HXNeedsYouCard`, `.glowSurface(.request, …)`): anything waiting on the user.
-- **Card foot.** A card's main action is pinned to the foot of the card, under a hairline on the card's own paper, so it is at the same height on every card and the words scroll above it. The deck's writing cards do this (`DeckCardView`'s `foot`).
+- **Card foot.** A card's main action is pinned to the foot of the card, under a hairline on the card's own paper, so it is at the same height on every card and the words scroll above it. The deck does this for every card with one main action (`DeckCardView`'s `foot`): writing, a lesson, an idea's Next, and what a card's own view pins with `DeckFootActionKey` (Record, Keep this one, Use this). File It and the Mandarin card's steps stay inline ([decisions](docs/design/decisions.md)). An open card's link to its module sits in the same place, as the secondary button when the card already has a main action.
 - **Supporting text** on any card is `.foregroundStyle(.hxSecondary)`.
 - **A chip on a card of another paper is opaque** (`HXChip(isOnAnotherPaper: true)`): its wash is laid over `hxSurface`, because a 16% tint over another hue mixes to mud (a green idea chip on the advisor's blue card). On a neutral surface, or on a card of its own paper, a chip stays a plain wash.
 

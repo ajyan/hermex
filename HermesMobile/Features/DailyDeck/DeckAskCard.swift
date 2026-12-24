@@ -16,7 +16,9 @@ struct DeckAskCard: View {
             if let model, model.isLive(for: deckDate), case .loaded(let ask) = model.state {
                 DailyAskBody(model: model, ask: ask)
             } else {
-                Text(verbatim: card.title ?? "Today's Ask").font(AppFont.display(style: .title2, weight: .semibold))
+                Text(verbatim: card.title ?? "Today's Ask")
+                    .font(AppFont.display(style: .title2, weight: .semibold))
+                    .foregroundStyle(DeckPalette.ask.headline(for: card.title ?? ""))
                 if let fallback = card.fallback {
                     Text(verbatim: fallback).font(AppFont.body()).padding(.top, 12)
                 }
@@ -142,7 +144,7 @@ private struct DailyAskForm: View {
                     Text(verbatim: line).font(AppFont.subheadline(weight: .semibold)).padding(.top, 12)
                 }
                 ForEach(Array((ask.roles ?? []).enumerated()), id: \.element.id) { index, role in
-                    if index > 0 { Divider().padding(.vertical, 4) } else { Spacer().frame(height: 16) }
+                    if index > 0 { HXRowDivider().padding(.vertical, HXSpace.xs) } else { Spacer().frame(height: HXSpace.lg) }
                     row(role)
                 }
             }
@@ -272,12 +274,14 @@ private struct DailyAskForm: View {
                 Spacer(minLength: 8)
                 Button { UIPasteboard.general.string = text } label: {
                     Label { Text(verbatim: "Copy") } icon: { Image(systemName: "doc.on.doc") }
+                        .frame(minHeight: HXSpace.rowCompact)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.hxPress(.row))
                 .accessibilityLabel(Text(verbatim: "Copy \(heading.lowercased())"))
             }
             .font(AppFont.caption(weight: .semibold))
-            .foregroundStyle(Color.hxTextSecondary)
+            .foregroundStyle(DeckPalette.ask.secondaryInk)
             Text(verbatim: text).font(AppFont.body()).textSelection(.enabled)
         }
         .padding(10)
@@ -400,6 +404,7 @@ private struct DailyAskForm: View {
 
 /// Pass on one role: a reason and what was wrong. Company and Title become filter rules on the server.
 private struct DailyAskPassSheet: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let role: DailyAskRole
     let model: DailyAskModel
     let pass: (String, String) async -> Void
@@ -423,7 +428,7 @@ private struct DailyAskPassSheet: View {
                     .withDictation($reason)
                     .background(Color.hxSurface, in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
                 Text(verbatim: "What was wrong").font(AppFont.subheadline(weight: .semibold))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: HXSpace.sm)], alignment: .leading, spacing: dynamicTypeSize.chipRowGap) {
                     ForEach(Self.rules, id: \.id) { option in
                         ChoiceButton(title: option.label, isSelected: rule == option.id) { rule = option.id }
                     }

@@ -325,9 +325,9 @@ struct WorkoutView: View {
             viewModel.saveNow()
             showsFinish = true
         } label: {
-            Text(verbatim: WorkoutCopy.finishLabel(left: left, day: day)).bodyPrimaryHeight()
+            Text(verbatim: WorkoutCopy.finishLabel(left: left, day: day))
         }
-        .buttonStyle(ChatDecisionButtonStyle(emphasis: left == 0 ? .primary : .secondary))
+        .buttonStyle(HXButtonStyle(emphasis: left == 0 ? .primary : .secondary, size: .large))
         .padding(.top, 12)
         .padding(.bottom, 24)
     }
@@ -369,7 +369,7 @@ enum WorkoutLayout {
     /// Half the gap between folded rows.
     static let rowGap: CGFloat = 4
     /// The open card's inner side padding.
-    static let cardInset: CGFloat = 14
+    static let cardInset: CGFloat = HXSpace.cardInset
     static let tagWidth: CGFloat = 30
     static let weightWidth: CGFloat = 72
     static let countWidth: CGFloat = 60

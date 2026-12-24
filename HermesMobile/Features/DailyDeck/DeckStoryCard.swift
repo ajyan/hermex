@@ -82,6 +82,7 @@ enum DeckStoryStage: Equatable {
 /// (`StoryVideoStore`); the vault files the technique (`statuses["technique"]`), the ratings (`scores`), his
 /// note (`text`) and the telling's words (`notes["transcript"]`, heard back or written).
 struct DeckStoryCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let card: DeckCard
     let palette: DeckPalette
     let viewModel: DailyDeckViewModel
@@ -109,7 +110,7 @@ struct DeckStoryCard: View {
                 Text(verbatim: title)
                     .font(AppFont.display(style: .title2, weight: .bold))
                     .foregroundStyle(palette.headline(for: title))
-                    .padding(.top, 14)
+                    .padding(.top, HXSpace.md)
                     .accessibilityAddTraits(.isHeader)
             }
             if let place = card.context {
@@ -118,10 +119,11 @@ struct DeckStoryCard: View {
                     .foregroundStyle(palette.secondaryInk)
                     .padding(.top, 2)
             }
-            Rectangle().fill(palette.colors.edge).frame(height: 0.5).padding(.vertical, 16)
+            HXRowDivider().padding(.vertical, HXSpace.lg)
             if let question = viewModel.question(for: card) {
                 Text(verbatim: question)
                     .font(AppFont.display(style: .headline, weight: .semibold))
+                    .foregroundStyle(palette.headline(for: question))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let thread = card.thread {
@@ -138,9 +140,10 @@ struct DeckStoryCard: View {
             case .written(let telling):
                 writtenBack(telling).padding(.top, 22)
             case .record:
-                recordButton.padding(.top, 24)
+                recordNotes.padding(.top, HXSpace.xl)
             }
         }
+        .preference(key: DeckFootActionKey.self, value: recordAction)
         .task(id: viewModel.date) { refresh() }
         .fullScreenCover(isPresented: $isRecording, onDismiss: refresh) {
             StoryRecordView(question: viewModel.question(for: card), kindLabel: card.kindLabel(palette),
@@ -161,7 +164,7 @@ struct DeckStoryCard: View {
             Text(verbatim: "Practice one")
                 .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(palette.secondaryInk)
-            FlowRow(spacing: 6) {
+            FlowRow(spacing: 6, rowSpacing: dynamicTypeSize.chipRowGap) {
                 ForEach(card.techniques) { item in
                     ChoiceButton(title: item.name, isSelected: picked == item.id) {
                         viewModel.setStatus("technique", picked == item.id ? nil : item.id, for: card)
@@ -177,16 +180,14 @@ struct DeckStoryCard: View {
         }
     }
 
-    private var recordButton: some View {
-        VStack(spacing: 8) {
-            Button { isRecording = true } label: {
-                Label { Text(verbatim: "Record · 1 min") } icon: { Image(systemName: "video.fill") }
-                    .font(AppFont.body(weight: .semibold))
-                    .foregroundStyle(palette.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(palette.ink, in: Capsule())
-            }
-            .buttonStyle(.chatTactile(.capsule))
+    /// Record, pinned to the card's foot until there is a telling to watch or read.
+    private var recordAction: DeckFootAction? {
+        guard case .record = DeckStoryStage.of(answer, hasVideo: video != nil) else { return nil }
+        return DeckFootAction(title: "Record · 1 min", symbol: "video.fill") { isRecording = true }
+    }
+
+    private var recordNotes: some View {
+        VStack(spacing: HXSpace.sm) {
             Text(verbatim: "Prop your phone so your hands are in the shot.")
                 .font(AppFont.caption())
                 .foregroundStyle(palette.secondaryInk)
@@ -222,7 +223,7 @@ struct DeckStoryCard: View {
                     .buttonStyle(.chatDecision(.secondary))
                     .accessibilityHint(Text(verbatim: "Records a video telling in place of the written one"))
             }
-            Rectangle().fill(palette.colors.edge).frame(height: 0.5)
+            HXRowDivider()
             noticed
         }
     }
@@ -246,7 +247,7 @@ struct DeckStoryCard: View {
                     .buttonStyle(.chatDecision(.secondary))
                     .accessibilityHint(Text(verbatim: "Records a new take in place of this one"))
             }
-            Rectangle().fill(palette.colors.edge).frame(height: 0.5)
+            HXRowDivider()
             ratings
             noticed
             heardBack(video)
@@ -346,7 +347,7 @@ struct DeckStoryCard: View {
                     .padding(.bottom, 12)
             }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(palette.colors.edge).frame(height: 0.5) }
+        .overlay(alignment: .bottom) { HXRowDivider() }
     }
 
     private static func clock(_ seconds: Double) -> String {

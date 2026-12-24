@@ -285,6 +285,7 @@ struct JobStagePips: View {
 /// Add a company: the company (optional when a recruiter brought it), the role, who it came through, the
 /// posting, and the stage it's at. A lead with no company starts at Recruiter screen.
 struct JobAddSheet: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let model: JobPipelineModel
     @State private var company = ""
     @State private var role = ""
@@ -316,7 +317,7 @@ struct JobAddSheet: View {
                     Text(verbatim: "A recruiter lead can skip the company: it starts at Recruiter screen.")
                 }
                 Section {
-                    FlowRow(spacing: HXSpace.sm) {
+                    FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.chipRowGap) {
                         ForEach(Self.stages, id: \.id) { option in
                             ChoiceButton(title: option.name, isSelected: (stage ?? (c.isEmpty ? "screen" : "applied")) == option.id) {
                                 stage = option.id

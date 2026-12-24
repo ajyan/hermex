@@ -20,7 +20,7 @@ struct MoneyPaybackChoices: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(charges.enumerated()), id: \.element.id) { offset, charge in
-                        if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                        if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                         MoneyPaybackChargeRow(row: charge, hidden: hidden) { link(to: charge) }
                     }
                 }
@@ -68,7 +68,7 @@ struct MoneyPaybackChargeRow: View {
                     .foregroundStyle(Color.hxTextPrimary)
                     .monospacedDigit()
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, HXSpace.cardInset)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -99,7 +99,7 @@ struct MoneyPaidBackSection: View {
                 if !linked.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(linked.enumerated()), id: \.element.id) { offset, row in
-                            if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                            if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                             linkedRow(row)
                         }
                     }
@@ -112,8 +112,7 @@ struct MoneyPaidBackSection: View {
                         .foregroundStyle(.hxSecondary)
                     FlowRow(spacing: 8) {
                         ForEach(open) { payment in
-                            ChoiceButton(title: Self.choiceTitle(payment, hidden: hidden), isSelected: chosen.contains(payment.id),
-                                         minHitHeight: 44) {
+                            ChoiceButton(title: Self.choiceTitle(payment, hidden: hidden), isSelected: chosen.contains(payment.id)) {
                                 withAnimation(HXMotion.quickState(reduceMotion: reduceMotion)) {
                                     if chosen.contains(payment.id) { chosen.remove(payment.id) } else { chosen.insert(payment.id) }
                                 }
@@ -200,7 +199,7 @@ struct MoneyFixingLinkRow: View {
                 }
                 MoneyFixPips(filled: Array(repeating: true, count: count))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, HXSpace.cardInset)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -221,7 +220,7 @@ struct MoneyPaybacksView: View {
     var body: some View {
         let paybacks = viewModel.spending?.paybacks ?? []
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: HXSpace.xl) {
                 if let error = model.error { MoneyFixErrorLine(text: error) }
                 if paybacks.isEmpty {
                     Text(verbatim: "Every payment in is matched.")
@@ -272,7 +271,7 @@ struct MoneyGuessedView: View {
                 if let spending = viewModel.spending, !guessed.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(guessed.enumerated()), id: \.element.id) { offset, merchant in
-                            if offset > 0 { HXRowDivider().padding(.leading, 12) }
+                            if offset > 0 { HXRowDivider().padding(.leading, HXSpace.cardInset) }
                             row(merchant, spending)
                         }
                     }
@@ -335,7 +334,7 @@ struct MoneyGuessedView: View {
                 .disabled(model.isWorking)
                 .accessibilityHint(Text(verbatim: "Keeps it there as your fix"))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HXSpace.cardInset)
         .padding(.vertical, 8)
     }
 }
