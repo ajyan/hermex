@@ -34,6 +34,7 @@ function spots() {
     const rect = ([x, y, w, h]) => [point(...house(x, y)), [round(w * 1.05 * zoom), round(h * 1.05 * zoom)]];
     const hasHouse = scene !== 'yard';
     scenes[scene] = {
+      origin: [cx, cy],
       zoom,
       lanterns: hang().map(([x, y]) => point(x, y)),
       windows: hasHouse ? [...LIGHTS, [25.3, -31.7, 10.4, 10.9]].map(rect) : [],

@@ -19,4 +19,4 @@ scripts/book-art/export.sh             # add a folder to also keep the lossless 
 
 ## Positions
 
-`lanterns.json` holds, for each scene in its own points, the lantern spots in lighting order, the window panes and the glows; and for the room, the window, where the yard goes behind it, and the lamp. `BookArt.swift` documents each one. The lantern order depends on Chrome's sort, so check that existing lanterns stayed put after exporting with a new Chrome.
+`lanterns.json` holds, for each scene, its camera (`origin` and `zoom` over `wide`) and, in the scene's own points, the lantern spots in lighting order, the window panes and the glows; and for the room, the window, where the yard goes behind it, and the lamp. `BookArt.swift` documents each one. The lantern order depends on Chrome's sort, so check that existing lanterns stayed put after exporting with a new Chrome.

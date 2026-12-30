@@ -3,6 +3,25 @@ import UIKit
 /// How the ground, the tree and the house look. Snow lies on the ground only in `winterSnow`.
 enum BookLand: String, CaseIterable {
     case winterBare, winterSnow, spring, summer, autumn
+
+    enum Hemisphere {
+        case northern, southern
+    }
+
+    /// The land for a day, by whole months: December to February is winter in the north and summer in
+    /// the south. Snow on the ground is always the snowy land, whatever the month.
+    static func `for`(
+        date: Date, hemisphere: Hemisphere, snowOnGround: Bool, calendar: Calendar = .current
+    ) -> BookLand {
+        if snowOnGround { return .winterSnow }
+        let month = calendar.component(.month, from: date) + (hemisphere == .southern ? 6 : 0)
+        switch month % 12 {
+        case 3...5: return .spring
+        case 6...8: return .summer
+        case 9...11: return .autumn
+        default: return .winterBare
+        }
+    }
 }
 
 /// Where the reader stands. `yard` is what her window looks out on: the same place without the house.
@@ -36,12 +55,14 @@ enum BookArt {
     static let treeLanternSpots: [CGPoint] = spots(in: .tree).lanterns
 
     static func spots(in scene: BookScene) -> Spots {
-        layout?.scenes[scene.rawValue] ?? Spots(zoom: 1, lanterns: [], windows: [], glows: [])
+        layout?.scenes[scene.rawValue] ?? Spots(origin: .zero, zoom: 1, lanterns: [], windows: [], glows: [])
     }
 
     static var roomSpots: RoomSpots? { layout?.room }
 
     struct Spots: Decodable {
+        /// The point of `wide` at this scene's top left corner.
+        let origin: CGPoint
         /// How much closer the scene is than `wide`. Lanterns grow with it.
         let zoom: CGFloat
         /// Where each lantern's string meets the bough, in the order they light. Index n is the same
