@@ -3,8 +3,8 @@ import SwiftUI
 /// The page about the two of them, at the door: the server's question, and one line. Once he has written it, two
 /// sets of footprints lie in the snow, or two pairs of shoes stand by the door.
 ///
-/// These words are private. They go to their own card and nowhere else, so the page offers no chat, and dictation
-/// is tidied on the phone: the Mac keeps a log of what it tidies.
+/// These words are private (`BookPageKind.isPrivate`). They go to their own card and nowhere else, so the page offers
+/// no chat.
 struct BookUsPage: View {
     let model: BookModel
     let weather: BookWeatherModel
@@ -23,14 +23,13 @@ struct BookUsPage: View {
                 if let draft = model.draft(on: .us) {
                     ask(draft, palette)
                 } else {
-                    BookKeptWords(
-                        text: words, name: "answer", palette: palette, edit: { model.write(on: .us) },
-                        delete: { Task { await model.takeBack(.us) } }, deleting: "It goes from your Mac too."
-                    )
-                    Text("You two, on the way home.")
-                        .font(AppFont.display(style: .body, weight: .medium))
-                        .foregroundStyle(palette.text.color())
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !words.isBlank {
+                        BookKeptWords(
+                            text: words, name: "answer", palette: palette, edit: { model.write(on: .us) },
+                            delete: { Task { await model.takeBack(.us) } }, deleting: { "It goes from your Mac too." }
+                        )
+                    }
+                    BookPlainLine(text: words.isBlank ? "That's all on this page." : "You two, on the way home.", palette: palette)
                     if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
                     BookUnsentNote(saving: model.saving, palette: palette)
                     Button("Turn the page", action: turn)
@@ -39,8 +38,8 @@ struct BookUsPage: View {
                         .padding(.top, HXSpace.sm)
                 }
             }
+            .bookCovered(on: .us)
         }
-        .environment(\.dictationServer, nil)
     }
 
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {

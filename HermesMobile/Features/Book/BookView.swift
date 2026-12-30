@@ -69,6 +69,7 @@ struct BookView: View {
             #endif
         }
         .task(id: model.date) { await model.sync() }
+        .onChange(of: pager.current) { page, _ in model.turned(from: page) }
         .onChange(of: kinds) { _, kinds in
             // Half-said words go with him from the one-line page.
             if pager.current == .oneLine, !kinds.contains(.oneLine), model.closeDraft != nil, kinds.contains(.close) {

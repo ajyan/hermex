@@ -4,13 +4,21 @@ import Foundation
 protocol BookServing: Sendable {
     /// The book for a day, `yyyy-MM-dd`. A server without the route answers 404.
     func bookToday(date: String) async throws -> BookToday
-    /// Files a day's whole answers over the revision this phone last saw, and gives the new one, nil from a server
-    /// without revisions. It returns only once the server says they are saved.
-    func fileBook(_ answers: BookAnswers, base: String?) async throws -> String?
+    /// Files a day's whole answers over the revision this phone last saw, and gives the new one. It returns only once
+    /// the server says they are saved.
+    func fileBook(_ answers: BookAnswers, base: String?) async throws -> BookRevision
     /// Turns the book on or off for the Mac's morning deck.
     func setBookOn(_ isOn: Bool) async throws
     /// One question that follows from his answer. Nothing is stored for it.
     func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp
+}
+
+/// What the server calls a day's answers as it stored them. An older server leaves out what it doesn't have.
+struct BookRevision: Equatable {
+    /// Changes whenever they do.
+    var rev: String?
+    /// Made when the day's answers began from nothing there, and again if they were lost.
+    var epoch: String?
 }
 
 /// The reply of `POST /api/book/follow-up`.
@@ -19,8 +27,6 @@ struct BookFollowUp: Decodable {
     var question: String?
     /// He wrote about something hard. Always false for now.
     var hard: Bool?
-    /// The question is the one written that morning, not one made from his answer.
-    var prepared: Bool?
 }
 
 private struct BookFollowUpBody: Encodable {
@@ -32,7 +38,7 @@ enum BookFileError: Error {
     /// The server has words this phone hasn't seen, and changed nothing.
     case changed(BookToday.Saved?)
     /// Stored, but a page isn't in that day's book, so its words wait.
-    case unfiled(rev: String)
+    case unfiled(BookRevision)
 }
 
 /// The body of `POST /api/brief/file` for a book.
@@ -58,9 +64,11 @@ struct BookFileRequest: Encodable {
 private struct BookFileReply: Decodable {
     let ok: Bool?
     let error: String?
-    let rev: String?
+    let rev, epoch: String?
     let unfiled: [String]?
     let saved: BookToday.Saved?
+
+    var revision: BookRevision { BookRevision(rev: rev, epoch: epoch) }
 }
 
 private struct BookSwitchBody: Codable {
@@ -72,7 +80,7 @@ extension APIClient: BookServing {
         try await send(endpoint: .bookToday(date: date), method: "GET")
     }
 
-    func fileBook(_ answers: BookAnswers, base: String?) async throws -> String? {
+    func fileBook(_ answers: BookAnswers, base: String?) async throws -> BookRevision {
         do {
             // The Mac gives a filing 90 seconds.
             let data = try await sendData(
@@ -80,12 +88,12 @@ extension APIClient: BookServing {
             )
             let reply = try decode(BookFileReply.self, from: data)
             guard reply.ok == true else { throw BriefFileError(message: reply.error ?? "The book wasn't saved.") }
-            return reply.rev
+            return reply.revision
         } catch APIError.http(statusCode: 409, let body?) {
             // Words that can't be read here must not be written over: then this stays a plain failure.
             let reply = try decode(BookFileReply.self, from: Data(body.utf8))
             if reply.error == "changed" { throw BookFileError.changed(reply.saved) }
-            if reply.unfiled != nil, let rev = reply.rev { throw BookFileError.unfiled(rev: rev) }
+            if reply.unfiled != nil, reply.rev != nil { throw BookFileError.unfiled(reply.revision) }
             throw APIError.http(statusCode: 409, body: body)
         }
     }

@@ -19,7 +19,7 @@ struct BookWriting: View {
     /// Called once the last words are heard and tidied.
     let done: () -> Void
 
-    @Environment(\.dictationServer) private var server
+    @Environment(\.dictationServer) private var macServer
     @Environment(\.bookTouch) private var touch
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -37,6 +37,9 @@ struct BookWriting: View {
         return (showsField ? [.field] : []) + [.microphone] + (hasWords ? [.done] : [])
             + (showsField || isListening ? [] : [.typeInstead]) + (canCancel ? [.cancel] : [])
     }
+
+    /// Where dictation is tidied. The Mac keeps a log of what it tidies, so private words stay on the phone.
+    private var server: URL? { draft.page.isPrivate ? nil : macServer }
 
     private var controls: [Control] {
         Self.controls(
@@ -72,6 +75,7 @@ struct BookWriting: View {
         }
         .frame(maxWidth: .infinity)
         .tint(palette.question.color())
+        .environment(\.dictationServer, server)
         .onAppear { dictation.opened($draft.text, server: server) }
         .onChange(of: isFocused || dictation.isBusy) { _, isWriting in inHand(isWriting) }
         .onDisappear { inHand(false) }
@@ -185,10 +189,11 @@ struct BookKeptWords: View {
     var again: (() -> Void)?
     let edit: () -> Void
     let delete: () -> Void
-    /// What deleting it does, when that is more than usual.
-    var deleting: String?
+    /// What deleting it does, when that is more than usual. Asked for as he taps Delete.
+    var deleting: () -> String? = { nil }
 
     @State private var asksToDelete = false
+    @State private var warning: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: HXSpace.sm) {
@@ -210,7 +215,10 @@ struct BookKeptWords: View {
                 if let talk { Button("Talk it through", systemImage: "bubble.left", action: talk) }
                 if let again { Button("Answer the next question", systemImage: "text.bubble", action: again) }
                 Button("Edit", systemImage: "pencil", action: edit)
-                Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    warning = deleting()
+                    asksToDelete = true
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(AppFont.body(weight: .semibold))
@@ -225,7 +233,7 @@ struct BookKeptWords: View {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(deleting ?? "It goes from your journal too.")
+            Text(warning ?? "It goes from your journal too.")
         }
     }
 }

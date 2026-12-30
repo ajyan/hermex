@@ -27,6 +27,9 @@ final class BookFollowUpWait {
         ]
     }
 
+    /// Returns once nothing more can come of it.
+    func finished() async { for task in tasks { await task.value } }
+
     func stop() {
         heard = nil
         tasks.forEach { $0.cancel() }

@@ -11,6 +11,8 @@ struct BookStore {
         /// The answers the server and this phone last agreed on, and the server's name for them.
         var confirmed: BookAnswers?
         var rev: String?
+        /// The beginning of the server's copy they agreed on. Files from before it was kept have none.
+        var epoch: String?
         /// What was sent over `rev`. The server may have it, or get it yet: an answer can be lost on its way back.
         var sent: [BookAnswers] = []
         /// Something was sent, and nothing has been heard of the day since.
@@ -39,6 +41,9 @@ struct BookStore {
             if rev == nil || rev != self.rev { sent = [] }
             self.rev = rev
         }
+
+        /// What both had, and what was sent since, says nothing any more.
+        fileprivate mutating func forgetServerCopy() { (confirmed, rev, epoch, sent) = (nil, nil, nil, []) }
     }
 
     /// Words not finished yet, with the day and the line they belong to.
@@ -88,10 +93,10 @@ struct BookStore {
 
     /// The server answered for `answers`. If he changed the day meanwhile, it stays to be sent.
     /// - Parameter isFiled: false when some of them have no page there yet, so they are sent again.
-    func confirm(_ answers: BookAnswers, rev: String?, isFiled: Bool, for server: URL) {
+    func confirm(_ answers: BookAnswers, as revision: BookRevision, isFiled: Bool, for server: URL) {
         _ = try? update(answers.date, server) {
-            $0.serverIs(at: rev)
-            ($0.confirmed, $0.isFiled, $0.isUnheard) = (answers, isFiled, false)
+            $0.serverIs(at: revision.rev)
+            ($0.confirmed, $0.epoch, $0.isFiled, $0.isUnheard) = (answers, revision.epoch, isFiled, false)
             if isFiled { $0.isLit = $0.isLit || answers.hasWords }
         }
     }
@@ -101,20 +106,22 @@ struct BookStore {
     func adopt(_ saved: BookToday.Saved?, on date: String, for server: URL) throws {
         guard let saved else {
             // It had them once. They are his, so they go again.
-            guard let day = try load(date, server), let confirmed = day.confirmed else { return }
+            guard try load(date, server)?.confirmed != nil else { return }
             try update(date, server) {
-                ($0.confirmed, $0.rev, $0.isFiled) = (nil, nil, false)
-                $0.sent = ([confirmed] + $0.sent).suffix(8)
+                $0.forgetServerCopy()
+                $0.isFiled = false
             }
             return
         }
         try update(date, server) { day in
-            let isKnown = day.rev == saved.rev && day.confirmed != nil
+            let isKnown = day.rev == saved.rev && day.epoch == saved.epoch && day.confirmed != nil
             if !isKnown {
+                // A day that began again there may lack what it had, and that is not his deleting it.
+                if day.confirmed != nil, day.epoch == nil || day.epoch != saved.epoch { day.forgetServerCopy() }
                 day.answers = BookMerge.answers(mine: day.answers, saved: saved.answers, confirmed: day.confirmed, sent: day.sent)
                 day.confirmed = BookAnswers(date: date, answers: saved.answers)
                 day.serverIs(at: saved.rev)
-                day.isUnheard = false
+                (day.epoch, day.isUnheard) = (saved.epoch, false)
             }
             // A server that doesn't say never undoes the answer this phone had for the same words.
             day.isFiled = saved.filed ?? (isKnown && day.isFiled)
@@ -131,7 +138,8 @@ struct BookStore {
     }
 
     /// Keeps the question that came after his answer, or nil, and whether he let it be.
-    func setFollowUp(_ question: String?, isLeft: Bool = false, on date: String, for server: URL) throws {
+    @discardableResult
+    func setFollowUp(_ question: String?, isLeft: Bool = false, on date: String, for server: URL) throws -> Day {
         try update(date, server) { ($0.followUp, $0.leavesFollowUp) = (question, isLeft) }
     }
 
@@ -251,6 +259,7 @@ extension BookStore.Day: Codable {
         self.init(answers: try c.decode(BookAnswers.self, forKey: "answers"))
         confirmed = try c.decodeIfPresent(BookAnswers.self, forKey: "confirmed")
         rev = try c.decodeIfPresent(String.self, forKey: "rev")
+        epoch = try c.decodeIfPresent(String.self, forKey: "epoch")
         sent = try c.decodeIfPresent([BookAnswers].self, forKey: "sent") ?? []
         isUnheard = try c.decodeIfPresent(Bool.self, forKey: "isUnheard") ?? false
         isFiled = try c.decodeIfPresent(Bool.self, forKey: "isFiled") ?? false
@@ -259,7 +268,7 @@ extension BookStore.Day: Codable {
         followUp = try c.decodeIfPresent(String.self, forKey: "followUp")
         leavesFollowUp = try c.decodeIfPresent(Bool.self, forKey: "leavesFollowUp") ?? false
         extra = try c.unknown(besides: [
-            "answers", "confirmed", "rev", "sent", "isUnheard", "isFiled", "isLit", "reachedClose", "followUp", "leavesFollowUp",
+            "answers", "confirmed", "rev", "epoch", "sent", "isUnheard", "isFiled", "isLit", "reachedClose", "followUp", "leavesFollowUp",
         ])
     }
 
@@ -268,6 +277,7 @@ extension BookStore.Day: Codable {
         try c.encode(answers, forKey: "answers")
         try c.encodeIfPresent(confirmed, forKey: "confirmed")
         try c.encodeIfPresent(rev, forKey: "rev")
+        try c.encodeIfPresent(epoch, forKey: "epoch")
         try c.encode(sent, forKey: "sent")
         try c.encode(isUnheard, forKey: "isUnheard")
         try c.encode(isFiled, forKey: "isFiled")

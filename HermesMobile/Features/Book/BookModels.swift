@@ -25,6 +25,8 @@ struct BookToday: Codable, Equatable {
     struct Saved: Decodable, Equatable {
         /// Changes whenever they do.
         let rev: String
+        /// Another one means the server lost the day and it began again. An older server has none.
+        var epoch: String?
         let answers: [BookAnswer]
         /// All of them reached the journal. The server stores before it files, so stored alone is not saved. An
         /// older server doesn't say.

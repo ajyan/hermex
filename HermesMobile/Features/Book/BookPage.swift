@@ -6,6 +6,10 @@ enum BookPageKind: String {
     /// Not a page: the second field on the question's page.
     case followUp
 
+    /// Its words are for the two of them alone: dictation never leaves the phone to be tidied, and the page covers
+    /// itself while the app isn't in front.
+    var isPrivate: Bool { self == .us }
+
     /// The server's card for what he writes on the page. Quick lines, on the last page, go with the one line.
     var card: String? {
         switch self {
@@ -37,6 +41,8 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     /// The page has a field. The words then keep one place to scroll in: a second one would drop the keyboard and
     /// the microphone as they grow.
     var hasField = false
+    /// When the words outgrow the page and change, their foot stays where it is instead of their top.
+    var keepsFoot = false
     /// Each part takes the page's points for one of the picture's.
     @ViewBuilder let picture: (_ scale: CGFloat) -> Picture
     @ViewBuilder let top: (_ scale: CGFloat) -> Top
@@ -84,7 +90,11 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     @ViewBuilder
     private func foot(_ scale: CGFloat) -> some View {
         if hasField {
-            BookFittingScroll { ScrollView { words(scale) }.scrollBounceBehavior(.basedOnSize) }
+            BookFittingScroll {
+                ScrollView { words(scale) }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(keepsFoot ? .bottom : nil, for: .sizeChanges)
+            }
         } else {
             ViewThatFits(in: .vertical) {
                 words(scale)

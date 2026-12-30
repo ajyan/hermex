@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 @testable import HermesMobile
 
 /// The Mac's side of saving, as the real one does it: it refuses to write over words the phone hasn't seen, stores
@@ -48,7 +49,7 @@ final class FakeServer: BookServing {
     var asked = 0
     var mostAtOnce = 0
     private var atOnce = 0
-    private var revisions = 0
+    private var beginnings = 0
     private var held: CheckedContinuation<Void, Never>?
     private var heldReads: [CheckedContinuation<Void, Never>] = []
 
@@ -66,8 +67,20 @@ final class FakeServer: BookServing {
 
     /// Another phone, or this one before it forgot.
     func has(_ answers: [BookAnswer], on date: String, filed: Bool? = true) {
-        revisions += 1
-        stored[date] = BookToday.Saved(rev: "r\(revisions)", answers: answers, filed: filed)
+        if stored[date] == nil { beginnings += 1 }
+        stored[date] = BookToday.Saved(
+            rev: Self.rev(of: answers), epoch: stored[date]?.epoch ?? "e\(beginnings)", answers: answers, filed: filed
+        )
+    }
+
+    /// It lost a day, or can't read it any more, which is the same to a phone. The next answers begin it again.
+    func loses(_ date: String) { stored[date] = nil }
+
+    /// The same words always have the same name, as on the Mac, also when the day began again.
+    private static func rev(of answers: [BookAnswer]) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return String(decoding: try! encoder.encode(answers.sorted { $0.card < $1.card }), as: UTF8.self)
     }
 
     func words(on date: String = "2030-01-14") -> [String] {
@@ -89,7 +102,7 @@ final class FakeServer: BookServing {
         return book
     }
 
-    func fileBook(_ answers: BookAnswers, base: String?) async throws -> String? {
+    func fileBook(_ answers: BookAnswers, base: String?) async throws -> BookRevision {
         atOnce += 1
         defer { atOnce -= 1 }
         mostAtOnce = max(mostAtOnce, atOnce)
@@ -105,10 +118,10 @@ final class FakeServer: BookServing {
             throw BookFileError.changed(old)
         }
         if !isSame { has(answers.answers, on: date, filed: saysFiled ? false : nil) }
-        let rev = stored[date]!.rev
+        let revision = BookRevision(rev: stored[date]!.rev, epoch: stored[date]!.epoch)
         if fate == .failsFiling { throw APIError.http(statusCode: 500, body: nil) }
         if let refusal = refusals[date] { throw refusal }
-        if fate == .unfiled { throw BookFileError.unfiled(rev: rev) }
+        if fate == .unfiled { throw BookFileError.unfiled(revision) }
         if fate == .unfiledAndLost { throw Self.offline }
         filed.append(answers)
         if saysFiled { stored[date]?.filed = true }
@@ -120,7 +133,7 @@ final class FakeServer: BookServing {
         }
         await delay?()
         if fate == .lost { throw Self.offline }
-        return rev
+        return revision
     }
 
     func letFollowUpGo(_ reply: BookFollowUp) {
@@ -144,5 +157,15 @@ final class FakeServer: BookServing {
         if let failure { throw failure }
         switches.append(isOn)
         book.on = isOn
+    }
+}
+
+/// Waits, without polling, until something the app observes makes `condition` true.
+@MainActor
+func until(_ condition: @escaping @MainActor () -> Bool) async {
+    while !condition() {
+        await withCheckedContinuation { changed in
+            withObservationTracking { _ = condition() } onChange: { changed.resume() }
+        }
     }
 }

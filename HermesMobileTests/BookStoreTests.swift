@@ -23,11 +23,11 @@ final class BookStoreTests: XCTestCase {
         let first = day("2030-01-14", "Snow."), edited = day("2030-01-14", "Snow, then sun.")
         try keep(first)
         try keep(edited)
-        store.confirm(first, rev: "r1", isFiled: true, for: home)
+        store.confirm(first, as: BookRevision(rev: "r1"), isFiled: true, for: home)
         XCTAssertEqual(store.unsent(for: home), [edited], "the edit came after what was sent")
         XCTAssertEqual(store.day("2030-01-14", for: home)?.isLit, true)
 
-        store.confirm(edited, rev: "r2", isFiled: true, for: home)
+        store.confirm(edited, as: BookRevision(rev: "r2"), isFiled: true, for: home)
         XCTAssertEqual(store.unsent(for: home), [])
         XCTAssertEqual(store.day("2030-01-14", for: home)?.rev, "r2")
     }
@@ -51,7 +51,7 @@ final class BookStoreTests: XCTestCase {
         for (date, isSent) in [("2030-01-02", false), ("2030-01-06", true), ("2030-01-07", true), ("2030-01-13", true), ("2030-01-14", false)] {
             let day = day(date, "Snow.")
             try keep(day)
-            if isSent { store.confirm(day, rev: "r", isFiled: true, for: home) }
+            if isSent { store.confirm(day, as: BookRevision(rev: "r"), isFiled: true, for: home) }
         }
         store.save(BookToday(lanterns: 4), for: home)
     }
@@ -238,7 +238,7 @@ final class BookStoreTests: XCTestCase {
         answers.change("line") { $0.lines = [BookLine(id: "L1", at: "21:14", text: "More snow.")] }
         answers.change("question") { ($0.text, $0.question, $0.followUp, $0.extra) = ("The bus.", "What waited?", .init(question: "Why?", text: "Rain."), ["steer": .string("stay")]) }
         nonisolated(unsafe) var sent: [String: Any] = [:]
-        nonisolated(unsafe) var reply = (200, #"{"ok": true, "summary": "Saved.", "rev": "r8"}"#)
+        nonisolated(unsafe) var reply = (200, #"{"ok": true, "summary": "Saved.", "rev": "r8", "epoch": "e1"}"#)
         MockURLProtocol.requestHandler = { request in
             XCTAssertEqual(request.url?.path, "/api/brief/file")
             let body = request.httpBody ?? request.httpBodyStream.map(Self.data) ?? Data()
@@ -249,7 +249,7 @@ final class BookStoreTests: XCTestCase {
         defer { MockURLProtocol.requestHandler = nil }
 
         let rev = try await client.fileBook(answers, base: "r7")
-        XCTAssertEqual(rev, "r8")
+        XCTAssertEqual(rev, BookRevision(rev: "r8", epoch: "e1"))
 
         let expected: [String: Any] = ["date": "2030-01-14", "kind": "book", "answers": [
             "version": 1, "date": "2030-01-14", "kind": "book", "answers": [
@@ -267,21 +267,22 @@ final class BookStoreTests: XCTestCase {
                 XCTFail("\(refusal.0) \(refusal.1) counted as saved")
             } catch {}
         }
-        reply = (409, #"{"error": "changed", "saved": {"rev": "r9", "answers": [{"card": "us", "text": "Tea.", "follow_up": {"asked_at": "9"}}]}}"#)
+        reply = (409, #"{"error": "changed", "saved": {"rev": "r9", "epoch": "e1", "answers": [{"card": "us", "text": "Tea.", "follow_up": {"asked_at": "9"}}]}}"#)
         do {
             _ = try await client.fileBook(answers, base: "r7")
             XCTFail("a refusal")
         } catch BookFileError.changed(let saved) {
             XCTAssertEqual(saved?.rev, "r9")
+            XCTAssertEqual(saved?.epoch, "e1")
             XCTAssertEqual(saved?.answers.first?.followUp?.extra, ["askedAt": .string("9")])
             XCTAssertNil(saved?.filed)
         }
-        reply = (409, #"{"error": "no such page", "unfiled": ["us"], "rev": "r10"}"#)
+        reply = (409, #"{"error": "no such page", "unfiled": ["us"], "rev": "r10", "epoch": "e1"}"#)
         do {
             _ = try await client.fileBook(answers, base: "r9")
             XCTFail("not all of it was saved")
-        } catch BookFileError.unfiled(let rev) {
-            XCTAssertEqual(rev, "r10")
+        } catch BookFileError.unfiled(let revision) {
+            XCTAssertEqual(revision, BookRevision(rev: "r10", epoch: "e1"))
         }
     }
 

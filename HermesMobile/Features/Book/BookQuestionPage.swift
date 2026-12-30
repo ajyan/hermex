@@ -13,39 +13,56 @@ struct BookQuestionPage: View {
     var body: some View {
         BookNowPage(
             weather: weather, scene: .tree, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false,
-            time: time, openMenu: openMenu
+            keepsFoot: true, time: time, openMenu: openMenu
         ) { moment in
-            let palette = moment.palette
+            let palette = moment.palette, draft = model.questionDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
-                if let draft = model.questionDraft {
+                if let draft, !isNewFollowUp(draft) {
                     if draft.page == .followUp, draft.date == model.date { answer(palette) }
                     ask(draft, palette)
                 } else {
                     answer(palette)
-                    if model.questionStage == .waiting {
-                        Text(verbatim: "…")
-                            .font(AppFont.display(style: .body, weight: .medium))
-                            .foregroundStyle(palette.quiet.color())
-                            .accessibilityLabel("One more question may come")
-                    } else {
-                        rest(palette)
-                    }
-                    if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
-                    BookUnsentNote(saving: model.saving, palette: palette)
-                    Button("Turn the page", action: turn)
-                        .buttonStyle(.hxPrimary(.large))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, HXSpace.sm)
-                    if model.questionStage == .resting {
-                        BookQuietRow {
-                            BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
-                            steering(palette)
-                        }
-                    }
+                    if let draft { field(draft, palette) } else { rest(palette) }
+                    BookWhileEmpty(draft: draft) { foot(palette) }
                 }
             }
         }
         .onDisappear { model.leaveQuestion() }
+        .onChange(of: model.questionStage) { before, stage in
+            guard before == .waiting, stage == .followUp, let question = model.questionDraft?.question else { return }
+            AccessibilityNotification.Announcement("One more question. \(question)").post()
+        }
+    }
+
+    /// The follow-up, not answered yet.
+    private func isNewFollowUp(_ draft: BookModel.Draft) -> Bool {
+        draft.page == .followUp && draft.date == model.date && draft.original == ""
+    }
+
+    /// The same from his answer until he turns the page. The follow-up can come while his thumb is on its way here, so
+    /// what is under it neither moves nor becomes something else.
+    private func foot(_ palette: BookPalette) -> some View {
+        let stage = model.questionStage
+        return VStack(alignment: .leading, spacing: HXSpace.sm) {
+            BookUnsentNote(saving: model.saving, palette: palette)
+            Button("Turn the page", action: turn)
+                .buttonStyle(.hxPrimary(.large))
+                .multilineTextAlignment(.center)
+                .padding(.top, HXSpace.sm)
+            if stage != .asking {
+                ZStack(alignment: .top) {
+                    BookQuietRow {
+                        BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
+                        steering(palette)
+                    }
+                    .bookShown(stage == .resting)
+                    BookQuietRow {
+                        BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
+                    }
+                    .bookShown(stage == .followUp)
+                }
+            }
+        }
     }
 
     /// A question with its field. The day's own question comes after where he left off.
@@ -55,32 +72,31 @@ struct BookQuestionPage: View {
             if isToday, isNew, draft.page == .question, let card = model.card(on: .question), let lead = card.lead, !lead.isBlank {
                 BookLead(text: lead, said: (card.said ?? []).compactMap(\.quote), palette: palette)
             }
-            BookAsk(question: draft.question ?? "", palette: palette)
-            BookWriting(
-                draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
-                couldNotKeep: model.couldNotKeep, cancel: isToday && isNew ? nil : { model.stopWriting(on: draft.page) },
-                done: { Task { await model.finish(draft) } }
-            )
-            .id(ObjectIdentifier(draft))
+            field(draft, palette)
             if isToday, isNew {
                 BookWhileEmpty(draft: draft) {
-                    if draft.page == .followUp {
-                        BookQuietRow {
-                            BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
-                            BookQuietButton(name: "Turn the page", palette: palette, action: turn)
+                    BookQuietRow {
+                        if model.hasAnotherQuestion {
+                            BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
                         }
-                    } else {
-                        BookQuietRow {
-                            if model.hasAnotherQuestion {
-                                BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
-                            }
-                            BookQuietButton(name: "Turn the page", palette: palette, action: turn)
-                        }
-                        if model.hasTheme { BookQuietRow { steering(palette) } }
+                        BookQuietButton(name: "Turn the page", palette: palette, action: turn)
                     }
+                    if model.hasTheme { BookQuietRow { steering(palette) } }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func field(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
+        let isPlain = draft.date == model.date && draft.original == ""
+        BookAsk(question: draft.question ?? "", palette: palette)
+        BookWriting(
+            draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
+            couldNotKeep: model.couldNotKeep, cancel: isPlain ? nil : { model.stopWriting(on: draft.page) },
+            done: { Task { await model.finish(draft) } }
+        )
+        .id(ObjectIdentifier(draft))
     }
 
     /// What he said, both parts of it.
@@ -91,7 +107,10 @@ struct BookQuestionPage: View {
             BookKeptWords(
                 text: first, name: "answer", palette: palette, again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
                 edit: { model.write(on: .question) }, delete: { Task { await model.takeBack(.question) } },
-                deleting: second.isBlank ? nil : "It goes from your journal too, with the answer after it."
+                deleting: {
+                    if model.hasBegunFollowUp { return "It goes from your journal too, with what you've begun after it." }
+                    return second.isBlank ? nil : "It goes from your journal too, with the answer after it."
+                }
             )
         }
         if !second.isBlank {
@@ -102,14 +121,19 @@ struct BookQuestionPage: View {
         }
     }
 
+    /// While a question may still come, a still "…". Then what tomorrow starts from, or that this is all.
     @ViewBuilder
     private func rest(_ palette: BookPalette) -> some View {
-        if model.hasTheme {
-            Text(tomorrow)
+        let stage = model.questionStage
+        if stage == .waiting {
+            Text(verbatim: "…")
                 .font(AppFont.display(style: .body, weight: .medium))
-                .foregroundStyle(palette.text.color())
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(palette.quiet.color())
+                .accessibilityLabel("One more question may come")
+        } else {
+            BookPlainLine(text: stage == .resting && model.hasTheme ? tomorrow : "That's all on this page.", palette: palette)
         }
+        if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
     }
 
     private var tomorrow: String {
@@ -123,13 +147,28 @@ struct BookQuestionPage: View {
     @ViewBuilder
     private func steering(_ palette: BookPalette) -> some View {
         if model.hasTheme {
-            BookQuietButton(name: "Stay with it", palette: palette, isChosen: model.steer == .stay) {
-                Task { await model.steer(.stay) }
+            if model.canStay {
+                BookQuietButton(name: "Stay with it", palette: palette, isChosen: model.steer == .stay) {
+                    Task { await model.steer(.stay) }
+                }
             }
             BookQuietButton(name: "Something else", palette: palette, isChosen: model.steer == .somethingElse) {
                 Task { await model.steer(.somethingElse) }
             }
         }
+    }
+}
+
+/// A plain sentence of the book's own.
+struct BookPlainLine: View {
+    let text: String
+    let palette: BookPalette
+
+    var body: some View {
+        Text(text)
+            .font(AppFont.display(style: .body, weight: .medium))
+            .foregroundStyle(palette.text.color())
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

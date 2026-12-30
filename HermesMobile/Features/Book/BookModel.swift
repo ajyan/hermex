@@ -72,10 +72,12 @@ final class BookModel {
     private var book: BookToday?
     private var day: BookStore.Day
     private var drafts: [BookPageKind: Draft] = [:]
+    /// Pages that hold unfinished words, until he turns them.
+    private var held: Set<BookPageKind> = []
     /// Whether the Mac answered the last send, with a refusal.
     private var isRefused = false
     /// The question that follows his answer is on its way.
-    private var followUpWait: BookFollowUpWait?
+    private(set) var followUpWait: BookFollowUpWait?
     /// The Mac heard something hard in his answer. Nothing reads it yet.
     private(set) var isHardDay = false
     /// The days the Mac answered with a refusal since the app opened, as they were, and when.
@@ -135,10 +137,19 @@ final class BookModel {
         return [.opening] + [.question, .us].filter(isInBook) + [.close]
     }
 
-    /// A page is there when the day's book has its question, or words he hasn't finished wait on it.
+    /// A page is there when the day's book has its question, when he has answered it, or when it holds his words.
     private func isInBook(_ page: BookPageKind) -> Bool {
-        if !questions(on: page).isEmpty { return true }
-        return drafts.values.contains { $0.page.card == page.card && $0.hasChanges && !$0.text.isBlank }
+        !questions(on: page).isEmpty || held.contains(page) || page.card.flatMap { day.answers[$0] }?.hasWords == true
+    }
+
+    /// Words he hasn't finished wait on a page.
+    private func holdsWords(_ page: BookPageKind) -> Bool {
+        drafts.values.contains { $0.page.card == page.card && $0.isWriting }
+    }
+
+    /// Another page is up. One that was there only for unfinished words goes once they are finished.
+    func turned(from page: BookPageKind) {
+        if held.contains(page), !holdsWords(page) { held.remove(page) }
     }
 
     /// What the day's book has for a page. Another day's book has nothing for this one.
@@ -166,6 +177,7 @@ final class BookModel {
             isRefused = false
             isHardDay = false
             leaveQuestion()
+            held = []
             reload()
             store.clean(before: BookStore.weekBefore(today), for: server)
             for (page, draft) in drafts {
@@ -438,6 +450,7 @@ final class BookModel {
         guard isOpen else { return }
         offerTheLine()
         for page in [BookPageKind.question, .us] {
+            if !held.contains(page), holdsWords(page) { held.insert(page) }
             offerField(on: page, isOpen: day.answers[page.card ?? ""]?.hasWords != true && !questions(on: page).isEmpty)
         }
         offerField(on: .followUp, isOpen: questionStage == .followUp)
@@ -513,6 +526,8 @@ final class BookModel {
 
     /// The question is on a theme, which he can keep or leave.
     var hasTheme: Bool { book?.date == date && book?.theme?.title?.isBlank == false }
+    /// Staying can be asked for from the theme's fourth day.
+    var canStay: Bool { hasTheme && (book?.theme?.day ?? 0) >= 4 }
     var steer: BookSteer? { day.answers["question"]?.steer }
 
     /// Keeps the theme or leaves it from tomorrow on. It needs no answer, and the last choice of the day counts.
@@ -550,6 +565,11 @@ final class BookModel {
         followUpWait = nil
     }
 
+    /// He has begun to answer the follow-up.
+    var hasBegunFollowUp: Bool {
+        drafts[.followUp].map { $0.date == date && $0.hasChanges && !$0.text.isBlank } ?? false
+    }
+
     /// A follow-up he let be, which he can still answer.
     var leftFollowUp: String? {
         day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
@@ -558,12 +578,16 @@ final class BookModel {
     func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft) }
 
     private func setFollowUp(_ question: String?, isLeft: Bool) {
-        try? store.setFollowUp(question, isLeft: isLeft, on: date, for: server)
-        reload()
+        do {
+            day = try store.setFollowUp(question, isLeft: isLeft, on: date, for: server)
+            couldNotKeep = false
+        } catch {
+            couldNotKeep = true
+        }
         offerFields()
     }
 
-    /// Takes a page's words back, here and in the journal. His answer takes the one after it along.
+    /// Takes a page's words back, here and in the journal. His answer takes the one after it along, finished or not.
     func takeBack(_ page: BookPageKind) async {
         guard let card = page.card else { return }
         let kept = keep(on: date) {
@@ -573,8 +597,14 @@ final class BookModel {
             }
         }
         guard kept else { return }
+        // It stays under his hands even when the day's book has no question for it.
+        held.insert(page == .followUp ? .question : page)
         if page == .question {
             leaveQuestion()
+            if drafts[.followUp]?.date == date {
+                drafts[.followUp] = nil
+                try? store.save(nil, on: .followUp, for: server)
+            }
             setFollowUp(nil, isLeft: false)
         }
         offerFields()
@@ -685,7 +715,7 @@ final class BookModel {
                     try await send(date)
                     if date == self.date { isRefused = false }
                 } catch let error where Self.isAway(error) {
-                    isRefused = false
+                    if date == self.date { isRefused = false }
                     break
                 } catch {
                     // This day waits; another may still go.
@@ -708,9 +738,9 @@ final class BookModel {
             exchanges += 1
             defer { exchanges += 1 }
             do {
-                let rev = try await client.fileBook(day.answers, base: day.rev)
+                let revision = try await client.fileBook(day.answers, base: day.rev)
                 guard !isOver else { return }
-                store.confirm(day.answers, rev: rev, isFiled: true, for: server)
+                store.confirm(day.answers, as: revision, isFiled: true, for: server)
                 savedCount += 1
                 if date == self.date { reload() }
                 return
@@ -721,11 +751,11 @@ final class BookModel {
                     reload()
                     offerFields()
                 }
-            } catch BookFileError.unfiled(let rev) {
+            } catch BookFileError.unfiled(let revision) {
                 guard !isOver else { return }
-                store.confirm(day.answers, rev: rev, isFiled: false, for: server)
+                store.confirm(day.answers, as: revision, isFiled: false, for: server)
                 if date == self.date { reload() }
-                throw BookFileError.unfiled(rev: rev)
+                throw BookFileError.unfiled(revision)
             }
         }
         throw BookFileError.changed(nil)

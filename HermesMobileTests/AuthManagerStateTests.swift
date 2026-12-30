@@ -472,7 +472,7 @@ final class AuthManagerStateTests: XCTestCase {
         let old = "2020-01-13", waiting = "2020-01-14", recent = Date().formatted(style)
         func send(_ date: String, _ url: URL) throws {
             let day = try store.change(date, for: url) { $0.answers = [BookAnswer(card: "line", text: "Snow.")] }
-            store.confirm(day.answers, rev: "r", isFiled: true, for: url)
+            store.confirm(day.answers, as: BookRevision(rev: "r"), isFiled: true, for: url)
         }
         defer {
             for url in urls {

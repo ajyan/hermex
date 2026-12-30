@@ -18,6 +18,7 @@ struct BookNowPage<Words: View>: View {
     let hasTraces: Bool
     /// A page that shows the temperature also credits Apple (`BookPageFoot`).
     let showsTemperature: Bool
+    let keepsFoot: Bool
     let openMenu: () -> Void
     @ViewBuilder let words: (BookMoment) -> Words
 
@@ -28,10 +29,11 @@ struct BookNowPage<Words: View>: View {
 
     init(
         weather: BookWeatherModel, scene: BookScene = .wide, lanterns: Int, isTodayLit: Bool, hasTraces: Bool = false,
-        showsTemperature: Bool, time: @escaping () -> Date, openMenu: @escaping () -> Void, @ViewBuilder words: @escaping (BookMoment) -> Words
+        showsTemperature: Bool, keepsFoot: Bool = false, time: @escaping () -> Date, openMenu: @escaping () -> Void,
+        @ViewBuilder words: @escaping (BookMoment) -> Words
     ) {
         (self.weather, self.scene, self.lanterns) = (weather, scene, lanterns)
-        (self.isTodayLit, self.hasTraces) = (isTodayLit, hasTraces)
+        (self.isTodayLit, self.hasTraces, self.keepsFoot) = (isTodayLit, hasTraces, keepsFoot)
         (self.showsTemperature, self.openMenu, self.words) = (showsTemperature, openMenu, words)
         _clock = State(initialValue: BookClock(time: time))
     }
@@ -45,7 +47,7 @@ struct BookNowPage<Words: View>: View {
         let dayWords = BookDayWords(day), light = day.light(at: day.nowHour)
         let palette = BookPalette(light: light, land: dayWords.land)
         let moment = BookMoment(day: day, words: dayWords, palette: palette, isDay: light.isDay)
-        BookPageLayout(palette: palette, hasField: true) { _ in
+        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot) { _ in
             BookWorldView(
                 scene: scene, land: dayWords.land, light: light, air: day.air(at: day.nowHour), lanterns: lanterns,
                 isTodayLit: isTodayLit, hasTraces: hasTraces, isStirring: isTouched || !hasArrived,

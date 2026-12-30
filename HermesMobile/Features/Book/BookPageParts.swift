@@ -117,13 +117,37 @@ struct BookQuietRow<Choices: View>: View {
     }
 }
 
-/// What a page offers beside a field while there are no words in it. Only this follows the typing.
+/// What a page offers beside a field while there are no words in it, or with no field. Only this follows the typing:
+/// `content` is made here, so what it reads of the words is read here too.
 struct BookWhileEmpty<Content: View>: View {
-    let draft: BookModel.Draft
-    @ViewBuilder let content: Content
+    let draft: BookModel.Draft?
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if draft.text.isBlank { VStack(spacing: 0) { content } }
+        if draft?.text.isBlank != false { VStack(spacing: 0) { content() } }
+    }
+}
+
+extension View {
+    /// Keeps its place on the page while it isn't shown, so that nothing moves under a thumb.
+    func bookShown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0).allowsHitTesting(isShown).accessibilityHidden(!isShown)
+    }
+
+    /// Covers a private page's words while the app isn't in front: the app switcher, Control Center, a locked phone.
+    /// Money does the same, but these come back by themselves.
+    func bookCovered(on page: BookPageKind) -> some View { modifier(BookCover(isPrivate: page.isPrivate)) }
+}
+
+private struct BookCover: ViewModifier {
+    let isPrivate: Bool
+    @State private var isAway = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPrivate && isAway ? 0 : 1)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in isAway = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in isAway = false }
     }
 }
 

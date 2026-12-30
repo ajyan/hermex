@@ -176,6 +176,38 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(server.words(), ["Snow."])
     }
 
+    func testADayTheMacBeganAgainKeepsBothSides() async {
+        let phone = await launch()
+        await phone.addLine("Mine.")
+        await phone.addLine("Changed there.")
+        let mine = phone.quickLines
+        // The Mac lost the day, and another phone, which had only part of it, sent it first.
+        server.loses("2030-01-14")
+        server.has([BookAnswer(card: "line", lines: [BookLine(id: mine[1].id, at: mine[1].at, text: "Theirs.")])], on: "2030-01-14")
+        await phone.sync()
+        XCTAssertEqual(Set(server.words()), ["Mine.", "Theirs.\n\nChanged there."], "a line missing there was lost, not deleted")
+        XCTAssertEqual(Set(phone.quickLines.map(\.text)), ["Mine.", "Theirs.\n\nChanged there."])
+
+        await phone.change(phone.quickLines[0], to: "")
+        XCTAssertEqual(server.words().count, 1, "from here on a delete holds again")
+        await phone.sync()
+        XCTAssertEqual(phone.quickLines.count, 1)
+    }
+
+    func testAKeptCopyWithNoBeginningKeepsBothSides() async throws {
+        let phone = await launch()
+        await phone.addLine("Mine.")
+        let file = try XCTUnwrap(FileManager.default.subpathsOfDirectory(atPath: store.root.path).first { $0.hasSuffix("2030-01-14.json") })
+        let url = store.root.appending(path: file)
+        var day = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertNotNil(day.removeValue(forKey: "epoch"), "written by this build, and missing from an older one's")
+        try JSONSerialization.data(withJSONObject: day).write(to: url)
+        server.has([BookAnswer(card: "line", lines: [BookLine(at: "08:00", text: "Theirs.")])], on: "2030-01-14")
+        _ = await launch()
+        XCTAssertEqual(Set(server.words()), ["Mine.", "Theirs."])
+        XCTAssertNotNil(store.day("2030-01-14", for: home)?.epoch)
+    }
+
     func testChoicesThisBuildDoesNotKnowAreSentBackWhole() async throws {
         let answer = try JSONDecoder().decode(BookAnswer.self, from: Data(#"{"card": "letter", "text": "Dear you.", "opens": {"kind": "age", "value": 18}}"#.utf8))
         server.has([answer], on: "2030-01-14")
@@ -253,7 +285,7 @@ final class BookModelTests: XCTestCase {
 
         let second = Task { await model.finish(.oneLine, text: "Snow, then sun.") }
         // The edit is kept at once, before the first send is back.
-        while model.line != "Snow, then sun." { await Task.yield() }
+        await until { model.line == "Snow, then sun." }
         server.hold = nil
         server.letGo()
         await first.value
@@ -457,17 +489,16 @@ final class BookModelTests: XCTestCase {
         now = at(14, 23, 0)
         let model = await launch()
         var answers: [() -> Void] = []
-        let left = expectation(description: "both left")
-        left.expectedFulfillmentCount = 2
+        let left = [expectation(description: "the first left"), expectation(description: "the second left")]
         server.delay = {
             await withCheckedContinuation { answer in
                 answers.append { answer.resume() }
-                left.fulfill()
+                left[answers.count - 1].fulfill()
             }
         }
         // The day turns and turns back, as when a clock is corrected, so two reads of one day are under way.
         let first = Task { await model.refresh() }
-        while answers.isEmpty { await Task.yield() }
+        await fulfillment(of: [left[0]])
         server.has([BookAnswer(card: "line", text: "Newer.")], on: "2030-01-14")
         now = at(15, 0, 0)
         model.open()
@@ -475,7 +506,7 @@ final class BookModelTests: XCTestCase {
         model.open()
         model.stop()
         let second = Task { await model.sync() }
-        await fulfillment(of: [left])
+        await fulfillment(of: [left[1]])
         server.delay = nil
         answers[1]()
         await second.value
@@ -517,6 +548,8 @@ final class BookModelTests: XCTestCase {
         server.delay = { for _ in 0..<dice.roll(12) { await Task.yield() } }
 
         for _ in 0..<40 {
+            // The Mac loses or can't read the day now and then.
+            if dice.roll(12) == 0 { server.loses("2030-01-14") }
             server.fates = (0..<8).map { _ in dice.roll(2) == 0 ? .answered : FakeServer.Fate.allCases[dice.roll(6)] }
             let index = dice.roll(2), action = dice.roll(8), pick = dice.roll(100)
             if action == 7 {

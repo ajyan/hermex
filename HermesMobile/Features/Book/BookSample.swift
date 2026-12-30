@@ -52,7 +52,7 @@ struct BookSample {
     /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
     /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
     /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
-    /// another theme chosen).
+    /// another theme chosen) and `plain` (at rest, with no theme).
     private static func model(page: BookPageKind, state: String, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
         let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
@@ -71,7 +71,7 @@ struct BookSample {
                     if page == .close { $0.lines = [BookLine(at: "12:40", text: "The bakery had one loaf left and gave it to us.")] }
                 }
             }
-            if state != "waiting", let kept { store.confirm(kept.answers, rev: nil, isFiled: true, for: server) }
+            if state != "waiting", let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         }
         if page == .close { store.markReachedClose(model.date, for: server) }
         if state == "yesterday" {
@@ -92,7 +92,8 @@ struct BookSample {
     /// The question's page and the one about the two of them, on a day whose book has both.
     private static func openMorning(_ model: BookModel, page: BookPageKind, state: String, store: BookStore, server: URL) {
         var book = BookToday(date: model.date, lanterns: 29)
-        book.theme = .init(title: "Room to try", day: 2)
+        // Some days in, staying with it is offered too.
+        if state != "plain" { book.theme = .init(title: "Room to try", day: state == "else" ? 5 : 2) }
         var question = BookToday.Card(id: "question"), us = BookToday.Card(id: "us")
         question.lead = "Yesterday you wrote, “I gave the new cook the whole kitchen and went for a walk.”"
         question.said = [.init(date: nil, quote: "I gave the new cook the whole kitchen and went for a walk.")]
@@ -109,7 +110,7 @@ struct BookSample {
                 on: page, for: server
             )
         } else if !["", "writing", "asking"].contains(state) {
-            let isResting = page == .question && ["rest", "else", "waiting"].contains(state)
+            let isResting = page == .question && ["rest", "else", "plain", "waiting"].contains(state)
             let kept = try? store.change(model.date, for: server) {
                 $0.change(page.card ?? "") {
                     $0.text = words
@@ -118,7 +119,7 @@ struct BookSample {
                 }
             }
             if page == .question { try? store.setFollowUp(question.followUp, on: model.date, for: server) }
-            if state != "waiting", let kept { store.confirm(kept.answers, rev: nil, isFiled: true, for: server) }
+            if state != "waiting", let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         }
         model.open()
         guard ["writing", "asking"].contains(state), let draft = model.draft(on: page) else { return }
@@ -149,9 +150,9 @@ struct BookSample {
         let isAway: Bool
 
         func bookToday(date: String) async throws -> BookToday { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
-        func fileBook(_ answers: BookAnswers, base: String?) async throws -> String? {
+        func fileBook(_ answers: BookAnswers, base: String?) async throws -> BookRevision {
             if isAway { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
-            return nil
+            return BookRevision()
         }
         func setBookOn(_ isOn: Bool) async throws {}
         func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp {
