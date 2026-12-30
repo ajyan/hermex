@@ -187,6 +187,8 @@ struct BookKeptWords: View {
     var time: String?
     /// What to call it.
     var name = "line"
+    /// They are what the page is about now (`bookFirst`).
+    var isFirst = false
     let palette: BookPalette
     /// Only this many lines, with "Read it" for the rest.
     var lines: Int?
@@ -224,6 +226,7 @@ struct BookKeptWords: View {
             .padding(.top, HXSpace.sm)
             .padding(.bottom, read == nil ? HXSpace.sm : 0)
             .accessibilityElement(children: read == nil ? .combine : .contain)
+            .bookFirst(isFirst)
             Menu {
                 if let talk { Button("Talk it through", systemImage: "bubble.left", action: talk) }
                 if let again { Button("Answer the next question", systemImage: "text.bubble", action: again) }

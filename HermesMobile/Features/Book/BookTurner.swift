@@ -3,7 +3,7 @@ import SwiftUI
 /// Turns the pages, for a finger, a button, VoiceOver and the arrow keys. The keyboard goes away first, one drag
 /// turns one page, and a turn can be caught on its way.
 @MainActor
-final class BookTurner {
+final class BookTurner: ObservableObject {
     let pager: BookPager
     let touch = BookTouch()
     let keyboard: BookKeyboard
@@ -15,8 +15,11 @@ final class BookTurner {
     /// The page's width.
     var width: CGFloat = 0
     /// Takes the picture of a page that is about to bend. Nil when it can't be taken now, and then the page crossfades.
+    /// It must not hold the turner, or his words would outlive the book.
     var leaf: (BookPageKind) -> BookLeaf? = { _ in nil }
 
+    /// A page has turned since the book opened.
+    private(set) var hasTurned = false
     /// The turn that waits for the keyboard to go.
     private(set) var waiting: Task<Void, Never>?
     private var hand: Hand?
@@ -63,6 +66,7 @@ final class BookTurner {
     private func begin(_ step: Int) -> Bool {
         guard pager.turn == nil, let next = page(step) else { return false }
         let isForward = step > 0
+        hasTurned = true
         pager.begin(BookTurn(
             from: pager.current, to: next, isForward: isForward, leaf: reduceMotion ? nil : leaf(isForward ? pager.current : next)
         ))
@@ -135,6 +139,9 @@ final class BookTurner {
         self.hand = nil
         let speed = Double(speed) * Double(-hand.step), done = width > 0 ? hand.travel / width * BookTurnRule.reach : 0
         switch hand.hold {
+        case .page where hand.headedForEnd == true && speed > BookTurnRule.flick:
+            // A second swipe that came before the first page had landed: that one lands, then the next turns.
+            pager.settle(finishes: true) { [weak self] in self?.turnOnceDrawn(hand.step) }
         case .page:
             // A touch that only held it lets it go on.
             let isTap = abs(hand.moved - hand.origin) < 10 && abs(speed) < BookTurnRule.flick
@@ -152,6 +159,15 @@ final class BookTurner {
                 waiting = nil
                 turn(hand.step)
             }
+        }
+    }
+
+    /// The next page's picture is of the screen, so the page that has just landed must be on it.
+    private func turnOnceDrawn(_ step: Int) {
+        waiting = Task { [weak self] in
+            guard (try? await Task.sleep(for: .milliseconds(34))) != nil, let self else { return }
+            waiting = nil
+            turn(step)
         }
     }
 

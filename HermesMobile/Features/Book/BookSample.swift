@@ -123,6 +123,7 @@ struct BookSample {
         (us.title, us.question) = ("Small things", "What did you two laugh about yesterday?")
         var letter = BookToday.Card(id: "letter")
         (letter.question, letter.ref) = ("What do you want her to know about being trusted?", .init(topic: "advice"))
+        if state == "hard" { (question.why, letter.offerRest) = ("hard", true) }
         book.cards = [question, us, letter]
         book.room = (0..<letters).map(Self.letter)
         store.save(book, for: server)
@@ -156,7 +157,6 @@ struct BookSample {
             if state != "waiting", let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         }
         model.open()
-        model.isHardDay = state == "hard"
         guard ["writing", "asking", "arriving"].contains(state), let draft = model.draft(on: page) else { return }
         draft.text = state != "writing" ? words : String(words.prefix(48))
         if state != "writing" { Task { await model.finish(draft) } }

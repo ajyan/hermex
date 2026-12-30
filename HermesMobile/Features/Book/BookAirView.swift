@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Rain, snow, leaves and wind in front of the land. They move while `isStirring`, ease to a stop
-/// after it, and hang where they stopped. Reduce Motion keeps them still.
+/// after it or after the page has landed, and hang where they stopped. Reduce Motion keeps them still.
 struct BookAirView: View {
     let land: BookLand
     let isDay: Bool
@@ -31,6 +31,10 @@ struct BookAirView: View {
         }
         .onChange(of: isStirring) { _, isStirring in
             releasedAt = isStirring ? nil : .now
+        }
+        .onChange(of: arrival.stirsAir, initial: true) {
+            // One breath of it as the page lands.
+            if arrival.stirsAir, !isStirring { releasedAt = .now }
         }
         .task(id: releasedAt) {
             guard releasedAt != nil, (try? await Task.sleep(for: .seconds(Self.settleTime))) != nil else { return }

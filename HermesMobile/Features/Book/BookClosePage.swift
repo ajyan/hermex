@@ -29,6 +29,7 @@ struct BookClosePage: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
+                .bookFirst()
 
                 if let draft {
                     BookWriting(

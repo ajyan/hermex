@@ -22,6 +22,7 @@ struct BookOneLinePage: View {
                         .foregroundStyle(moment.palette.text.color())
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .bookFirst()
                     BookWriting(
                         draft: draft, placeholder: "One line is plenty", palette: moment.palette, startsAsMicrophone: true,
                         from: draft.label(on: model.date), couldNotKeep: model.couldNotKeep, turnOn: turn,
@@ -43,7 +44,7 @@ struct BookOneLinePage: View {
     private func kept(_ moment: BookMoment) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             BookKeptWords(
-                text: model.line, palette: moment.palette, talk: { talk(model.line) },
+                text: model.line, isFirst: true, palette: moment.palette, talk: { talk(model.line) },
                 edit: { model.write(on: .oneLine) }, delete: { Task { await model.finish(.oneLine, text: "") } }
             )
             if model.couldNotKeep { BookCouldNotKeep(palette: moment.palette) }

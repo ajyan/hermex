@@ -134,7 +134,7 @@ private struct BookOpeningScene: View, Animatable {
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
         BookWorldView(
             scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
-            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || arrival.stirsAir,
+            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring,
             spoken: day.picture(at: hour, isTodayLit: isTodayLit)
         )
         .overlay {
@@ -201,6 +201,7 @@ private struct BookOpeningScene: View, Animatable {
             // VoiceOver keeps the line that matters. The hours speak for themselves.
             .accessibilityLabel("\(dayWords.greeting). \(dayWords.advice)")
             .accessibilitySortPriority(6)
+            .bookFirst()
 
             BookHoursStrip(day: day, words: dayWords, hour: hour, palette: palette, scale: scale, clock: clock)
                 .padding(.top, HXSpace.sm)

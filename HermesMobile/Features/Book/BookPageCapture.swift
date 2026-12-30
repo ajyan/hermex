@@ -18,10 +18,17 @@ final class BookPageCapture {
         return frame.width > 0 && window.bounds.insetBy(dx: -1, dy: -1).contains(frame) ? (window, frame) : nil
     }
 
-    /// The page on screen, as it is.
+    /// Something is presented over the book: a sheet, a menu, a question.
+    var isCovered: Bool { Self.isCovered(anchor?.window) }
+    static func isCovered(_ window: UIWindow?) -> Bool { window?.rootViewController?.presentedViewController != nil }
+
+    /// The page on screen, as it is, without what may lie over the screen it is in.
     func pageOnScreen() -> UIImage? {
-        guard let (window, frame) = place else { return nil }
-        return image(of: window, in: CGRect(origin: CGPoint(x: -frame.minX, y: -frame.minY), size: window.bounds.size), size: frame.size, isNew: false)
+        guard let (_, frame) = place, let anchor else { return nil }
+        let owner = sequence(first: anchor as UIResponder, next: \.next).first { $0 is UIViewController } as? UIViewController
+        guard let screen = owner?.view else { return nil }
+        let at = anchor.convert(anchor.bounds.origin, to: screen)
+        return image(of: screen, in: CGRect(origin: CGPoint(x: -at.x, y: -at.y), size: screen.bounds.size), size: frame.size, isNew: false)
     }
 
     /// A page that isn't on screen, laid out behind everything for the one picture.

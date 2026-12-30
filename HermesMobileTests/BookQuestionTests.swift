@@ -65,6 +65,45 @@ final class BookQuestionTests: XCTestCase {
         return model
     }
 
+    // MARK: A hard morning
+
+    func testAHeldMorningIsHardFromItsBookAlsoAfterARelaunch() async throws {
+        var model = await launch()
+        XCTAssertFalse(model.isHardDay, "why is something else")
+        try open(cards: #"[{"id": "question", "question": "What is here today?", "why": "hard"}]"#)
+        model = await launch()
+        XCTAssertTrue(model.isHardDay)
+        server.failure = URLError(.notConnectedToInternet)
+        model = await launch()
+        XCTAssertTrue(model.isHardDay, "the kept book says so")
+        server.failure = nil
+        try open(cards: #"[{"id": "letter", "question": "What waits?", "offer_rest": true}]"#)
+        model = await launch()
+        XCTAssertTrue(model.isHardDay, "the letter offers rest")
+        try open(cards: #"[{"id": "letter", "question": "What waits?", "offer_rest": false}]"#)
+        model = await launch()
+        XCTAssertFalse(model.isHardDay)
+        try open(cards: #"[{"id": "question", "question": "What is here today?", "why": "hard"}]"#)
+        model = await launch()
+        XCTAssertTrue(model.isHardDay)
+        server.failure = URLError(.notConnectedToInternet)
+        now += 86400
+        model = await launch()
+        XCTAssertFalse(model.isHardDay, "yesterday's book")
+    }
+
+    func testAHardAnswerKeepsItsDayHardAfterARelaunch() async throws {
+        server.followUp = .success(BookFollowUp(question: "Who is with you?", hard: true))
+        var model = await launch()
+        try await answer(of: model)
+        XCTAssertTrue(model.isHardDay)
+        model = await launch()
+        XCTAssertTrue(model.isHardDay, "also after a relaunch")
+        now += 86400
+        model = await launch()
+        XCTAssertFalse(model.isHardDay)
+    }
+
     private func runOut() {
         clocks.forEach { $0.resume() }
         clocks = []

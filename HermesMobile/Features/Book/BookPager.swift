@@ -49,8 +49,8 @@ final class BookPager {
         shown = self.progress
     }
 
-    /// Lets go. The page goes on to the end, or falls back, and lands.
-    func settle(finishes: Bool) {
+    /// Lets go. The page goes on to the end, or falls back, and lands. `then` runs once it has, unless it was caught.
+    func settle(finishes: Bool, then: (() -> Void)? = nil) {
         guard let turn else { return }
         let end = finishes ? 1.0 : 0
         moves += 1
@@ -59,7 +59,9 @@ final class BookPager {
         withAnimation(turn.leaf == nil ? HXMotion.crossfade : HXMotion.turn(left: abs(end - shown))) {
             progress = end
         } completion: { [weak self] in
-            if self?.moves == move { self?.land() }
+            guard self?.moves == move else { return }
+            self?.land()
+            then?()
         }
     }
 
@@ -131,8 +133,11 @@ enum BookTurnRule {
 
     /// Whether a drag is the page's: clearly sideways, not from the menu's edge, and nobody else's.
     static func takes(start: CGFloat, moved: CGSize, isOwned: Bool) -> Bool {
-        !isOwned && start > DrawerSettle.bookEdgeWidth && abs(moved.width) > abs(moved.height) * 1.5
+        !isOwned && catches(start: start) && abs(moved.width) > abs(moved.height) * 1.5
     }
+
+    /// Whether a touch may take hold of a page that is moving. Not from the menu's edge.
+    static func catches(start: CGFloat) -> Bool { start > DrawerSettle.bookEdgeWidth }
 
     /// - Parameter speed: toward the page the turn goes to. A flick the other way takes it back.
     static func finishes(done: Double, speed: Double) -> Bool { abs(speed) > flick ? speed > 0 : done > 0.3 }
@@ -152,6 +157,8 @@ final class BookTouch {
     var isSpeaking = false
     /// The colors each page wears now.
     var palettes: [BookPageKind: BookPalette] = [:]
+    /// How much of each page's entrance has been drawn.
+    var shares: [BookPageKind: Double] = [:]
 }
 
 extension EnvironmentValues {

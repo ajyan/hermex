@@ -64,6 +64,13 @@ enum BookTraces {
 
     /// Two pairs of boots on the ground beside the step, in front of the shrubs, the second pair smaller.
     private static func drawShoes(in context: GraphicsContext, isDark: Bool, share: Double) {
+        // The porch light is on for them. By day it has to be seen against the sun.
+        let light = BookEntrance.setDown(boot: 0, at: share)
+        if let lamp = BookArt.spots(in: .wide).glows.last {
+            let warm = isDark ? BookTint(255, 200, 120) : BookTint(255, 206, 96)
+            context.fillGlow(at: CGPoint(x: lamp.center.x, y: lamp.center.y + 12), radius: isDark ? 58 : 56, warm, (isDark ? 0.8 : 1.1) * light)
+            context.fillGlow(at: lamp.center, radius: isDark ? 14 : 24, BookTint(255, 244, 206), (isDark ? 1 : 1.6) * light)
+        }
         for (pair, (x, size, tint)) in [(261.5, 1.0, BookTint(62, 90, 134)), (272, 0.82, BookTint(217, 89, 63))].enumerated() {
             // Their shadow falls to the lower right, like the house's.
             for (reach, blur, strength) in [(5.5, 1.1, 0.3), (4, 0.4, 0.4)] {

@@ -96,9 +96,9 @@ enum HXMotion {
     }
 
     /// The rest of a page's turn once he lets go, or all of it for a button. `left` is the share still to go. It
-    /// starts at the speed of a finger and lands softly.
+    /// is over as the paper leaves the screen, so it doesn't slow to a stop there.
     static func turn(left: Double) -> Animation {
-        .timingCurve(0.22, 0.61, 0.36, 1, duration: max(0.18, 0.72 * left))
+        .timingCurve(0.3, 0.4, 0.7, 0.85, duration: max(0.18, 0.42 * left))
     }
 
     /// How long a page of the book takes to arrive.

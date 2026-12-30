@@ -76,6 +76,8 @@ struct BookToday: Codable, Equatable {
         var title: String?
         var lead, question, followUp, why: String?
         var altQuestions: [String]?
+        /// On a hard morning the page may be left for another day.
+        var offerRest: Bool?
         var said: [Said]?
         var ref: Ref?
 

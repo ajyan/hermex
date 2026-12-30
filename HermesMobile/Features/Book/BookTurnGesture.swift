@@ -29,14 +29,14 @@ struct BookTurnGesture: UIGestureRecognizerRepresentable {
 
     @MainActor
     final class Owner: NSObject, UIGestureRecognizerDelegate {
-        private let turner: BookTurner
+        let turner: BookTurner
         init(turner: BookTurner) { self.turner = turner }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
-            if turner.canCatch { return true }
             let moved = pan.translation(in: view), at = pan.location(in: view)
             let start = CGPoint(x: at.x - moved.x, y: at.y - moved.y)
+            if turner.canCatch { return BookTurnRule.catches(start: start.x) }
             return BookTurnRule.takes(
                 start: start.x, moved: CGSize(width: moved.x, height: moved.y), isOwned: isOwned(at: view.convert(start, to: nil), view.window)
             )
@@ -57,7 +57,7 @@ final class BookTurnRecognizer: UIPanGestureRecognizer {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
-        if state == .possible, canCatch() { state = .began }
+        if state == .possible, canCatch(), let touch = touches.first, BookTurnRule.catches(start: touch.location(in: view).x) { state = .began }
     }
 
     /// The picture follows every touch from its first moment. That must not keep the page from turning.

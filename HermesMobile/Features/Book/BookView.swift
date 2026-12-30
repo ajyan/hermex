@@ -13,7 +13,8 @@ struct BookView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var weather: BookWeatherModel
-    @State private var turner: BookTurner
+    /// Made once, however often SwiftUI makes this view.
+    @StateObject private var turner: BookTurner
     @State private var capture = BookPageCapture()
     @State private var isOpen = false
     /// No other screen lies over the book.
@@ -23,7 +24,7 @@ struct BookView: View {
 
     init(
         server: URL, model: BookModel, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
-        talk: @escaping (String) -> Void
+        talk: @escaping (String) -> Void, turner: @escaping @MainActor (BookPageKind) -> BookTurner = { BookTurner(on: $0) }
     ) {
         (self.model, self.openMenu, self.openBrief, self.talk) = (model, openMenu, openBrief, talk)
         #if DEBUG
@@ -32,7 +33,7 @@ struct BookView: View {
         let weather = BookWeatherModel(server: server)
         #endif
         _weather = State(initialValue: weather)
-        _turner = State(initialValue: BookTurner(on: model.startPage))
+        _turner = StateObject(wrappedValue: turner(model.startPage))
     }
 
     var body: some View {
@@ -41,8 +42,8 @@ struct BookView: View {
         ZStack {
             ForEach(shown(kinds), id: \.self) { kind in
                 let isOver = pager.turn.map { $0.leaf == nil ? kind == $0.to : kind == $0.under } ?? true
-                page(kind)
-                    .environment(\.bookArrival, arrival(on: kind, isUp: pager.turn == nil))
+                pages.page(kind)
+                    .environment(\.bookArrival, arrival(on: kind))
                     .modifier(BookCrossfade(pager: pager, isArriving: pager.turn?.leaf == nil && pager.turn?.to == kind))
                     .zIndex(isOver ? 1 : 0)
                     .accessibilityHidden(pager.turn != nil && pager.turn?.to != kind)
@@ -93,9 +94,9 @@ struct BookView: View {
         .task(id: model.date) { await model.sync() }
         .task(id: PicturesNeeded(pages: beside(kinds), land: land, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }
         .task(id: cue) { await arrive(cue) }
-        .onChange(of: model.isHardDay) {
-            // The page he is on is not darkened to come up again.
-            if model.isHardDay { model.entered(pager.current) }
+        .onChange(of: [model.isHardDay, isOpen]) { before, now in
+            // It turned hard under his hands: the page he is on is not darkened to come up again.
+            if now == [true, true], before == [false, true] { model.entered(pager.current) }
         }
         .onChange(of: pager.current) { page, _ in turned(from: page) }
         .onChange(of: kinds) { _, kinds in
@@ -134,53 +135,83 @@ struct BookView: View {
         // Changed pages reach a turn under way through `pagesChanged`.
         if turner.pager.turn == nil { turner.pages = kinds }
         turner.reduceMotion = reduceMotion
-        turner.leaf = { [turner, capture] kind in
+        // Not this view: it holds the turner.
+        turner.leaf = { [weak turner, weak capture, pages, model, reduceMotion] kind in
+            guard let turner, let capture else { return nil }
+            let coming = Self.arrival(on: kind, model, turner.touch, isUp: false, reduceMotion: reduceMotion)
             let picture = kind == turner.pager.current ? capture.pageOnScreen()
-                : capture.picture(of: page(kind).environment(\.bookArrival, arrival(on: kind, isUp: false)))
+                : capture.picture(of: pages.page(kind).environment(\.bookArrival, coming))
             return picture.map { BookLeaf(picture: $0, back: (turner.touch.palettes[kind] ?? .night).leaf) }
         }
     }
 
-    private func turn(_ step: Int) {
-        // At once, so that no question arrives on a page that is on its way out.
-        if turner.turn(step) { model.leaveQuestion() }
+    private var pages: BookPages {
+        BookPages(
+            model: model, weather: weather, openMenu: openMenu, openBrief: openBrief, talk: talk,
+            turn: { [weak turner, model] step in
+                // At once, so that no question arrives on a page that is on its way out.
+                if turner?.turn(step) == true { model.leaveQuestion() }
+            }
+        )
     }
+
+    private func turn(_ step: Int) { pages.turn(step) }
 
     private func turned(from page: BookPageKind) {
         let kinds = model.pages, current = turner.pager.current
         model.turned(from: page)
         model.leaveQuestion()
+        // An entrance it cut short is not taken up again.
+        turner.touch.shares[page] = nil
+        if isOpen { AccessibilityNotification.ScreenChanged().post() }
         guard let before = kinds.firstIndex(of: page), let now = kinds.firstIndex(of: current), now > before else { return }
         Task { await model.usedPages() }
     }
 
-    /// The arrows turn the page while no field has them.
+    /// The arrows turn the page while no field has them and nothing lies over it.
     private var arrowKeys: some View {
         Group {
-            Button("Next page") { if !turner.touch.isTyping { turn(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("Page before") { if !turner.touch.isTyping { turn(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next page") { arrow(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Page before") { arrow(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
         }
         .disabled(!isShowing)
         .hidden()
         .accessibilityHidden(true)
     }
 
+    private func arrow(_ step: Int) {
+        if !turner.touch.isTyping, !capture.isCovered { turn(step) }
+    }
+
     // MARK: Arriving
 
-    private func arrival(on kind: BookPageKind, isUp: Bool) -> BookArrival {
-        var held: Double?
+    private func arrival(on kind: BookPageKind) -> BookArrival {
+        var arrival = Self.arrival(on: kind, model, turner.touch, isUp: turner.pager.turn == nil, reduceMotion: reduceMotion)
+        (arrival.isShown, arrival.hasTurned) = (isShown, turner.hasTurned)
+        return arrival
+    }
+
+    static func arrival(
+        on kind: BookPageKind, _ model: BookModel, _ touch: BookTouch, isUp: Bool, reduceMotion: Bool
+    ) -> BookArrival {
+        let hasPlayed = model.hasEntered(kind)
+        // A turn holds an entrance where it is, as the leaf does. If the page falls back, it goes on from there.
+        var held = hasPlayed && !isUp ? touch.shares[kind].flatMap { $0 < 1 ? $0 : nil } : nil
         #if DEBUG
-        held = BookSample.launch?.entrance
+        held = BookSample.launch?.entrance ?? held
         #endif
         return BookArrival(
-            page: kind, isUp: isUp, hasPlayed: model.hasEntered(kind), isQuiet: model.isHardDay, reduceMotion: reduceMotion, held: held
+            page: kind, isUp: isUp, hasPlayed: hasPlayed, isQuiet: model.isHardDay, reduceMotion: reduceMotion, held: held
         )
     }
+
+    /// Nothing lies over the book, and he is here.
+    private var isShown: Bool { isShowing && scenePhase == .active && !AppLock.shared.showsLockWindow }
 
     /// The page whose entrance is due now, nil when none is.
     private var cue: BookPageKind? {
         let pager = turner.pager, page = pager.current
-        let isUp = pager.turn == nil && isShowing && scenePhase == .active && !AppLock.shared.showsLockWindow
+        let isUp = pager.turn == nil && isShown
         let subject = BookEntrance.Subject(
             hasTraces: !model.words(on: .us).isBlank, isTodayLit: model.isLit, hasArrivingLetter: model.arrivingLetter != nil
         )
@@ -207,7 +238,7 @@ struct BookView: View {
         case .none: nil
         case .live(let forecast), .old(let forecast): forecast
         }
-        return BookDayWords(BookDay(now: time(), forecast: forecast, hemisphere: weather.hemisphere)).land
+        return BookDayWords(BookDay(now: BookPages.time(), forecast: forecast, hemisphere: weather.hemisphere)).land
     }
 
     private func beside(_ kinds: [BookPageKind]) -> [BookPageKind] {
@@ -225,60 +256,6 @@ struct BookView: View {
             for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) { held.append(await BookArt.pictures(of: keepsake)) }
         }
         if !Task.isCancelled, pages.count > 1 { pictures = held.compactMap { $0 } }
-    }
-
-    private var time: () -> Date {
-        #if DEBUG
-        if let sample = BookSample.launch { return sample.time }
-        #endif
-        return { Date() }
-    }
-
-    /// To add a page, add its view here and its place in `BookModel.pages`.
-    @ViewBuilder
-    private func page(_ kind: BookPageKind) -> some View {
-        switch kind {
-        case .oneLine:
-            BookOneLinePage(
-                model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) }, talk: talk
-            )
-        case .close:
-            BookClosePage(
-                model: model, weather: weather, time: time, openMenu: openMenu, turnBack: { turn(-1) }, talk: talk
-            )
-        case .question:
-            BookQuestionPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) }, talk: talk)
-        case .us:
-            BookUsPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) })
-        case .letter:
-            BookLetterPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) })
-        case .opening, .followUp:
-            opening
-        }
-    }
-
-    private var opening: BookOpeningPage {
-        var startingHour: Double?
-        #if DEBUG
-        startingHour = BookSample.launch?.startingHour
-        #endif
-        return BookOpeningPage(
-            weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, time: time, startingHour: startingHour,
-            openMenu: openMenu, openToday: { model.hasPages ? turn(1) : openBrief() },
-            oneLine: model.hasPages ? { model.oneLineMode = true } : nil
-        )
-    }
-}
-
-private extension BookPageKind {
-    /// The scenes a page shows of the world outside. Her room's window looks out on the yard.
-    var scenes: [BookScene] {
-        switch self {
-        case .opening, .oneLine, .close: [.wide]
-        case .question, .followUp: [.tree]
-        case .us: [.door]
-        case .letter: [.yard]
-        }
     }
 }
 

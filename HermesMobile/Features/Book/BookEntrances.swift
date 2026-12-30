@@ -9,7 +9,7 @@ enum BookEntrance: CaseIterable {
     case sun
     /// The question: the lanterns of his earlier days light one after another.
     case lanterns
-    /// The two of them: their footprints come up the path a step at a time, or their boots are set down by the door.
+    /// The two of them: their footprints come up the path a step at a time, or the porch light comes on over their boots.
     case footprints
     /// The letter: the mobile over the crib stirs once, unless a new object comes into the room (`BookKeepsakeView`).
     case mobile
@@ -54,6 +54,10 @@ enum BookEntrance: CaseIterable {
         return BookLight.eased((share - start) / 0.35)
     }
 
+    /// How brightly today's lantern burns, and the glow that opens around it as it is lit, then goes.
+    static func todaysLit(_ share: Double) -> Double { BookLight.eased(share / 0.4) }
+    static func flare(_ share: Double) -> Double { todaysLit(share) * (1 - BookLight.eased((share - 0.4) / 0.6)) }
+
     /// How far one of the four boots is on its way to the ground.
     static func setDown(boot index: Int, at share: Double) -> Double {
         BookLight.eased((share - Double(index) * 0.22) / 0.3)
@@ -68,12 +72,16 @@ struct BookArrival: Equatable {
     var page: BookPageKind?
     /// The page lies flat and no turn is under way. Otherwise nothing on it moves.
     var isUp = true
+    /// Nothing lies over the book, and the app is in front.
+    var isShown = true
+    /// He has turned a page since the book opened.
+    var hasTurned = false
     /// Its entrance has played today.
     var hasPlayed: Bool
     /// A hard morning: only the light comes up.
     var isQuiet = false
     var reduceMotion = false
-    /// Holds the entrance at a share of its time, for a picture of it.
+    /// Holds the entrance at a share of its time: while the page turns, or for a picture of it.
     var held: Double?
 
     init(
@@ -84,6 +92,9 @@ struct BookArrival: Equatable {
         (self.isQuiet, self.reduceMotion, self.held) = (isQuiet, reduceMotion, held)
     }
 
+    /// He can see the page lie there.
+    var isSeen: Bool { isUp && isShown }
+
     /// How much of the arrival has been: 0 or 1, which `BookArriving` animates between.
     fileprivate var share: Double { reduceMotion ? 1 : held ?? (hasPlayed ? 1 : 0) }
 
@@ -93,13 +104,13 @@ struct BookArrival: Equatable {
     }
 
     /// The dark over the picture before the light comes up.
-    var veil: Double {
-        guard page != nil, isQuiet || share(of: .daylight) < 1 else { return 0 }
+    func veil(at share: Double) -> Double {
+        guard page != nil, isQuiet || page.flatMap(BookEntrance.init(of:)) == .daylight else { return 0 }
         return (isQuiet ? 0.3 : 0.5) * (1 - BookLight.eased(share))
     }
 
-    /// The weather moves by itself until the light is up, then settles.
-    var stirsAir: Bool { isUp && !isQuiet && share(of: .daylight) < 1 && held == nil }
+    /// The page has landed, and its air stirs once and comes to rest. On a hard morning it stays still.
+    var stirsAir: Bool { page != nil && isUp && !isQuiet && held == nil }
 
     var animation: Animation? { share < 1 || held != nil ? nil : HXMotion.arrive(reduceMotion: reduceMotion) }
 }
@@ -135,15 +146,22 @@ struct BookArriving<Content: View>: View {
     }
 }
 
-/// The dark that lifts from a picture as its light comes up.
+/// The dark that lifts from a picture as its light comes up. It is on every page, so it also notes how far the page's
+/// entrance is: a turn holds it there.
 struct BookVeil: View {
     @Environment(\.bookArrival) private var arrival
+    @Environment(\.bookTouch) private var touch
 
     var body: some View {
-        BookPalette.night.ground.color()
-            .opacity(arrival.veil)
-            .animation(arrival.animation, value: arrival.veil)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        BookArriving { share in
+            let _ = note(share)
+            BookPalette.night.ground.color().opacity(arrival.veil(at: share))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func note(_ share: Double) {
+        if let page = arrival.page { touch?.shares[page] = share }
     }
 }

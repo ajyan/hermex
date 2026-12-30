@@ -101,7 +101,7 @@ struct BookLetterPage: View {
     @ViewBuilder
     private func kept(_ words: String, _ palette: BookPalette) -> some View {
         BookKeptWords(
-            text: words, name: "letter", palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
+            text: words, name: "letter", isFirst: true, palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
             edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
             // One day's letters are one object, and this phone may not know of the others.
             deleting: { "It goes from your Mac too. What it left in her room goes with the day's last letter." }

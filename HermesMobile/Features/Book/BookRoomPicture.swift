@@ -172,12 +172,13 @@ struct BookKeepsakeView: View {
                 .offset(y: isThere ? 0 : -proxy.size.height * 0.3)
                 .opacity(isThere ? 1 : 0)
         }
-        .task(id: Entrance(keepsake: keepsake, isArriving: isArriving)) {
+        .task(id: Entrance(keepsake: keepsake, isArriving: isArriving, isSeen: arrival.isSeen)) {
             pictures = await BookArt.pictures(of: keepsake)
-            guard isArriving, !hasLanded, !Task.isCancelled else { return }
-            withAnimation(HXMotion.pop(reduceMotion: reduceMotion, delay: HXMotion.settle)) { hasLanded = true } completion: { arrived() }
+            guard isArriving, arrival.isSeen, !hasLanded, (try? await Task.sleep(for: .seconds(HXMotion.settle))) != nil else { return }
+            withAnimation(HXMotion.pop(reduceMotion: reduceMotion)) { hasLanded = true } completion: { arrived() }
         }
-        .onDisappear { if isArriving { arrived() } }
+        // One he never saw comes in when he is next here.
+        .onDisappear { if isArriving, hasLanded { arrived() } }
     }
 
     /// What is left of a night picture's colors where that much of the lamp reaches: less of the warm ones.
@@ -187,6 +188,6 @@ struct BookKeepsakeView: View {
 
     private struct Entrance: Hashable {
         let keepsake: BookKeepsake
-        let isArriving: Bool
+        let isArriving, isSeen: Bool
     }
 }

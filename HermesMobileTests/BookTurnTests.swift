@@ -52,10 +52,7 @@ final class BookTurnTests: XCTestCase {
         XCTAssertEqual(flat.strips.count, 13)
 
         let gone = BookCurl(turned: 1)
-        for strip in gone.strips {
-            XCTAssertLessThan(strip.angle, -.pi / 2)
-            XCTAssertLessThanOrEqual(strip.x, 0.0001)
-        }
+        XCTAssertLessThanOrEqual(edge(1), 0.0001)
         XCTAssertEqual(gone.cast, 0)
     }
 
@@ -75,6 +72,24 @@ final class BookTurnTests: XCTestCase {
             let a = BookCurl(turned: Double(step) / 200).strips, b = BookCurl(turned: Double(step + 1) / 200).strips
             for (a, b) in zip(a, b) { XCTAssertLessThan(abs(a.angle - b.angle), 0.1) }
         }
+    }
+
+    /// Where the paper's outermost point is on screen, as a share of the page.
+    private func edge(_ turned: Double) -> Double {
+        let curl = BookCurl(turned: turned), eye = 1500.0 / 390
+        let last = curl.strips[12]
+        let points = curl.strips.dropFirst().map { ($0.x, $0.z) } + [(last.x + cos(last.angle) / 13, last.z - sin(last.angle) / 13)]
+        return points.map { 0.5 + ($0.0 - 0.5) / (1 - $0.1 / eye) }.max() ?? 0
+    }
+
+    func testAShareOfTheTurnLooksLikeThatShare() {
+        XCTAssertEqual(edge(0.3), 0.7, accuracy: 0.05)
+        XCTAssertEqual(edge(0.5), 0.5, accuracy: 0.05)
+        XCTAssertEqual(edge(0.7), 0.3, accuracy: 0.05)
+        // Going back, the leaf comes in with the finger. Going forward, the turn is over when it is gone, not later.
+        XCTAssertGreaterThan(edge(0.9), 0.03)
+        XCTAssertGreaterThan(edge(0.94), 0.002)
+        XCTAssertLessThanOrEqual(edge(0.96), 0.0001)
     }
 
     func testBackIsTheSameMovementReversed() {
@@ -223,19 +238,43 @@ final class BookTurnTests: XCTestCase {
         XCTAssertEqual(turner.pager.current, .us, "it was falling back")
     }
 
-    func testRapidSwipesNeverSkipAPage() {
+    func testTwoQuickSwipesTurnTwoPages() async {
+        let turner = turner(on: .opening)
+        settling(turner, at: 0.6)
+        // The second finds the first page still on its way.
+        turner.dragBegan(0)
+        turner.dragEnded(-60, speed: -1500)
+        XCTAssertEqual(turner.pager.current, .question)
+        await turner.waiting?.value
+        XCTAssertEqual(turner.pager.current, .us)
+        // A flick back only takes that page back.
+        settling(turner, at: 0.6)
+        turner.dragBegan(0)
+        turner.dragEnded(60, speed: 1500)
+        XCTAssertEqual(turner.pager.current, .us)
+    }
+
+    func testTheMenusEdgeNeverCatchesAPage() {
+        XCTAssertFalse(BookTurnRule.catches(start: 0))
+        XCTAssertFalse(BookTurnRule.catches(start: 24))
+        XCTAssertTrue(BookTurnRule.catches(start: 25))
+    }
+
+    func testRapidSwipesNeverSkipAPage() async {
         let turner = turner(on: .opening)
         for expected in [BookPageKind.question, .us, .letter, .close, .close] {
             turner.dragBegan(-12)
             turner.dragEnded(-40, speed: -1500)
             XCTAssertEqual(turner.pager.current, expected)
         }
-        // A swipe that lands on a turn still under way takes hold of that one.
+        // A swipe on a turn still under way lands that page before it turns the next.
         turner.pager.show(.opening)
         settling(turner, at: 0.5)
         turner.dragBegan(0)
         turner.dragEnded(-60, speed: -1500)
         XCTAssertEqual(turner.pager.current, .question)
+        await turner.waiting?.value
+        XCTAssertEqual(turner.pager.current, .us)
     }
 
     // MARK: What can happen meanwhile
@@ -418,5 +457,81 @@ final class BookTurnTests: XCTestCase {
 
     private static func leaves(in view: UIView) -> [BookLeafView] {
         (view as? BookLeafView).map { [$0] } ?? view.subviews.flatMap(leaves)
+    }
+
+    // MARK: The book in a window
+
+    /// The whole book on an invented day.
+    private func book(_ body: (UIWindow, BookTurner) async throws -> Void) async throws -> (turner: () -> BookTurner?, model: () -> BookModel?) {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "BookTurnTests"))
+        defaults.removePersistentDomain(forName: "BookTurnTests")
+        var window: UIWindow? = UIWindow(windowScene: scene)
+        weak var turner: BookTurner?, model: BookModel?
+        do {
+            let server = URL(string: "https://home.test")!
+            let made = BookModel(server: server, client: FakeServer(), store: store, settings: BookSettings(defaults: defaults))
+            model = made
+            // SwiftUI may make a view more than once. The turner that shows is the one that knows its page's width.
+            var turners: [BookTurner] = []
+            window?.rootViewController = UIHostingController(rootView: BookView(
+                server: server, model: made, openMenu: {}, openBrief: {}, talk: { _ in },
+                turner: {
+                    let turner = BookTurner(on: $0)
+                    turners.append(turner)
+                    return turner
+                }
+            ))
+            window?.isHidden = false
+            window?.layoutIfNeeded()
+            for _ in 0..<50 where turners.allSatisfy({ $0.width == 0 }) { try await Task.sleep(for: .milliseconds(20)) }
+            let shown = try XCTUnwrap(turners.first { $0.width > 0 })
+            turners = []
+            turner = shown
+            try await body(XCTUnwrap(window), shown)
+        }
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+        try? FileManager.default.removeItem(at: store.root)
+        return ({ [weak turner] in turner }, { [weak model] in model })
+    }
+
+    /// His words must not stay in memory once he has signed out or gone to another server.
+    func testTheBookGoesWithItsView() async throws {
+        let left = try await book { _, turner in XCTAssertNotNil(turner.leaf(turner.pager.current)) }
+        for _ in 0..<50 where left.turner() != nil || left.model() != nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNil(left.turner())
+        XCTAssertNil(left.model())
+    }
+
+    func testThePictureIsOfTheBookAndNotOfWhatLiesOverIt() async throws {
+        _ = try await book { window, turner in
+            let cover = UIView(frame: window.bounds)
+            cover.backgroundColor = .red
+            window.addSubview(cover)
+            window.layoutIfNeeded()
+            CATransaction.flush()
+            let picture = try XCTUnwrap(turner.leaf(turner.pager.current)).picture
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            try context?.draw(XCTUnwrap(picture.cgImage), in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertFalse(pixel[0] > 240 && pixel[1] < 40, "\(pixel)")
+        }
+    }
+
+    func testAScreenOverTheBookCoversIt() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), root = UIViewController()
+        window.rootViewController = root
+        window.isHidden = false
+        defer { window.isHidden = true }
+        XCTAssertFalse(BookPageCapture.isCovered(window))
+        root.present(UIViewController(), animated: false)
+        XCTAssertTrue(BookPageCapture.isCovered(window))
     }
 }

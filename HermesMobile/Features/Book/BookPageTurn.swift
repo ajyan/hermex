@@ -17,13 +17,21 @@ struct BookCurl {
     /// The leaf's shadow on the page beneath it, 0 to 1.
     let cast: Double
 
+    /// How far the strips have turned for a share of the turn, so that the leaf's edge goes with the finger: at 30% of
+    /// the turn it has crossed 30% of the page. It lifts gently at first, and the last of it leaves the screen at 96%: the
+    /// page may take a moment to land, and no edge of paper waits there meanwhile.
+    private static func bent(_ turned: Double) -> Double {
+        (1 - exp(-turned / 0.08)) * (0.36 + 0.36 * turned + 0.1684 * pow(turned, 8))
+    }
+
     /// - Parameters:
-    ///   - turned: 0 lying flat, 1 turned out of sight.
+    ///   - turned: 0 lying flat, 1 just out of sight.
     ///   - widths: each strip's share of the width. All alike when nil.
     init(turned: Double, widths: [Double]? = nil) {
         let turned = min(1, max(0, turned)), lag = 0.42, last = Double(Self.count - 1)
+        let bent = Self.bent(turned)
         let angles = (0..<Self.count).map { index in
-            -Double.pi * BookLight.eased(turned * 0.76 * (1 + lag) - lag * (1 - Double(index) / last))
+            -Double.pi * BookLight.eased(bent * 0.76 * (1 + lag) - lag * (1 - Double(index) / last))
         }
         // Darkest where the paper stands upright.
         let lean = angles.map { sin(-$0) }

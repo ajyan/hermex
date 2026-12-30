@@ -81,7 +81,10 @@ extension BookModel {
     private func hear(_ reply: BookFollowUp?, heedsPause: Bool) {
         followUpWait = nil
         guard !exchange.isOver else { return }
-        isHardDay = isHardDay || reply?.hard == true
+        if reply?.hard == true {
+            day.isHard = true
+            store.markHard(date, for: server)
+        }
         let question = [reply?.question, card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
         if let question { setFollowUp(question, isLeft: false, heedsPause: heedsPause) }
     }

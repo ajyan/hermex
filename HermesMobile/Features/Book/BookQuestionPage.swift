@@ -106,7 +106,7 @@ struct BookQuestionPage: View {
         let first = model.words(on: .question), second = model.words(on: .followUp)
         if !first.isBlank {
             BookKeptWords(
-                text: first, name: "answer", palette: palette, again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
+                text: first, name: "answer", isFirst: model.draft(on: .question) == nil && model.draft(on: .followUp) == nil, palette: palette, again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
                 edit: { model.write(on: .question) }, delete: { Task { await model.takeBack(.question) } },
                 deleting: {
                     if model.hasBegunFollowUp { return "It goes from your journal too, with what you've begun after it." }
@@ -185,6 +185,7 @@ struct BookAsk: View {
             .foregroundStyle(palette.question.color())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+            .bookFirst()
     }
 }
 

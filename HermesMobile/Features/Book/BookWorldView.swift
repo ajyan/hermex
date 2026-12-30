@@ -203,6 +203,11 @@ private struct BookStillView: View, Equatable {
     /// Past 60 they are smaller, and only every fourth one glows, so a full tree stays a tree. Today's is last.
     private func drawLanterns(in context: GraphicsContext) {
         let spots = BookArt.lanternSpots.prefix(max(0, lanterns)), small = lanterns > 60, unlit = BookTint(110, 78, 56)
+        if entrance == .todaysLantern, isTodayLit, let spot = spots.last {
+            context.fillGlow(
+                at: CGPoint(x: spot.x, y: spot.y + 8), radius: 84, BookTint(255, 184, 84), (1.45 - dark * 0.85) * BookEntrance.flare(share)
+            )
+        }
         for (index, spot) in spots.enumerated() {
             let isTodays = isTodayLit && index == spots.count - 1
             let size = isTodays ? 1.7 : small ? 0.62 : 1, lit = lit(index, of: spots.count, isTodays: isTodays)
@@ -227,7 +232,7 @@ private struct BookStillView: View, Equatable {
     private func lit(_ index: Int, of count: Int, isTodays: Bool) -> Double {
         switch entrance {
         case .lanterns: BookEntrance.lit(lantern: index, of: count, at: share)
-        case .todaysLantern: isTodays ? BookLight.eased(share) : 1
+        case .todaysLantern: isTodays ? BookEntrance.todaysLit(share) : 1
         default: 1
         }
     }

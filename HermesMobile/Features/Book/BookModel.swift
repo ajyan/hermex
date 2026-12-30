@@ -31,8 +31,6 @@ final class BookModel {
     private var held: Set<BookPageKind> = []
     /// The question's page (`BookQuestion.swift`): the question that follows his answer is on its way.
     var followUpWait: BookFollowUpWait?
-    /// The Mac heard something hard in his answer. Nothing reads it yet.
-    var isHardDay = false
     @ObservationIgnored private(set) var isOpen = false
     @ObservationIgnored private(set) var draftSave: Task<Void, Never>?
 
@@ -124,6 +122,11 @@ final class BookModel {
         book?.date == date ? book?.cards?.first { $0.id == page.card } : nil
     }
 
+    /// A hard morning: the day's book was made for one, or the Mac heard something hard in his answer.
+    var isHardDay: Bool {
+        day.isHard || (book?.date == date && book?.cards?.contains { $0.why == "hard" || $0.offerRest == true } == true)
+    }
+
     /// Until the Mac has heard of the pause, any question it wrote may be about her, and this phone can't tell.
     private var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
 
@@ -146,7 +149,6 @@ final class BookModel {
         if !isOpen || date != today {
             date = today
             exchange.dayTurned()
-            isHardDay = false
             leaveQuestion()
             held = []
             reload()
