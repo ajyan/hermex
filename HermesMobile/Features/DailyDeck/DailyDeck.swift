@@ -1423,7 +1423,7 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
     let date: String
     let kind: String
     let completedAt: String
-    let answers: [DeckAnswer]
+    private(set) var answers: [DeckAnswer]
     /// The style learner's signals (`DeckSignals`), each left out when empty.
     let style: [DeckSignalRows.Style]?
     let usage: [DeckSignalRows.Usage]?
@@ -1461,12 +1461,15 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
         """
     }
 
-    /// The answers file's JSON, as the vault keeps it (`DeckAnswersFile` reads it back).
-    func fileContent() throws -> String {
+    /// The answers file's JSON, as the vault keeps it (`DeckAnswersFile` reads it back). `keeping` is what the vault
+    /// holds on to for cards this deck doesn't show.
+    func fileContent(keeping hidden: [DeckAnswer] = []) throws -> String {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return String(decoding: try encoder.encode(self), as: UTF8.self)
+        var file = self
+        file.answers += hidden
+        return String(decoding: try encoder.encode(file), as: UTF8.self)
     }
 
     /// After the server filed the deck: the follow-ups only the agent can do, in order.
@@ -1555,7 +1558,7 @@ struct DailyDeckStore {
     }
 
     /// Unsent answers per deck, kept for the most recent `draftDays` decks so editing an
-    /// older deck never wipes today's.
+    /// older deck never wipes today's. One held by `holdDrafts` stays until it is filed.
     func answers(for server: URL, date: String, kind: String) -> [String: DeckAnswer] {
         drafts(for: server)["\(date).\(kind)"] ?? [:]
     }
@@ -1563,7 +1566,9 @@ struct DailyDeckStore {
     func setAnswers(_ answers: [String: DeckAnswer], for server: URL, date: String, kind: String) {
         var all = drafts(for: server)
         all["\(date).\(kind)"] = answers.isEmpty ? nil : answers
-        for stale in all.keys.sorted(by: >).dropFirst(Self.draftDays) { all[stale] = nil }
+        let held = heldDrafts(for: server)
+        for stale in all.keys.filter({ !held.contains($0) }).sorted(by: >).dropFirst(Self.draftDays) { all[stale] = nil }
+        if !held.isEmpty { defaults.set(held.filter { all[$0] != nil }.sorted(), forKey: key("held", server)) }
         let k = key("drafts", server)
         if all.isEmpty {
             defaults.removeObject(forKey: k)
@@ -1573,6 +1578,17 @@ struct DailyDeckStore {
     }
 
     static let draftDays = 7
+
+    /// Keeps every draft there is now until it is filed, however many decks come after: he paused pages about her,
+    /// and any of them may hold words on a card he can't see to file.
+    func holdDrafts(for server: URL) {
+        let drafts = drafts(for: server)
+        if !drafts.isEmpty { defaults.set(drafts.keys.sorted(), forKey: key("held", server)) }
+    }
+
+    private func heldDrafts(for server: URL) -> Set<String> {
+        Set(defaults.stringArray(forKey: key("held", server)) ?? [])
+    }
 
     /// The page he was on when he left a deck he hasn't filed, by its id. One deck per server: the last one left.
     func place(for server: URL, date: String, kind: String) -> String? {

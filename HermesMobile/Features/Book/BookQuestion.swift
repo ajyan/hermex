@@ -26,7 +26,7 @@ extension BookModel {
 
     /// The one field the question's page shows: words from an earlier day first, then his answer, then the follow-up.
     var questionDraft: Draft? {
-        let open = [draft(on: .question), draft(on: .followUp)].compactMap { $0 }
+        let open = [draft(on: .question), draft(on: .followUp)].compactMap { $0 }.filter { !isPutAway($0) }
         return open.first { $0.date < date } ?? open.first
     }
 
@@ -50,8 +50,10 @@ extension BookModel {
         draft.question = questions[next % questions.count]
     }
 
-    /// The question is on a theme, which he can keep or leave.
-    var hasTheme: Bool { book?.date == date && book?.theme?.title?.isBlank == false }
+    /// The question is on a theme, which he can keep or leave. One for a hard morning isn't, whatever else is served.
+    var hasTheme: Bool {
+        book?.date == date && book?.theme?.title?.isBlank == false && card(on: .question)?.why != "hard"
+    }
     /// Staying can be asked for from the theme's fourth day.
     var canStay: Bool { hasTheme && (book?.theme?.day ?? 0) >= 4 }
     var steer: BookSteer? { day.answers["question"]?.steer }
@@ -77,15 +79,14 @@ extension BookModel {
         followUpWait = wait
     }
 
-    /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests.
+    /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests, and so it
+    /// does after something hard when the Mac has nothing to ask: the morning's own was written before it.
     private func hear(_ reply: BookFollowUp?, heedsPause: Bool) {
         followUpWait = nil
         guard !exchange.isOver else { return }
-        if reply?.hard == true {
-            day.isHard = true
-            store.markHard(date, for: server)
-        }
-        let question = [reply?.question, card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
+        let isHard = reply?.hard == true
+        if isHard { heardHard() }
+        let question = [reply?.question, isHard ? nil : card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
         if let question { setFollowUp(question, isLeft: false, heedsPause: heedsPause) }
     }
 

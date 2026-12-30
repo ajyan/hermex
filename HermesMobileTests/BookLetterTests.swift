@@ -594,10 +594,25 @@ final class BookLetterTests: XCTestCase {
         await until { model.questionStage == .followUp }
         try XCTUnwrap(model.draft(on: .followUp)).text = "She would"
         await model.pauseHer(true)
-        XCTAssertEqual(model.draft(on: .followUp)?.text, "She would")
+        XCTAssertNil(model.questionDraft, "put away")
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertFalse(model.isWriting, "it holds nothing up")
         model.keepDrafts()
         model = await launch()
-        XCTAssertEqual(model.draft(on: .followUp)?.text, "She would")
+        XCTAssertNil(model.questionDraft, "after a relaunch too")
+        await model.pauseHer(false)
+        XCTAssertEqual(model.questionDraft?.text, "She would")
+        XCTAssertEqual(model.questionStage, .followUp)
+
+        // Paused the night before, on the next day's page.
+        model.keepDrafts()
+        await model.pauseHer(true)
+        now += 86400
+        server.book.date = "2030-01-15"
+        model = await launch()
+        XCTAssertNotEqual(model.questionDraft?.page, .followUp)
+        await model.pauseHer(false)
+        XCTAssertEqual(model.questionDraft?.text, "She would")
     }
 
     func testResumingBringsItAllBack() async throws {

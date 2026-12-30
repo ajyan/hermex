@@ -25,13 +25,15 @@ struct BookRevision: Equatable {
     var rev: String?
     /// Made when the day's answers began from nothing there, and again if they were lost.
     var epoch: String?
+    /// What it left as he had changed it on the Mac.
+    var byHand: BookByHand?
 }
 
 /// The reply of `POST /api/book/follow-up`.
 struct BookFollowUp: Decodable {
     /// Empty when the Mac has none.
     var question: String?
-    /// He wrote about something hard. Always false for now.
+    /// He wrote about something hard. What comes next is gentle, and today's book may have changed.
     var hard: Bool?
 }
 
@@ -69,12 +71,12 @@ struct BookFileRequest: Encodable {
 
 private struct BookFileReply: Decodable {
     let ok: Bool?
-    let error: String?
+    let error, summary: String?
     let rev, epoch: String?
     let unfiled: [String]?
     let saved: BookToday.Saved?
 
-    var revision: BookRevision { BookRevision(rev: rev, epoch: epoch) }
+    var revision: BookRevision { BookRevision(rev: rev, epoch: epoch, byHand: BookByHand(summary: summary)) }
 }
 
 private struct BookPauseBody: Encodable {

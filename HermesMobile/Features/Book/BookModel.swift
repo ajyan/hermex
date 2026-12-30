@@ -28,7 +28,7 @@ final class BookModel {
     @ObservationIgnored var hasReadPlaces = false
     private var drafts: [BookPageKind: Draft] = [:]
     /// Pages that hold unfinished words, until he turns them.
-    private var held: Set<BookPageKind> = []
+    var held: Set<BookPageKind> = []
     /// The question's page (`BookQuestion.swift`): the question that follows his answer is on its way.
     var followUpWait: BookFollowUpWait?
     @ObservationIgnored private(set) var isOpen = false
@@ -109,22 +109,19 @@ final class BookModel {
 
     /// Words he hasn't finished wait on a page.
     private func holdsWords(_ page: BookPageKind) -> Bool {
-        drafts.values.contains { $0.page.card == page.card && $0.isWriting }
+        drafts.values.contains { $0.page.card == page.card && $0.isWriting && !isPutAway($0) }
     }
 
     /// Another page is up. One that was there only for unfinished words goes once they are finished.
     func turned(from page: BookPageKind) {
         if held.contains(page), !holdsWords(page) { held.remove(page) }
+        if page == .letter { day.restsLetter = store.day(date, for: server)?.restsLetter ?? false }
+        exchange.byHand.subtract(answerIDs(on: page))
     }
 
     /// What the day's book has for a page. Another day's book has nothing for this one.
     func card(on page: BookPageKind) -> BookToday.Card? {
         book?.date == date ? book?.cards?.first { $0.id == page.card } : nil
-    }
-
-    /// A hard morning: the day's book was made for one, or the Mac heard something hard in his answer.
-    var isHardDay: Bool {
-        day.isHard || (book?.date == date && book?.cards?.contains { $0.why == "hard" || $0.offerRest == true } == true)
     }
 
     /// Until the Mac has heard of the pause, any question it wrote may be about her, and this phone can't tell.
@@ -217,6 +214,8 @@ final class BookModel {
     var saving: Saving {
         guard day.answers.hasWords || day.isLit else { return .nothing }
         if day.isSent { return .saved }
+        // He emptied it, and the Mac has lost it.
+        guard day.needsSending else { return .nothing }
         return isSending ? .sending : exchange.isRefused ? .refused : .waiting
     }
 
@@ -293,7 +292,7 @@ final class BookModel {
     func draft(on page: BookPageKind) -> Draft? { drafts[page] }
 
     /// Words he hasn't finished are on a page, or a field is in his hands.
-    var isWriting: Bool { drafts.values.contains { $0.isWriting && !($0.page == .letter && isHerPaused) } }
+    var isWriting: Bool { drafts.values.contains { $0.isWriting && !isPutAway($0) } }
 
     /// What the last page's field holds: a quick line, or the one line where the one-line page isn't there to.
     var closeDraft: Draft? {
@@ -439,19 +438,16 @@ final class BookModel {
     }
 
     /// Gives a page its empty field while it asks something, and takes it away once that is answered. An empty field
-    /// follows the book when its question changes there.
+    /// follows the book when its question changes there, but not while it is in his hands.
     private func offerField(on page: BookPageKind, isOpen: Bool) {
         guard let draft = drafts[page] else {
             if isOpen { write(on: page) }
             return
         }
-        guard draft.original == "", draft.text.isBlank else { return }
-        if isOpen {
-            let questions = page == .followUp ? [day.followUp].compactMap { $0 } : questions(on: page)
-            if !questions.contains(draft.question ?? "") { draft.question = questions.first }
-        } else if !draft.isInHand {
-            drafts[page] = nil
-        }
+        guard draft.original == "", draft.text.isBlank, !draft.isInHand else { return }
+        guard isOpen else { return drafts[page] = nil }
+        let questions = page == .followUp ? [day.followUp].compactMap { $0 } : questions(on: page)
+        if !questions.contains(draft.question ?? "") { draft.question = questions.first }
     }
 
     /// The one-line page has a field to speak into while the day has no line, and none once it has.

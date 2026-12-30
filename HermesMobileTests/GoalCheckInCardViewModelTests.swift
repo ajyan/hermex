@@ -114,6 +114,34 @@ final class GoalCheckInCardViewModelTests: XCTestCase {
         XCTAssertEqual(vm.goals(for: try card(goals: ["gone"])), [])
     }
 
+    /// While pages about her are paused the served card's own line is what may be asked: a check it leaves out goes,
+    /// with its nudge. The Goals screen keeps them all.
+    func testAPausedCardAsksOnlyTheChecksItStillLists() async throws {
+        var json = try homeJSON(), goals = try XCTUnwrap(json["goals"] as? [[String: Any]])
+        goals[0]["daily_checks"] = [
+            ["id": "foot", "question": "Foot today: better, same, or worse?", "options": ["better", "worse"]],
+            ["id": "read", "question": "Read to her?", "options": ["yes", "no"]],
+        ]
+        goals[0]["flags"] = ["escalations": [["check": "read", "say": "Three days without a page."], ["check": "foot", "say": "Book the physio."]]]
+        json["goals"] = goals
+        let vm = try await loaded(FakeCardGoalsClient(), json)
+        func checks(_ fallback: String?, paused: Bool) throws -> [String] {
+            var fields: [String: Any] = ["id": "goal", "type": "goal", "goals": [slug]]
+            fields["fallback"] = fallback
+            let card = try JSONDecoder().decode(DeckCard.self, from: JSONSerialization.data(withJSONObject: fields))
+            let goal = try XCTUnwrap(vm.goals(for: card, herPaused: paused).first)
+            XCTAssertEqual(goal.flags.escalations.map(\.check).sorted(), goal.dailyChecks.map(\.id).sorted())
+            return goal.dailyChecks.map(\.id)
+        }
+        let whole = "Nightly stretch 2/6 · Foot today? · Read to her?", filtered = "Nightly stretch 2/6 · Foot today?"
+        XCTAssertEqual(try checks(whole, paused: true), ["foot", "read"], "the Mac hasn't taken any out")
+        XCTAssertEqual(try checks(filtered, paused: true), ["foot"])
+        XCTAssertEqual(try checks(filtered, paused: false), ["foot", "read"], "resumed, before the deck is read again")
+        XCTAssertEqual(try checks(nil, paused: true), [], "nothing says which are his to be asked")
+        guard case .loaded(let home) = vm.state else { return XCTFail("not loaded") }
+        XCTAssertEqual(home.goals.first?.dailyChecks.map(\.id), ["foot", "read"], "the Goals screen is as it was")
+    }
+
     func testYesterdayRowsIncludeUnscheduledAndCheckedOnly() throws {
         // Wednesday: the Saturday run wasn't due yesterday and has no check-in, so only the stretch shows.
         var goal = try home(homeJSON()).goals[0]

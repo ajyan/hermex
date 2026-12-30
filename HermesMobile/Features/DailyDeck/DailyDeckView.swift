@@ -449,7 +449,7 @@ private struct DeckHerPause: ViewModifier {
             .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
             // The Mac may have written the deck anew, with something else in her place.
             .onChange(of: book?.isHerPauseHeard) { before, isHeard in
-                if before == false, isHeard == true { Task { await viewModel.reload() } }
+                if before == false, isHeard == true { Task { await viewModel.herPauseWasHeard() } }
             }
     }
 }

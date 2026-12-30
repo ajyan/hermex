@@ -38,6 +38,8 @@ final class FakeServer: BookServing {
     /// Holds every reply for a while, to change their order.
     var delay: (() async -> Void)?
     var onFile: ((BookAnswers) -> Void)?
+    /// What each of the next filings says it left as he changed it on the Mac.
+    var byHand: [BookByHand?] = []
     /// The filings that reached the journal.
     var filed: [BookAnswers] = []
     var switches: [Bool] = []
@@ -131,7 +133,8 @@ final class FakeServer: BookServing {
             throw BookFileError.changed(old)
         }
         if !isSame { has(answers.answers, on: date, filed: saysFiled ? false : nil) }
-        let revision = BookRevision(rev: stored[date]!.rev, epoch: stored[date]!.epoch)
+        let left = byHand.isEmpty ? nil : byHand.removeFirst()
+        let revision = BookRevision(rev: stored[date]!.rev, epoch: stored[date]!.epoch, byHand: left)
         if fate == .failsFiling { throw APIError.http(statusCode: 500, body: nil) }
         if let refusal = refusals[date] { throw refusal }
         if fate == .unfiled { throw BookFileError.unfiled(revision) }

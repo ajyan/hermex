@@ -37,7 +37,9 @@ struct BookLetterPage: View {
         } words: { moment in
             let palette = moment.palette
             VStack(alignment: .leading, spacing: HXSpace.sm) {
-                if let draft = model.draft(on: .letter) {
+                if model.letterRest != .none {
+                    rest(palette)
+                } else if let draft = model.draft(on: .letter) {
                     ask(draft, palette)
                 } else {
                     if words.isBlank {
@@ -79,6 +81,26 @@ struct BookLetterPage: View {
         .accessibilityLabel("More for this page")
     }
 
+    /// On a hard day the letter can wait: that is the page's main button, and writing is under it. Once he has let it be,
+    /// the page asks nothing more, and says nothing of it.
+    @ViewBuilder
+    private func rest(_ palette: BookPalette) -> some View {
+        let isOffered = model.letterRest == .offered
+        if isOffered {
+            BookAsk(question: model.draft(on: .letter)?.question ?? "", palette: palette)
+        } else {
+            BookPlainLine(text: "That's all on this page.", palette: palette)
+        }
+        Button(isOffered ? "Not today" : "Turn the page") {
+            if isOffered { model.restLetter() }
+            turn()
+        }
+        .buttonStyle(.hxPrimary(.large))
+        .multilineTextAlignment(.center)
+        .padding(.top, HXSpace.sm)
+        BookQuietRow { BookQuietButton(name: "Write to her", palette: palette, action: model.openLetter) }
+    }
+
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -102,7 +124,7 @@ struct BookLetterPage: View {
     private func kept(_ words: String, _ palette: BookPalette) -> some View {
         BookKeptWords(
             text: words, name: "letter", isFirst: true, palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
-            edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
+            wasLeftAsItIs: model.wasLeftAsItIs("letter"), edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
             // One day's letters are one object, and this phone may not know of the others.
             deleting: { "It goes from your Mac too. What it left in her room goes with the day's last letter." }
         )

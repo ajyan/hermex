@@ -68,13 +68,14 @@ struct BookClosePage: View {
     private func kept(_ palette: BookPalette) -> some View {
         if !model.line.isBlank {
             BookKeptWords(
-                text: model.line, palette: palette, talk: { talk(model.line) },
+                text: model.line, palette: palette, wasLeftAsItIs: model.wasLeftAsItIs("line"), talk: { talk(model.line) },
                 edit: { model.write(on: .oneLine) }, delete: { Task { await model.finish(.oneLine, text: "") } }
             )
         }
         ForEach(model.quickLines) { line in
             BookKeptWords(
-                text: line.text, time: line.time(), palette: palette, talk: { talk(line.text) },
+                text: line.text, time: line.time(), palette: palette, wasLeftAsItIs: model.wasLeftAsItIs(line.id),
+                talk: { talk(line.text) },
                 edit: { model.write(on: .close, replacing: line) }, delete: { Task { await model.change(line, to: "") } }
             )
         }

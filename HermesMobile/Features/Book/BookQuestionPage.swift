@@ -9,6 +9,7 @@ struct BookQuestionPage: View {
     let openMenu: () -> Void
     let turn: () -> Void
     let talk: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BookNowPage(
@@ -86,12 +87,16 @@ struct BookQuestionPage: View {
                 }
             }
         }
+        // The Mac may serve another question while he looks at this one, after a line about something hard.
+        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: model.card(on: .question)?.question)
     }
 
     @ViewBuilder
     private func field(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isPlain = draft.date == model.date && draft.original == ""
         BookAsk(question: draft.question ?? "", palette: palette)
+            .id(draft.question)
+            .transition(.opacity)
         BookWriting(
             draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
             couldNotKeep: model.couldNotKeep, cancel: isPlain ? nil : { model.stopWriting(on: draft.page) },
@@ -106,7 +111,8 @@ struct BookQuestionPage: View {
         let first = model.words(on: .question), second = model.words(on: .followUp)
         if !first.isBlank {
             BookKeptWords(
-                text: first, name: "answer", isFirst: model.draft(on: .question) == nil && model.draft(on: .followUp) == nil, palette: palette, again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
+                text: first, name: "answer", isFirst: model.questionDraft == nil, palette: palette,
+                wasLeftAsItIs: model.wasLeftAsItIs("question"), again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
                 edit: { model.write(on: .question) }, delete: { Task { await model.takeBack(.question) } },
                 deleting: {
                     if model.hasBegunFollowUp { return "It goes from your journal too, with what you've begun after it." }
@@ -116,7 +122,8 @@ struct BookQuestionPage: View {
         }
         if !second.isBlank {
             BookKeptWords(
-                text: second, name: "answer", palette: palette, edit: { model.write(on: .followUp) },
+                text: second, name: "answer", palette: palette, wasLeftAsItIs: model.wasLeftAsItIs("followUp"),
+                edit: { model.write(on: .followUp) },
                 delete: { Task { await model.takeBack(.followUp) } }
             )
         }

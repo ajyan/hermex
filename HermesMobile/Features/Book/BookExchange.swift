@@ -15,6 +15,8 @@ final class BookExchange {
     private(set) var savedCount = 0
     /// Whether the Mac answered the last send, with a refusal.
     private(set) var isRefused = false
+    /// The answers he changed that the Mac left as he had changed them there (`BookByHand.swift`), until he turns their page.
+    var byHand: Set<String> = []
     /// Everything about her is paused, by his choice here or on the Mac.
     private(set) var isHerPaused: Bool
     /// Choices of when a letter opens that the Mac hasn't heard, by the letter's day.
@@ -34,6 +36,8 @@ final class BookExchange {
     /// Goes up as a filing leaves and as it ends, however it ends, and as a read is taken in. A read counts only if this
     /// stood still from its leaving to its answer, so an older state of the server never lands after a newer one.
     @ObservationIgnored private var exchanges = 0
+    /// Goes up with each read that counted.
+    @ObservationIgnored private var readsTaken = 0
     /// The Mac has said where its switch is since the app opened.
     @ObservationIgnored private var hasHeardSwitch = false
     @ObservationIgnored private var sending: Task<Void, Never>?
@@ -83,7 +87,7 @@ final class BookExchange {
     }
 
     /// The pages are for another day, which the Mac has refused nothing of.
-    func dayTurned() { isRefused = false }
+    func dayTurned() { (isRefused, byHand) = (false, []) }
 
     /// Reads the book, then sends what waits. For launch, coming back to the app, and the network's return.
     func sync() async {
@@ -109,6 +113,21 @@ final class BookExchange {
         if refreshing?.task == task { refreshing = nil }
     }
 
+    /// Reads a day the Mac has just changed. A read already under way is from before, and one that a filing overtakes
+    /// says nothing, so it is asked for until an answer counts, or none comes.
+    func readAgain() async {
+        while !isOver, !isMissing {
+            if let sending { await sending.value }
+            if let old = refreshing {
+                await old.task.value
+                if refreshing?.task == old.task { refreshing = nil }
+            }
+            let leaving = exchanges, taken = readsTaken
+            await refresh()
+            if readsTaken > taken || (exchanges == leaving && !isSending) { return }
+        }
+    }
+
     private func read(_ date: String) async {
         let leaving = exchanges
         do {
@@ -123,6 +142,7 @@ final class BookExchange {
             self.book = book
             store.save(book, for: server)
             hasHeardSwitch = true
+            if isCurrent { readsTaken += 1 }
             if book.on != nil { settings.macIsSet(for: server) }
             if isCurrent, let isPaused = book.herPaused {
                 settings.macSaysHerPaused(isPaused, for: server)
@@ -194,8 +214,8 @@ final class BookExchange {
         } while sendAgain && !isOver
         sending = nil
         isSending = false
-        // A day that waited has its lantern now.
-        if savedCount > before, !isOver { await refresh() }
+        // A day that waited has its lantern now, and a hard line may have changed what the book asks.
+        if savedCount > before, !isOver { await readAgain() }
     }
 
     /// Sends one day, joining it with the server's words first when those are new here.
@@ -210,7 +230,10 @@ final class BookExchange {
                 guard !isOver else { return }
                 store.confirm(day.answers, as: revision, isFiled: true, for: server)
                 savedCount += 1
-                if date == self.date { dayChanged() }
+                if date == self.date {
+                    dayChanged()
+                    await hear(revision, of: day)
+                }
                 return
             } catch BookFileError.changed(let saved) {
                 guard !isOver else { return }
@@ -227,6 +250,18 @@ final class BookExchange {
             }
         }
         throw BookFileError.changed(nil)
+    }
+
+    /// Finds which of the answers he changed the Mac left as he had changed them there. It counts the lines without
+    /// saying which, one he isn't editing each time too, so it is asked once more: one he just changed isn't counted again.
+    private func hear(_ revision: BookRevision, of day: BookStore.Day) async {
+        guard let left = revision.byHand else { return }
+        let changed = day.answers.changed(since: day.confirmed)
+        byHand.formUnion(changed.pages.intersection(left.pages))
+        guard left.lines > 0, !changed.lines.isEmpty,
+              let again = try? await client.fileBook(day.answers, base: revision.rev), !isOver, date == day.answers.date,
+              left.lines - (again.byHand?.lines ?? 0) == changed.lines.count else { return }
+        byHand.formUnion(changed.lines)
     }
 
     /// No Mac answered: the network failed, or a tunnel did in its place.

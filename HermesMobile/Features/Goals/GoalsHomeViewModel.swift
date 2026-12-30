@@ -100,10 +100,26 @@ final class GoalsHomeViewModel {
     }
 
     /// The card's goals as the server has them now, in the card's order; a goal closed since the
-    /// deck was built drops out.
-    func goals(for card: DeckCard) -> [GoalSummary] {
+    /// deck was built drops out. While pages about her are paused, a daily check shows (with its nudge) only if the
+    /// card's own line still lists it: the server takes the ones about her out of that line, "Stretch 2/6 · Foot today?".
+    func goals(for card: DeckCard, herPaused: Bool = false) -> [GoalSummary] {
         guard case .loaded(let home) = state else { return [] }
-        return card.goals.compactMap { slug in home.goals.first { $0.slug == slug } }
+        let goals = card.goals.compactMap { slug in home.goals.first { $0.slug == slug } }
+        guard herPaused else { return goals }
+        let line = " · \(card.fallback ?? "") · "
+        return goals.map { goal in
+            var goal = goal
+            goal.dailyChecks.removeAll { !line.contains(" · \(Self.shortQuestion($0)) · ") }
+            let asked = Set(goal.dailyChecks.map(\.id))
+            goal.flags.escalations.removeAll { !asked.contains($0.check) }
+            return goal
+        }
+    }
+
+    /// "Foot today: better, same, or worse?" as the card's line has it, "Foot today?" (vault `daily_deck._goal_fallback`).
+    private static func shortQuestion(_ check: GoalDailyCheck) -> String {
+        let start = check.question.prefix { $0 != ":" }.trimmingCharacters(in: .whitespacesAndNewlines)
+        return start.replacing(/\?+$/, with: "") + "?"
     }
 
     /// Yesterday's commitments: the ones due then, plus any already checked in for that day.

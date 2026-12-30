@@ -31,6 +31,8 @@ struct BookStore {
         var followUpHeedsPause = false
         /// The Mac heard something hard in his answer.
         var isHard = false
+        /// He let her letter be today, on a hard day.
+        var restsLetter = false
         /// The pages that have made their entrance this day.
         var entered: [String] = []
         fileprivate var extra: [String: JSONValue] = [:]
@@ -144,6 +146,8 @@ struct BookStore {
     }
 
     func markHard(_ date: String, for server: URL) { _ = try? update(date, server) { $0.isHard = true } }
+
+    func markLetterRests(_ date: String, for server: URL) { _ = try? update(date, server) { $0.restsLetter = true } }
 
     /// A page has made its entrance, which plays once a day.
     func markEntered(_ page: BookPageKind, on date: String, for server: URL) {
@@ -298,10 +302,11 @@ extension BookStore.Day: Codable {
         leavesFollowUp = try c.decodeIfPresent(Bool.self, forKey: "leavesFollowUp") ?? false
         followUpHeedsPause = try c.decodeIfPresent(Bool.self, forKey: "followUpHeedsPause") ?? false
         isHard = try c.decodeIfPresent(Bool.self, forKey: "isHard") ?? false
+        restsLetter = try c.decodeIfPresent(Bool.self, forKey: "restsLetter") ?? false
         entered = try c.decodeIfPresent([String].self, forKey: "entered") ?? []
         extra = try c.unknown(besides: [
             "answers", "confirmed", "rev", "epoch", "sent", "isUnheard", "isFiled", "isLit", "reachedClose", "followUp", "leavesFollowUp",
-            "followUpHeedsPause", "isHard", "entered",
+            "followUpHeedsPause", "isHard", "restsLetter", "entered",
         ])
     }
 
@@ -320,6 +325,7 @@ extension BookStore.Day: Codable {
         if leavesFollowUp { try c.encode(true, forKey: "leavesFollowUp") }
         if followUpHeedsPause { try c.encode(true, forKey: "followUpHeedsPause") }
         if isHard { try c.encode(true, forKey: "isHard") }
+        if restsLetter { try c.encode(true, forKey: "restsLetter") }
         if !entered.isEmpty { try c.encode(entered, forKey: "entered") }
         for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
     }
