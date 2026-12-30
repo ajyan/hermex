@@ -27,6 +27,8 @@ final class WorkoutViewModel {
     private(set) var effortPrompt: Int?
     /// The work set he just ticked, by its `uid`: the one "how many more could you have done?" is about.
     private(set) var askedSet: UUID?
+    /// He tapped a set's answer to change it, so its choices show again.
+    private(set) var changesAnswer = false
     /// The body check, Hulcher's adjustments, and what their Undo needs. Changed only by the methods in
     /// WorkoutViewModel+Coach.swift.
     var coach = WorkoutCoachState()
@@ -130,7 +132,7 @@ final class WorkoutViewModel {
         isReopened = true
         if saved.finished != nil, !saved.autoFinished { saveStatus = .finished }
         session.autoFinished = false
-        current = Self.firstUnfinished(in: session.exercises, after: -1) ?? 0
+        current = Self.openingLift(in: session.exercises)
         state = .loaded(session)
     }
 
@@ -149,7 +151,7 @@ final class WorkoutViewModel {
         session.adjustmentAnswers = prescription.adjustmentAnswers
         session.bodyCheck = prescription.bodyCheck
         startCoach(for: session)
-        current = Self.firstUnfinished(in: session.exercises, after: -1) ?? 0
+        current = Self.openingLift(in: session.exercises)
         if !prescription.resumed, !prescription.trimmed, let offer = prescription.offers.sleep {
             sleepOffer = offer
             sleepBanner = .asking
@@ -178,6 +180,7 @@ final class WorkoutViewModel {
             if !session.exercises[e].sets[s].done { session.exercises[e].sets[s].left = nil }
             completed = !wasComplete && Self.isComplete(session.exercises[e])
         }
+        changesAnswer = false
         let uid = lift.sets[s].uid
         if self.lift(e)?.sets[s].done == true {
             if lift.sets[s].kind == .work, WorkoutCoach.asksRepsLeft(lift) { askedSet = uid }
@@ -195,6 +198,27 @@ final class WorkoutViewModel {
         } else if effortPrompt == e, !Self.isComplete(self.lift(e) ?? lift) {
             effortPrompt = nil
         }
+    }
+
+    /// Checks off whole warm-up moves at once, or clears them: one tap for a move, or for a block of them.
+    /// With the warm-up done, the first lift opens.
+    func setMoves(_ moves: [Int], done: Bool) {
+        let moves = moves.filter { lift($0)?.section == .warmup }
+        guard let first = moves.first else { return }
+        mutate { session in
+            for e in moves {
+                for s in session.exercises[e].sets.indices { session.exercises[e].sets[s].done = done }
+            }
+        }
+        if done { advance(from: first) } else { current = first }
+    }
+
+    /// Leaves the warm-up, finished or not, for the first lift still to do, or the first one when all are done.
+    func startLifting() {
+        guard let exercises = session?.exercises else { return }
+        let lifts = exercises.indices.filter { exercises[$0].section != .warmup }
+        guard let next = lifts.first(where: { !Self.isComplete(exercises[$0]) }) ?? lifts.first else { return }
+        open(exercise: next)
     }
 
     /// A lift just had its last work set ticked or its last open set removed. It stays open while its
@@ -328,7 +352,16 @@ final class WorkoutViewModel {
         guard lift(e) != nil else { return }
         effortPrompt = nil
         askedSet = nil
+        changesAnswer = false
         current = e
+    }
+
+    /// Asks how many reps a ticked set had left again: one he passed over, or an answer to change.
+    func askRepsLeft(exercise e: Int, set s: Int) {
+        guard let lift = lift(e), lift.sets.indices.contains(s), lift.sets[s].kind == .work, lift.sets[s].done,
+              WorkoutCoach.asksRepsLeft(lift) else { return }
+        askedSet = lift.sets[s].uid
+        changesAnswer = true
     }
 
     /// Answers "how many more could you have done?" for the set he just ticked (3 means 3 or more),
@@ -344,6 +377,11 @@ final class WorkoutViewModel {
             session.exercises[e].sets[s].left = value
             if isLast, session.exercises[e].big { session.exercises[e].repsLeft = value }
             Self.restoreGoals(in: &session.exercises[e], after: s)
+        }
+        changesAnswer = false
+        // He changed an earlier set's answer while the last set's question waited: back to that one.
+        if effortPrompt == e, let last = lift(e)?.sets.last(where: { $0.kind == .work }), last.done, last.left == nil {
+            self.askedSet = last.uid
         }
         advanceIfAnswered(e)
     }
@@ -376,6 +414,14 @@ final class WorkoutViewModel {
         current = group.first { !Self.isComplete(exercises[$0]) }
             ?? Self.firstUnfinished(in: exercises, after: group.upperBound)
             ?? Self.firstUnfinished(in: exercises, after: -1) ?? e
+    }
+
+    /// Where a workout opens: its first unfinished lift. Once a lift has a ticked set, a warm-up move he
+    /// passed over no longer counts, so coming back lands on the lift he was at, or the last one when all are done.
+    static func openingLift(in exercises: [BodyExercise]) -> Int {
+        let lifting = exercises.contains { $0.section != .warmup && $0.sets.contains(where: \.done) }
+        return exercises.indices.first { !(lifting && exercises[$0].section == .warmup) && !isComplete(exercises[$0]) }
+            ?? (lifting ? exercises.indices.last { exercises[$0].section != .warmup } : nil) ?? 0
     }
 
     // MARK: Something hurt
@@ -514,7 +560,7 @@ final class WorkoutViewModel {
         if !movedAway, let id, let index = exercises.firstIndex(where: { $0.id == id }) {
             current = index
         } else {
-            current = Self.firstUnfinished(in: exercises, after: -1) ?? 0
+            current = Self.openingLift(in: exercises)
         }
     }
 
@@ -649,10 +695,16 @@ final class WorkoutViewModel {
     }
 
     /// The lifts done together with `e`: a lift and the partners paired with it (`with`), which the
-    /// server puts right after it; else, for a session saved before pairing, its run of superset lifts;
-    /// else just `e`.
+    /// server puts right after it; the whole warm-up; else, for a session saved before pairing, its run of
+    /// superset lifts; else just `e`.
     static func group(of e: Int, in exercises: [BodyExercise]) -> ClosedRange<Int> {
         guard exercises.indices.contains(e) else { return e...e }
+        if exercises[e].section == .warmup {
+            var lo = e, hi = e
+            while lo > 0, exercises[lo - 1].section == .warmup { lo -= 1 }
+            while hi < exercises.count - 1, exercises[hi + 1].section == .warmup { hi += 1 }
+            return lo...hi
+        }
         var lo = e
         if let partner = exercises[e].pairedWith,
            let anchor = exercises[..<e].lastIndex(where: { $0.id == partner }),
@@ -697,8 +749,25 @@ final class WorkoutViewModel {
         return warm + rounds.flatMap { $0 }
     }
 
+    /// The set to do now among a card's rows: the first one open after the last one ticked, so warm-up
+    /// sets he passed over don't hold it back; else the first one open. Nil when all are done.
+    static func nextSet(_ rows: [WorkoutSetRef], in exercises: [BodyExercise]) -> UUID? {
+        func isOpen(_ ref: WorkoutSetRef) -> Bool { !exercises[ref.exercise].sets[ref.set].done }
+        let after = rows.lastIndex { !isOpen($0) }.map { rows[($0 + 1)...] } ?? rows[...]
+        return (after.first(where: isOpen) ?? rows.first(where: isOpen))?.id
+    }
+
+    /// Whether a superset's row opens a new round of work sets.
+    static func startsRound(_ ref: WorkoutSetRef, in rows: [WorkoutSetRef], of exercises: [BodyExercise]) -> Bool {
+        func round(_ ref: WorkoutSetRef) -> Int? { WorkoutCopy.workIndex(exercises[ref.exercise], set: ref.set) }
+        guard let at = rows.firstIndex(of: ref), at > 0, let mine = round(ref) else { return false }
+        return round(rows[at - 1]) != mine
+    }
+
+    /// The next lift to do after `e`. A warm-up move he passed over is never one: lifting doesn't lead
+    /// back to the warm-up.
     private static func firstUnfinished(in exercises: [BodyExercise], after e: Int) -> Int? {
-        exercises.indices.first { $0 > e && !isComplete(exercises[$0]) }
+        exercises.indices.first { $0 > e && exercises[$0].section != .warmup && !isComplete(exercises[$0]) }
     }
 }
 

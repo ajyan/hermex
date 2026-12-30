@@ -51,15 +51,16 @@ enum WorkoutCopy {
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// The lifts still to finish; the warm-up counts as lifts too.
+    /// The lifts still to finish; the warm-up isn't one.
     @MainActor static func liftsLeft(_ exercises: [BodyExercise]) -> Int {
-        exercises.filter { !WorkoutViewModel.isComplete($0) }.count
+        exercises.filter { $0.section != .warmup && !WorkoutViewModel.isComplete($0) }.count
     }
 
     /// The header's count: "2 of 7 lifts"; nil for an empty workout.
     @MainActor static func progress(_ exercises: [BodyExercise]) -> String? {
-        guard !exercises.isEmpty else { return nil }
-        return "\(exercises.count - liftsLeft(exercises)) of \(exercises.count) lifts"
+        let lifts = exercises.filter { $0.section != .warmup }.count
+        guard lifts > 0 else { return nil }
+        return "\(lifts - liftsLeft(exercises)) of \(lifts) lifts"
     }
 
     /// The bottom button: "Finish Push" once every lift is done, "Finish early · 3 lifts left" before.
@@ -83,10 +84,21 @@ enum WorkoutCopy {
 
     /// "↑ 5 lb today: every set hit 8 last time."; "a dumbbell" for dumbbell lifts.
     static func upNote(_ lift: BodyExercise) -> String? {
-        guard lift.up, let from = lift.upFrom, let to = lift.workSets.first?.weight, to > from else { return nil }
+        guard let by = upBy(lift) else { return nil }
         let each = lift.unit == "lb_each" ? " a dumbbell" : ""
         let why = lift.target.reps?.last.map { ": every set hit \($0) last time." } ?? "."
-        return "↑ \(BodyFormat.number(to - from)) lb\(each) today\(why)"
+        return "↑ \(BodyFormat.number(by)) lb\(each) today\(why)"
+    }
+
+    /// "↑ 5 lb", beside the target on a superset's card; "↑ 2.5 lb each" for dumbbells.
+    static func upShort(_ lift: BodyExercise) -> String? {
+        upBy(lift).map { "↑ \(BodyFormat.number($0)) lb\(lift.unit == "lb_each" ? " each" : "")" }
+    }
+
+    /// How much more today's work sets weigh than last time's.
+    private static func upBy(_ lift: BodyExercise) -> Double? {
+        guard lift.up, let from = lift.upFrom, let to = lift.workSets.first?.weight, to > from else { return nil }
+        return to - from
     }
 
     /// A done lift folded: its reps, "8 8 8 7", or "3 sets" for holds and carries.
@@ -126,6 +138,12 @@ enum WorkoutCopy {
     static func tag(_ lift: BodyExercise, set s: Int) -> String {
         guard lift.sets.indices.contains(s), lift.sets[s].kind == .work else { return "W" }
         return "\(workIndex(lift, set: s).map { $0 + 1 } ?? 1)"
+    }
+
+    /// What a done set's row says it had left: "2 left", "3+ left", or "Reps left?" while he hasn't said.
+    static func repsLeft(_ set: BodySet) -> String {
+        guard let left = set.left else { return "Reps left?" }
+        return left >= 3 ? "3+ left" : "\(left) left"
     }
 
     /// The set's place among the lift's work sets, or nil for a warm-up set.
@@ -179,6 +197,52 @@ enum WorkoutCopy {
     }
 }
 
+// MARK: - Marks
+
+/// The big square check on a set and on a warm-up move: filled when done. An open one shows its tick only
+/// when it is the one to do now (`isNext`), with the full-strength edge; the rest are empty boxes.
+struct WorkoutCheckMark: View {
+    let done: Bool
+    let size: CGFloat
+    var isNext = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var paper: HermexPaper { .training }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous)
+        Image(systemName: "checkmark")
+            .font(AppFont.headline(weight: .bold))
+            .foregroundStyle(done ? paper.onGlow : isNext ? paper.glow : Color.clear)
+            .frame(width: size, height: size)
+            .background(done ? paper.glow : Color.clear, in: shape)
+            .overlay(shape.strokeBorder(done || isNext ? paper.glow : paper.glow.opacity(0.55), lineWidth: 1.5)) // design-drift: allow an empty mark is the ink at 55%
+            .animation(HXMotion.pop(reduceMotion: reduceMotion), value: done)
+            .contentShape(Rectangle())
+    }
+}
+
+/// The small round mark leading a folded row: a filled check when done, an empty ring before.
+struct WorkoutFoldedMark: View {
+    let done: Bool
+
+    private var paper: HermexPaper { .training }
+
+    var body: some View {
+        ZStack {
+            if done {
+                Circle().fill(paper.glow)
+                Image(systemName: "checkmark")
+                    .font(AppFont.caption2(weight: .heavy))
+                    .foregroundStyle(paper.onGlow)
+            } else {
+                Circle().strokeBorder(Color.hxTextSecondary.opacity(0.6), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 22, height: 22)
+    }
+}
+
 // MARK: - Folded lift
 
 /// A lift that isn't open: a check and its reps when done, its prescription when still to come.
@@ -207,17 +271,7 @@ struct WorkoutFoldedRow: View, Equatable {
             withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.open(exercise: index) }
         } label: {
             HStack(spacing: 10) {
-                ZStack {
-                    if done {
-                        Circle().fill(paper.glow)
-                        Image(systemName: "checkmark")
-                            .font(AppFont.caption2(weight: .heavy))
-                            .foregroundStyle(paper.onGlow)
-                    } else {
-                        Circle().strokeBorder(Color.hxTextSecondary.opacity(0.6), lineWidth: 1.5)
-                    }
-                }
-                .frame(width: 22, height: 22)
+                WorkoutFoldedMark(done: done)
                 if lifts.count == 1 {
                     Text(verbatim: name)
                         .font(AppFont.subheadline())
@@ -272,7 +326,10 @@ struct WorkoutColumns: DynamicProperty {
     @ScaledMetric(relativeTo: .body) var tag = WorkoutLayout.tagWidth
     @ScaledMetric(relativeTo: .body) var weight = WorkoutLayout.weightWidth
     @ScaledMetric(relativeTo: .body) var count = WorkoutLayout.countWidth
-    @ScaledMetric(relativeTo: .body) var check = WorkoutLayout.checkSize
+    @ScaledMetric(relativeTo: .body) private var scaledCheck = WorkoutLayout.checkSize
+
+    /// The check is already a full tap target, so it grows less than the numbers.
+    var check: CGFloat { min(scaledCheck, WorkoutLayout.maxCheckSize) }
 }
 
 /// The open card's top: the name, the target and last time, why it went up, Hulcher's cue with the
@@ -293,7 +350,7 @@ struct WorkoutCardHeader: View, Equatable {
     private var paper: HermexPaper { .training }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: lift.name)
                     .font(AppFont.display(style: .title2, weight: .semibold))
@@ -316,8 +373,7 @@ struct WorkoutCardHeader: View, Equatable {
             .fixedSize(horizontal: false, vertical: true)
             WorkoutCueBlock(lift: lift) { openForm(lift.id) }
             HStack(spacing: WorkoutLayout.columnSpacing) {
-                Text(verbatim: "Set").frame(width: columns.tag, alignment: .leading)
-                Text(verbatim: "Last time").frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
                 Text(verbatim: WorkoutCopy.weightHeader(lift)).frame(width: columns.weight)
                 Text(verbatim: WorkoutCopy.countHeader(BodyMeasure(lift))).frame(width: columns.count)
                 Color.clear.frame(width: columns.check, height: 1)
@@ -331,8 +387,8 @@ struct WorkoutCardHeader: View, Equatable {
     }
 }
 
-/// An open superset's top: the lifts' names, each one's target and last time, each lift's cue on
-/// one line with its Form link, and the column labels.
+/// An open superset's top: each lift's name over its target, with its Form link, then each lift's cue
+/// on one line, and the units over the boxes.
 struct WorkoutPairHeader: View, Equatable {
     let lifts: [BodyExercise]
     /// Opens a lift's Form page, by lift id.
@@ -349,38 +405,38 @@ struct WorkoutPairHeader: View, Equatable {
     private var paper: HermexPaper { .training }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: lifts.map(\.name).joined(separator: " + "))
-                    .font(AppFont.display(style: .title2, weight: .semibold))
-                    .foregroundStyle(paper.glow)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(lifts) { lift in
-                    (Text(verbatim: lift.name).fontWeight(.semibold) + Text(verbatim: " · \(WorkoutCopy.scheme(lift))"))
-                        .font(AppFont.subheadline())
-                        .foregroundStyle(Color.hxTextPrimary)
-                    if let note = WorkoutCopy.upNote(lift) {
-                        Text(verbatim: note)
-                            .font(AppFont.footnote())
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            ForEach(lifts) { lift in
+                HStack(spacing: HXSpace.sm) {
+                    VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                        Text(verbatim: lift.name)
+                            .font(AppFont.display(style: .title3, weight: .semibold))
                             .foregroundStyle(paper.glow)
+                            .accessibilityAddTraits(.isHeader)
+                        (Text(verbatim: WorkoutCopy.scheme(lift)).foregroundColor(Color.hxTextPrimary)
+                            + Text(verbatim: WorkoutCopy.upShort(lift).map { "  \($0)" } ?? "")
+                            .fontWeight(.semibold).foregroundColor(paper.glow))
+                            .font(AppFont.subheadline())
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: HXSpace.sm)
+                    // A lift whose cue is showing has its Form link beside the cue.
+                    if let coach = lift.coach, coach.retired {
+                        WorkoutFormLink(liftName: lift.name) { openForm(lift.id) }
                     }
                 }
-                Text(verbatim: "One set of each, then the next round.")
-                    .font(AppFont.footnote())
-                    .foregroundStyle(paper.secondaryInk)
             }
             .fixedSize(horizontal: false, vertical: true)
-            if let lead = lifts.first, lead.section != .superset {
+            let cued = lifts.filter { $0.coach?.retired == false }
+            if let lead = lifts.first, lead.section != .superset, lead.id == cued.first?.id {
                 // A main lift heading the pair keeps its whole cue and diagram; its partners a line each.
                 WorkoutCueBlock(lift: lead) { openForm(lead.id) }
-                WorkoutPairCues(lifts: Array(lifts.dropFirst()), openForm: openForm,
-                                leadingRule: lead.coach.map { $0.retired } ?? true)
+                WorkoutPairCues(lifts: Array(cued.dropFirst()), openForm: openForm, leadingRule: false)
             } else {
-                WorkoutPairCues(lifts: lifts, openForm: openForm)
+                WorkoutPairCues(lifts: cued, openForm: openForm)
             }
             HStack(spacing: WorkoutLayout.columnSpacing) {
-                Text(verbatim: "Set").frame(width: columns.tag, alignment: .leading)
-                Text(verbatim: "Lift · last time").frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
                 Text(verbatim: lifts.lazy.map(WorkoutCopy.weightHeader).first { !$0.isEmpty } ?? "")
                     .frame(width: columns.weight)
                 Text(verbatim: WorkoutCopy.countHeader(lifts.first.map(BodyMeasure.init) ?? .reps))
@@ -408,11 +464,18 @@ struct WorkoutSetRow: View, Equatable {
     let index: Int
     let viewModel: WorkoutViewModel
     var named = false
+    /// Its number shows. In a superset only a round's first row carries it.
+    var showsTag = true
+    /// Its reps-left choices are open right under it, so the row doesn't also offer them.
+    var isAsked = false
+    /// The set to do now: the one open row whose check stands out.
+    var isNext = false
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.exercise == rhs.exercise && lhs.index == rhs.index && lhs.row == rhs.row && lhs.named == rhs.named
             && lhs.tag == rhs.tag && lhs.lastTime == rhs.lastTime && lhs.lift.unit == rhs.lift.unit
-            && lhs.lift.target == rhs.lift.target && lhs.lift.name == rhs.lift.name
+            && lhs.lift.target == rhs.lift.target && lhs.lift.name == rhs.lift.name && lhs.isAsked == rhs.isAsked
+            && lhs.isNext == rhs.isNext && lhs.showsTag == rhs.showsTag
     }
 
     private enum Field: Hashable { case weight, count }
@@ -421,13 +484,18 @@ struct WorkoutSetRow: View, Equatable {
     @State private var draft = ""
     private var columns = WorkoutColumns()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(lift: BodyExercise, exercise: Int, index: Int, viewModel: WorkoutViewModel, named: Bool = false) {
+    init(lift: BodyExercise, exercise: Int, index: Int, viewModel: WorkoutViewModel, named: Bool = false,
+         showsTag: Bool = true, isAsked: Bool = false, isNext: Bool = false) {
         self.lift = lift
         self.exercise = exercise
         self.index = index
         self.viewModel = viewModel
         self.named = named
+        self.showsTag = showsTag
+        self.isAsked = isAsked
+        self.isNext = isNext
     }
 
     private var paper: HermexPaper { .training }
@@ -436,44 +504,95 @@ struct WorkoutSetRow: View, Equatable {
     private var lastTime: String { WorkoutCopy.lastTime(lift, workIndex: WorkoutCopy.workIndex(lift, set: index)) }
     private var measure: BodyMeasure { BodyMeasure(lift) }
     private var isWarm: Bool { row.kind == .warm }
+    /// A done set says how many reps it had left, and a tap there changes it.
+    private var showsLeft: Bool {
+        row.done && row.kind == .work && !isAsked && WorkoutCoach.asksRepsLeft(lift)
+    }
+
+    /// The row's one quiet line: what to beat until the set is done, then what it had left.
+    private var detail: String? {
+        if isWarm { return "Warm-up" }
+        if showsLeft { return WorkoutCopy.repsLeft(row) }
+        return lastTime == "—" ? nil : "Last \(lastTime)"
+    }
+
+    private func askAgain() {
+        withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+            viewModel.askRepsLeft(exercise: exercise, set: index)
+        }
+    }
+
     private var setName: String {
         if isWarm { return named ? "\(lift.name) warm-up set" : "Warm-up set" }
         return named ? "\(lift.name) set \(tag)" : "Set \(tag)"
     }
 
     var body: some View {
-        HStack(spacing: WorkoutLayout.columnSpacing) {
+        // At accessibility sizes the words take a line of their own over the boxes.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: WorkoutLayout.columnSpacing))
+        layout {
+            words
             HStack(spacing: WorkoutLayout.columnSpacing) {
-                Text(verbatim: tag)
-                    .font(AppFont.subheadline(weight: .bold))
-                    .foregroundStyle(isWarm ? paper.secondaryInk : paper.glow)
-                    .frame(width: columns.tag, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) {
-                    if named {
-                        Text(verbatim: lift.name)
-                            .font(AppFont.caption(weight: .semibold))
-                            .foregroundStyle(Color.hxTextPrimary)
-                    }
-                    Text(verbatim: lastTime)
-                        .font(named ? AppFont.caption() : AppFont.subheadline())
-                        .monospacedDigit()
-                        .foregroundStyle(paper.secondaryInk)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if WorkoutCopy.isWeighted(lift) { weightBox } else { weightLabel }
+                countBox
+                check
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "\(setName), last time \(lastTime)"))
-            if WorkoutCopy.isWeighted(lift) { weightBox } else { weightLabel }
-            countBox
-            check
         }
-        .frame(minHeight: 48)
+        .padding(.vertical, HXSpace.xs)
+        .frame(minHeight: WorkoutLayout.rowHeight)
         .onChange(of: focus) { old, _ in
             if let old { commit(old) }
             draft = ""
         }
+    }
+
+    /// The round, the lift in a superset, and the quiet line.
+    @ViewBuilder
+    private var words: some View {
+        if showsLeft {
+            Button(action: askAgain) { wordsLabel }
+                .buttonStyle(.hxPress(.row))
+                .accessibilityLabel(Text(verbatim: spokenWords))
+                .accessibilityHint(Text(verbatim: "Says how many reps you had left"))
+        } else {
+            wordsLabel
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: spokenWords))
+        }
+    }
+
+    private var spokenWords: String {
+        "\(setName), last time \(lastTime)" + (showsLeft && row.left != nil ? ", \(WorkoutCopy.repsLeft(row))" : "")
+    }
+
+    private var wordsLabel: some View {
+        HStack(spacing: WorkoutLayout.columnSpacing) {
+            Text(verbatim: showsTag && !isWarm ? tag : "")
+                .font(AppFont.subheadline(weight: .bold))
+                .foregroundStyle(paper.glow)
+                .frame(width: columns.tag, alignment: .leading)
+            VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                if named {
+                    Text(verbatim: lift.name)
+                        .font(AppFont.footnote(weight: .semibold))
+                        .foregroundStyle(Color.hxTextPrimary)
+                }
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(named ? AppFont.caption() : AppFont.subheadline())
+                        .fontWeight(showsLeft ? .semibold : nil)
+                        .monospacedDigit()
+                        .foregroundStyle(showsLeft ? paper.glow : paper.secondaryInk)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: WorkoutLayout.checkSize)
+        .contentShape(Rectangle())
     }
 
     private var weightText: String {
@@ -518,16 +637,7 @@ struct WorkoutSetRow: View, Equatable {
                 viewModel.toggle(exercise: exercise, set: index)
             }
         } label: {
-            Image(systemName: "checkmark")
-                .font(AppFont.headline(weight: .bold))
-                .foregroundStyle(row.done ? paper.onGlow : paper.secondaryInk)
-                .frame(width: columns.check, height: columns.check)
-                .background(row.done ? paper.glow : Color.clear,
-                            in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous)
-                    .strokeBorder(row.done ? paper.glow : paper.glow.opacity(0.55), lineWidth: 1.5)) // design-drift: allow an empty mark is the ink at 55%
-                .animation(HXMotion.pop(reduceMotion: reduceMotion), value: row.done)
-                .contentShape(Rectangle())
+            WorkoutCheckMark(done: row.done, size: columns.check, isNext: isNext)
         }
         .buttonStyle(.hxPress(.row))
         .hxSensoryFeedback(.success, trigger: row.done) { old, new in !old && new }

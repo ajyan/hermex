@@ -184,11 +184,139 @@ final class WorkoutViewModelTests: XCTestCase {
         vm.setRepsLeft(2)
         XCTAssertEqual(vm.current, dips)
         for i in dips...carry { tickAllWork(vm, i) }
-        XCTAssertEqual(vm.current, curlUp, "past the last lift, the first unfinished one opens")
+        XCTAssertEqual(vm.current, incline, "past the last lift, the first unfinished one opens, never the warm-up")
 
         // Finishing the warm-up opens the first lift not yet done.
+        vm.open(exercise: curlUp)
         for i in curlUp..<incline { tickAllWork(vm, i) }
         XCTAssertEqual(vm.current, incline)
+    }
+
+    // MARK: The warm-up
+
+    func testTheWarmupIsOneCardCheckedOffByMoveOrBlock() async throws {
+        let (vm, client) = try await pushVM()
+        let warmup = curlUp...3
+        XCTAssertEqual(WorkoutViewModel.group(of: 2, in: session(vm)!.exercises), warmup)
+
+        vm.setMoves([1], done: true)
+        XCTAssertTrue(exercise(vm, 1).sets.allSatisfy(\.done), "one tap checks every set of a move")
+        XCTAssertEqual(vm.current, curlUp, "the warm-up stays open while a move is left")
+        XCTAssertNil(vm.effortPrompt)
+
+        vm.setMoves([1], done: false)
+        XCTAssertFalse(exercise(vm, 1).sets.contains(where: \.done), "and a second tap clears it")
+
+        vm.setMoves(Array(curlUp...2), done: true)
+        XCTAssertTrue(warmup.contains(vm.current))
+        vm.setMoves([3], done: true)
+        XCTAssertEqual(vm.current, incline, "the last move opens the first lift")
+        XCTAssertTrue(warmup.allSatisfy { exercise(vm, $0).sets.allSatisfy(\.done) })
+
+        vm.setMoves([incline], done: true)
+        XCTAssertFalse(exercise(vm, incline).sets.contains(where: \.done), "a lift is never checked off whole")
+        await vm.idle()
+        XCTAssertEqual(client.saved.last, session(vm))
+    }
+
+    func testStartLiftingLeavesTheRestOfTheWarmup() async throws {
+        let (vm, _) = try await pushVM()
+        vm.setMoves([curlUp], done: true)
+        vm.startLifting()
+        XCTAssertEqual(vm.current, incline)
+        XCTAssertEqual(WorkoutViewModel.openingLift(in: session(vm)!.exercises), 1, "nothing lifted yet: the warm-up opens")
+        vm.toggle(exercise: incline, set: 0)
+        XCTAssertEqual(WorkoutViewModel.openingLift(in: session(vm)!.exercises), incline, "lifting: back to the lift")
+    }
+
+    func testWarmupBlocksAndDoses() throws {
+        let object: [[String: Any]] = [
+            ["id": "curl-up", "name": "Curl-up", "section": "warmup", "group": "Core", "unit": "bw", "target": ["hold_s": 60],
+             "sets": [["kind": "work", "hold_s": 60, "done": true]]],
+            ["id": "side-plank", "name": "Side plank", "section": "warmup", "group": "Core", "unit": "bw", "per_side": true,
+             "target": ["hold_s": 30], "sets": [["kind": "work", "hold_s": 30]]],
+            ["id": "glute-bridge", "name": "Glute bridge", "section": "warmup", "group": "Hips", "unit": "bw",
+             "target": ["reps": [12, 12]], "sets": [["kind": "work", "reps": 12]],
+             "coach": ["cue": "Push the floor away", "ask": "Did the cue land?"]],
+        ]
+        let moves = try PrepDecoding.decode([BodyExercise].self, from: JSONSerialization.data(withJSONObject: object))
+        let blocks = WorkoutWarmup.blocks(moves, group: 0...2)
+        XCTAssertEqual(blocks.map(\.title), ["Core", "Hips"])
+        XCTAssertEqual(blocks[0].moves.map(\.done), [true, false])
+        XCTAssertEqual(moves.map(WorkoutWarmup.dose), ["60 s", "30 s a side", "12 reps"])
+        XCTAssertEqual(WorkoutWarmup.summary(moves), "1 of 3")
+        XCTAssertEqual(WorkoutWarmup.dose(try pushPrescription().exercises[curlUp]), "3 × 10 s", "an older plan keeps its sets")
+        let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(moves[2])) as? [String: Any]
+        XCTAssertEqual(saved?["group"] as? String, "Hips", "a resumed workout keeps its blocks")
+    }
+
+    func testTheNextSetFollowsTheLastTickAndRoundsAreSpaced() async throws {
+        let (vm, _) = try await pushVM()
+        let pair = dips...(dips + 1)
+        func rows() -> [WorkoutSetRef] { WorkoutViewModel.pairedRows(session(vm)!.exercises, group: pair) }
+        func next(_ rows: [WorkoutSetRef]) -> UUID? { WorkoutViewModel.nextSet(rows, in: session(vm)!.exercises) }
+        XCTAssertEqual(next(rows()), rows()[0].id)
+        XCTAssertEqual(rows().map { WorkoutViewModel.startsRound($0, in: rows(), of: session(vm)!.exercises) },
+                       [false, false, true, false, true, false])
+        vm.toggle(exercise: dips, set: 0)
+        XCTAssertEqual(next(rows()), rows()[1].id, "the partner's set comes next")
+
+        // Straight to the first work set: the warm-up sets he passed over don't hold "next" back.
+        let bench = { WorkoutViewModel.pairedRows(self.session(vm)!.exercises, group: self.incline...self.incline) }
+        XCTAssertEqual(next(bench()), bench()[0].id)
+        vm.toggle(exercise: incline, set: 2)
+        XCTAssertEqual(next(bench()), bench()[3].id)
+        for s in 3...5 { vm.toggle(exercise: incline, set: s) }
+        XCTAssertEqual(next(bench()), bench()[0].id, "nothing after the last tick: back to what is open")
+    }
+
+    // MARK: Reps left
+
+    func testRepsLeftCanBeAnsweredLateOrChanged() async throws {
+        let (vm, _) = try await pushVM()
+        vm.open(exercise: dbBench)
+        vm.toggle(exercise: dbBench, set: 0)
+        vm.toggle(exercise: dbBench, set: 1) // passed over set 1's question
+        XCTAssertEqual(WorkoutCopy.repsLeft(exercise(vm, dbBench).sets[0]), "Reps left?")
+        vm.askRepsLeft(exercise: dbBench, set: 0)
+        XCTAssertEqual(vm.askedSet(in: exercise(vm, dbBench)), 0)
+        vm.setRepsLeft(1)
+        XCTAssertFalse(vm.changesAnswer)
+        XCTAssertEqual(WorkoutCopy.repsLeft(exercise(vm, dbBench).sets[0]), "1 left")
+
+        vm.askRepsLeft(exercise: dbBench, set: 0)
+        XCTAssertTrue(vm.changesAnswer, "an answered set opens its choices again")
+        vm.setRepsLeft(3)
+        XCTAssertEqual(WorkoutCopy.repsLeft(exercise(vm, dbBench).sets[0]), "3+ left")
+        XCTAssertEqual(vm.current, dbBench)
+
+        vm.askRepsLeft(exercise: dbBench, set: 2)
+        XCTAssertFalse(vm.changesAnswer, "a set not ticked has nothing to say")
+    }
+
+    func testChangingAnEarlierAnswerKeepsTheLastSetsQuestion() async throws {
+        let (vm, _) = try await pushVM()
+        vm.open(exercise: incline)
+        vm.toggle(exercise: incline, set: 2)
+        vm.setRepsLeft(2)
+        for s in 3...5 { vm.toggle(exercise: incline, set: s) }
+        vm.askRepsLeft(exercise: incline, set: 2)
+        vm.setRepsLeft(1)
+        XCTAssertEqual(vm.current, incline, "the last set still waits on its answer")
+        XCTAssertEqual(vm.askedSet(in: exercise(vm, incline)), 5)
+        vm.setRepsLeft(0)
+        XCTAssertEqual(exercise(vm, incline).repsLeft, 0)
+        XCTAssertEqual(vm.current, press)
+    }
+
+    func testWithEveryLiftDoneTheWarmupIsNotWhereItOpens() async throws {
+        let (vm, _) = try await pushVM()
+        let lifts = session(vm)!.exercises.indices.filter { session(vm)!.exercises[$0].section != .warmup }
+        for e in lifts { vm.open(exercise: e); for s in exercise(vm, e).sets.indices { vm.toggle(exercise: e, set: s) } }
+        XCTAssertEqual(WorkoutViewModel.openingLift(in: session(vm)!.exercises), lifts.last)
+        vm.open(exercise: 0)
+        vm.startLifting()
+        XCTAssertEqual(vm.current, lifts.first, "Start lifting always goes somewhere")
     }
 
     func testBigLiftAsksRepsLeftBeforeAdvancing() async throws {
@@ -645,6 +773,7 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(WorkoutCopy.planLine(carry), "3 × 40 yd a side · 50")
         XCTAssertEqual(WorkoutCopy.scheme(incline), "4 × 6–8", "last time shows once, on each set's row")
         XCTAssertEqual(WorkoutCopy.progress([incline, dips]), "0 of 2 lifts")
+        XCTAssertEqual(WorkoutCopy.progress([curlUp, incline]), "0 of 1 lifts", "the warm-up isn't a lift")
         XCTAssertNil(WorkoutCopy.progress([]))
         XCTAssertEqual(WorkoutCopy.finishLabel(left: 0, day: "push"), "Finish Push")
         XCTAssertEqual(WorkoutCopy.finishLabel(left: 1, day: "push"), "Finish early · 1 lift left")
@@ -652,6 +781,7 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(WorkoutCopy.upNote(incline), "↑ 5 lb today: every set hit 8 last time.")
         XCTAssertEqual(WorkoutCopy.upNote(dbBench), "↑ 2.5 lb a dumbbell today: every set hit 10 last time.")
         XCTAssertNil(WorkoutCopy.upNote(dips))
+        XCTAssertEqual([incline, dbBench, dips].map(WorkoutCopy.upShort), ["↑ 5 lb", "↑ 2.5 lb each", nil])
         XCTAssertEqual(incline.sets.indices.map { WorkoutCopy.tag(incline, set: $0) }, ["W", "W", "1", "2", "3", "4"])
         XCTAssertEqual(WorkoutCopy.lastTime(incline, workIndex: WorkoutCopy.workIndex(incline, set: 0)), "—")
         XCTAssertEqual(WorkoutCopy.lastTime(incline, workIndex: WorkoutCopy.workIndex(incline, set: 2)), "145 × 8")

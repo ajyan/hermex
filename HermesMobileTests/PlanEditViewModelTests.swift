@@ -96,6 +96,35 @@ final class PlanEditViewModelTests: XCTestCase {
         ])
     }
 
+    func testNewbornModeIsASwitchNotADate() async throws {
+        let vm = try await loaded()
+        XCTAssertTrue(vm.newbornOn)
+        vm.setNewborn(false)
+        XCTAssertNil(vm.plan.phases["newborn"], "off takes the phase out, so no date can start it")
+        XCTAssertNotNil(vm.plan.phases["build"])
+        let day = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2027, month: 1, day: 16, hour: 22)))
+        vm.setNewborn(true, today: day)
+        XCTAssertEqual(vm.plan.phases["newborn"], BodyPhaseSpec(start: "2027-01-16"), "on starts today, on the phone's calendar")
+    }
+
+    func testAWarmupMoveChoosesItsDays() async throws {
+        let vm = try await loaded()
+        let id = try XCTUnwrap(ids(vm, "warmup").first)
+        func move() -> BodyPlanExercise { vm.exercises(day: "warmup")[0] }
+        XCTAssertNil(move().forDays)
+        vm.setWarmup(id, on: "legs", false)
+        XCTAssertEqual(move().forDays, ["push", "pull"])
+        XCTAssertEqual(PlanEditCopy.warmupDays(move()), "Push and Pull")
+        vm.setWarmup(id, on: "push", false)
+        vm.setWarmup(id, on: "pull", false)
+        XCTAssertEqual(move().forDays, ["pull"], "the last day stays")
+        let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(move())) as? [String: Any]
+        XCTAssertEqual(saved?["for_days"] as? [String], ["pull"], "saving the plan keeps the days")
+        vm.setWarmup(id, on: "push", true)
+        vm.setWarmup(id, on: "legs", true)
+        XCTAssertNil(move().forDays, "every day is saved as no days at all")
+    }
+
     func testAddGivesUniqueSlugID() async throws {
         let vm = try await loaded()
         let first = vm.add(day: "push", exercise: .draft(name: "Cable Fly!"))

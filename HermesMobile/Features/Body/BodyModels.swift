@@ -239,11 +239,13 @@ struct BodyExercise: Codable, Hashable, Sendable, Identifiable {
     var loads: [String]?
     /// The lift this one is supersetted with (`with`): the server puts it right after that lift.
     var pairedWith: String?
+    /// The warm-up block this move belongs to ("Core", "Hips"); nil on a lift.
+    var group: String?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, section, big, hinge, unit, perSide = "per_side", target, weightLabel = "weight_label",
              up, upFrom = "up_from", goalReps = "goal_reps", last, sets, repsLeft = "reps_left", note,
-             coach, focusCheck = "focus_check", loads, pairedWith = "with"
+             coach, focusCheck = "focus_check", loads, pairedWith = "with", group
     }
 
     init(from decoder: Decoder) throws {
@@ -268,6 +270,7 @@ struct BodyExercise: Codable, Hashable, Sendable, Identifiable {
         focusCheck = c.optional(String.self, .focusCheck)
         loads = c.optional([String].self, .loads)
         pairedWith = c.optional(String.self, .pairedWith)
+        group = c.optional(String.self, .group)
     }
 
     /// The sets that count toward progression; warm-up sets are left out.
@@ -1076,11 +1079,15 @@ struct BodyPlanExercise: Codable, Hashable, Sendable, Identifiable {
     var load: BodyPlanLoad
     /// The id of the lift on the same day this one is supersetted with (`with`), or nil.
     var pairedWith: String?
+    /// A warm-up move's block on the workout's card ("Core", "Hips").
+    var group: String?
+    /// The rotation days a warm-up move belongs to; nil is every day.
+    var forDays: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, muscle, section, sets, reps, holdS = "hold_s", distanceYd = "distance_yd", big, newborn, hinge,
              perSide = "per_side", rampSets = "ramp_sets", goalReps = "goal_reps", alternates,
-             alternateWeekly = "alternate_weekly", load, pairedWith = "with"
+             alternateWeekly = "alternate_weekly", load, pairedWith = "with", group, forDays = "for_days"
     }
 
     init(from decoder: Decoder) throws {
@@ -1103,6 +1110,8 @@ struct BodyPlanExercise: Codable, Hashable, Sendable, Identifiable {
         alternateWeekly = c.optional(String.self, .alternateWeekly)
         load = c.optional(BodyPlanLoad.self, .load) ?? BodyPlanLoad(unit: "bw")
         pairedWith = c.optional(String.self, .pairedWith)
+        group = c.optional(String.self, .group)
+        forDays = c.optional([String].self, .forDays)
     }
 
     /// Writes only what the plan file has: flags appear when true, optional keys when set.
@@ -1126,6 +1135,8 @@ struct BodyPlanExercise: Codable, Hashable, Sendable, Identifiable {
         try c.encodeIfPresent(alternateWeekly, forKey: .alternateWeekly)
         try c.encode(load, forKey: .load)
         try c.encodeIfPresent(pairedWith, forKey: .pairedWith)
+        try c.encodeIfPresent(group, forKey: .group)
+        try c.encodeIfPresent(forDays, forKey: .forDays)
     }
 }
 

@@ -136,6 +136,26 @@ final class PlanEditViewModel {
         edit { $0.phases[name] = spec }
     }
 
+    /// Newborn mode is on while the plan has a start date for it, whatever the date.
+    var newbornOn: Bool { plan.phases["newborn"] != nil }
+
+    /// Turns newborn mode on from `today`, or off. It never starts by itself: nobody knows the date ahead.
+    func setNewborn(_ on: Bool, today: Date = .now) {
+        guard on != newbornOn else { return }
+        edit { $0.phases["newborn"] = on ? BodyPhaseSpec(start: PlanEditCopy.localISO(today)) : nil }
+    }
+
+    /// Puts a warm-up move in `day`'s warm-up or takes it out. In every day is saved as nil, and the last
+    /// day stays: a move in no warm-up is one to remove.
+    func setWarmup(_ id: String, on day: String, _ included: Bool) {
+        guard let move = plan.days["warmup"]?.first(where: { $0.id == id }) else { return }
+        let rotation = dayKeys.filter { $0 != "warmup" }
+        var days = Set(move.forDays ?? rotation)
+        if included { days.insert(day) } else { days.remove(day) }
+        guard !days.isEmpty else { return }
+        update(day: "warmup", id: id) { $0.forDays = days.count == rotation.count ? nil : rotation.filter(days.contains) }
+    }
+
     private func edit(_ change: (inout BodyPlan) -> Void) {
         change(&plan)
         saveError = nil
@@ -183,7 +203,8 @@ extension BodyPlanExercise {
 
     init(id: String, name: String, section: BodySection, sets: Int, reps: [Int]?, holdS: Int?, distanceYd: Int?,
          big: Bool, newborn: Bool, hinge: Bool, perSide: Bool, rampSets: Int?, goalReps: [Int]?,
-         alternates: [String]?, alternateWeekly: String?, load: BodyPlanLoad, muscle: String? = nil) {
+         alternates: [String]?, alternateWeekly: String?, load: BodyPlanLoad, muscle: String? = nil,
+         group: String? = nil, forDays: [String]? = nil) {
         self.id = id
         self.name = name
         self.muscle = muscle
@@ -201,13 +222,16 @@ extension BodyPlanExercise {
         self.alternates = alternates
         self.alternateWeekly = alternateWeekly
         self.load = load
+        self.group = group
+        self.forDays = forDays
     }
 
     func withID(_ id: String) -> BodyPlanExercise {
         BodyPlanExercise(
             id: id, name: name, section: section, sets: sets, reps: reps, holdS: holdS, distanceYd: distanceYd,
             big: big, newborn: newborn, hinge: hinge, perSide: perSide, rampSets: rampSets, goalReps: goalReps,
-            alternates: alternates, alternateWeekly: alternateWeekly, load: load, muscle: muscle)
+            alternates: alternates, alternateWeekly: alternateWeekly, load: load, muscle: muscle,
+            group: group, forDays: forDays)
     }
 }
 
@@ -217,6 +241,17 @@ enum PlanEditCopy {
     static func slug(_ name: String) -> String {
         let words = name.lowercased().split { !($0.isLetter || $0.isNumber) }
         return words.isEmpty ? "exercise" : words.joined(separator: "-")
+    }
+
+    /// Today on the phone's calendar as the plan writes dates, "2027-01-16".
+    static func localISO(_ date: Date) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// The days a warm-up move is in: "Push and Pull"; nil when it is in every day's.
+    static func warmupDays(_ exercise: BodyPlanExercise) -> String? {
+        exercise.forDays.map { WorkoutCoach.list($0.map(dayTitle)) }
     }
 
     /// "Warm-up" for the warm-up day, else the day capitalized.

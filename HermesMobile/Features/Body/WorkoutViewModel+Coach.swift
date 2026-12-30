@@ -141,7 +141,8 @@ extension WorkoutViewModel {
         case BodyAdjustment.moveUp:
             guard let moved = WorkoutCoach.movedUp(adjustment, in: session.exercises) else { return }
             let openID = session.exercises.indices.contains(current) ? session.exercises[current].id : nil
-            coach.undo[id] = .move(after: e > 0 ? session.exercises[e - 1].id : nil)
+            let start = WorkoutCoach.unit(at: e, in: session.exercises).lowerBound
+            coach.undo[id] = .move(after: start > 0 ? session.exercises[start - 1].id : nil)
             mutate { session in
                 session.exercises = moved
                 session.adjustmentAnswers = (session.adjustmentAnswers ?? [:]).merging([id: BodyAdjustment.used]) { $1 }

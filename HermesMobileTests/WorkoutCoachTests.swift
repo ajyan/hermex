@@ -500,6 +500,45 @@ final class WorkoutCoachTests: XCTestCase {
         XCTAssertEqual(vm.adjustmentRows.map(\.state), [.asking, .asking], "the question is back")
     }
 
+    func testMoveUpKeepsSupersetsTogether() async throws {
+        let (vm, _) = try await adjusted { object in
+            CoachFixture.lift("hammer-curl", in: &object) { $0["with"] = "pull-ups" }
+            CoachFixture.lift("face-pull", in: &object) { $0["with"] = "db-row" }
+            // Each partner right after its lift, as the server sends them.
+            var lifts = object["exercises"] as? [[String: Any]] ?? []
+            for (partner, lead) in [("hammer-curl", "pull-ups"), ("face-pull", "db-row")] {
+                let from = lifts.firstIndex { $0["id"] as? String == partner }!
+                let lift = lifts.remove(at: from)
+                lifts.insert(lift, at: lifts.firstIndex { $0["id"] as? String == lead }! + 1)
+            }
+            object["exercises"] = lifts
+        }
+        let before = ids(vm)
+        vm.useAdjustment("move-up:db-row")
+        let first = try XCTUnwrap(ids(vm).firstIndex(of: "pull-ups"))
+        XCTAssertEqual(Array(ids(vm)[first..<(first + 5)]), ["pull-ups", "hammer-curl", "db-row", "face-pull", "lat-pulldown"])
+        vm.undoAdjustment("move-up:db-row")
+        XCTAssertEqual(ids(vm), before)
+    }
+
+    func testAPartnerMovesItsWholeSupersetAndNeverAfterItself() throws {
+        let object = [("a", nil), ("b", nil), ("c", "b"), ("d", nil), ("e", "d"), ("f", "d")].map { id, with -> [String: Any] in
+            var lift: [String: Any] = ["id": id, "name": id, "section": "main", "unit": "lb", "sets": []]
+            lift["with"] = with
+            return lift
+        }
+        let lifts = try PrepDecoding.decode([BodyExercise].self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(WorkoutCoach.unit(at: 5, in: lifts), 3..<6)
+        func moved(_ lift: String, after: String) throws -> [String]? {
+            let json: [String: Any] = ["id": "m", "kind": BodyAdjustment.moveUp, "lift": lift, "after": after]
+            let adjustment = try PrepDecoding.decode(BodyAdjustment.self, from: JSONSerialization.data(withJSONObject: json))
+            return WorkoutCoach.movedUp(adjustment, in: lifts)?.map(\.id)
+        }
+        XCTAssertEqual(try moved("e", after: "a"), ["a", "d", "e", "f", "b", "c"])
+        XCTAssertEqual(try moved("b", after: "e"), ["a", "d", "e", "f", "b", "c"])
+        XCTAssertNil(try moved("e", after: "f"))
+    }
+
     func testCapFirstSetsTheFirstWorkSetAndUndoes() async throws {
         let (vm, _) = try await adjusted()
         vm.useAdjustment("cap-first:pull-ups")

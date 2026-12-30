@@ -24,6 +24,17 @@ struct WorkoutAfterSet: Equatable {
     var praise: String?
 
     var isEmpty: Bool { question == nil && focusAsk == nil && praise == nil }
+
+    /// What belongs right under the set he just ticked: its reps left, and what the next set asks.
+    var underSet: WorkoutAfterSet {
+        WorkoutAfterSet(question: question, answer: answer, next: name == nil ? next : nil, nudge: nudge)
+    }
+
+    /// What belongs at the card's foot, once the lift is done.
+    var atFoot: WorkoutAfterSet {
+        guard focusAsk != nil || praise != nil else { return WorkoutAfterSet() }
+        return WorkoutAfterSet(name: name, focusAsk: focusAsk, focusAnswer: focusAnswer, praise: praise)
+    }
 }
 
 /// One of Hulcher's adjustments on the workout screen: still a question, or taken and showing its
@@ -118,8 +129,7 @@ enum WorkoutCoach {
         guard let lift = exercises.first(where: { $0.id == adjustment.lift }) else { return false }
         switch adjustment.kind {
         case BodyAdjustment.moveUp:
-            guard let after = adjustment.after, after != adjustment.lift else { return false }
-            return exercises.contains { $0.id == after }
+            return movedUp(adjustment, in: exercises) != nil
         case BodyAdjustment.capFirst:
             return adjustment.reps != nil && lift.sets.contains { $0.kind == .work }
         default:
@@ -145,14 +155,32 @@ enum WorkoutCoach {
         }
     }
 
-    /// `move_up`: the lift right after `after`. Nil when either is missing.
+    /// The superset the lift at `i` is in, its lead and the partners right after it, or just the lift: what
+    /// moves together.
+    static func unit(at i: Int, in exercises: [BodyExercise]) -> Range<Int> {
+        var start = i
+        if let lead = exercises[i].pairedWith {
+            var j = i
+            while j > 0, exercises[j].pairedWith == lead { j -= 1 }
+            if exercises[j].id == lead { start = j }
+        }
+        var end = start + 1
+        while end < exercises.count, exercises[end].pairedWith == exercises[start].id { end += 1 }
+        return start..<end
+    }
+
+    /// `move_up`: the lift, with its superset partners, right after `after` and its own. Nil when either
+    /// is missing, or they are one superset.
     static func movedUp(_ adjustment: BodyAdjustment, in exercises: [BodyExercise]) -> [BodyExercise]? {
         guard let after = adjustment.after, after != adjustment.lift,
               let from = exercises.firstIndex(where: { $0.id == adjustment.lift }) else { return nil }
         var out = exercises
-        let lift = out.remove(at: from)
+        let moving = unit(at: from, in: out)
+        guard !out[moving].contains(where: { $0.id == after }) else { return nil }
+        let lifts = Array(out[moving])
+        out.removeSubrange(moving)
         guard let anchor = out.firstIndex(where: { $0.id == after }) else { return nil }
-        out.insert(lift, at: anchor + 1)
+        out.insert(contentsOf: lifts, at: unit(at: anchor, in: out).upperBound)
         return out
     }
 
@@ -161,9 +189,11 @@ enum WorkoutCoach {
     static func movedBack(_ lift: String, after predecessor: String?, in exercises: [BodyExercise]) -> [BodyExercise] {
         guard let from = exercises.firstIndex(where: { $0.id == lift }) else { return exercises }
         var out = exercises
-        let moved = out.remove(at: from)
+        let moving = unit(at: from, in: out)
+        let moved = Array(out[moving])
+        out.removeSubrange(moving)
         let at = predecessor.flatMap { id in out.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
-        out.insert(moved, at: min(at, out.count))
+        out.insert(contentsOf: moved, at: min(at, out.count))
         return out
     }
 
@@ -227,9 +257,10 @@ enum WorkoutCoach {
         BodyMeasure(lift) == .reps && lift.section != .warmup
     }
 
-    /// A lift asks its focus question after the last set while its coach has one and isn't retired.
+    /// A lift asks its focus question after the last set while its coach has one and isn't retired. The
+    /// warm-up never asks: it is checked off, not coached.
     static func asksFocus(_ lift: BodyExercise) -> Bool {
-        guard let coach = lift.coach else { return false }
+        guard lift.section != .warmup, let coach = lift.coach else { return false }
         return !coach.retired && !coach.ask.isEmpty
     }
 
