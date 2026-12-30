@@ -16,14 +16,20 @@ enum BookArt {
     /// Every picture's size in points. All positions below use it.
     static let size = CGSize(width: 390, height: 560)
 
-    /// Reads from the bundle each time and caches nothing, so hold on to the picture while it is on screen.
-    static func land(_ scene: BookScene, _ land: BookLand, night: Bool) -> UIImage? {
-        picture("\(scene.rawValue)-\(land.rawValue)", night: night)
+    /// The day and night pictures of a scene, decoded off the main thread. They are kept only while
+    /// someone holds the result, so a page holds its own, and the next page's before it turns.
+    @MainActor static func pictures(_ scene: BookScene, _ land: BookLand) async -> BookPictures? {
+        await pictures(named: name(scene, land))
     }
 
-    /// Her room, uncached like `land`.
-    static func room(night: Bool) -> UIImage? {
-        picture("room", night: night)
+    /// Her room, by day and night, held the same way.
+    @MainActor static func roomPictures() async -> BookPictures? {
+        await pictures(named: roomName)
+    }
+
+    /// The pictures of a scene if someone already holds them, so a prepared page draws whole at once.
+    @MainActor static func heldPictures(_ scene: BookScene, _ land: BookLand) -> BookPictures? {
+        held[name(scene, land)]?.pictures
     }
 
     static let lanternSpots: [CGPoint] = spots(in: .wide).lanterns
@@ -70,11 +76,49 @@ enum BookArt {
         return try? JSONDecoder().decode(Layout.self, from: data)
     }()
 
-    private static func picture(_ name: String, night: Bool) -> UIImage? {
-        url("\(name)-\(night ? "night" : "day")", "heic").flatMap { UIImage(contentsOfFile: $0.path) }
+    private static let roomName = "room"
+    /// Pixels per point in every picture file.
+    private static let scale: CGFloat = 3
+    private struct Held {
+        weak var pictures: BookPictures?
+    }
+    @MainActor private static var held: [String: Held] = [:]
+
+    private static func name(_ scene: BookScene, _ land: BookLand) -> String {
+        "\(scene.rawValue)-\(land.rawValue)"
+    }
+
+    @MainActor private static func pictures(named name: String) async -> BookPictures? {
+        if let pictures = held[name]?.pictures { return pictures }
+        async let day = decoded(name, "day")
+        async let night = decoded(name, "night")
+        guard let day = await day, let night = await night else { return nil }
+        // Another page may have finished the same pictures while these decoded.
+        if let pictures = held[name]?.pictures { return pictures }
+        let pictures = BookPictures(day: day, night: night)
+        held[name] = Held(pictures: pictures)
+        return pictures
+    }
+
+    private static func decoded(_ name: String, _ time: String) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let url = url("\(name)-\(time)", "heic"), let data = try? Data(contentsOf: url) else { return nil }
+            return UIImage(data: data, scale: scale)?.preparingForDisplay()
+        }.value
     }
 
     private static func url(_ name: String, _ type: String) -> URL? {
         Bundle.main.url(forResource: name, withExtension: type, subdirectory: "BookArt")
+    }
+}
+
+/// One scene painted twice, ready to draw. Night goes down whole and day over it at the hour's strength.
+final class BookPictures {
+    let day: UIImage
+    let night: UIImage
+
+    init(day: UIImage, night: UIImage) {
+        self.day = day
+        self.night = night
     }
 }

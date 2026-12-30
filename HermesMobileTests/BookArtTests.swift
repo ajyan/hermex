@@ -1,30 +1,44 @@
 import XCTest
 @testable import HermesMobile
 
+@MainActor
 final class BookArtTests: XCTestCase {
-    func testEveryLandHasDayAndNight() throws {
-        for night in [false, true] {
-            for scene in BookScene.allCases {
-                for land in BookLand.allCases {
-                    let name = "\(scene.rawValue)-\(land.rawValue), night: \(night)"
-                    let image = try XCTUnwrap(BookArt.land(scene, land, night: night), name)
-                    assertFullSize(image, name)
-                }
+    func testEveryLandHasDayAndNight() async throws {
+        for scene in BookScene.allCases {
+            for land in BookLand.allCases {
+                let name = "\(scene.rawValue)-\(land.rawValue)"
+                let loaded = await BookArt.pictures(scene, land)
+                assertFullSize(try XCTUnwrap(loaded, name), name)
             }
-            assertFullSize(try XCTUnwrap(BookArt.room(night: night)), "room, night: \(night)")
+        }
+        let room = await BookArt.roomPictures()
+        assertFullSize(try XCTUnwrap(room), "room")
+    }
+
+    func testSkyAndRoomWindowAreClear() async throws {
+        let sky = CGPoint(x: 370, y: 20)
+        let loadedLand = await BookArt.pictures(.wide, .winterSnow)
+        let loadedRoom = await BookArt.roomPictures()
+        let land = try XCTUnwrap(loadedLand), room = try XCTUnwrap(loadedRoom)
+        for picture in [land.day, land.night] {
+            XCTAssertEqual(try alpha(of: picture, at: sky), 0)
+            XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 195, y: 540)), 255)
+        }
+        for picture in [room.day, room.night] {
+            XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 240, y: 150)), 0)
+            XCTAssertEqual(try alpha(of: picture, at: sky), 255)
         }
     }
 
-    func testSkyAndRoomWindowAreClear() throws {
-        let sky = CGPoint(x: 370, y: 20)
-        for night in [false, true] {
-            let land = try XCTUnwrap(BookArt.land(.wide, .winterSnow, night: night))
-            XCTAssertEqual(try alpha(of: land, at: sky), 0)
-            XCTAssertEqual(try alpha(of: land, at: CGPoint(x: 195, y: 540)), 255)
-            let room = try XCTUnwrap(BookArt.room(night: night))
-            XCTAssertEqual(try alpha(of: room, at: CGPoint(x: 240, y: 150)), 0)
-            XCTAssertEqual(try alpha(of: room, at: sky), 255)
-        }
+    func testPicturesAreKeptOnlyWhileSomeoneHoldsThem() async throws {
+        var held = await BookArt.pictures(.door, .autumn)
+        XCTAssertNotNil(held)
+        let again = await BookArt.pictures(.door, .autumn)
+        XCTAssertTrue(again === held)
+        XCTAssertTrue(BookArt.heldPictures(.door, .autumn) === held)
+        _ = consume again
+        held = nil
+        XCTAssertNil(BookArt.heldPictures(.door, .autumn))
     }
 
     func testArtStaysUnder25MB() throws {
@@ -33,6 +47,13 @@ final class BookArtTests: XCTestCase {
         XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 42)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
+    }
+
+    func testFirstLanternsNeverMove() {
+        // A new order would move lanterns that are already lit.
+        XCTAssertEqual(Array(BookArt.lanternSpots.prefix(3)), [
+            CGPoint(x: 137.04, y: 276.31), CGPoint(x: 93.21, y: 276.37), CGPoint(x: 72.31, y: 233.77),
+        ])
     }
 
     func testLanternsKeepTheirPlaceInEveryScene() throws {
@@ -57,9 +78,11 @@ final class BookArtTests: XCTestCase {
         XCTAssertEqual(BookArt.roomSpots?.window, CGRect(x: 98, y: 104, width: 194, height: 214))
     }
 
-    private func assertFullSize(_ image: UIImage, _ name: String) {
-        XCTAssertEqual(image.size.width * image.scale, 1170, name)
-        XCTAssertEqual(image.size.height * image.scale, 1680, name)
+    private func assertFullSize(_ pictures: BookPictures, _ name: String) {
+        for picture in [pictures.day, pictures.night] {
+            XCTAssertEqual(picture.size, BookArt.size, name)
+            XCTAssertEqual(picture.scale, 3, name)
+        }
     }
 
     private func alpha(of image: UIImage, at point: CGPoint) throws -> UInt8 {

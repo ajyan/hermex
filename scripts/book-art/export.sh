@@ -30,5 +30,10 @@ for name in "${names[@]}"; do
     sips -s format heic -s formatOptions "$quality" "$png/$name.png" --out "$art/$name.heic" >/dev/null
     echo "$name"
 done
-render spots > "$art/lanterns.json"
+render spots > "$work/lanterns.json"
+if ! grep -q '"lanterns":\[\[' "$work/lanterns.json"; then
+    echo "Chrome returned no light positions; lanterns.json was left as it was." >&2
+    exit 1
+fi
+mv "$work/lanterns.json" "$art/lanterns.json"
 du -sh "$art"
