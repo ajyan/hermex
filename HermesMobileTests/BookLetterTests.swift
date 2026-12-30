@@ -231,6 +231,21 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(server.openings.map(\.opens), [.age(9)])
     }
 
+    /// The note about the disk is the disk's alone: a send that ends later has no say in it.
+    func testASlowSendNeverHidesANewerFailedWrite() async throws {
+        server.book.room = letters(1)
+        let model = await launch()
+        let folder = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: store.root, includingPropertiesForKeys: nil).first)
+        server.onOpening = {
+            try? FileManager.default.removeItem(at: folder)
+            try? Data().write(to: folder)
+            XCTAssertFalse(model.keep(on: self.today) { $0.change("us") { $0.text = "Tea." } })
+        }
+        await model.choose(.age(9), forLetterOf: "2029-11-01")
+        XCTAssertEqual(server.openings.count, 1)
+        XCTAssertTrue(model.couldNotKeep)
+    }
+
     func testAChoiceChangedWhileItIsSentGoesAgain() async throws {
         server.book.room = letters(1)
         let model = await launch()
@@ -438,13 +453,13 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(BookLetterFailure(FakeServer.offline), .away)
     }
 
-    func testTheBoxSaysWhereTheRestAreOnlyWhenThereAreMore() async {
+    func testTheBoxSaysWhereTheRestAreOnceThereMayBeMore() async {
         server.book.room = letters(59)
         let model = await launch()
-        XCTAssertFalse(model.hasOlderLetters)
+        XCTAssertFalse(model.mayHaveOlderLetters)
         server.book.room = letters(60)
         await model.sync()
-        XCTAssertTrue(model.hasOlderLetters)
+        XCTAssertTrue(model.mayHaveOlderLetters)
     }
 
     func testVoiceOverNamesAnObjectByItsTopicAndDate() {
@@ -520,8 +535,69 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(model.questionStage, .resting)
         XCTAssertNil(model.draft(on: .followUp))
         XCTAssertNil(model.leftFollowUp)
+        server.failure = nil
+        await model.sync()
+        XCTAssertTrue(model.isHerPauseHeard)
+        XCTAssertEqual(model.questionStage, .resting, "it was asked before the Mac heard")
+        XCTAssertNil(model.draft(on: .followUp))
         await model.pauseHer(false)
         XCTAssertEqual(model.draft(on: .followUp)?.question, "What will you tell her about it?")
+        model.letFollowUpBe(true)
+        await model.pauseHer(true)
+        XCTAssertNil(model.leftFollowUp, "nor is one he let be offered again")
+    }
+
+    func testALiveFollowUpFromBeforeTheMacHeardStaysAwayWhilePaused() async throws {
+        server.followUp = nil
+        var model = await launch()
+        let answer = try XCTUnwrap(model.draft(on: .question))
+        answer.text = "The kettle."
+        await model.finish(answer)
+        server.failure = FakeServer.offline
+        await model.pauseHer(true)
+        server.letFollowUpGo(BookFollowUp(question: "Would she like that?"))
+        await until { model.questionStage != .waiting }
+        XCTAssertEqual(model.questionStage, .resting)
+        server.failure = nil
+        await model.sync()
+        XCTAssertEqual(model.questionStage, .resting)
+        model = await launch()
+        XCTAssertEqual(model.questionStage, .resting, "it holds across a relaunch")
+        XCTAssertNil(model.draft(on: .followUp))
+        await model.pauseHer(false)
+        XCTAssertEqual(model.draft(on: .followUp)?.question, "Would she like that?")
+    }
+
+    func testAFollowUpAskedOnceTheMacHasHeardShowsWhilePaused() async throws {
+        server.followUp = .success(BookFollowUp(question: "What did it sound like?"))
+        var model = await launch()
+        await model.pauseHer(true)
+        let answer = try XCTUnwrap(model.draft(on: .question))
+        answer.text = "The kettle."
+        await model.finish(answer)
+        await until { model.questionStage == .followUp }
+        XCTAssertEqual(model.draft(on: .followUp)?.question, "What did it sound like?")
+        model = await launch()
+        XCTAssertEqual(model.questionStage, .followUp)
+        model.letFollowUpBe(true)
+        XCTAssertEqual(model.leftFollowUp, "What did it sound like?")
+        model.letFollowUpBe(false)
+        XCTAssertEqual(model.questionStage, .followUp)
+    }
+
+    func testWordsBegunOnAFollowUpOutliveThePause() async throws {
+        server.followUp = .success(BookFollowUp(question: "Would she like that?"))
+        var model = await launch()
+        let answer = try XCTUnwrap(model.draft(on: .question))
+        answer.text = "The kettle."
+        await model.finish(answer)
+        await until { model.questionStage == .followUp }
+        try XCTUnwrap(model.draft(on: .followUp)).text = "She would"
+        await model.pauseHer(true)
+        XCTAssertEqual(model.draft(on: .followUp)?.text, "She would")
+        model.keepDrafts()
+        model = await launch()
+        XCTAssertEqual(model.draft(on: .followUp)?.text, "She would")
     }
 
     func testResumingBringsItAllBack() async throws {

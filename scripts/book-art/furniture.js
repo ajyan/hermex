@@ -77,9 +77,9 @@ const FURNITURE = (() => {
     }
     if (id > 1 && id < 5) {
       // Each layer is dark where it lies on the next, and its fold shows as a line round the front.
-      const band = abs(x - FOLDED.x - 0.72) < 0.08, up = y - 2.2 - (id - 2) * 0.25 + 0.018 * sin(x * 4 + (id - 2) * 2);
+      const up = y - 2.2 - (id - 2) * 0.25 + 0.018 * sin(x * 4 + (id - 2) * 2);
       const crease = -0.3 * ease(0.09, 0.03, up) - 0.16 * exp(-(((up - 0.17) / 0.02) ** 2));
-      return cloth(band ? ['#B08F7C', '#F6E6D4', '#FFFFFF'] : ['#4A779F', '#86B4D6', '#C6E2F1'], x, y * 1.2, z, 0.05 + crease);
+      return cloth(['#4A779F', '#86B4D6', '#C6E2F1'], x, y * 1.2, z, 0.05 + crease);
     }
     if (id === 5 || id === 6) {
       const u = x - HANG.x, up = y - (id === 5 ? hemAt(u) : 4.25), hem = exp(-(((up - 0.17) / 0.016) ** 2));

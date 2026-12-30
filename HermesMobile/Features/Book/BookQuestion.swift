@@ -16,9 +16,13 @@ extension BookModel {
     var questionStage: QuestionStage {
         guard let answer = day.answers["question"], answer.hasWords else { return .asking }
         if followUpWait != nil { return .waiting }
-        let isOpen = !mayBeAboutHer && day.followUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
+        let isOpen = openFollowUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
         return isOpen ? .followUp : .resting
     }
+
+    /// The follow-up he may be asked now. While pages about her are paused, one asked for before the Mac had heard may be
+    /// about her, and stays away until he resumes.
+    private var openFollowUp: String? { isHerPaused && !day.followUpHeedsPause ? nil : day.followUp }
 
     /// The one field the question's page shows: words from an earlier day first, then his answer, then the follow-up.
     var questionDraft: Draft? {
@@ -64,22 +68,22 @@ extension BookModel {
     /// Asks the Mac for the one question that follows `answer`, which is already on the phone.
     func askFollowUp(_ question: String, _ answer: String) {
         followUpWait?.stop()
+        let heedsPause = isHerPaused && isHerPauseHeard
         let wait = BookFollowUpWait(clock: wait) { [client, date] in
             try await client.bookFollowUp(date: date, question: question, answer: answer)
         } heard: { [weak self] reply in
-            self?.hear(reply)
+            self?.hear(reply, heedsPause: heedsPause)
         }
         followUpWait = wait
     }
 
     /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests.
-    private func hear(_ reply: BookFollowUp?) {
+    private func hear(_ reply: BookFollowUp?, heedsPause: Bool) {
         followUpWait = nil
         guard !exchange.isOver else { return }
         isHardDay = isHardDay || reply?.hard == true
-        let prepared = mayBeAboutHer ? nil : card(on: .question)?.followUp
-        let question = [reply?.question, prepared].compactMap { $0 }.first { !$0.isBlank }
-        if let question { setFollowUp(question, isLeft: false) }
+        let question = [reply?.question, card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
+        if let question { setFollowUp(question, isLeft: false, heedsPause: heedsPause) }
     }
 
     /// He turned away from the question's page. A follow-up still on its way is not waited for.
@@ -95,14 +99,14 @@ extension BookModel {
 
     /// A follow-up he let be, which he can still answer.
     var leftFollowUp: String? {
-        !mayBeAboutHer && day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
+        day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? openFollowUp : nil
     }
 
-    func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft) }
+    func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft, heedsPause: day.followUpHeedsPause) }
 
-    func setFollowUp(_ question: String?, isLeft: Bool) {
+    func setFollowUp(_ question: String?, isLeft: Bool, heedsPause: Bool = false) {
         do {
-            day = try store.setFollowUp(question, isLeft: isLeft, on: date, for: server)
+            day = try store.setFollowUp(question, isLeft: isLeft, heedsPause: heedsPause, on: date, for: server)
             couldNotKeep = false
         } catch {
             couldNotKeep = true

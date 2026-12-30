@@ -25,8 +25,8 @@ struct BookBoxSheet: View {
                         Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette) }
                             .buttonStyle(.hxPress(.row))
                     }
-                    if model.hasOlderLetters {
-                        Text("Older letters are in Brain.")
+                    if model.mayHaveOlderLetters {
+                        Text("Any older letters are in Brain.")
                             .font(AppFont.display(style: .footnote))
                             .foregroundStyle(palette.quiet.color())
                             .fixedSize(horizontal: false, vertical: true)

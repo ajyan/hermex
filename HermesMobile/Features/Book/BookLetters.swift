@@ -204,8 +204,8 @@ extension BookModel {
         store.save(places: settled, for: server)
     }
 
-    /// She has letters older than the room and its box know.
-    var hasOlderLetters: Bool { (book?.room?.count ?? 0) >= BookRoom.most }
+    /// She may have letters older than the room and its box know. The Mac names no more than these, and doesn't say.
+    var mayHaveOlderLetters: Bool { (book?.room?.count ?? 0) >= BookRoom.most }
 
     /// There is a room to open: the Mac has one, and nothing is paused.
     var hasRoom: Bool { !isHerPaused && book?.room != nil }
@@ -228,7 +228,8 @@ extension BookModel {
     /// take the choice along. For any other the choice goes alone.
     func choose(_ opening: BookOpening?, forLetterOf date: String) async {
         guard ownLetters.contains(where: { $0.date == date }) else {
-            couldNotKeep = await !exchange.choose(opening, for: date)
+            couldNotKeep = !exchange.keep(opening, for: date)
+            if !couldNotKeep { await exchange.sendChoices() }
             return
         }
         if keep(on: date, { $0.change("letter") { $0.opens = opening } }) { await send() }

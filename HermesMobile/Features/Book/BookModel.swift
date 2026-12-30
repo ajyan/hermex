@@ -125,7 +125,7 @@ final class BookModel {
     }
 
     /// Until the Mac has heard of the pause, any question it wrote may be about her, and this phone can't tell.
-    var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
+    private var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
 
     /// The questions a page may ask, the day's own first.
     func questions(on page: BookPageKind) -> [String] {

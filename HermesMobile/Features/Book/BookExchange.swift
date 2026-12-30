@@ -255,15 +255,14 @@ final class BookExchange {
     /// What he last chose for a letter, until a book from the Mac says it too.
     func choice(for date: String) -> BookStore.Choice? { choices[date] ?? heardChoices[date] }
 
-    /// Keeps a choice for a letter the Mac has, and sends it. False when this phone couldn't write it down, and then
-    /// nothing has changed.
-    func choose(_ opens: BookOpening?, for date: String) async -> Bool {
+    /// Keeps a choice for a letter the Mac has, for `sendChoices`. False when this phone couldn't write it down, and
+    /// then nothing has changed.
+    func keep(_ opens: BookOpening?, for date: String) -> Bool {
         open()
         var kept = choices
         kept[date] = .init(opens: opens)
         guard (try? store.save(openings: kept, for: server)) != nil else { return false }
         choices = kept
-        await sendChoices()
         return true
     }
 
@@ -275,7 +274,7 @@ final class BookExchange {
     }
 
     /// Sends the choices the Mac hasn't heard, each once. One that fails waits for the next sync.
-    private func sendChoices() async {
+    func sendChoices() async {
         guard book != nil, !isMissing, !isSendingChoices else { return }
         isSendingChoices = true
         defer { isSendingChoices = false }

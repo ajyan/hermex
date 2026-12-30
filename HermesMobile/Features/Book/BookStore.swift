@@ -27,6 +27,8 @@ struct BookStore {
         var followUp: String?
         /// He let that question be.
         var leavesFollowUp = false
+        /// It was asked for once the Mac had heard that pages about her are paused, so it isn't about her.
+        var followUpHeedsPause = false
         fileprivate var extra: [String: JSONValue] = [:]
 
         init(answers: BookAnswers) { self.answers = answers }
@@ -137,10 +139,10 @@ struct BookStore {
         _ = try? update(date, server) { $0.reachedClose = true }
     }
 
-    /// Keeps the question that came after his answer, or nil, and whether he let it be.
+    /// Keeps the question that came after his answer, or nil, whether he let it be, and `Day.followUpHeedsPause`.
     @discardableResult
-    func setFollowUp(_ question: String?, isLeft: Bool = false, on date: String, for server: URL) throws -> Day {
-        try update(date, server) { ($0.followUp, $0.leavesFollowUp) = (question, isLeft) }
+    func setFollowUp(_ question: String?, isLeft: Bool = false, heedsPause: Bool = false, on date: String, for server: URL) throws -> Day {
+        try update(date, server) { ($0.followUp, $0.leavesFollowUp, $0.followUpHeedsPause) = (question, isLeft, heedsPause) }
     }
 
     /// Drops the days before `date` that have nothing left to send.
@@ -283,8 +285,10 @@ extension BookStore.Day: Codable {
         reachedClose = try c.decodeIfPresent(Bool.self, forKey: "reachedClose") ?? false
         followUp = try c.decodeIfPresent(String.self, forKey: "followUp")
         leavesFollowUp = try c.decodeIfPresent(Bool.self, forKey: "leavesFollowUp") ?? false
+        followUpHeedsPause = try c.decodeIfPresent(Bool.self, forKey: "followUpHeedsPause") ?? false
         extra = try c.unknown(besides: [
             "answers", "confirmed", "rev", "epoch", "sent", "isUnheard", "isFiled", "isLit", "reachedClose", "followUp", "leavesFollowUp",
+            "followUpHeedsPause",
         ])
     }
 
@@ -301,6 +305,7 @@ extension BookStore.Day: Codable {
         try c.encode(reachedClose, forKey: "reachedClose")
         try c.encodeIfPresent(followUp, forKey: "followUp")
         if leavesFollowUp { try c.encode(true, forKey: "leavesFollowUp") }
+        if followUpHeedsPause { try c.encode(true, forKey: "followUpHeedsPause") }
         for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
     }
 }
