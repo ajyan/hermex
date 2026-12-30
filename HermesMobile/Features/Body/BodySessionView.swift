@@ -43,12 +43,24 @@ struct BodySessionView: View {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
                     howItWent(session)
                     LiftResultsCard(session: session, frame: .past, opensLifts: true)
+                    if let heart = session.heart { heartRate(heart) }
                     hulcher(session)
                 }
                 .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)
             }
             .refreshable { await viewModel.load() }
+        }
+    }
+
+    private func heartRate(_ heart: BodyHeart) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Heart rate", trailing: "Garmin")
+            FlowRow(spacing: HXSpace.sm) {
+                ForEach(BodySessionCopy.heartChips(heart), id: \.self) { label in
+                    HXChip(paper: paper, label: label)
+                }
+            }
         }
     }
 
@@ -215,6 +227,11 @@ enum BodySessionCopy {
             return ", \(formatter.string(from: date))"
         } ?? ""
         return "It saved itself at your last set\(time). Reopen it to add sets or say how it went."
+    }
+
+    /// "Average 112", "Peak 148", and "Drops 22 in a minute" when the watch recorded closely enough to see it.
+    static func heartChips(_ heart: BodyHeart) -> [String] {
+        ["Average \(heart.avg)", "Peak \(heart.max)"] + (heart.drop.map { ["Drops \($0) in a minute"] } ?? [])
     }
 
     /// Under a workout he reopened and left before finishing.

@@ -355,9 +355,12 @@ struct WorkoutRepsLeftRow: View, Equatable {
     let after: WorkoutAfterSet
     /// The choices are open: no answer yet, or he is changing it.
     let asks: Bool
+    let exercise: Int
     let viewModel: WorkoutViewModel
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.after == rhs.after && lhs.asks == rhs.asks }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.after == rhs.after && lhs.asks == rhs.asks && lhs.exercise == rhs.exercise
+    }
 
     private static let choices: [(value: Int, label: String, spoken: String)] = [
         (0, "0", "None left"), (1, "1", "One left"), (2, "2", "Two left"), (3, "3+", "Three or more left"),
@@ -380,7 +383,9 @@ struct WorkoutRepsLeftRow: View, Equatable {
                     }
                 }
             }
-            if let nudge = after.nudge {
+            if !asks, let offer = after.offer {
+                weightOffer(offer)
+            } else if let nudge = after.nudge {
                 Text(verbatim: nudge)
                     .font(AppFont.footnote(weight: .semibold))
                     .foregroundStyle(paper.glow)
@@ -395,6 +400,25 @@ struct WorkoutRepsLeftRow: View, Equatable {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, HXSpace.xs)
         .padding(.bottom, HXSpace.md)
+    }
+
+    /// Why another weight, then the two answers. The new numbers roll down the sets still to do.
+    private func weightOffer(_ offer: WorkoutWeightOffer) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            Text(verbatim: offer.why)
+                .font(AppFont.subheadline())
+                .foregroundStyle(Color.hxTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            WorkoutOfferButtons(primary: offer.use, secondary: offer.keep,
+                                onPrimary: { answer(offer, use: true) }, onSecondary: { answer(offer, use: false) })
+        }
+        .transition(HXMotion.disclosureTransition(reduceMotion: reduceMotion))
+    }
+
+    private func answer(_ offer: WorkoutWeightOffer, use: Bool) {
+        withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) {
+            viewModel.answerOffer(offer, exercise: exercise, use: use)
+        }
     }
 
     private var label: some View {

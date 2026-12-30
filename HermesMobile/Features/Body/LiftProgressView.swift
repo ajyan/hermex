@@ -13,6 +13,8 @@ struct LiftProgressView: View {
     }
 
     private var paper: HermexPaper { .training }
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         content
@@ -56,6 +58,8 @@ struct LiftProgressView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: HXSpace.lg) {
                     workingWeight(lift)
+                    if let strength = lift.strength { estimatedMax(strength, lift: lift) }
+                    if lift.pace != nil || lift.trial != nil { rest(lift) }
                     if lift.form != nil { formRow(lift) }
                     sessions(lift)
                 }
@@ -117,9 +121,123 @@ struct LiftProgressView: View {
                 AxisValueLabel().font(AppFont.caption2()).foregroundStyle(paper.secondaryInk)
             }
         }
+        .chartPlotStyle { $0.mask { drawing } }
         .frame(height: 150)
+        .onAppear { draw() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: LiftProgressCopy.chartSummary(lift.series, unit: lift.unit)))
+    }
+
+    /// What has been drawn of a chart so far: it opens from the first session to the newest, once. It reaches
+    /// past the plot's edges, so the points on them aren't cut.
+    private var drawing: some View {
+        Rectangle()
+            .padding(-HXSpace.sm)
+            .scaleEffect(x: drawn ? 1 : 0, anchor: .leading)
+    }
+
+    private func draw() {
+        guard !drawn else { return }
+        withAnimation(HXMotion.draw(reduceMotion: reduceMotion, delay: HXMotion.settle)) { drawn = true }
+    }
+
+    // MARK: Estimated max
+
+    /// The most he could likely lift once, from each session's best set, inside the range it could be off by.
+    private func estimatedMax(_ strength: BodyStrength, lift: BodyLift) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HXSectionHeader(title: "Estimated max")
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
+                VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                    HStack(alignment: .firstTextBaseline, spacing: HXSpace.sm) {
+                        Text(verbatim: LiftProgressCopy.pounds(strength.value, unit: lift.unit))
+                            .font(AppFont.display(style: .title2, weight: .semibold))
+                            .foregroundStyle(Color.hxTextPrimary)
+                        Text(verbatim: LiftProgressCopy.range(strength))
+                            .font(AppFont.footnote())
+                            .monospacedDigit()
+                            .foregroundStyle(.hxSecondary)
+                    }
+                    Text(verbatim: strength.change)
+                        .font(AppFont.subheadline())
+                        .foregroundStyle(.hxSecondary)
+                }
+                strengthLine(LiftProgressCopy.strengthPoints(strength.series))
+            }
+            .padding(HXSpace.cardInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hxCard()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: LiftProgressCopy.strengthSpoken(strength, unit: lift.unit)))
+        }
+    }
+
+    private func strengthLine(_ points: [LiftProgressCopy.StrengthMark]) -> some View {
+        Chart(points) { point in
+            AreaMark(x: .value("Date", point.date), yStart: .value("Low", point.low), yEnd: .value("High", point.high))
+                .foregroundStyle(paper.wash)
+            LineMark(x: .value("Date", point.date), y: .value("Estimate", point.value))
+                .foregroundStyle(paper.glow)
+                .lineStyle(StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                    .font(AppFont.caption2())
+                    .foregroundStyle(.hxSecondary)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 4])).foregroundStyle(Color.hxSeparator)
+                AxisValueLabel().font(AppFont.caption2()).foregroundStyle(.hxSecondary)
+            }
+        }
+        .chartPlotStyle { $0.mask { drawing } }
+        .frame(height: 120)
+        .onAppear { draw() }
+    }
+
+    // MARK: Rest
+
+    /// How long he rests between sets, read from when he ticks them, and the rest trial on this lift.
+    private func rest(_ lift: BodyLift) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.sm) {
+            HStack {
+                Text(verbatim: "Rest between sets")
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(Color.hxTextPrimary)
+                Spacer(minLength: HXSpace.sm)
+                if let pace = lift.pace {
+                    Text(verbatim: pace.label)
+                        .font(AppFont.subheadline(weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.hxTextPrimary)
+                }
+            }
+            if let trial = lift.trial {
+                if let verdict = trial.verdict {
+                    Text(verbatim: verdict)
+                        .font(AppFont.subheadline())
+                        .foregroundStyle(Color.hxTextPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    HStack {
+                        Text(verbatim: "Testing 3 minutes")
+                            .font(AppFont.subheadline())
+                            .foregroundStyle(.hxSecondary)
+                        Spacer(minLength: HXSpace.sm)
+                        BodyPipRow(states: (0..<max(trial.of, 0)).map { $0 < trial.done ? .hit : .notDone })
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "Testing 3 minutes of rest: \(trial.done) of \(trial.of) workouts done"))
+                }
+            }
+        }
+        .padding(HXSpace.cardInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hxCard()
     }
 
     // MARK: Form
@@ -198,6 +316,13 @@ struct LiftProgressView: View {
                     ForEach(Array(session.reps.enumerated()), id: \.offset) { _, reps in
                         HXChip(paper: paper, label: String(reps))
                             .monospacedDigit()
+                    }
+                    if let gap = session.gap {
+                        Text(verbatim: "\(gap) rest")
+                            .font(AppFont.footnote())
+                            .monospacedDigit()
+                            .foregroundStyle(.hxSecondary)
+                            .padding(.vertical, HXSpace.xs)
                     }
                 }
             }

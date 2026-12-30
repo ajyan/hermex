@@ -136,6 +136,20 @@ final class PlanEditViewModel {
         edit { $0.phases[name] = spec }
     }
 
+    /// Every pair a gym rack usually has, and any other his plan lists.
+    var dumbbellChoices: [Double] {
+        let rack: [Double] = [3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]
+        return Set(rack).union(plan.dumbbells ?? []).sorted()
+    }
+
+    /// Adds or takes out one pair. The last one stays: the server rejects an empty rack.
+    func setDumbbell(_ weight: Double, has: Bool) {
+        var rack = Set(plan.dumbbells ?? [])
+        if has { rack.insert(weight) } else { rack.remove(weight) }
+        guard !rack.isEmpty else { return }
+        edit { $0.dumbbells = rack.sorted() }
+    }
+
     /// Newborn mode is on while the plan has a start date for it, whatever the date.
     var newbornOn: Bool { plan.phases["newborn"] != nil }
 

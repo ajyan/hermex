@@ -244,6 +244,53 @@ final class BodyCoachModelsTests: XCTestCase {
         XCTAssertEqual(try PrepDecoding.decode(BodySession.self, from: JSONEncoder().encode(session)), session)
     }
 
+    /// What the app adds or carries for the server's coaching survives a save; what the server alone writes
+    /// is read and never sent back.
+    func testNewFieldsRoundTripAndHeartIsReadOnly() throws {
+        let session = try PrepDecoding.decode(BodySession.self, from: Data(#"""
+        {"id": "2026-12-30-push", "day": "push", "heart": {"avg": 112, "max": 148, "drop": 22},
+         "exercises": [{"id": "a", "name": "A", "weights": [35, 40], "unlock": "12 on every set earns the 40s.",
+                        "trial": {"done": 1, "of": 3, "verdict": null},
+                        "sets": [{"kind": "work", "weight": 35, "reps": 8, "done": true, "at": "2026-12-30T09:11:00"}]}]}
+        """#.utf8))
+        XCTAssertEqual(session.heart.map(BodySessionCopy.heartChips), ["Average 112", "Peak 148", "Drops 22 in a minute"])
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as? [String: Any])
+        XCTAssertNil(sent["heart"])
+        let lift = try XCTUnwrap((sent["exercises"] as? [[String: Any]])?.first)
+        XCTAssertEqual(lift["weights"] as? [Double], [35, 40])
+        XCTAssertEqual(lift["unlock"] as? String, "12 on every set earns the 40s.")
+        XCTAssertEqual((lift["trial"] as? [String: Any])?["of"] as? Int, 3)
+        XCTAssertEqual((lift["sets"] as? [[String: Any]])?.first?["at"] as? String, "2026-12-30T09:11:00")
+    }
+
+    func testSavingThePlanKeepsTheGymsWeights() throws {
+        let plan = try PrepDecoding.decode(BodyPlan.self, from: Data(#"""
+        {"phases": {}, "rotation": ["legs"], "dumbbells": [35, 40],
+         "days": {"legs": [{"id": "goblet", "name": "Goblet squat", "section": "main", "sets": 3, "reps": [8, 12],
+                            "load": {"unit": "lb", "build": 53, "reentry": 44, "increment": 9, "weights": [44, 53, 62]}}]}}
+        """#.utf8))
+        let sent = try PrepDecoding.decode(BodyPlan.self, from: JSONEncoder().encode(plan))
+        XCTAssertEqual(sent.dumbbells, [35, 40])
+        XCTAssertEqual(sent.days["legs"]?.first?.load.weights, [44, 53, 62])
+    }
+
+    func testALiftDecodesStrengthPaceAndTrial() throws {
+        let lift = try PrepDecoding.decode(BodyLift.self, from: Data(#"""
+        {"id": "a", "name": "A", "unit": "lb", "weight_label": "115 lb",
+         "strength": {"value": 161, "low": 153, "high": 169, "change": "Down 27 lb since Nov 23",
+                      "series": [{"date": "2026-11-23", "value": 188, "low": 179, "high": 197},
+                                 {"date": "2026-12-24", "value": 161, "low": 153, "high": 169}]},
+         "pace": {"seconds": 190, "label": "3:10"}, "trial": {"done": 3, "of": 3, "verdict": "Keep it."},
+         "sessions": [{"date": "2026-12-24", "weight_label": "115 lb", "reps": [8, 7], "gap": "3:10"}]}
+        """#.utf8))
+        let strength = try XCTUnwrap(lift.strength)
+        XCTAssertEqual(LiftProgressCopy.range(strength), "153–169")
+        XCTAssertEqual(LiftProgressCopy.strengthPoints(strength.series).map(\.value), [188, 161])
+        XCTAssertEqual(lift.pace?.label, "3:10")
+        XCTAssertEqual(lift.trial?.isRunning, false)
+        XCTAssertEqual(LiftProgressCopy.sessionSummary(lift.sessions[0]), "Thu, Dec 24, 115 lb, 8, 7 reps, 3:10 of rest between sets")
+    }
+
     func testHomeDecodesWatchingAndReadsItAloud() throws {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: BodyModelsTests.fixture("home.json")) as? [String: Any])
         object["watching"] = [
@@ -266,7 +313,7 @@ final class BodyCoachModelsTests: XCTestCase {
                        "Back tight after pull days: 2 of the last 4 times, 2 unknown. Only in notes for now.",
                        "next is read as sent, whatever it says")
         XCTAssertEqual(WorkoutCoach.watchingCaption(home.watching), "Last 4 times")
-        XCTAssertEqual(WorkoutCoach.watchingCaption([home.watching[2]]), "Last time")
+        XCTAssertEqual(WorkoutCoach.watchingCaption([home.watching[2]]), "", "a pattern without days has no caption")
         XCTAssertEqual(WorkoutCoach.watchingSpoken(home.watching[2]), "Warm-up skipped.")
     }
 }
@@ -793,6 +840,185 @@ final class WorkoutCoachTests: XCTestCase {
         vm.setRepsLeft(3)
         XCTAssertEqual(lift(vm, curl).sets[2].left, 3)
         XCTAssertNil(WorkoutCoach.nudge(lift(vm, curl), set: 2))
+    }
+
+    // MARK: The weight offer
+
+    /// Incline bench at 115 for 6 to 8, three open work sets, in a gym that goes up in fives. Decoded, so the
+    /// new fields go through the wire form.
+    private func bench(sets: String, extra: String = "") throws -> BodyExercise {
+        try PrepDecoding.decode(BodyExercise.self, from: Data("""
+        {"id": "incline-bench", "name": "Incline bench", "section": "main", "unit": "lb", "target": {"reps": [6, 8]},
+         "weights": [95, 100, 105, 110, 115, 120, 125], "sets": [\(sets)]\(extra)}
+        """.utf8))
+    }
+
+    private let open = #"{"kind": "work", "weight": 115, "reps": 8, "done": false}"#
+
+    private func done(_ reps: Int, left: Int) -> String {
+        #"{"kind": "work", "weight": 115, "reps": \#(reps), "done": true, "left": \#(left), "at": "2026-12-30T09:11:00"}"#
+    }
+
+    func testASetThatMissedTheRangeOffersALighterWeightThatShouldMakeIt() throws {
+        let lift = try bench(sets: "\(done(5, left: 0)), \(open), \(open)")
+        let offer = try XCTUnwrap(WorkoutCoach.offer(lift, set: 0, heavier: true))
+        XCTAssertEqual(offer.weight, 105)
+        XCTAssertEqual(offer.why, "5 reps at 115 is short of 6. 105 should give you 7.")
+        XCTAssertEqual([offer.use, offer.keep], ["Use 105", "Keep 115"])
+        let after = WorkoutCoach.afterSet(lift, asked: 0)
+        XCTAssertEqual(after.offer, offer)
+        XCTAssertNil(after.next, "the offer says what the next set is")
+        XCTAssertNil(WorkoutCoach.afterSet(lift, asked: 0, offers: false).offer, "answered once")
+    }
+
+    func testTheTopWithThreeLeftOffersMoreAndOnlyOnADayThatMayGoUp() throws {
+        let lift = try bench(sets: "\(done(8, left: 3)), \(open)")
+        let offer = try XCTUnwrap(WorkoutCoach.offer(lift, set: 0, heavier: true))
+        XCTAssertEqual(offer.weight, 120)
+        XCTAssertEqual(offer.why, "8 reps with 3+ left at 115. 120 should still give you 8.")
+        XCTAssertNil(WorkoutCoach.offer(lift, set: 0, heavier: false))
+
+        var session = BodySession(id: "2026-12-30-push", day: "push", exercises: [lift])
+        XCTAssertTrue(WorkoutCoach.offersHeavier(lift, in: session))
+        session.trimmed = true
+        XCTAssertFalse(WorkoutCoach.offersHeavier(lift, in: session))
+        session.trimmed = false
+        session.deload = true
+        XCTAssertFalse(WorkoutCoach.offersHeavier(lift, in: session))
+        session.deload = false
+        session.hurts = [BodyHurt(lift: lift.id, part: .shoulders, at: "")]
+        XCTAssertFalse(WorkoutCoach.offersHeavier(lift, in: session))
+    }
+
+    func testNoOfferInsideTheRangeOnTheLastSetOrWithoutAWeightThatFits() throws {
+        XCTAssertNil(WorkoutCoach.offer(try bench(sets: "\(done(7, left: 1)), \(open)"), set: 0, heavier: true))
+        XCTAssertNil(WorkoutCoach.offer(try bench(sets: done(4, left: 0)), set: 0, heavier: true), "nothing left to change")
+        var stuck = try bench(sets: "\(done(2, left: 0)), \(open)")
+        stuck.weights = [80, 115, 120]
+        XCTAssertNil(WorkoutCoach.offer(stuck, set: 0, heavier: true), "80 is more than a quarter off")
+        // The next dumbbell up is too big a jump to stay in the range.
+        let curl = try PrepDecoding.decode(BodyExercise.self, from: Data(#"""
+        {"id": "curl", "name": "Curl", "section": "main", "unit": "lb_each", "target": {"reps": [10, 12]}, "weights": [10, 15, 20],
+         "sets": [{"kind": "work", "weight": 15, "reps": 12, "done": true, "left": 3},
+                  {"kind": "work", "weight": 15, "reps": 12, "done": false}]}
+        """#.utf8))
+        XCTAssertNil(WorkoutCoach.offer(curl, set: 0, heavier: true))
+    }
+
+    func testUseChangesTheSetsStillToDoAndKeepAsksNoMore() async throws {
+        let edit: (inout [String: Any]) -> Void = { object in
+            CoachFixture.lift("hammer-curl", in: &object) { lift in
+                lift["weights"] = [10, 12, 15, 20, 25, 30, 35, 40]
+                lift["unit"] = "lb_each"
+                lift["sets"] = (0..<3).map { _ in ["kind": "work", "weight": 30, "reps": 12, "done": false] as [String: Any] }
+            }
+        }
+        func answered(_ use: Bool) async throws -> WorkoutViewModel {
+            let (vm, _) = try await workout("prescription-pull.json", edit: edit)
+            vm.open(exercise: curl)
+            vm.setReps(7, exercise: curl, set: 0)
+            vm.toggle(exercise: curl, set: 0)
+            vm.setRepsLeft(0)
+            let offer = try XCTUnwrap(vm.underSet(lift(vm, curl), set: 0, named: false).offer)
+            XCTAssertEqual(offer.weight, 25)
+            vm.answerOffer(offer, exercise: curl, use: use)
+            XCTAssertNil(vm.underSet(lift(vm, curl), set: 0, named: false).offer)
+            return vm
+        }
+        let used = try await answered(true)
+        XCTAssertEqual(lift(used, curl).sets.map(\.weight), [30, 25, 25])
+        XCTAssertEqual(lift(used, curl).sets[1].reps, 12)
+        let kept = try await answered(false)
+        XCTAssertEqual(lift(kept, curl).sets.map(\.weight), [30, 30, 30])
+    }
+
+    func testUseReachesASetHeSkippedOver() async throws {
+        let (vm, _) = try await workout("prescription-pull.json") { object in
+            CoachFixture.lift("hammer-curl", in: &object) { lift in
+                lift["weights"] = [20, 25, 30]
+                lift["unit"] = "lb_each"
+                lift["sets"] = (0..<3).map { _ in ["kind": "work", "weight": 30, "reps": 12, "done": false] as [String: Any] }
+            }
+        }
+        vm.open(exercise: curl)
+        vm.setReps(7, exercise: curl, set: 2)
+        vm.toggle(exercise: curl, set: 2)
+        vm.setRepsLeft(0)
+        let offer = try XCTUnwrap(vm.underSet(lift(vm, curl), set: 2, named: false).offer)
+        vm.answerOffer(offer, exercise: curl, use: true)
+        XCTAssertEqual(lift(vm, curl).sets.map(\.weight), [25, 25, 30])
+    }
+
+    func testOpeningANumberBoxKeepsALandedCardOpen() async throws {
+        let (vm, _) = try await coached()
+        vm.holdsLandings = true
+        vm.open(exercise: carry)
+        tickAllWork(vm, carry)
+        XCTAssertNotNil(vm.landing)
+        vm.keepOpen()
+        vm.finishLanding()
+        XCTAssertEqual(vm.current, carry)
+    }
+
+    // MARK: Times and the rest trial
+
+    func testATickIsTimedAndAnUntickForgetsIt() async throws {
+        let (vm, client) = try await coached()
+        vm.toggle(exercise: curl, set: 0, now: try XCTUnwrap(WorkoutFinishCopy.date("2026-12-30T09:11:00")))
+        await vm.idle()
+        XCTAssertEqual(client.saved.last?.exercises[curl].sets[0].at, "2026-12-30T09:11:00")
+        vm.toggle(exercise: curl, set: 0)
+        XCTAssertNil(lift(vm, curl).sets[0].at)
+    }
+
+    func testARestTrialNamesTheTimeOfTheNextSet() throws {
+        let trial = #", "trial": {"done": 1, "of": 3, "verdict": null}"#
+        let lift = try bench(sets: "\(done(8, left: 1)), \(open)", extra: trial)
+        XCTAssertEqual(WorkoutCoach.restedAt(lift, locale: Locale(identifier: "en_US")), "9:14\u{202F}AM")
+        XCTAssertEqual(WorkoutCopy.trialNote(lift), "Rest 3 minutes between sets: workout 2 of 3.")
+        let over = try bench(sets: "\(done(8, left: 1)), \(open)", extra: #", "trial": {"done": 3, "of": 3, "verdict": "Keep it."}"#)
+        XCTAssertNil(WorkoutCoach.restedAt(over))
+        XCTAssertNil(WorkoutCopy.trialNote(over))
+    }
+
+    // MARK: Landing
+
+    func testAFinishedLiftHoldsForItsResultThenTheNextOneOpens() async throws {
+        let (vm, _) = try await coached()
+        vm.holdsLandings = true
+        vm.open(exercise: carry)
+        tickAllWork(vm, carry)
+        XCTAssertEqual(vm.landing, carry...carry)
+        XCTAssertEqual(vm.current, carry)
+        XCTAssertEqual(vm.beat.kind, .lift)
+        XCTAssertNotEqual(vm.nextUp?.lift, lift(vm, carry).name, "the Lock Screen is already on the next lift")
+        vm.finishLanding()
+        XCTAssertNil(vm.landing)
+        XCTAssertNotEqual(vm.current, carry)
+
+        // Taking a set back while it lands keeps him on the lift.
+        vm.open(exercise: carry)
+        vm.toggle(exercise: carry, set: 0)
+        vm.toggle(exercise: carry, set: 0)
+        XCTAssertNotNil(vm.landing)
+        vm.toggle(exercise: carry, set: 0)
+        XCTAssertNil(vm.landing)
+        XCTAssertEqual(vm.current, carry)
+    }
+
+    func testCheckingAWholeBlockIsOneBeat() async throws {
+        let (vm, _) = try await coached()
+        XCTAssertNil(vm.nextUp, "nothing on the Lock Screen before the first tick")
+        let before = vm.beat.count
+        vm.setMoves([0, 1], done: true)
+        XCTAssertEqual(vm.beat, WorkoutViewModel.Beat(kind: .move, count: before + 1))
+        XCTAssertEqual(vm.nextUp?.detail, "Warm-up")
+        XCTAssertEqual(vm.nextUp?.done, 2)
+        vm.open(exercise: pullUps)
+        vm.toggle(exercise: pullUps, set: 0)
+        XCTAssertEqual(vm.beat.kind, .set)
+        XCTAssertEqual(vm.nextUp?.detail, "Set 2 of 4")
+        XCTAssertEqual(vm.nextUp?.load, "BW × 7")
     }
 
     func testAGuardedLiftNudgesOnlyPastTheRepsItLeaves() async throws {

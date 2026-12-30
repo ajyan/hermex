@@ -108,6 +108,8 @@ enum BodyCondition: String, Hashable, Sendable, Codable, CaseIterable {
 /// (Lat pulldown) that has no weight yet: the workout lets him type one in. `uid` is the set's
 /// identity on this phone (a row id): it is never sent and doesn't take part in equality. `left` is
 /// his answer to "how many more could you have done?" after the set: 0 to 3, where 3 means 3 or more.
+/// `at` is when he ticked it (`2026-11-07T09:02:00`, local), which the server reads his rest and heart rate
+/// from; no row shows it, so it stays out of equality too.
 struct BodySet: Codable, Hashable, Sendable {
     let uid = UUID()
 
@@ -126,9 +128,10 @@ struct BodySet: Codable, Hashable, Sendable {
     var distanceYd: Int?
     var done: Bool
     var left: Int?
+    var at: String?
 
     private enum CodingKeys: String, CodingKey {
-        case kind, weight, reps, holdS = "hold_s", distanceYd = "distance_yd", done, left
+        case kind, weight, reps, holdS = "hold_s", distanceYd = "distance_yd", done, left, at
     }
 
     init(kind: Kind = .work, weight: Double? = nil, reps: Int? = nil, holdS: Int? = nil,
@@ -151,6 +154,7 @@ struct BodySet: Codable, Hashable, Sendable {
         distanceYd = c.optional(Int.self, .distanceYd)
         done = c.bool(.done)
         left = c.optional(Int.self, .left)
+        at = c.optional(String.self, .at)
     }
 
     static func == (lhs: BodySet, rhs: BodySet) -> Bool {
@@ -212,6 +216,24 @@ struct BodyLastSet: Codable, Hashable, Sendable {
     }
 }
 
+/// A rest trial he accepted on a lift: how many of its workouts count so far, and what they showed once all do.
+struct BodyTrial: Codable, Hashable, Sendable {
+    var done: Int
+    var of: Int
+    var verdict: String?
+
+    private enum CodingKeys: String, CodingKey { case done, of, verdict }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        done = c.int(.done)
+        of = c.int(.of)
+        verdict = c.optional(String.self, .verdict)
+    }
+
+    var isRunning: Bool { verdict == nil && done < of }
+}
+
 /// One lift in a workout. `weightLabel` and `up` come from the server's prescription (a bump
 /// is already applied); `last` is what he did last time; `repsLeft` is his answer to "how many
 /// more could you have done?" on a big lift. `hinge` marks a lift the morning offer can move.
@@ -241,11 +263,18 @@ struct BodyExercise: Codable, Hashable, Sendable, Identifiable {
     var pairedWith: String?
     /// The warm-up block this move belongs to ("Core", "Hips"); nil on a lift.
     var group: String?
+    /// The weights he can load for this lift, lightest first; empty when the server doesn't know.
+    var weights: [Double]?
+    /// What earns the next weight when it is a big jump: "12 on every set earns the 40s."
+    var unlock: String?
+    /// The rest trial running on this lift.
+    var trial: BodyTrial?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, section, big, hinge, unit, perSide = "per_side", target, weightLabel = "weight_label",
              up, upFrom = "up_from", goalReps = "goal_reps", last, sets, repsLeft = "reps_left", note,
-             coach, focusCheck = "focus_check", loads, pairedWith = "with", group
+             coach, focusCheck = "focus_check", loads, pairedWith = "with", group,
+             weights, unlock, trial
     }
 
     init(from decoder: Decoder) throws {
@@ -271,6 +300,9 @@ struct BodyExercise: Codable, Hashable, Sendable, Identifiable {
         loads = c.optional([String].self, .loads)
         pairedWith = c.optional(String.self, .pairedWith)
         group = c.optional(String.self, .group)
+        weights = c.optional([Double].self, .weights)
+        unlock = c.optional(String.self, .unlock)
+        trial = c.optional(BodyTrial.self, .trial)
     }
 
     /// The sets that count toward progression; warm-up sets are left out.
@@ -373,6 +405,23 @@ struct BodyCoachNote: Codable, Hashable, Sendable {
     }
 }
 
+/// A workout's heart rate from Garmin: its average and peak, and the median fall in the minute after a set
+/// (`drop`, nil unless the watch recorded a strength activity).
+struct BodyHeart: Decodable, Hashable, Sendable {
+    let avg: Int
+    let max: Int
+    let drop: Int?
+
+    private enum CodingKeys: String, CodingKey { case avg, max, drop }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        avg = try c.decode(Int.self, forKey: .avg)
+        max = try c.decode(Int.self, forKey: .max)
+        drop = c.optional(Int.self, .drop)
+    }
+}
+
 /// A workout the app saves and reads back whole: `id` is `YYYY-MM-DD-<day>`. The server stamps
 /// `phase` and `started`, and `finished` stays nil until the finish call, or until the server
 /// closes a workout left open for two hours (`autoFinished`).
@@ -401,6 +450,10 @@ struct BodySession: Codable, Hashable, Sendable, Identifiable {
     var adjustmentAnswers: [String: String]?
     /// His answer to "How's your body today?" before the first set.
     var bodyCheck: BodyDayCheck?
+    /// The server's reading for a finished workout. Never sent back, so it stays out of `CodingKeys`.
+    var heart: BodyHeart?
+
+    private enum ReadOnlyKeys: String, CodingKey { case heart }
 
     private enum CodingKeys: String, CodingKey {
         case id, day, phase, started, finished, autoFinished = "auto_finished", deload, exercises, trimmed,
@@ -447,6 +500,7 @@ struct BodySession: Codable, Hashable, Sendable, Identifiable {
         adjustments = c.contains(.adjustments) ? c.lossy(BodyAdjustment.self, .adjustments) : nil
         adjustmentAnswers = c.optional([String: String].self, .adjustmentAnswers)
         bodyCheck = c.optional(BodyDayCheck.self, .bodyCheck)
+        heart = (try? decoder.container(keyedBy: ReadOnlyKeys.self))?.optional(BodyHeart.self, .heart)
     }
 
     var isFinished: Bool { finished != nil }
@@ -949,6 +1003,56 @@ struct BodyLiftPoint: Decodable, Hashable, Sendable {
     }
 }
 
+/// One session's estimated one-rep max from its best set, and the range that estimate could be off by.
+struct BodyStrengthPoint: Decodable, Hashable, Sendable {
+    let date: String
+    let value: Double
+    let low: Double
+    let high: Double
+
+    private enum CodingKeys: String, CodingKey { case date, value, low, high }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = c.string(.date)
+        value = try c.decode(Double.self, forKey: .value)
+        low = c.optional(Double.self, .low) ?? value
+        high = c.optional(Double.self, .high) ?? value
+    }
+}
+
+/// A lift's estimated one-rep max now, and over time. `change` is the server's words: "Up 12 lb since Nov 9",
+/// or "About the same as Nov 9" when the two ranges overlap.
+struct BodyStrength: Decodable, Hashable, Sendable {
+    let value: Double
+    let low: Double
+    let high: Double
+    let change: String
+    let series: [BodyStrengthPoint]
+
+    private enum CodingKeys: String, CodingKey { case value, low, high, change, series }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        value = try c.decode(Double.self, forKey: .value)
+        low = c.optional(Double.self, .low) ?? value
+        high = c.optional(Double.self, .high) ?? value
+        change = c.string(.change)
+        series = c.lossy(BodyStrengthPoint.self, .series)
+    }
+}
+
+/// How long he rests between a lift's sets, from when he ticked them: "3:10".
+struct BodyPace: Decodable, Hashable, Sendable {
+    let label: String
+
+    private enum CodingKeys: String, CodingKey { case label }
+
+    init(from decoder: Decoder) throws {
+        label = try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .label)
+    }
+}
+
 /// One session of a lift. `skipped` is a day the lift was in the workout and no set was ticked; it
 /// has no reps.
 struct BodyLiftSession: Decodable, Hashable, Sendable {
@@ -957,8 +1061,10 @@ struct BodyLiftSession: Decodable, Hashable, Sendable {
     let reps: [Int]
     let note: String?
     let skipped: Bool
+    /// The usual rest between sets that day, "3:10"; nil when the sets have no times.
+    let gap: String?
 
-    private enum CodingKeys: String, CodingKey { case date, weightLabel = "weight_label", reps, note, skipped }
+    private enum CodingKeys: String, CodingKey { case date, weightLabel = "weight_label", reps, note, skipped, gap }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -967,6 +1073,7 @@ struct BodyLiftSession: Decodable, Hashable, Sendable {
         reps = (try? c.decodeIfPresent([Int].self, forKey: .reps)) ?? []
         note = c.optional(String.self, .note)
         skipped = c.bool(.skipped)
+        gap = c.optional(String.self, .gap)
     }
 }
 
@@ -983,9 +1090,12 @@ struct BodyLift: Decodable, Hashable, Sendable, Identifiable {
     let sessions: [BodyLiftSession]
     var form: BodyForm?
     let loads: [String]
+    let strength: BodyStrength?
+    let pace: BodyPace?
+    let trial: BodyTrial?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, unit, weightLabel = "weight_label", up, series, sessions, form, loads
+        case id, name, unit, weightLabel = "weight_label", up, series, sessions, form, loads, strength, pace, trial
     }
 
     init(from decoder: Decoder) throws {
@@ -999,6 +1109,9 @@ struct BodyLift: Decodable, Hashable, Sendable, Identifiable {
         sessions = c.lossy(BodyLiftSession.self, .sessions)
         form = c.optional(BodyForm.self, .form)
         loads = c.strings(.loads)
+        strength = c.optional(BodyStrength.self, .strength)
+        pace = c.optional(BodyPace.self, .pace)
+        trial = c.optional(BodyTrial.self, .trial)
     }
 }
 
@@ -1030,8 +1143,10 @@ struct BodyPlanLoad: Codable, Hashable, Sendable {
     var build: Double?
     var reentry: Double?
     var increment: Double?
+    /// The weights that exist for this lift (the kettlebells); kept so saving the plan does not drop them.
+    var weights: [Double]?
 
-    private enum CodingKeys: String, CodingKey { case unit, build, reentry, increment }
+    private enum CodingKeys: String, CodingKey { case unit, build, reentry, increment, weights }
 
     init(unit: String, build: Double? = nil, reentry: Double? = nil, increment: Double? = nil) {
         self.unit = unit
@@ -1046,6 +1161,7 @@ struct BodyPlanLoad: Codable, Hashable, Sendable {
         build = c.optional(Double.self, .build)
         reentry = c.optional(Double.self, .reentry)
         increment = c.optional(Double.self, .increment)
+        weights = c.optional([Double].self, .weights)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1054,6 +1170,7 @@ struct BodyPlanLoad: Codable, Hashable, Sendable {
         for (value, key) in [(build, CodingKeys.build), (reentry, .reentry), (increment, .increment)] {
             if let value { try c.encode(value, forKey: key) } else { try c.encodeNil(forKey: key) }
         }
+        try c.encodeIfPresent(weights, forKey: .weights)
     }
 }
 
@@ -1146,8 +1263,10 @@ struct BodyPlan: Codable, Hashable, Sendable {
     var phases: [String: BodyPhaseSpec]
     var rotation: [String]
     var days: [String: [BodyPlanExercise]]
+    /// The dumbbells his gym has, lightest first; nil when the plan doesn't say.
+    var dumbbells: [Double]?
 
-    private enum CodingKeys: String, CodingKey { case phases, rotation, days }
+    private enum CodingKeys: String, CodingKey { case phases, rotation, days, dumbbells }
 
     init(phases: [String: BodyPhaseSpec] = [:], rotation: [String] = [], days: [String: [BodyPlanExercise]] = [:]) {
         self.phases = phases
@@ -1161,5 +1280,6 @@ struct BodyPlan: Codable, Hashable, Sendable {
         rotation = c.strings(.rotation)
         let raw = (try? c.decodeIfPresent([String: [BodyLossy<BodyPlanExercise>]].self, forKey: .days)) ?? [:]
         days = raw.mapValues { $0.compactMap(\.value) }
+        dumbbells = c.optional([Double].self, .dumbbells)
     }
 }
