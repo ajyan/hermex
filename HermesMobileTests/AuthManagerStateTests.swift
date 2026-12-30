@@ -463,6 +463,35 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertNotNil(defaults.data(forKey: keys[2]))
     }
 
+    func testSignOutAndServerRemovalKeepOnlyUnsentBookWords() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let urls = try ["https://a.test", "https://b.test", "https://c.test"].map { try XCTUnwrap(URL(string: $0)) }
+        let store = BookStore()
+        defer {
+            for url in urls {
+                store.markSent(BookAnswers(date: "2030-01-14", answers: [BookAnswer(card: "line", text: "Waiting.")]), for: url)
+                store.forget(for: url)
+            }
+        }
+        for url in urls {
+            let sent = BookAnswers(date: "2030-01-13", answers: [BookAnswer(card: "line", text: "Sent.")])
+            try store.save(sent, for: url)
+            store.markSent(sent, for: url)
+            try store.save(BookAnswers(date: "2030-01-14", answers: [BookAnswer(card: "line", text: "Waiting.")]), for: url)
+        }
+
+        await manager.signOut()
+        await manager.removeServer(bAccount)
+
+        for url in urls.prefix(2) {
+            XCTAssertNil(store.day("2030-01-13", for: url))
+            XCTAssertEqual(store.unsent(for: url).map(\.date), ["2030-01-14"])
+        }
+        XCTAssertNotNil(store.day("2030-01-13", for: urls[2]))
+    }
+
     /// Runs `body` against the app-group widget stores AuthManager clears, restoring
     /// whatever snapshots the simulator held before.
     private func withWidgetStores(

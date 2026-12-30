@@ -13,6 +13,7 @@ struct BookHoursStrip: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.bookTouch) private var touch
     @GestureState private var isTouched = false
 
     /// Half of an hour's column, in the picture's points.
@@ -69,6 +70,7 @@ struct BookHoursStrip: View {
                 }
         )
         .onChange(of: isTouched) { _, isTouched in
+            touch?.isTaken = isTouched
             // The gesture state also clears when the system takes the touch away.
             if isTouched { clock.touch() } else { clock.release(reduceMotion: reduceMotion) }
         }

@@ -3,13 +3,18 @@ import Foundation
 
 /// A made-up day for looking at the book, from launch arguments (DEVELOPMENT.md § Launch arguments):
 /// `--book-day <season>:<sky>` with `--book-now <hour>` and `--book-hour <hour>`. It asks for no location,
-/// calls no weather service and saves nothing.
+/// calls no weather service and saves nothing. Its words and lanterns are made up too (`--book-page`,
+/// `--book-state`), unless `--book-live` leaves those to the server signed in to.
 @MainActor
 struct BookSample {
     let weather: BookWeatherModel
+    /// Nil with `--book-live`.
+    let model: BookModel?
     let time: () -> Date
     /// An hour other than now to hold the page on.
     let startingHour: Double?
+    /// How many pages to turn once the book is open (`--book-turn`), as a finger would.
+    let turns: Int
 
     static let launch = BookSample(arguments: ProcessInfo.processInfo.arguments)
 
@@ -29,11 +34,72 @@ struct BookSample {
         let source = Source(season: season, sky: sky, now: now)
         time = { now }
         startingHour = value("--book-hour").flatMap(Double.init)
+        turns = value("--book-turn").flatMap(Int.init) ?? 0
         let suite = "book-sample", defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)
         weather = BookWeatherModel(
             server: URL(filePath: "/sample"), forecaster: source, location: source, defaults: defaults, now: { now }
         )
+        model = arguments.contains("--book-live") ? nil : Self.model(
+            page: value("--book-page").flatMap(BookPageKind.init) ?? .opening, state: value("--book-state") ?? "",
+            settings: BookSettings(defaults: defaults), now: now
+        )
+    }
+
+    /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
+    /// a line half said. Otherwise nothing is saved yet.
+    private static func model(page: BookPageKind, state: String, settings: BookSettings, now: Date) -> BookModel {
+        let server = URL(filePath: "/sample")
+        let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
+        try? FileManager.default.removeItem(at: store.root)
+        settings.setOneLine(page == .oneLine, for: server)
+        store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
+        let model = BookModel(server: server, client: Server(isAway: state == "waiting"), store: store, settings: settings, now: { now })
+        var answers = BookAnswers(date: model.date)
+        if state == "waiting" || state == "lit" || page == .close && state == "writing" {
+            answers.change("line") {
+                if page == .oneLine { $0.text = "We walked to the pond before anyone else was up." }
+                if page == .close { $0.lines = [BookLine(at: "12:40", text: "The bakery had one loaf left and gave it to us.")] }
+            }
+            try? store.save(answers, for: server)
+            if state != "waiting" { store.markSent(answers, for: server) }
+        }
+        if page == .close { store.markReachedClose(model.date, for: server) }
+        model.open()
+        if state == "writing" {
+            if page == .close { model.write(on: .close) }
+            model.draft(on: page)?.text = "The bakery had one loaf left and"
+        }
+        return model
+    }
+
+    /// Says words on launch, as Done would save them: `--book-line <words>` is the one line, `--book-quick <words>`
+    /// a quick line, and `--book-draft <words>` a quick line not finished.
+    static func speak(into model: BookModel, arguments: [String] = ProcessInfo.processInfo.arguments) async {
+        guard !hasSpoken else { return }
+        hasSpoken = true
+        func value(_ name: String) -> String? {
+            arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        }
+        if let words = value("--book-draft") {
+            model.write(on: .close)
+            model.draft(on: .close)?.text = words
+        }
+        if let words = value("--book-line") { await model.finish(.oneLine, text: words) }
+        if let words = value("--book-quick") { await model.addLine(words) }
+    }
+
+    private static var hasSpoken = false
+
+    /// A server that has every day, or can't be reached.
+    private struct Server: BookServing {
+        let isAway: Bool
+
+        func bookToday(date: String) async throws -> BookToday { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
+        func fileBook(_ answers: BookAnswers) async throws {
+            if isAway { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
+        }
+        func setBookOn(_ isOn: Bool) async throws {}
     }
 
     private enum Season: String {

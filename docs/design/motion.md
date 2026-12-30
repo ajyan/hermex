@@ -31,6 +31,8 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `wake` | easeOut 1.1 s | One shell of light crossing a card's stars (`.hxWake`): a card coming on top, a card opening |
 | `spark` | smooth 0.4 s | A point of light crossing from one thing to another (`HXSparkFlight`), or hopping between the fan's marks |
 
+A page of the book turns on `panel`: the next one slides in as the last slides out, or crossfades under Reduce Motion (`BookPageTurn`).
+
 `clarificationToggle` (easeOut 0.22 s, the keyboard's clock) and the transcript's row transitions stay chat-only.
 
 **Reduce Motion.** Every curve takes `reduceMotion` and returns `nil`, so the change snaps, never a shorter ease. The one exception is `panel`, which returns `HXMotion.crossfade` (easeInOut 0.2 s), because a surface appearing must still read as a change. The deck uses the same crossfade to turn a page instead of flying a card, and its fan opens and closes without moving. No light plays (§ Light): a wake, a spark and the swipe's gathering light are skipped, and what they would have lit is simply there. Movement transitions (`bottomOverlayTransition`, `disclosureTransition`) become a plain fade, and `replaceTransition` (one piece of content replacing another in place: a card's front and back, a question and its answer) is a blur crossfade that becomes a plain fade.

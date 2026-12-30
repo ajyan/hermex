@@ -98,6 +98,8 @@ struct ChatShellView: View {
     @State private var drawerStatus: AtlasStatusDrawerModel
     /// Today's Daily Ask, one per server: the Prep gate and the Brain tile read it.
     @State private var dailyAsk: DailyAskModel
+    /// This server's book: his words are sent from here whatever screen is up.
+    @State private var book: BookModel
     /// The drawer is built on first open and kept alive, so it keeps its scroll position.
     @State private var hasOpenedDrawer: Bool
     /// False while ChatView pushes its own screens (Files, forks), which the typed path cannot see.
@@ -186,6 +188,11 @@ struct ChatShellView: View {
             labels: APIClientLabelsAdapter(apiClient: APIClient(baseURL: server))))
         _dailyAsk = State(initialValue: DailyAskModel(
             client: APIClientDailyAskAdapter(apiClient: APIClient(baseURL: server))))
+        #if DEBUG
+        _book = State(initialValue: BookSample.launch?.model ?? BookModel(server: server))
+        #else
+        _book = State(initialValue: BookModel(server: server))
+        #endif
         _showsCliSessions = AppStorage(
             wrappedValue: SessionRowDisplaySettings.showsCliSessions(for: server),
             SessionRowDisplaySettings.showCliSessionsKey(for: server)
@@ -200,6 +207,8 @@ struct ChatShellView: View {
         routedNavigationContainer
             .environment(feedbackAvailability)
             .environment(dailyAsk)
+            .environment(book)
+            .modifier(BookSync(model: book))
             .task { await feedbackAvailability.check() }
             .task { await prefetchBrief() }
             .task { await recoverMockProfileIfNeeded() }
@@ -530,9 +539,10 @@ struct ChatShellView: View {
     // MARK: - Shell
 
     /// The first return to the app on a new day opens the book, if he left from the menu or the book and
-    /// nothing else was asked for.
+    /// nothing else was asked for. Words left half written after midnight keep their own day's page.
     private func openBookOnNewDay() {
-        guard bookDay.isFirstReturn(at: .now), navigation.isAtHome, BookSettings().opensOnBook(for: server),
+        guard bookDay.isFirstReturn(at: .now, isUpLate: book.isUpLate), navigation.isAtHome,
+              BookSettings().opensOnBook(for: server),
               requestedNewChat == nil, requestedScreen == nil, pendingBotDestination == nil,
               pendingDeepLinkedSessionID == nil, pendingSharedImport == nil, pendingWebuiPush == nil else { return }
         navigation.openBook()
@@ -569,7 +579,7 @@ struct ChatShellView: View {
                 .toolbar { shellToolbar }
                 .toolbar(navigation.showsBook ? Visibility.hidden : .automatic, for: .navigationBar)
                 .accessibilityHidden(navigation.showsBook)
-                .overlay { book }
+                .overlay { bookPages }
                 .onAppear { isRootVisible = true }
                 .onDisappear {
                     isRootVisible = false
@@ -609,10 +619,13 @@ struct ChatShellView: View {
     }
 
     @ViewBuilder
-    private var book: some View {
+    private var bookPages: some View {
         if navigation.showsBook {
-            BookView(server: server, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) })
-                .id(navigation.bookRevision)
+            BookView(
+                server: server, model: book, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) },
+                talk: askAtlas
+            )
+            .id(navigation.bookRevision)
         }
     }
 
@@ -1846,7 +1859,9 @@ struct BookDayGate {
         self.calendar = calendar
     }
 
-    mutating func isFirstReturn(at date: Date) -> Bool {
+    /// While he is up late writing, the day hasn't turned for him, and the next return still counts.
+    mutating func isFirstReturn(at date: Date, isUpLate: Bool = false) -> Bool {
+        guard !isUpLate else { return false }
         defer { lastEntry = date }
         return !calendar.isDate(lastEntry, inSameDayAs: date)
     }

@@ -1,0 +1,208 @@
+import SwiftUI
+
+/// Where he says or types his words: the field, the microphone as the largest control, and Done once there are
+/// words. What he says is written into the draft as it is heard, so nothing here is lost with the app.
+struct BookWriting: View {
+    @Bindable var draft: BookModel.Draft
+    let placeholder: String
+    let palette: BookPalette
+    /// The page is only a microphone until he speaks, or asks to type.
+    var startsAsMicrophone = false
+    /// The phone couldn't write the words down.
+    let couldNotKeep: Bool
+    /// Beside "Type instead", while there are no words.
+    var turnOn: (() -> Void)?
+    /// Leaves the field, and the words as they were. Nil where the field belongs to the page.
+    var cancel: (() -> Void)?
+    /// Called once the last words are heard and tidied.
+    let done: () -> Void
+
+    @Environment(\.dictationServer) private var server
+    @Environment(\.bookTouch) private var touch
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var isFocused: Bool
+    @State private var dictation = DictationModel()
+    @State private var isTyping = false
+    @State private var isFinishing = false
+
+    /// The controls there are for a state of the field, top to bottom.
+    enum Control { case field, microphone, done, typeInstead, cancel }
+
+    static func controls(startsAsMicrophone: Bool, hasWords: Bool, isTyping: Bool, isListening: Bool, canCancel: Bool) -> [Control] {
+        let showsField = !startsAsMicrophone || hasWords || isTyping
+        return (showsField ? [.field] : []) + [.microphone] + (hasWords ? [.done] : [])
+            + (showsField || isListening ? [] : [.typeInstead]) + (canCancel ? [.cancel] : [])
+    }
+
+    private var controls: [Control] {
+        Self.controls(
+            startsAsMicrophone: startsAsMicrophone, hasWords: !draft.text.isBlank, isTyping: isTyping,
+            isListening: dictation.isBusy, canCancel: cancel != nil
+        )
+    }
+
+    /// Larger where it is the only control.
+    private static let largeMicrophone: CGFloat = 88
+
+    var body: some View {
+        let controls = controls
+        VStack(spacing: HXSpace.md) {
+            if controls.contains(.field) { field }
+            microphone
+            if couldNotKeep {
+                Text("Your phone couldn't save this. Your words are still here. Try Done again.")
+                    .font(AppFont.display(style: .subheadline))
+                    .foregroundStyle(palette.text.color())
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if controls.contains(.done) {
+                Button(isFinishing ? "Tidying your words" : "Done", action: finish)
+                    .buttonStyle(.hxPrimary(.large))
+                    .allowsHitTesting(!isFinishing)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: HXSpace.xl) { choices(controls) }
+                VStack(spacing: 0) { choices(controls) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .tint(palette.question.color())
+        .onAppear { dictation.opened($draft.text, server: server) }
+        .onChange(of: isFocused || dictation.isBusy) { _, isWriting in touch?.isWriting = isWriting }
+        .onDisappear { touch?.isWriting = false }
+        .hxOwnsKeyboardDone()
+    }
+
+    /// What else he can do, in plain words, or what the microphone hears when it is alone.
+    @ViewBuilder
+    private func choices(_ controls: [Control]) -> some View {
+        if controls.contains(.typeInstead) {
+            BookQuietButton(name: "Type instead", palette: palette) {
+                isTyping = true
+                isFocused = true
+            }
+            if let turnOn { BookQuietButton(name: "Turn the page", palette: palette, action: turnOn) }
+        } else if dictation.isBusy, !controls.contains(.field) {
+            status.frame(minHeight: HXSpace.rowCompact)
+        }
+        if let cancel, !isFinishing { BookQuietButton(name: "Cancel", palette: palette, action: cancel) }
+    }
+
+    private var field: some View {
+        TextField("", text: $draft.text, prompt: Text(placeholder).foregroundStyle(palette.quiet.color()), axis: .vertical)
+            .font(AppFont.serif(style: .body))
+            .foregroundStyle(palette.text.color())
+            .lineLimit(2...8)
+            .focused($isFocused)
+            .padding(.horizontal, HXSpace.lg)
+            .padding(.vertical, HXSpace.md)
+            .background(palette.field.color(), in: RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { isFocused = true }
+            .accessibilityLabel(placeholder)
+    }
+
+    /// The microphone, with its state beside it, or under it at large text sizes.
+    private var microphone: some View {
+        VStack(spacing: HXSpace.sm) {
+            ZStack {
+                DictationMicButton(
+                    text: $draft.text, model: dictation, prominentOnTint: palette.onAction.color(),
+                    prominentDiameter: startsAsMicrophone ? Self.largeMicrophone : DictationMicButton.prominentSize
+                )
+                .tint(palette.action.color())
+                if !typeSize.isAccessibilitySize {
+                    HStack {
+                        beside
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            if typeSize.isAccessibilitySize { beside }
+        }
+        // Room for the ring while it listens.
+        .padding(.vertical, HXSpace.sm)
+        .animation(HXMotion.quickState(reduceMotion: reduceMotion), value: dictation.isListening)
+    }
+
+    @ViewBuilder
+    private var beside: some View {
+        if controls.contains(.field) {
+            if dictation.canUndoTidy { DictationOriginalButton(dictation: dictation) } else { status }
+        }
+    }
+
+    /// The microphone's own label says the same to VoiceOver.
+    private var status: some View {
+        Text(DeckWritingSheet.status(dictation))
+            .font(AppFont.display(style: .footnote))
+            .foregroundStyle(palette.quiet.color())
+            .accessibilityHidden(true)
+    }
+
+    private func finish() {
+        guard !isFinishing else { return }
+        isFinishing = true
+        Task {
+            await dictation.finish()
+            isFinishing = false
+            done()
+        }
+    }
+}
+
+/// Something he saved today, in his words, with what he can still do with it.
+struct BookKeptWords: View {
+    let text: String
+    /// When he added it, for a quick line.
+    var time: String?
+    let palette: BookPalette
+    let talk: () -> Void
+    let edit: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: HXSpace.sm) {
+            VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                if let time {
+                    Text(time)
+                        .font(AppFont.display(style: .footnote))
+                        .foregroundStyle(palette.quiet.color())
+                }
+                Text(text)
+                    .font(AppFont.serif(style: .body))
+                    .foregroundStyle(palette.text.color())
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, HXSpace.sm)
+            .accessibilityElement(children: .combine)
+            Menu {
+                Button("Talk it through", systemImage: "bubble.left", action: talk)
+                Button("Edit", systemImage: "pencil", action: edit)
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(AppFont.body(weight: .semibold))
+                    .foregroundStyle(palette.question.color())
+                    .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.hxPress(.icon))
+            .accessibilityLabel("More for this line")
+        }
+    }
+}
+
+/// Where his words are, plainly. Nil when there is nothing to say.
+enum BookSavingWords {
+    static func line(_ saving: BookModel.Saving) -> String? {
+        switch saving {
+        case .nothing: nil
+        case .sending: "Saved on your phone. Sending it to your Mac now."
+        case .waiting: "Saved on your phone. It will reach your Mac when it's back."
+        case .saved: "Your lantern is lit."
+        }
+    }
+}

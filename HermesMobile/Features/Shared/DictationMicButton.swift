@@ -12,6 +12,8 @@ struct DictationMicButton: View {
     /// The writing sheet's mic: a filled circle in the tint with `onTint` for its symbol, the
     /// largest control on the sheet. Nil draws the small corner mic.
     var prominentOnTint: Color?
+    /// The filled circle's size, larger where the mic is a page's only control.
+    var prominentDiameter = DictationMicButton.prominentSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ownModel = DictationModel()
     @State private var shownError: String?
@@ -33,12 +35,12 @@ struct DictationMicButton: View {
                             ProgressView().controlSize(.regular).tint(prominentOnTint)
                         } else {
                             Image(systemName: dictation.isListening ? "stop.fill" : "mic.fill")
-                                .font(AppFont.title3(weight: .semibold))
+                                .font(prominentDiameter > Self.prominentSize ? AppFont.title(weight: .semibold) : AppFont.title3(weight: .semibold))
                                 .contentTransition(.symbolEffect(.replace))
                         }
                     }
                     .foregroundStyle(prominentOnTint)
-                    .frame(width: DictationMicButton.prominentSize, height: DictationMicButton.prominentSize)
+                    .frame(width: prominentDiameter, height: prominentDiameter)
                     .background(.tint, in: Circle())
                     // Listening: a ring in the tint around the mic, so the state reads at a glance.
                     .overlay {

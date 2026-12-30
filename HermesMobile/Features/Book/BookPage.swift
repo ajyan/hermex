@@ -1,14 +1,26 @@
 import SwiftUI
 
-/// The book's pages.
-enum BookPageKind {
+/// The book's pages. Unfinished words are kept by these names.
+enum BookPageKind: String {
     case opening, question, us, letter, close, oneLine
+
+    /// The server's card for what he writes on the page. Quick lines, on the last page, go with the one line.
+    var card: String? {
+        switch self {
+        case .oneLine: "line"
+        case .question: "question"
+        case .us: "us"
+        case .letter: "letter"
+        case .opening, .close: nil
+        }
+    }
 }
 
-/// One page in the book's order (`BookView.pages`).
-struct BookPage {
+/// One page in the book's order (`BookModel.pages`).
+struct BookPage: Identifiable {
     let kind: BookPageKind
     let content: AnyView
+    var id: BookPageKind { kind }
 
     init(_ kind: BookPageKind, @ViewBuilder content: () -> some View) {
         self.kind = kind
@@ -20,6 +32,9 @@ struct BookPage {
 /// (DESIGN.md § The book, Pages). Longer words climb over the picture, and scroll once they reach `top`.
 struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     let palette: BookPalette
+    /// The page has a field. The words then keep one place to scroll in: a second one would drop the keyboard and
+    /// the microphone as they grow.
+    var hasField = false
     /// Each part takes the page's points for one of the picture's.
     @ViewBuilder let picture: (_ scale: CGFloat) -> Picture
     @ViewBuilder let top: (_ scale: CGFloat) -> Top
@@ -39,10 +54,8 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
                     top(scale)
                         .padding(.top, proxy.safeAreaInsets.top)
                     Spacer(minLength: 0)
-                    ViewThatFits(in: .vertical) {
-                        words(scale)
-                        ScrollView { words(scale) }
-                    }
+                    foot(scale)
+                        .layoutPriority(1)
                     .padding(.bottom, proxy.safeAreaInsets.bottom)
                     .background(alignment: .top) {
                         VStack(spacing: 0) {
@@ -62,6 +75,20 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             .offset(y: -proxy.safeAreaInsets.top)
         }
         .environment(\.bookPalette, palette)
+        // The shared controls and the field follow the page's light too, not the phone's.
+        .environment(\.colorScheme, palette == .night ? .dark : .light)
+    }
+
+    @ViewBuilder
+    private func foot(_ scale: CGFloat) -> some View {
+        if hasField {
+            BookFittingScroll { ScrollView { words(scale) }.scrollBounceBehavior(.basedOnSize) }
+        } else {
+            ViewThatFits(in: .vertical) {
+                words(scale)
+                ScrollView { words(scale) }
+            }
+        }
     }
 
     /// How far the ground reaches over the picture above the words.
@@ -74,5 +101,18 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
         )
         .frame(height: height)
         .allowsHitTesting(false)
+    }
+}
+
+/// Gives a scroll view its content's height, or all there is when that is less.
+private struct BookFittingScroll: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let scroll = subviews.first else { return .zero }
+        let whole = scroll.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: whole.width, height: min(whole.height, proposal.height ?? .infinity))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

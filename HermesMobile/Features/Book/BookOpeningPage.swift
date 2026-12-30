@@ -5,21 +5,26 @@ struct BookOpeningPage: View {
     let weather: BookWeatherModel
     /// Days he has written, each a light on the tree.
     var lanterns = 0
+    var isTodayLit = false
     /// The hour the page starts on, for a picture of it. Nil is now.
     let startingHour: Double?
     let openMenu: () -> Void
     let openToday: () -> Void
+    /// Turns "One line a day" on. Nil when the server has no book.
+    var oneLine: (() -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var clock: BookClock
 
     /// `time` gives the time now. A test launch has its own.
     init(
-        weather: BookWeatherModel, lanterns: Int = 0, time: @escaping () -> Date = { Date() }, startingHour: Double? = nil,
-        openMenu: @escaping () -> Void, openToday: @escaping () -> Void
+        weather: BookWeatherModel, lanterns: Int = 0, isTodayLit: Bool = false, time: @escaping () -> Date = { Date() },
+        startingHour: Double? = nil, openMenu: @escaping () -> Void, openToday: @escaping () -> Void,
+        oneLine: (() -> Void)? = nil
     ) {
         self.weather = weather
-        self.lanterns = lanterns
+        (self.lanterns, self.isTodayLit) = (lanterns, isTodayLit)
+        self.oneLine = oneLine
         self.startingHour = startingHour
         self.openMenu = openMenu
         self.openToday = openToday
@@ -35,7 +40,7 @@ struct BookOpeningPage: View {
         let day = BookDay(now: clock.now, forecast: forecast, hemisphere: weather.hemisphere)
         BookOpeningHour(
             day: day, words: BookDayWords(day), clock: clock, weather: weather, lanterns: lanterns,
-            openMenu: openMenu, openToday: openToday
+            isTodayLit: isTodayLit, openMenu: openMenu, openToday: openToday, oneLine: oneLine
         )
         .task {
             returnToNow()
@@ -62,13 +67,15 @@ private struct BookOpeningHour: View {
     let clock: BookClock
     let weather: BookWeatherModel
     let lanterns: Int
+    let isTodayLit: Bool
     let openMenu: () -> Void
     let openToday: () -> Void
+    let oneLine: (() -> Void)?
 
     var body: some View {
         BookOpeningScene(
             hour: clock.chosen ?? words.nowHour, day: day, dayWords: words, clock: clock, weather: weather,
-            lanterns: lanterns, openMenu: openMenu, openToday: openToday
+            lanterns: lanterns, isTodayLit: isTodayLit, openMenu: openMenu, openToday: openToday, oneLine: oneLine
         )
     }
 }
@@ -82,15 +89,16 @@ private struct BookOpeningScene: View, Animatable {
     let clock: BookClock
     let weather: BookWeatherModel
     let lanterns: Int
+    let isTodayLit: Bool
     let openMenu: () -> Void
     let openToday: () -> Void
+    let oneLine: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.openURL) private var openURL
+    @Environment(\.bookTouch) private var touch
     @State private var hold: Hold?
     @State private var hasArrived = false
     @GestureState private var isTouched = false
-    @ScaledMetric(relativeTo: .footnote) private var creditHeight: CGFloat = 13
 
     /// What a finger on the picture has hold of.
     private enum Hold {
@@ -110,7 +118,7 @@ private struct BookOpeningScene: View, Animatable {
         BookPageLayout(palette: palette) { scale in
             picture(light, land, scale)
         } top: { _ in
-            labels
+            BookPageLabels(words: dayWords, temperature: day.temperature(at: hour), openMenu: openMenu)
         } words: { scale in
             words(palette, isDay: light.isDay, scale)
         }
@@ -129,7 +137,7 @@ private struct BookOpeningScene: View, Animatable {
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
         BookWorldView(
             scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
-            isStirring: isTouched || clock.isStirring || !hasArrived
+            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || !hasArrived
         )
         .overlay {
             if clock.isAway { sunLabel(scale) }
@@ -145,6 +153,7 @@ private struct BookOpeningScene: View, Animatable {
             guard !isTouched else { return clock.touch() }
             if case .sun = hold { clock.release(reduceMotion: reduceMotion) }
             hold = nil
+            touch?.isTaken = false
         }
     }
 
@@ -155,6 +164,7 @@ private struct BookOpeningScene: View, Animatable {
             // A drag from the page's left edge opens the menu.
             let isSun = hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth
             hold = isSun ? .sun(offset: start.x - sun.x) : .air
+            touch?.isTaken = isSun
             return
         }
         if case .sun(let offset) = hold {
@@ -176,64 +186,6 @@ private struct BookOpeningScene: View, Animatable {
             .accessibilityHidden(true)
     }
 
-    /// Over the picture. At large text sizes the date goes under the menu button, where it has the whole width.
-    private var labels: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: HXSpace.sm) {
-                menuButton
-                dateLabel.fixedSize()
-                Spacer(minLength: 0)
-                temperature
-            }
-            VStack(alignment: .leading, spacing: HXSpace.sm) {
-                HStack(spacing: 0) {
-                    menuButton
-                    Spacer(minLength: HXSpace.sm)
-                    temperature
-                }
-                dateLabel.fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, HXSpace.lg)
-        .padding(.top, HXSpace.xs)
-    }
-
-    private var menuButton: some View {
-        Button(action: openMenu) {
-            Image(systemName: "line.3.horizontal")
-                .font(AppFont.body(weight: .semibold))
-                // The circle is a fixed size, so its mark stops growing with it.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
-                .bookPill()
-        }
-        .buttonStyle(.hxPress(.icon))
-        .accessibilityLabel("Open menu")
-        .accessibilitySortPriority(2)
-    }
-
-    /// VoiceOver reads the date and the weather now as one.
-    private var dateLabel: some View {
-        label(dayWords.dateLine)
-            .accessibilityLabel(dayWords.spokenNow)
-            .accessibilitySortPriority(5)
-    }
-
-    @ViewBuilder
-    private var temperature: some View {
-        if let temperature = day.temperature(at: hour) {
-            label(temperature).fixedSize().accessibilityHidden(true)
-        }
-    }
-
-    private func label(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.display(style: .subheadline))
-            .padding(.horizontal, HXSpace.md)
-            .padding(.vertical, HXSpace.xs)
-            .bookPill()
-    }
-
     // MARK: Words
 
     private func words(_ palette: BookPalette, isDay: Bool, _ scale: CGFloat) -> some View {
@@ -246,7 +198,7 @@ private struct BookOpeningScene: View, Animatable {
             }
             .foregroundStyle(palette.text.color())
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Self.gutter)
+            .padding(.horizontal, BookPageParts.gutter)
             .accessibilityElement(children: .ignore)
             // VoiceOver keeps the line that matters. The hours speak for themselves.
             .accessibilityLabel("\(dayWords.greeting). \(dayWords.advice)")
@@ -258,82 +210,16 @@ private struct BookOpeningScene: View, Animatable {
 
             Button("Open today", action: openToday)
                 .buttonStyle(.hxPrimary(.large))
-                .padding(.horizontal, Self.gutter)
+                .padding(.horizontal, BookPageParts.gutter)
                 .padding(.top, HXSpace.md)
                 .accessibilitySortPriority(3)
 
-            // Its place is kept while there is nothing to say, so weather arriving moves nothing.
-            ZStack { foot(palette, isDay: isDay) }
-                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
-                .padding(.horizontal, Self.gutter)
-                .accessibilitySortPriority(1)
+            BookPageFoot(
+                weather: weather, now: day.now, palette: palette, isDay: isDay,
+                choice: oneLine.map { BookPageFoot.Choice(name: "One line a day", choose: $0) }
+            )
+            .padding(.horizontal, BookPageParts.gutter)
+            .accessibilitySortPriority(1)
         }
-    }
-
-    /// A page's side margin (DESIGN.md § Space).
-    private static let gutter: CGFloat = 26
-
-    /// Under the action: whose weather it is and how old, or the way to have some.
-    @ViewBuilder
-    private func foot(_ palette: BookPalette, isDay: Bool) -> some View {
-        switch weather.state {
-        case .none:
-            if weather.needsPermission {
-                Button { Task { await weather.allowLocation() } } label: {
-                    Text("Show the weather here")
-                        .font(AppFont.display(style: .subheadline))
-                        .foregroundStyle(palette.question.color())
-                        .frame(minHeight: HXSpace.rowCompact)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.hxPress(.row))
-            }
-        case .live:
-            credit(palette, isDay: isDay)
-        case .old(let forecast):
-            let age = Text("From \(forecast.fetchedTime(now: day.now))")
-                .font(AppFont.display(style: .footnote))
-                .foregroundStyle(palette.quiet.color())
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: HXSpace.md) {
-                    age.fixedSize()
-                    credit(palette, isDay: isDay)
-                }
-                VStack(spacing: 0) {
-                    age.padding(.top, HXSpace.sm)
-                    credit(palette, isDay: isDay)
-                }
-            }
-        }
-    }
-
-    /// Apple's mark, and the way to its sources.
-    private func credit(_ palette: BookPalette, isDay: Bool) -> some View {
-        let credit = weather.attribution
-        return Button { openURL(credit.legalPageURL) } label: {
-            let mark = AsyncImage(url: isDay ? credit.lightMarkURL : credit.darkMarkURL) { mark in
-                mark.resizable().scaledToFit().frame(height: creditHeight)
-            } placeholder: {
-                Text(credit.serviceName)
-            }
-            let sources = Text("Data sources").underline()
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: HXSpace.sm) {
-                    mark
-                    sources
-                }
-                VStack(spacing: HXSpace.xs) {
-                    mark
-                    sources
-                }
-            }
-            .font(AppFont.display(style: .footnote))
-            .foregroundStyle(palette.quiet.color())
-            .frame(minHeight: HXSpace.rowCompact)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.hxPress(.row))
-        .accessibilityLabel("\(credit.serviceName), data sources")
-        .accessibilityAddTraits(.isLink)
     }
 }
