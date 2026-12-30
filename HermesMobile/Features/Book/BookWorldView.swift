@@ -15,13 +15,20 @@ struct BookWorldView: View {
     let isStirring: Bool
 
     /// Holding them here is what keeps them in memory.
-    @State private var pictures: BookPictures?
+    @State private var loaded: Loaded?
+
+    /// Pictures that finished loading, and the place they show.
+    struct Loaded {
+        let scene: BookScene
+        let land: BookLand
+        let pictures: BookPictures
+    }
 
     var body: some View {
         ZStack {
             BookStillView(
                 scene: scene, land: land, light: light, air: air, lanterns: lanterns,
-                pictures: BookArt.heldPictures(scene, land) ?? pictures
+                pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
             )
             .equatable()
             BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
@@ -31,9 +38,21 @@ struct BookWorldView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: [scene.rawValue, land.rawValue]) {
-            guard let loaded = await BookArt.pictures(scene, land), !Task.isCancelled else { return }
-            pictures = loaded
+            guard let pictures = await BookArt.pictures(scene, land), !Task.isCancelled else { return }
+            loaded = Loaded(scene: scene, land: land, pictures: pictures)
         }
+    }
+
+    /// What to draw now. While a new season loads, the old one may stay, because the house and tree stand
+    /// in the same place. Another scene's picture never does: its sky, lanterns and windows would not line up.
+    static func pictures(for scene: BookScene, _ land: BookLand, held: BookPictures?, loaded: Loaded?) -> BookPictures? {
+        guard let loaded, loaded.scene == scene else { return held }
+        return loaded.land == land ? loaded.pictures : held ?? loaded.pictures
+    }
+
+    /// How far a lantern's light reaches in the whole scene's points: less on a full tree.
+    static func lanternGlowRadius(count: Int) -> CGFloat {
+        count > 60 ? 12 : 15
     }
 }
 
@@ -137,9 +156,10 @@ private struct BookStillView: View, Equatable {
     /// Past 60 they are smaller, and only every fourth one glows, so a full tree stays a tree.
     private func drawLanterns(in context: GraphicsContext) {
         let small = lanterns > 60, size = small ? 0.62 : 1
+        let glowRadius = BookWorldView.lanternGlowRadius(count: lanterns)
         for (index, spot) in BookArt.lanternSpots.prefix(max(0, lanterns)).enumerated() {
             if !small || index.isMultiple(of: 4) {
-                context.fillGlow(at: CGPoint(x: spot.x, y: spot.y + 4), radius: 15, BookTint(255, 196, 110), 0.3 + dark * 0.7)
+                context.fillGlow(at: CGPoint(x: spot.x, y: spot.y + 4), radius: glowRadius, BookTint(255, 196, 110), 0.3 + dark * 0.7)
             }
             var string = Path()
             string.move(to: spot)

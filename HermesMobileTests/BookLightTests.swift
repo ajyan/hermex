@@ -32,6 +32,80 @@ final class BookLightTests: XCTestCase {
         for hour in [0.0, 12] { XCTAssertLessThan(light(at: hour).gold, 0.01) }
     }
 
+    func testAnotherDaysSunTimesGiveTheSameLight() {
+        for hour in stride(from: 0.0, to: 24, by: 0.5) {
+            let expected = light(at: hour)
+            for days in [-2.0, -1, 1] {
+                let moved = BookLight(at: date(hour), sunrise: date(7.3 + 24 * days), sunset: date(16.6 + 24 * days), timeZone: utc)
+                XCTAssertEqual(moved.day, expected.day, accuracy: 0.0001, "hour \(hour), \(days) days off")
+                XCTAssertEqual(moved.gold, expected.gold, accuracy: 0.0001, "hour \(hour), \(days) days off")
+                XCTAssertEqual(moved.isSunUp, expected.isSunUp)
+            }
+        }
+    }
+
+    func testSunTimesMoveByTheReadersDayNotUTCs() throws {
+        // 7 AM and 5 PM in Tokyo fall on two UTC days. The next local noon is full day.
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let noonTomorrow = BookLight(at: date(27), sunrise: date(-2), sunset: date(8), timeZone: tokyo)
+        XCTAssertEqual(noonTomorrow.day, 1)
+        XCTAssertEqual(noonTomorrow.hour, 12, accuracy: 0.001)
+    }
+
+    func testLightHasNoJumpAtMidnight() {
+        // An ordinary night, a far-north summer night, and one where the sun sets after midnight.
+        for (sunrise, sunset) in [(7.3, 16.6), (2.9, 22.6), (2.5, 24.5)] {
+            var last = light(at: 20, sunrise: sunrise, sunset: sunset)
+            for minute in 1...600 {
+                let next = light(at: 20 + Double(minute) / 60, sunrise: sunrise, sunset: sunset)
+                XCTAssertEqual(next.day, last.day, accuracy: 0.03, "sunset \(sunset), minute \(minute)")
+                XCTAssertEqual(next.gold, last.gold, accuracy: 0.04, "sunset \(sunset), minute \(minute)")
+                last = next
+            }
+        }
+        XCTAssertTrue(light(at: 0.25, sunrise: 2.5, sunset: 24.5).isSunUp)
+    }
+
+    func testSunTimesKeepTheirClockAcrossDaylightSaving() throws {
+        // Clocks go forward on 10 March 2030 in New York: that day is 23 hours long.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2030, month: 3, day: day, hour: hour, minute: minute)))
+        }
+        for (hour, minute) in [(6, 20), (7, 0), (12, 0), (18, 0), (21, 0)] {
+            let own = BookLight(at: try at(10, hour, minute), sunrise: try at(10, 6, 20), sunset: try at(10, 18), timeZone: calendar.timeZone)
+            let saved = BookLight(at: try at(10, hour, minute), sunrise: try at(9, 6, 20), sunset: try at(9, 18), timeZone: calendar.timeZone)
+            XCTAssertEqual(saved, own, "\(hour):\(minute)")
+            XCTAssertEqual(saved.hour, Double(hour) + Double(minute) / 60, accuracy: 0.001)
+        }
+    }
+
+    func testTypicalLightFollowsTheSeason() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        // Month, day, then sunrise and sunset in the north and in the south. 10 March changes the clocks.
+        let rows: [(Int, Int, (Double, Double), (Double, Double))] = [
+            (1, 15, (7, 17), (5.5, 20.5)), (3, 10, (6.5, 18.5), (6.5, 18.5)),
+            (7, 15, (5.5, 20.5), (7, 17)), (10, 15, (6.5, 18.5), (6.5, 18.5)),
+        ]
+        for (month, day, north, south) in rows {
+            for (hemisphere, sun) in [(BookLand.Hemisphere.northern, north), (.southern, south)] {
+                func at(_ hour: Double) throws -> Date {
+                    try XCTUnwrap(calendar.date(from: DateComponents(
+                        year: 2030, month: month, day: day, hour: Int(hour), minute: Int(hour * 60) % 60
+                    )))
+                }
+                for hour in [0, 5, 6, 7, 12, 17, 18, 20, 23.5] {
+                    let typical = BookLight.typical(at: try at(hour), hemisphere: hemisphere, timeZone: calendar.timeZone)
+                    let known = BookLight(at: try at(hour), sunrise: try at(sun.0), sunset: try at(sun.1), timeZone: calendar.timeZone)
+                    XCTAssertEqual(typical, known, "month \(month), \(hemisphere), hour \(hour)")
+                }
+                XCTAssertEqual(BookLight.typical(at: try at(12), hemisphere: hemisphere, timeZone: calendar.timeZone).day, 1)
+            }
+        }
+    }
+
     func testSunStandsOnTheReadersClock() throws {
         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let light = BookLight(at: date(3.5), sunrise: date(-2), sunset: date(9), timeZone: tokyo)
@@ -63,6 +137,30 @@ final class BookLightTests: XCTestCase {
             XCTAssertEqual(BookLand.for(date: date, hemisphere: .southern, snowOnGround: false, calendar: calendar), south)
             XCTAssertEqual(BookLand.for(date: date, hemisphere: .northern, snowOnGround: true, calendar: calendar), .winterSnow)
         }
+    }
+
+    // MARK: Pictures
+
+    func testOnlyAPictureOfThisSceneIsDrawn() async throws {
+        func loaded(_ scene: BookScene, _ land: BookLand) async throws -> BookWorldView.Loaded {
+            let pictures = await BookArt.pictures(scene, land)
+            return BookWorldView.Loaded(scene: scene, land: land, pictures: try XCTUnwrap(pictures))
+        }
+        let summer = try await loaded(.wide, .summer), autumn = try await loaded(.wide, .autumn), tree = try await loaded(.tree, .summer)
+        func drawn(held: BookPictures?, loaded: BookWorldView.Loaded?) -> BookPictures? {
+            BookWorldView.pictures(for: .wide, .summer, held: held, loaded: loaded)
+        }
+        XCTAssertNil(drawn(held: nil, loaded: nil))
+        XCTAssertTrue(drawn(held: nil, loaded: summer) === summer.pictures)
+        XCTAssertTrue(drawn(held: nil, loaded: autumn) === autumn.pictures, "The old season stays until the new one loads")
+        XCTAssertTrue(drawn(held: summer.pictures, loaded: autumn) === summer.pictures)
+        XCTAssertNil(drawn(held: nil, loaded: tree), "Another scene never shows")
+        XCTAssertTrue(drawn(held: summer.pictures, loaded: tree) === summer.pictures)
+    }
+
+    func testLanternsGlowLessOnAFullTree() {
+        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 60), 15)
+        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 61), 12)
     }
 
     // MARK: Air
