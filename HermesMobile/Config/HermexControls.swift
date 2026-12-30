@@ -203,6 +203,8 @@ struct HXButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     /// On a glow surface, primary fills with the paper's hue and secondary washes in it.
     @Environment(\.hxPaper) private var paper
+    /// On a page of the book, primary fills with the page's action color.
+    @Environment(\.bookPalette) private var bookPalette
 
     func makeBody(configuration: Configuration) -> some View {
         let isPressed = isEnabled && configuration.isPressed
@@ -232,6 +234,7 @@ struct HXButtonStyle: ButtonStyle {
 
         switch emphasis {
         case .primary:
+            if let bookPalette { return bookPalette.onAction.color() }
             return Self.primaryColors(on: paper).text
         case .secondary:
             if let paper { return paper.glow }
@@ -249,6 +252,7 @@ struct HXButtonStyle: ButtonStyle {
 
         switch emphasis {
         case .primary:
+            if let bookPalette { return bookPalette.action.color() }
             return Self.primaryColors(on: paper).fill
         case .secondary:
             if let paper { return paper.wash.opacity(isPressed ? 1 : 0.8) }

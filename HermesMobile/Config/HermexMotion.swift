@@ -90,6 +90,11 @@ enum HXMotion {
             .delay(1.6 * Double(step) / Double(max(steps, 1)))
     }
 
+    /// The book's sun drifting back to now after the reader lets the hours go. Reduce Motion snaps.
+    static func drift(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.9)
+    }
+
     // MARK: Light
 
     /// A shell of light crossing a card's stars once, as the card comes on top or opens

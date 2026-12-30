@@ -21,6 +21,10 @@ struct ChatDrawerView<ServerMenu: View>: View {
     let serverName: String
     /// Runs an auto-archive pass now ("Clean up old chats"). nil hides the row.
     let onOpen: (ShellPushDestination) -> Void
+    /// Opens the illustrated book.
+    let onOpenBook: () -> Void
+    /// Starts a chat. Set while the book is under the drawer, when closing the drawer leads to no composer.
+    let onNewChat: (() -> Void)?
     /// Opens the sheet of idle chats waiting for a keep-or-archive decision.
     let onReviewArchiveCandidates: () -> Void
     let refresh: () async -> Void
@@ -47,7 +51,19 @@ struct ChatDrawerView<ServerMenu: View>: View {
 
         return VStack(spacing: 0) {
             // Containers (search, selected row) sit 8pt in; their content lines up at 20pt.
-            searchField
+            HStack(spacing: HXSpace.xs) {
+                searchField
+                if let onNewChat {
+                    Button(action: onNewChat) {
+                        Image(systemName: "square.and.pencil")
+                            .font(AppFont.body())
+                            .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.hxPress(.icon))
+                    .accessibilityLabel("New Chat")
+                }
+            }
                 .padding(.horizontal, 8)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
@@ -134,11 +150,26 @@ struct ChatDrawerView<ServerMenu: View>: View {
     @ViewBuilder
     private var navigationRows: some View {
         if dynamicTypeSize.isAccessibilitySize {
+            Button(action: onOpenBook) {
+                HStack(spacing: HXSpace.md) {
+                    bookIcon
+                    Text("Book").font(AppFont.body()).foregroundStyle(Color.hxTextPrimary)
+                }
+                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.hxPress(.row))
+            .padding(.horizontal, 20)
+            .sessionsScreenListRow()
             ForEach(DrawerSection.allCases, id: \.self) { section in
                 drawerRow(section, note: notes[section]) { onOpen(section.destination) }
             }
         } else {
             let sections = DrawerSection.allCases
+            bookTile
+                .padding(.horizontal, HXSpace.sm)
+                .padding(.bottom, HXSpace.sm)
+                .sessionsScreenListRow()
             Grid(horizontalSpacing: HXSpace.sm, verticalSpacing: HXSpace.sm) {
                 ForEach(Array(stride(from: 0, to: sections.count, by: 2)), id: \.self) { start in
                     GridRow {
@@ -155,6 +186,34 @@ struct ChatDrawerView<ServerMenu: View>: View {
             .padding(.bottom, HXSpace.xs)
             .sessionsScreenListRow()
         }
+    }
+
+    /// The book, across the top of the sections. Its mark is a lantern's light on the book's own night, since
+    /// the book wears no paper.
+    private var bookTile: some View {
+        Button(action: onOpenBook) {
+            HStack(spacing: HXSpace.sm) {
+                bookIcon
+                Text("Book")
+                    .font(AppFont.subheadline(weight: .semibold))
+                    .foregroundStyle(Color.hxTextPrimary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, HXSpace.sm)
+            .frame(maxWidth: .infinity, minHeight: HXSpace.row, alignment: .leading)
+            .hxCard(cornerRadius: HXRadius.md)
+            .contentShape(RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous))
+        }
+        .buttonStyle(.hxPress(.card))
+    }
+
+    private var bookIcon: some View {
+        Image(systemName: "book.closed")
+            .font(AppFont.subheadline())
+            .foregroundStyle(BookPalette.night.question.color())
+            .frame(width: 30, height: 30)
+            .background(BookPalette.night.ground.color(), in: RoundedRectangle(cornerRadius: HXRadius.sm, style: .continuous))
+            .accessibilityHidden(true)
     }
 
     /// A section as a tile: its icon in its paper's glow on a wash, its name, and under it the

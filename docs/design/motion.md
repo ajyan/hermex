@@ -26,6 +26,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `reveal` | easeOut 0.35 s | A row or tile arriving as its card comes on top; lists stagger by `rowStagger` (0.08 s) |
 | `pop` | spring 0.4 s, bounce 0.3 | A mark landing: a dot filling (staggered by `dotStagger`, 0.025 s), a star, a seal, a bot's reaction |
 | `draw` | easeInOut 1.2 s | A number counting up or a ring drawing itself, once |
+| `drift` | easeOut 0.9 s | The book's sun, and the light with it, going back to now 1.6 s after he lets the hours go |
 | `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve; each of the mark's three stars starts a third of the clock after the last |
 | `wake` | easeOut 1.1 s | One shell of light crossing a card's stars (`.hxWake`): a card coming on top, a card opening |
 | `spark` | smooth 0.4 s | A point of light crossing from one thing to another (`HXSparkFlight`), or hopping between the fan's marks |

@@ -397,6 +397,26 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertTrue(store.load(for: second).isEmpty)
     }
 
+    func testOnlyServerRemovalDropsItsBookSwitch() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let first = try XCTUnwrap(URL(string: "https://a.test"))
+        let second = try XCTUnwrap(URL(string: "https://b.test"))
+        let settings = BookSettings()
+        defer { [first, second].forEach(settings.remove) }
+        for server in [first, second] {
+            UserDefaults.standard.set(false, forKey: BookSettings.opensOnBookKey(for: server))
+        }
+
+        await manager.signOut()
+        XCTAssertFalse(settings.opensOnBook(for: first), "his choice is there when he signs back in")
+
+        await manager.removeServer(bAccount)
+        XCTAssertTrue(settings.opensOnBook(for: second))
+        XCTAssertFalse(settings.opensOnBook(for: first))
+    }
+
     func testSignOutAndServerRemovalDropOnlyTheirModuleHomes() async throws {
         let keychain = InMemoryKeychainStore()
         let registry = ServerRegistry.inMemory(keychain: keychain)

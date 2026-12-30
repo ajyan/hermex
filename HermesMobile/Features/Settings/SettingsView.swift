@@ -163,6 +163,13 @@ struct SettingsView: View {
                     SettingsFootnote(String(localized: "Bot Mode is unfinished. It adds a Bots row to the Agent section above for your direct Hermes bots. Each server’s Hermes connection is available with it off."))
                 }
 
+                if !isHermesServer {
+                    SettingsCard(title: String(localized: "Book")) {
+                        BookSettingsSection(server: server)
+                            .id(server)
+                    }
+                }
+
                 SettingsCard(title: String(localized: "Appearance")) {
                     SettingsPickerRow(
                         title: String(localized: "Theme"),

@@ -46,6 +46,7 @@ Named in `Config/HermexStyle.swift`. Every tool step wears `.tool` (`HermexPaper
 | Workouts, the runs, walks and yoga Garmin recorded or he logged, lifts, a lift's cue diagram (its muscle and cue marks), coach notes and proposals, Sleep (its Brief card, the Sleep screen and trends, Body's sleep row) | `.training` | `video` |
 | Feedback inbox | `.feedback` | `notes` |
 | Drawer sections, in order: Daily Brief, People, Brain, Interview prep, Goals, Body, Meals, Money (`DrawerSection`) | `opener`, `BrainModuleID.people.paper`, `.knowledge`, `.prep` (`orchid`, also on its Brain home row), `.goals` (`book`, the one hue free in the drawer; each goal keeps its own `GoalPaper`), `.training`, `.meal` (`reading`), `.money`: each a different hue. The tools (Projects, Tasks, Kanban, Skills, Memory, Usage, Feedback) are not drawer rows: they sit in Settings' Tools card | |
+| The book: its tile in the drawer (`ChatDrawerView.bookTile`) | none; `BookPalette.night`, its question gold on its ground | The book uses no papers (DESIGN.md § The book) |
 
 ## Shared papers
 

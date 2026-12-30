@@ -411,6 +411,157 @@ final class ShellNavigationStateTests: XCTestCase {
         XCTAssertEqual(citation?.destination, .brainRoute(.page(.wiki, "prompt-caching")))
     }
 
+    // MARK: - The book
+
+    func testAPlainLaunchOpensTheBook() {
+        let state = ShellNavigationState.opening(isLaunch: true, somethingPending: false, opensOnBook: true)
+        XCTAssertTrue(state.isBookOpen)
+        XCTAssertFalse(state.isDrawerOpen)
+        XCTAssertTrue(state.coversChat, "the chat under the book must not take the keyboard")
+    }
+
+    func testALaunchWithSomethingPendingGoesStraightToIt() {
+        for opensOnBook in [true, false] {
+            let state = ShellNavigationState.opening(isLaunch: true, somethingPending: true, opensOnBook: opensOnBook)
+            XCTAssertFalse(state.isBookOpen)
+            XCTAssertFalse(state.isDrawerOpen)
+        }
+    }
+
+    func testTheMenuOpensWhenTheBookIsOffOrTheServerChanged() {
+        for (isLaunch, opensOnBook) in [(true, false), (false, true), (false, false)] {
+            let state = ShellNavigationState.opening(isLaunch: isLaunch, somethingPending: false, opensOnBook: opensOnBook)
+            XCTAssertFalse(state.isBookOpen)
+            XCTAssertTrue(state.isDrawerOpen)
+        }
+    }
+
+    func testClosingTheMenuReturnsToTheBook() {
+        var state = onTheBook()
+        state.isDrawerOpen = true
+        XCTAssertTrue(state.showsBook)
+        state.isDrawerOpen = false
+        XCTAssertTrue(state.isBookOpen)
+    }
+
+    func testAScreenOpenedFromTheMenuClosesTheBookAndReturnsToTheMenu() {
+        var state = onTheBook()
+        state.isDrawerOpen = true
+        state.beginDrawerPush(.goals)
+        XCTAssertTrue(state.isBookOpen, "the drawer closes over the book, not the chat")
+
+        state.finishDrawerPush()
+        XCTAssertFalse(state.isBookOpen)
+        XCTAssertTrue(state.showsBook, "drawn until the screen covers it")
+        XCTAssertTrue(state.returnsToDrawer)
+
+        state.rootWasCovered()
+        XCTAssertFalse(state.showsBook)
+        state.path = []
+        XCTAssertTrue(state.returnsToDrawer)
+    }
+
+    func testAScreenBackedOutOfMidSlideLeavesNoBookBehind() {
+        var state = onTheBook()
+        state.pushFromDrawer(.goals)
+        state.path = []
+        XCTAssertFalse(state.showsBook)
+    }
+
+    func testOpenTodayComesBackToTheBook() {
+        var state = onTheBook()
+        state.push(.dailyDeck)
+        XCTAssertFalse(state.returnsToDrawer)
+        state.path = []
+        XCTAssertTrue(state.isBookOpen)
+    }
+
+    func testTheMenuOpensTheBookOnItsFirstPage() {
+        var state = ShellNavigationState()
+        state.isDrawerOpen = true
+        let revision = state.bookRevision
+        XCTAssertTrue(state.changeRootUnderDrawer { $0.openBook() }, "the drawer is still to be closed over it")
+        XCTAssertTrue(state.isBookOpen)
+        XCTAssertEqual(state.bookRevision, revision + 1)
+        XCTAssertTrue(state.isOnBareNewChat, "the chat under the book is untouched")
+    }
+
+    func testLinksStillReachTheirTargetsOverTheBook() {
+        var chat = onTheBook()
+        chat.select(SessionSummary(sessionId: "s1"))
+        XCTAssertFalse(chat.showsBook)
+        XCTAssertEqual(chat.selectedSessionID, "s1")
+
+        var newChat = onTheBook()
+        newChat.select(PendingNewChatRoute(autoStartsVoiceInput: true))
+        XCTAssertFalse(newChat.showsBook)
+        XCTAssertFalse(newChat.coversChat)
+
+        var screen = onTheBook()
+        screen.showOnly(.meals)
+        XCTAssertEqual(screen.path, [.meals])
+    }
+
+    func testNewChatLeavesTheBook() {
+        var state = onTheBook()
+        state.closeBook()
+        XCTAssertFalse(state.coversChat)
+    }
+
+    func testDeletingTheChatUnderTheBookKeepsTheBook() {
+        var state = ShellNavigationState()
+        state.select(SessionSummary(sessionId: "s1"))
+        state.openBook()
+        state.isDrawerOpen = true
+        state.remove(sessionID: "s1")
+        XCTAssertTrue(state.isBookOpen)
+        XCTAssertTrue(state.isDrawerOpen)
+    }
+
+    func testOnlyTheMenuAndTheBookAreHome() {
+        var state = onTheBook()
+        XCTAssertTrue(state.isAtHome)
+        state.push(.dailyDeck)
+        XCTAssertFalse(state.isAtHome)
+
+        state = ShellNavigationState()
+        XCTAssertFalse(state.isAtHome, "in a chat")
+        state.isDrawerOpen = true
+        XCTAssertTrue(state.isAtHome)
+    }
+
+    func testOnlyTheFirstReturnOfADayIsNew() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        func at(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2030, month: 2, day: day, hour: hour)))
+        }
+        var gate = BookDayGate(enteredAt: try at(1, 7), calendar: calendar)
+        XCTAssertFalse(gate.isFirstReturn(at: try at(1, 23)))
+        XCTAssertTrue(gate.isFirstReturn(at: try at(2, 6)))
+        XCTAssertFalse(gate.isFirstReturn(at: try at(2, 7)))
+    }
+
+    func testTheBookSwitchIsPerServerAndOnByDefault() throws {
+        let suite = "book-settings-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let one = URL(string: "https://one.example.test")!, two = URL(string: "https://two.example.test")!
+        let settings = BookSettings(defaults: defaults)
+        XCTAssertTrue(settings.opensOnBook(for: one))
+
+        defaults.set(false, forKey: BookSettings.opensOnBookKey(for: one))
+        XCTAssertFalse(settings.opensOnBook(for: one))
+        XCTAssertTrue(settings.opensOnBook(for: two))
+
+        settings.remove(for: one)
+        XCTAssertTrue(settings.opensOnBook(for: one))
+    }
+
+    private func onTheBook() -> ShellNavigationState {
+        .opening(isLaunch: true, somethingPending: false, opensOnBook: true)
+    }
+
     // MARK: - Covered chat stream
 
     @MainActor

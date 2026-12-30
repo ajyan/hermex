@@ -11,10 +11,12 @@ struct BookHour: Codable, Equatable {
     /// What the hour brings down, whatever its condition calls it.
     var precipitationMM = 0.0
 
-    /// The temperature in the reader's own unit, such as "32°F".
-    func temperature(locale: Locale = .current) -> String {
+    /// The temperature in the reader's own unit, such as "32°F", or "32°" when `width` is narrow.
+    func temperature(
+        locale: Locale = .current, width: Measurement<UnitTemperature>.FormatStyle.UnitWidth = .abbreviated
+    ) -> String {
         Measurement(value: celsius, unit: UnitTemperature.celsius).formatted(
-            .measurement(width: .abbreviated, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))
+            .measurement(width: width, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))
                 .locale(locale)
         )
     }
@@ -244,6 +246,8 @@ final class BookWeatherModel {
     /// Location was never asked for. The page offers one button, which calls `allowLocation()`.
     private(set) var needsPermission = false
     private(set) var attribution = BookAttribution.appleWeather
+    /// Which half of the earth the forecast is for, so its season is right. Northern until a place is known.
+    private(set) var hemisphere = BookLand.Hemisphere.northern
 
     private let key: String
     private let forecaster: any BookForecasting
@@ -353,6 +357,7 @@ final class BookWeatherModel {
 
     private func show(_ saved: Saved) {
         attribution = saved.attribution
+        hemisphere = saved.latitude < 0 ? .southern : .northern
         let age = age(of: saved.forecast)
         // A negative age means the clock moved back, so nothing says how old this is.
         let isFresh = age >= 0 && age <= 2 * 3600 && saved.forecast.isFetched(onTheDayOf: now())

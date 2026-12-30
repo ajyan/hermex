@@ -63,6 +63,23 @@ final class BookAdviceTests: XCTestCase {
         XCTAssertEqual(line([:], wet: [3: 0.09]), "Clear all day.")
     }
 
+    func testAForecastThatStopsBeforeMidnightPromisesOnlyForNow() {
+        // From 9 AM: 14 more hours reach 11 PM, whose hour ends at midnight.
+        XCTAssertEqual(line([:], through: 14), "Clear all day.")
+        XCTAssertEqual(line([:], through: 13), "Clear for now.")
+        XCTAssertEqual(line([3: BookAir(cloud: 0.9)], through: 13), "Dry for now.")
+        XCTAssertEqual(line([-2: BookAir(rain: 1)], through: 13), "Dry for now.")
+        XCTAssertEqual(line([:], missing: 8), "Clear for now.")
+        XCTAssertEqual(line([4: BookAir(rain: 1)], through: 5), "Take an umbrella.")
+    }
+
+    func testAnEveningIsNotAllDay() {
+        // 12 hours on from 9 AM is 9 PM.
+        XCTAssertEqual(line([:], hoursOn: 12), "Clear tonight.")
+        XCTAssertEqual(line([14: BookAir(cloud: 0.9)], hoursOn: 12), "Dry tonight.")
+        XCTAssertEqual(line([:], through: 13, hoursOn: 12), "Clear for now.")
+    }
+
     func testSleetIsNotCalledSnow() {
         let sleet = BookAir(rain: 0.4, snow: 0.3)
         XCTAssertEqual(line([6: sleet]), "Sleet from 3\u{202F}PM. Watch your step.")
@@ -75,15 +92,16 @@ final class BookAdviceTests: XCTestCase {
         XCTAssertEqual(BookAdvice.line(for: forecast, now: now, locale: locale), "")
     }
 
-    /// Hours from 3 before now to 30 after, clear and mild but for those named by their distance from now.
-    private func line(_ airs: [Int: BookAir], celsius: Double = 10, wet: [Int: Double] = [:]) -> String {
+    /// Hours from 3 before now to `through` after, but `missing`, clear and mild but for those named by their distance from now.
+    private func line(_ airs: [Int: BookAir], celsius: Double = 10, wet: [Int: Double] = [:],
+                      through last: Int = 30, missing: Int? = nil, hoursOn: Int = 0) -> String {
         let forecast = BookForecast(
-            hours: (-3...30).map {
+            hours: (-3...last).filter { $0 != missing }.map {
                 BookHour(date: now + Double($0) * 3600, celsius: celsius, air: airs[$0] ?? BookAir(),
                          precipitationMM: wet[$0] ?? 0)
             },
             sunrise: now, sunset: now, fetchedAt: now, timeZoneID: "Asia/Tokyo", snowOnGround: false
         )
-        return BookAdvice.line(for: forecast, now: now + 600, locale: locale)
+        return BookAdvice.line(for: forecast, now: now + 600 + Double(hoursOn) * 3600, locale: locale)
     }
 }

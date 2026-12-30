@@ -73,6 +73,7 @@ struct ChatShellView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var wasBackgrounded = false
+    @State private var bookDay = BookDayGate()
     /// Bumped by the top-bar call button; the chat on screen starts a call when it changes.
     @State private var callRequest = 0
     @State private var foregroundRefresh = SessionListForegroundRefresh()
@@ -149,6 +150,7 @@ struct ChatShellView: View {
         requestedScreen: Binding<ShellPushDestination?> = .constant(nil),
         pendingBotDestination: Binding<BotDestination?> = .constant(nil),
         pendingWebuiPush: Binding<WebuiPushDestination?> = .constant(nil),
+        isLaunch: Bool = false,
         draftStore: ChatDraftStore? = nil
     ) {
         self.authManager = authManager
@@ -163,16 +165,17 @@ struct ChatShellView: View {
         _requestedScreen = requestedScreen
         _pendingBotDestination = pendingBotDestination
         _pendingWebuiPush = pendingWebuiPush
-        // The app opens on the drawer, which is home (DESIGN.md § Screens), unless something asked
-        // for a chat, a screen or a session (an intent, a widget, a notification, a share). It is
-        // open from the first frame, so the new chat under it never takes the keyboard.
-        let opensOnHome = requestedNewChat.wrappedValue == nil && requestedScreen.wrappedValue == nil
-            && pendingBotDestination.wrappedValue == nil && pendingDeepLinkedSessionID.wrappedValue == nil
-            && pendingSharedImport.wrappedValue == nil && pendingWebuiPush.wrappedValue == nil
-        var navigation = ShellNavigationState()
-        navigation.isDrawerOpen = opensOnHome
+        // The app opens on the book, or on the drawer when the book is off (DESIGN.md § Screens), unless
+        // something asked for a chat, a screen or a session (an intent, a widget, a notification, a share).
+        // Either is there from the first frame, so the new chat under it never takes the keyboard.
+        let somethingPending = requestedNewChat.wrappedValue != nil || requestedScreen.wrappedValue != nil
+            || pendingBotDestination.wrappedValue != nil || pendingDeepLinkedSessionID.wrappedValue != nil
+            || pendingSharedImport.wrappedValue != nil || pendingWebuiPush.wrappedValue != nil
+        let navigation = ShellNavigationState.opening(
+            isLaunch: isLaunch, somethingPending: somethingPending, opensOnBook: BookSettings().opensOnBook(for: server)
+        )
         _navigation = State(initialValue: navigation)
-        _hasOpenedDrawer = State(initialValue: opensOnHome)
+        _hasOpenedDrawer = State(initialValue: navigation.isDrawerOpen)
         _viewModel = State(initialValue: SessionListViewModel(server: server))
         _drawerNotes = State(initialValue: DrawerNotesModel(loader: APIClientDrawerNotesLoader(server: server)))
         _drawerStatus = State(initialValue: AtlasStatusDrawerModel(
@@ -210,6 +213,7 @@ struct ChatShellView: View {
                 if phase == .active, wasBackgrounded {
                     Task { await prefetchBrief() }
                     wasBackgrounded = false
+                    openBookOnNewDay()
                     // Back on home: what each section holds may have changed while away.
                     if navigation.isDrawerOpen, !viewModel.isViewingCachedData {
                         drawerNotes.refreshIfStale()
@@ -525,10 +529,20 @@ struct ChatShellView: View {
 
     // MARK: - Shell
 
+    /// The first return to the app on a new day opens the book, if he left from the menu or the book and
+    /// nothing else was asked for.
+    private func openBookOnNewDay() {
+        guard bookDay.isFirstReturn(at: .now), navigation.isAtHome, BookSettings().opensOnBook(for: server),
+              requestedNewChat == nil, requestedScreen == nil, pendingBotDestination == nil,
+              pendingDeepLinkedSessionID == nil, pendingSharedImport == nil, pendingWebuiPush == nil else { return }
+        navigation.openBook()
+    }
+
     private var shellContainer: some View {
         DrawerContainer(
             isOpen: navigation.isDrawerOpen,
             canEdgeOpen: navigation.path.isEmpty && isRootVisible,
+            edgeOnly: navigation.isBookOpen,
             willOpen: { if !hasOpenedDrawer { hasOpenedDrawer = true } },
             setOpen: setDrawerOpen
         ) {
@@ -553,8 +567,14 @@ struct ChatShellView: View {
                 .environment(\.shellHomeIsOpen, navigation.coversChat)
                 .environment(\.openBrainRoute, brainRouteOpener)
                 .toolbar { shellToolbar }
+                .toolbar(navigation.showsBook ? Visibility.hidden : .automatic, for: .navigationBar)
+                .accessibilityHidden(navigation.showsBook)
+                .overlay { book }
                 .onAppear { isRootVisible = true }
-                .onDisappear { isRootVisible = false }
+                .onDisappear {
+                    isRootVisible = false
+                    navigation.rootWasCovered()
+                }
                 .navigationDestination(for: ShellPushDestination.self) { destination in
                     pushedView(destination)
                         .zoomDestination(destination, in: zoomNamespace)
@@ -586,6 +606,14 @@ struct ChatShellView: View {
         // A new root also drops screens ChatView pushed outside the typed path.
         .id(navigation.rootRevision)
         .background(Color.hxCanvas.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private var book: some View {
+        if navigation.showsBook {
+            BookView(server: server, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) })
+                .id(navigation.bookRevision)
+        }
     }
 
     @ViewBuilder
@@ -949,6 +977,11 @@ struct ChatShellView: View {
         }
     }
 
+    /// Set while the book is under the menu: closing the menu leads back to the book, not to a composer.
+    private var newChatFromMenu: (() -> Void)? {
+        navigation.isBookOpen && !viewModel.isViewingCachedData ? { openNewChat() } : nil
+    }
+
     /// A drawer row opening its screen: the drawer closes on `panel`, then the screen pushes,
     /// so only one surface moves at a time (DESIGN.md § Motion).
     private func openFromDrawer(_ destination: ShellPushDestination) {
@@ -1009,6 +1042,8 @@ struct ChatShellView: View {
             actions: sessionRowActions(),
             serverName: authManager.activeServer?.displayName ?? server.host() ?? server.absoluteString,
             onOpen: openFromDrawer,
+            onOpenBook: { changeRoot { $0.openBook() } },
+            onNewChat: newChatFromMenu,
             onReviewArchiveCandidates: { isPresentingArchiveReview = true },
             refresh: { await refreshSessionsAndActiveProfile() }
         ) {
@@ -1147,7 +1182,7 @@ struct ChatShellView: View {
             searchSessions: openSearchFromKeyboard,
             openChat: openChatFromKeyboard(atPosition:),
             openAdjacentChat: openAdjacentChatFromKeyboard(offset:),
-            isDrawerOpen: navigation.isDrawerOpen,
+            isDrawerOpen: navigation.isDrawerOpen || navigation.isBookOpen,
             canArchiveChat: openChatSession.map {
                 SessionRowActionPolicy.canArchive($0, isViewingCachedData: viewModel.isViewingCachedData)
                     && !viewModel.isMutating($0)
@@ -1644,9 +1679,9 @@ struct ChatShellView: View {
     /// In-app New Chat (the header button, ⌘N). A project's own screen starts chats
     /// in that project (#875); system entry points never inherit one.
     private func openNewChat() {
-        // Home sits over an untouched new chat: New Chat uncovers it rather than making another.
+        // Home and the book sit over an untouched new chat: New Chat uncovers it rather than making another.
         if navigation.isOnBareNewChat {
-            setDrawerOpen(false)
+            changeRoot { $0.closeBook() }
             return
         }
         selectDestination(PendingNewChatRoute())
@@ -1732,7 +1767,10 @@ struct ChatShellView: View {
         let profile = mockProfile
         guard profile.store.profile != nil, !navigation.isOnMockChat, await profile.leave() else { return }
         await viewModel.loadActiveProfile()
-        if navigation.isOnBareNewChat { selectDestination(PendingNewChatRoute()) }
+        guard navigation.isOnBareNewChat else { return }
+        let wasOnBook = navigation.isBookOpen
+        selectDestination(PendingNewChatRoute())
+        if wasOnBook { navigation.openBook() }
     }
 
     private func selectSession(_ session: SessionSummary) {
@@ -1795,6 +1833,23 @@ struct ChatShellView: View {
         navigation.remove(sessionID: session.sessionId)
     }
 
+}
+
+/// Notices the first return to the app on a new day. The day counts from when he last came in, so a night that
+/// ran past midnight is still followed by a new day.
+struct BookDayGate {
+    private var lastEntry: Date
+    private let calendar: Calendar
+
+    init(enteredAt date: Date = .now, calendar: Calendar = .current) {
+        lastEntry = date
+        self.calendar = calendar
+    }
+
+    mutating func isFirstReturn(at date: Date) -> Bool {
+        defer { lastEntry = date }
+        return !calendar.isDate(lastEntry, inSameDayAs: date)
+    }
 }
 
 /// Orders the shell's cold-start load: the session rows and a pending deep link

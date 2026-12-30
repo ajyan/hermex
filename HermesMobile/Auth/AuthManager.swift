@@ -452,6 +452,7 @@ final class AuthManager {
         AtlasWidgetGoalsStore().remove(for: serverURL)
         PhoneAccessSettings(server: serverURL).forget()
         AutoArchiveStore().remove(for: serverURL)
+        BookSettings().remove(for: serverURL)
         await ChatDraftStore.shared.discardBotDrafts(server: serverURL)
         // A Hermes server has no push pairing until #706, so the relay is never called for one.
         if account.kind == .webui { await PushRegistrar.shared?.forget(for: serverURL) }

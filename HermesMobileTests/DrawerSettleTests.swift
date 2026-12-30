@@ -22,6 +22,13 @@ final class DrawerSettleTests: XCTestCase {
         XCTAssertTrue(DrawerSettle.allowsOpenDrag(startX: 180, translationX: 30, pathIsEmpty: true, startsOnSidewaysScroller: false))
     }
 
+    func testOverTheBookOnlyTheEdgeOpensTheMenu() {
+        for (x, opens) in [(0.0, true), (24, true), (25, false), (180, false)] {
+            XCTAssertEqual(DrawerSettle.allowsOpenDrag(startX: x, translationX: 30, pathIsEmpty: true, edgeOnly: true,
+                                                       startsOnSidewaysScroller: false), opens, "from \(x)")
+        }
+    }
+
     func testPushedScreensKeepTheBackSwipe() {
         XCTAssertFalse(DrawerSettle.allowsOpenDrag(startX: 10, translationX: 30, pathIsEmpty: false, startsOnSidewaysScroller: false))
         XCTAssertFalse(DrawerSettle.allowsOpenDrag(startX: 180, translationX: 30, pathIsEmpty: false, startsOnSidewaysScroller: false))

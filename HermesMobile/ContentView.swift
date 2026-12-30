@@ -22,6 +22,8 @@ struct ContentView: View {
     /// The share that alert offers to discard; nil for a new chat or session link.
     @State private var unroutableShare: SharedImportReservation?
     @State private var didCheckInitialPendingShare = false
+    /// A server's screens have shown since launch, so a server switch isn't taken for one.
+    @State private var hasOpenedShell = false
     @State private var intentRouter = AppIntentRouter.shared
     @AppStorage(BotModeGate.isEnabledKey) private var isBotModeEnabled = false
 
@@ -130,8 +132,10 @@ struct ContentView: View {
                 requestedNewChat: $pendingNewChatRequest,
                 requestedScreen: $pendingScreen,
                 pendingBotDestination: $pendingBotDestination,
-                pendingWebuiPush: $pendingWebuiPush
+                pendingWebuiPush: $pendingWebuiPush,
+                isLaunch: !hasOpenedShell
             )
+            .onAppear { hasOpenedShell = true }
             .environment(\.dictationServer, server)
             .environment(\.transcriptServerOrigin, server)
             #if DEBUG

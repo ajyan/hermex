@@ -34,8 +34,22 @@ enum BookAdvice {
         if let damp = ahead.first(where: isWet) {
             return damp.celsius < 0 ? "Maybe a few flakes today." : "Maybe a few drops today."
         }
-        if day.contains(where: isWet) { return "Dry for the rest of the day." }
+        let knowsTheDay = reachesMidnight(forecast, from: now, calendar: calendar)
+        if day.contains(where: isWet) { return knowsTheDay ? "Dry for the rest of the day." : "Dry for now." }
         let isClear = day.allSatisfy { $0.air.cloud < 0.5 && $0.air.fog < 0.3 }
-        return isClear ? "Clear all day." : "Dry all day."
+        let isEvening = calendar.component(.hour, from: now) >= 17
+        let span = knowsTheDay ? (isEvening ? "tonight" : "all day") : "for now"
+        return "\(isClear ? "Clear" : "Dry") \(span)."
+    }
+
+    /// Whether the forecast has every hour from `now` to the end of the day. A saved one can stop short.
+    private static func reachesMidnight(_ forecast: BookForecast, from now: Date, calendar: Calendar) -> Bool {
+        guard let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return false }
+        var known = now
+        while known < midnight {
+            guard let hour = forecast.hour(covering: known) else { return false }
+            known = hour.date + 3600
+        }
+        return true
     }
 }

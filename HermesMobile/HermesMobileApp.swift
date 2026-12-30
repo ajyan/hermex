@@ -9,7 +9,7 @@ struct HermexSceneActions {
     let openChat: (_ position: Int) -> Void
     /// Opens the chat `offset` rows from the selected one, wrapping at the ends.
     let openAdjacentChat: (_ offset: Int) -> Void
-    /// True while the drawer covers the chat, so Esc closes it instead of
+    /// True while the drawer or the book covers the chat, so Esc closes it instead of
     /// stopping the chat's response.
     var isDrawerOpen = false
     /// Archives the open chat, with the drawer row's rules (`SessionRowActionPolicy`).

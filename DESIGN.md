@@ -75,8 +75,9 @@ A page is **night** or **day** by the light in its picture, not by the phone's a
 | Question | `#FFD9A0` | `#7A3520` |
 | Main action, and its text | `#FFD9A0`, `#2A1C10` | `#7A3520`, `#FFFFFF` |
 | Field | `#2C3060` | `#FFFFFF` |
+| Weather marks: cloud, sun, drop | `#B9B4DA`, `#FFD27A`, `#A9D0FF` | `#7682A0`, `#B86A0A`, `#2F74B8` |
 
-All text clears 4.5:1 on its ground in every season, weather and hour. Labels over a picture sit on a dark pill. The book uses no papers and no Nous blue; the main action's color is its only tint.
+All text clears 4.5:1 on its ground in every season, weather and hour, and the weather marks 3:1 (`BookPaletteTests`). Labels over a picture are white on a dark pill (`#161838` at 78%, `.bookPill()`). The tokens are `BookPalette`; a page sets `\.bookPalette`, which gives `HXButtonStyle`'s primary the main action's color. The book uses no papers and no Nous blue; the main action's color is its only tint.
 
 ### How it moves
 
@@ -162,8 +163,8 @@ Add a new kind of object to the object key, `Config/HermexStyle.swift` and `Obje
 
 ### Screens
 
-- **What opens first.** The book, unless something asked for a chat or a screen (an intent, a widget, a notification, a share). Until the book ships, the menu opens first.
-- **The menu** (`ChatDrawerView`) slides in from the left edge: search, the modules as tiles that each carry the one fact that matters now, Pinned and Recents, then Status and Settings. Back out of a screen it opened returns to it.
+- **What opens first.** The book, unless something asked for a chat or a screen (an intent, a widget, a notification, a share) or he turned it off in Settings, when the menu opens. The first return on a new day opens it again if he left from the menu or the book. After a server switch, the menu opens.
+- **The menu** (`ChatDrawerView`) slides in from the left edge: search, the book, the modules as tiles that each carry the one fact that matters now, Pinned and Recents, then Status and Settings. Back out of a screen it opened returns to it.
 - **Module home.** The same order on every module: **Now** (one glow card), **Needs you** (only when something waits), **This week** (dots), then the rest.
 - **The deck.** One card at a time, with pips under the header. Each card is a kicker, a headline, the words and the foot. Writing happens in one sheet (`DeckWritingSheet`) with the mic as its largest control. A question the book asks is not also a card.
 - **Chat.** Flat and neutral. Objects in it are the only color. The composer is a pill that grows while typing and shrinks back on send.
