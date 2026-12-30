@@ -78,6 +78,7 @@ struct BookView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in turner.finishNow() }
         .onAppear {
             isShowing = true
+            model.isUp = true
             // Coming back from a screen over the book is not opening it.
             guard !isOpen else { return }
             isOpen = true
@@ -89,6 +90,7 @@ struct BookView: View {
         }
         .onDisappear {
             isShowing = false
+            model.isUp = false
             turner.finishNow()
             model.leftBook()
         }
@@ -159,14 +161,11 @@ struct BookView: View {
     private func turn(_ step: Int) { pages.turn(step) }
 
     private func turned(from page: BookPageKind) {
-        let kinds = model.pages, current = turner.pager.current
         model.turned(from: page)
         model.leaveQuestion()
         // An entrance it cut short is not taken up again.
         turner.touch.shares[page] = nil
         if isOpen { AccessibilityNotification.ScreenChanged().post() }
-        guard let before = kinds.firstIndex(of: page), let now = kinds.firstIndex(of: current), now > before else { return }
-        Task { await model.usedPages() }
     }
 
     /// The arrows turn the page while no field has them and nothing lies over it.

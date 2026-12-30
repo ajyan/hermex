@@ -167,15 +167,18 @@ struct ChatShellView: View {
         _requestedScreen = requestedScreen
         _pendingBotDestination = pendingBotDestination
         _pendingWebuiPush = pendingWebuiPush
-        // The app opens on the book, or on the drawer when the book is off (DESIGN.md § Screens), unless
+        // The app opens on the drawer, or on the book once he has turned that on (DESIGN.md § Screens), unless
         // something asked for a chat, a screen or a session (an intent, a widget, a notification, a share).
         // Either is there from the first frame, so the new chat under it never takes the keyboard.
         let somethingPending = requestedNewChat.wrappedValue != nil || requestedScreen.wrappedValue != nil
             || pendingBotDestination.wrappedValue != nil || pendingDeepLinkedSessionID.wrappedValue != nil
             || pendingSharedImport.wrappedValue != nil || pendingWebuiPush.wrappedValue != nil
-        let navigation = ShellNavigationState.opening(
-            isLaunch: isLaunch, somethingPending: somethingPending, opensOnBook: BookSettings().opensOnBook(for: server)
-        )
+        var opensOnBook = BookSettings().opensOnBook(for: server)
+        #if DEBUG
+        // A `--book-day` launch is there to show it.
+        if BookSample.launch != nil { opensOnBook = true }
+        #endif
+        let navigation = ShellNavigationState.opening(isLaunch: isLaunch, somethingPending: somethingPending, opensOnBook: opensOnBook)
         _navigation = State(initialValue: navigation)
         _hasOpenedDrawer = State(initialValue: navigation.isDrawerOpen)
         _viewModel = State(initialValue: SessionListViewModel(server: server))
@@ -209,8 +212,8 @@ struct ChatShellView: View {
             .environment(dailyAsk)
             .environment(book)
             .modifier(BookSync(model: book))
-            .onChange(of: book.book?.herPaused) { before, _ in
-                if before != nil { Task { await GoalsWidgetSync.herPauseChanged(server: server) } }
+            .onChange(of: book.book?.herPaused) { before, isPaused in
+                if before != nil || isPaused == true { Task { await GoalsWidgetSync.herPauseChanged(server: server) } }
             }
             .task(id: [book.isHerPaused, book.isHerPauseHeard, scenePhase == .active]) {
                 let client = APIClientDailyDeckAdapter(apiClient: APIClient(baseURL: server))

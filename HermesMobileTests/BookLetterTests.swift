@@ -718,6 +718,54 @@ final class BookLetterTests: XCTestCase {
         XCTAssertTrue(store.drafts(for: home).isEmpty)
     }
 
+    /// The same for the letter, put away as he paused: another phone's has gone to the Mac meanwhile.
+    func testALetterFinishedAfterAnotherKeepsItsOwnQuestion() async throws {
+        let model = await launch()
+        try XCTUnwrap(model.draft(on: .letter)).text = "The first snow"
+        await model.pauseHer(true)
+        server.has([BookAnswer(card: "letter", text: "Bread.", question: "What did you bake?")], on: today)
+        await model.pauseHer(false)
+        await model.sync()
+        let late = try XCTUnwrap(model.draft(on: .letter))
+        XCTAssertEqual(late.text, "The first snow")
+        await model.finish(late)
+        let letter = try XCTUnwrap(filed)
+        XCTAssertEqual(letter.question, "What did you bake?")
+        XCTAssertEqual(letter.text, "Bread.\n\nWhat is worth waiting for?\nThe first snow", "one file, each under its own question")
+        XCTAssertNil(server.stored[today]?.answers.first { $0.card == "line" }?.lines, "never the journal")
+        XCTAssertTrue(store.drafts(for: home).isEmpty && store.putAway(for: home).isEmpty)
+    }
+
+    /// Two phones, each with an answer of its own before it has heard of the other.
+    func testTwoPhonesAnswersToTwoQuestionsEachKeepTheirs() async throws {
+        let model = await launch()
+        server.has([
+            BookAnswer(card: "question", text: "Snow.", question: "What waited outside?"),
+            BookAnswer(card: "us", text: "Soup.", question: "What did you cook?"),
+        ], on: today)
+        let mine = try [XCTUnwrap(model.draft(on: .question)), XCTUnwrap(model.draft(on: .us))]
+        (mine[0].text, mine[1].text) = ("The bus.", "On the stairs.")
+        // Both saved here while the Mac is away, so that they meet the others in one joining.
+        server.failure = FakeServer.offline
+        for draft in mine { await model.finish(draft) }
+        server.failure = nil
+        await model.sync()
+        let answers = try XCTUnwrap(server.stored[today]).answers
+        XCTAssertEqual(answers.first { $0.card == "question" }?.text, "Snow.")
+        XCTAssertEqual(answers.first { $0.card == "question" }?.question, "What waited outside?")
+        XCTAssertEqual(answers.first { $0.card == "us" }?.text, "Soup.\n\nWhat made you laugh?\nOn the stairs.")
+        let lines = answers.first { $0.card == "line" }?.lines
+        XCTAssertEqual(lines?.map(\.text), ["The bus."])
+        XCTAssertEqual(lines?.first?.question, "What waited?")
+        XCTAssertEqual(lines?.first?.at, "07:20")
+
+        // He looks at his answer again there, where the field still held it, and changes it.
+        await model.finish(BookModel.Draft(page: .question, date: today, original: "The bus.", question: "What waited?", text: "The late bus."))
+        XCTAssertEqual(model.quickLines.map(\.text), ["The late bus."], "in its place, not beside it")
+        await model.finish(BookModel.Draft(page: .us, date: today, original: "On the stairs.", question: "What made you laugh?", text: "On the landing."))
+        XCTAssertEqual(model.words(on: .us), "Soup.\n\nWhat made you laugh?\nOn the landing.")
+    }
+
     /// The same for a follow-up.
     func testAFollowUpFinishedAfterAnotherKeepsItsOwnQuestion() async throws {
         let model = await launch()

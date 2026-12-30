@@ -217,6 +217,23 @@ final class GoalsHerPauseTests: XCTestCase {
         XCTAssertEqual(mac.takeEchoes(), [false, true])
     }
 
+    /// How a phone whose book is off hears of a pause made on another.
+    @MainActor
+    func testGoalsThatComePausedSaySo() async throws {
+        let server = URL(string: "https://goals.example.test")!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "GoalsHerPauseTests.said"))
+        defer { defaults.removePersistentDomain(forName: "GoalsHerPauseTests.said") }
+        for isPaused in [true, false] {
+            let said = expectation(forNotification: .goalsSaidHerPaused, object: nil) { $0.object as? URL == server }
+            said.isInverted = !isPaused
+            GoalsWidgetSync.update(
+                server: server, home: try home(paused: isPaused), store: AtlasWidgetGoalsStore(defaults: defaults),
+                activeServerID: { server.absoluteString }
+            )
+            await fulfillment(of: [said], timeout: isPaused ? 5 : 0)
+        }
+    }
+
     func testAMarkedHabitIsNotRemindedOf() throws {
         func plan(paused: Bool) throws -> [HabitReminders.Planned] {
             let mark = paused ? #","about_her": true"# : ""

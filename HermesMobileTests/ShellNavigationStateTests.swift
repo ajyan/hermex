@@ -565,20 +565,38 @@ final class ShellNavigationStateTests: XCTestCase {
         XCTAssertFalse(gate.isFirstReturn(at: try at(2, 7)))
     }
 
-    func testTheBookSwitchIsPerServerAndOnByDefault() throws {
+    /// The first launch after an update opens as it did before, unless he had turned the book on.
+    func testTheAppOpensOnTheBookOnlyForOneWhoChoseIt() throws {
+        let suite = "book-settings-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let home = URL(string: "https://one.example.test")!, settings = BookSettings(defaults: defaults)
+        func launch() -> ShellNavigationState {
+            .opening(isLaunch: true, somethingPending: false, opensOnBook: settings.opensOnBook(for: home))
+        }
+        XCTAssertFalse(launch().isBookOpen, "never asked")
+        XCTAssertTrue(launch().isDrawerOpen)
+        settings.choose(false, for: home)
+        XCTAssertFalse(launch().isBookOpen, "turned off")
+        XCTAssertTrue(launch().isDrawerOpen)
+        settings.choose(true, for: home)
+        XCTAssertTrue(launch().isBookOpen, "turned on")
+    }
+
+    func testTheBookSwitchIsPerServerAndOffUntilChosen() throws {
         let suite = "book-settings-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let one = URL(string: "https://one.example.test")!, two = URL(string: "https://two.example.test")!
         let settings = BookSettings(defaults: defaults)
-        XCTAssertTrue(settings.opensOnBook(for: one))
-
-        defaults.set(false, forKey: BookSettings.opensOnBookKey(for: one))
         XCTAssertFalse(settings.opensOnBook(for: one))
-        XCTAssertTrue(settings.opensOnBook(for: two))
+
+        defaults.set(true, forKey: BookSettings.opensOnBookKey(for: one))
+        XCTAssertTrue(settings.opensOnBook(for: one))
+        XCTAssertFalse(settings.opensOnBook(for: two))
 
         settings.remove(for: one)
-        XCTAssertTrue(settings.opensOnBook(for: one))
+        XCTAssertFalse(settings.opensOnBook(for: one))
     }
 
     private func onTheBook() -> ShellNavigationState {

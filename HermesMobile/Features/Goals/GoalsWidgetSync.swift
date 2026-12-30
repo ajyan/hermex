@@ -34,6 +34,12 @@ extension AtlasWidgetGoals {
     }
 }
 
+extension Notification.Name {
+    /// Goals came with what is about her paused. The object is the server's URL. Goals are read anyway, so this is how a
+    /// phone whose book is off hears of a pause made on another (`BookModel.goalsSaidHerPaused`).
+    static let goalsSaidHerPaused = Notification.Name("goalsSaidHerPaused")
+}
+
 /// Keeps the Goals widget's snapshot current and performs its check-ins in the app process.
 /// Refreshes come from sign-in, server switches and returning to the app (throttled), and
 /// from every check-in in the app or on the widget. Only the active server's goals are ever
@@ -181,6 +187,7 @@ enum GoalsWidgetSync {
 
     private static func save(_ home: GoalsHome, server: URL, store: AtlasWidgetGoalsStore) {
         store.save(replayed(AtlasWidgetGoals(server: server, home: home)))
+        if home.isHerPaused { NotificationCenter.default.post(name: .goalsSaidHerPaused, object: server) }
     }
 
     private static func replayed(_ goals: AtlasWidgetGoals) -> AtlasWidgetGoals {

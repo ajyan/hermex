@@ -867,16 +867,25 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(server.words(on: "2030-01-13"), ["Fog."], "the words waited")
     }
 
-    func testAMissingRouteNeverTakesThePageHeIsWritingOn() async {
-        let model = await launch()
-        model.write(on: .close)
-        model.draft(on: .close)?.text = "Half a"
+    /// The Mac is running something older for a while.
+    func testAMissingRouteKeepsTheBookAndHisWords() async {
+        var model = await launch()
         server.failure = APIError.http(statusCode: 404, body: nil)
         await model.sync()
-        XCTAssertEqual(model.pages, [.opening, .close])
-        model.stopWriting(on: .close)
+        XCTAssertEqual(model.pages, [.opening, .close], "nothing waits, and it still had a book")
+        await model.addLine("Snow.")
+        XCTAssertEqual(model.saving, .waiting)
         await model.sync()
-        XCTAssertEqual(model.pages, [.opening])
+        XCTAssertEqual(model.saving, .waiting)
+        model = await launch()
+        XCTAssertEqual(model.pages, [.opening, .close])
+        XCTAssertEqual(model.quickLines.map(\.text), ["Snow."])
+        XCTAssertEqual(model.saving, .waiting, "after a relaunch too")
+
+        server.failure = nil
+        await model.sync()
+        XCTAssertEqual(server.words(), ["Snow."])
+        XCTAssertEqual(model.saving, .saved)
     }
 
     func testAStoppedBookAsksForNothingMore() async {
@@ -893,65 +902,135 @@ final class BookModelTests: XCTestCase {
     // MARK: The Mac's switch
 
 
-    func testLookingAtTheBookTellsTheMacNothing() async {
+    /// He opens it from the menu, turns every page and writes, never having touched the switch, or with it off.
+    func testUsingTheBookNeverTurnsItOn() async throws {
+        for choice in [nil, false] as [Bool?] {
+            server = FakeServer()
+            server.book.cards = [try question()]
+            if let choice { settings.choose(choice, for: home) }
+            var model = await launch()
+            let told = server.switches
+            XCTAssertEqual(told, choice.map { [$0] } ?? [])
+            for page in model.pages { model.turned(from: page) }
+            await model.sync()
+            XCTAssertEqual(server.switches, told, "looking")
+            XCTAssertEqual(server.filed.count + server.openings.count + server.herPauses.count + server.followUpRequests.count, 0)
+
+            await model.addLine("Snow.")
+            XCTAssertEqual(server.words(), ["Snow."], "his words are filed all the same")
+            model = await launch()
+            await model.finish(.oneLine, text: "Then sun.")
+            await model.sync()
+            XCTAssertEqual(server.switches, told, "writing")
+            store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        }
+    }
+
+    private func question() throws -> BookToday.Card {
+        try JSONDecoder().decode(BookToday.Card.self, from: Data(#"{"id": "question", "question": "What waited?"}"#.utf8))
+    }
+
+    /// A build from before he had to choose may have left its own "on" to be sent.
+    func testAnOnHeNeverChoseIsNotSent() async {
+        settings.defaults.set(true, forKey: BookSettings.toSendKey(for: home))
         let model = await launch()
-        await model.sync()
+        await model.sendSwitch()
         XCTAssertEqual(server.switches, [])
-        await model.usedPages()
-        await model.finish(.oneLine, text: "Snow.")
-        await model.usedPages()
-        XCTAssertEqual(server.switches, [true], "once, when he turned past the first page")
+        XCTAssertFalse(settings.opensOnBook(for: home))
     }
 
-    func testSavingTellsTheMacOnce() async {
-        var model = await launch()
-        await model.finish(.oneLine, text: "Snow.")
-        XCTAssertEqual(server.switches, [true])
-        model = await launch()
-        await model.addLine("Then sun.")
-        XCTAssertEqual(server.switches, [true])
-    }
-
-    func testAnUntouchedDefaultNeverOverridesTheServersOff() async {
-        server.book.on = true
-        let model = await launch()
-        server.book.on = false
-        await model.sync()
-        await model.finish(.oneLine, text: "Snow.")
-        await model.usedPages()
-        XCTAssertEqual(server.switches, [])
-    }
-
-    func testAnOffSetOnTheMacCancelsAWaitingDefault() async {
-        var model = await launch()
-        server.failure = FakeServer.offline
-        await model.finish(.oneLine, text: "Snow.")
-        server.failure = nil
-        server.book.on = false
-        await model.sync()
-        XCTAssertEqual(server.switches, [])
-        await model.usedPages()
-        model = await launch()
-        await model.usedPages()
-        XCTAssertEqual(server.switches, [], "nor later")
-    }
-
-    func testADefaultWaitsToHearTheMacFirst() async {
-        _ = await launch()
-        server.book.on = false
+    /// He turns it on in Settings, where the book may never have been read.
+    func testOnlyTheSwitchTellsTheMac() async {
         let model = closedBook()
+        await model.returned()
+        settings.choose(true, for: home)
+        await model.returned()
+        XCTAssertEqual(server.switches, [true])
+        await model.returned()
+        XCTAssertEqual(server.switches, [true], "once")
+    }
+
+    // MARK: Off, it asks for nothing
+
+    func testABookThatIsOffIsReadOnlyWhenItMatters() async throws {
+        let model = closedBook()
+        await model.returned()
+        XCTAssertEqual(server.asked, 0, "off, and nothing waits")
+
+        model.isUp = true
         model.open()
-        XCTAssertTrue(model.hasPages, "from the kept book")
-        await model.usedPages()
-        XCTAssertEqual(server.switches, [])
-        await model.sync()
-        XCTAssertEqual(server.switches, [])
+        await model.returned()
+        XCTAssertEqual(server.asked, 1, "it is on screen")
+        model.isUp = false
+        await model.returned()
+        XCTAssertEqual(server.asked, 1)
+
+        try keep(BookAnswer(card: "line", text: "Fog."), on: "2030-01-13")
+        await model.returned()
+        XCTAssertEqual(server.words(on: "2030-01-13"), ["Fog."], "words that wait go out")
+        let asked = server.asked
+        await model.returned()
+        XCTAssertEqual(server.asked, asked)
+
+        settings.choose(true, for: home)
+        await model.returned()
+        await model.returned()
+        XCTAssertGreaterThan(server.asked, asked + 1, "on, every time")
+    }
+
+    /// Screens that went away and came back still send, though coming back read nothing.
+    func testABookThatIsOffStillSendsAfterItsScreensReturn() async {
+        let model = closedBook()
+        await model.returned()
+        model.stop()
+        await model.returned()
+        await model.addLine("Snow.")
+        XCTAssertEqual(server.words(), ["Snow."])
+    }
+
+    /// The pause must be heard with the book off: for as long as it lasts, and when another phone set it.
+    func testThePauseIsHeardWithTheBookOff() async {
+        let model = closedBook()
+        await model.returned()
+        server.book.herPaused = true
+        await model.goalsSaidHerPaused(on: other)
+        XCTAssertFalse(model.isHerPaused, "another server's")
+        await model.goalsSaidHerPaused(on: home)
+        XCTAssertTrue(model.isHerPaused && model.isHerPauseHeard)
+        let asked = server.asked
+        await model.goalsSaidHerPaused(on: home)
+        XCTAssertEqual(server.asked, asked, "it knows")
+
+        server.book.herPaused = false
+        await model.returned()
+        XCTAssertFalse(model.isHerPaused, "he resumed there")
+        let after = server.asked
+        await model.returned()
+        XCTAssertEqual(server.asked, after)
+
+        server.failure = FakeServer.offline
+        await model.pauseHer(true)
+        server.failure = nil
+        await model.returned()
+        XCTAssertEqual(server.herPauses, [true], "a pause made here goes out")
+    }
+
+    /// The Daily Brief may show this phone's copy, so opening it asks.
+    func testOpeningTheBriefHearsThePauseWithTheBookOff() async {
+        let model = closedBook()
+        await model.returned()
+        server.book.herPaused = true
+        await model.syncIfOff()
+        XCTAssertTrue(model.isHerPaused)
+        settings.choose(true, for: home)
+        await model.returned()
+        let asked = server.asked
+        await model.syncIfOff()
+        XCTAssertEqual(server.asked, asked, "on, it was read when he came back")
     }
 
     func testHisOwnChoiceIsAlwaysSent() async {
         let model = await launch()
-        await model.usedPages()
-        server.switches = []
         server.book.on = false
         settings.choose(true, for: home)
         await model.sendSwitch()
@@ -963,7 +1042,6 @@ final class BookModelTests: XCTestCase {
         settings.choose(false, for: home)
         await model.sendSwitch()
         server.failure = nil
-        await model.usedPages()
         await model.sync()
         XCTAssertEqual(server.switches, [true, false])
     }

@@ -406,15 +406,15 @@ final class AuthManagerStateTests: XCTestCase {
         let settings = BookSettings()
         defer { [first, second].forEach(settings.remove) }
         for server in [first, second] {
-            UserDefaults.standard.set(false, forKey: BookSettings.opensOnBookKey(for: server))
+            UserDefaults.standard.set(true, forKey: BookSettings.opensOnBookKey(for: server))
         }
 
         await manager.signOut()
-        XCTAssertFalse(settings.opensOnBook(for: first), "his choice is there when he signs back in")
+        XCTAssertTrue(settings.opensOnBook(for: first), "his choice is there when he signs back in")
 
         await manager.removeServer(bAccount)
-        XCTAssertTrue(settings.opensOnBook(for: second))
-        XCTAssertFalse(settings.opensOnBook(for: first))
+        XCTAssertFalse(settings.opensOnBook(for: second))
+        XCTAssertTrue(settings.opensOnBook(for: first))
     }
 
     func testSignOutAndServerRemovalDropOnlyTheirModuleHomes() async throws {

@@ -225,6 +225,7 @@ final class BookHardDayTests: XCTestCase {
         try serve(held, restful)
         var model = await launch()
         XCTAssertEqual(model.letterRest, .offered)
+        XCTAssertNil(model.letterQuestion, "nothing is asked until he wants to write")
         let filed = server.filed.count
         model.restLetter()
         XCTAssertEqual(model.letterRest, .offered, "the page stays as it is until it has turned")
@@ -237,8 +238,10 @@ final class BookHardDayTests: XCTestCase {
         XCTAssertEqual(model.letterRest, .taken)
         XCTAssertTrue(model.pages.contains(.letter), "he can still change his mind")
 
+        XCTAssertNil(model.letterQuestion)
         model.openLetter()
         XCTAssertEqual(model.letterRest, .none)
+        XCTAssertEqual(model.letterQuestion, "What do you hope for?")
         model.turned(from: .letter)
         XCTAssertEqual(model.letterRest, .taken, "he opened it and wrote nothing")
         model.openLetter()
@@ -267,6 +270,7 @@ final class BookHardDayTests: XCTestCase {
     func testAnUsualDayAsksForTheLetterAsBefore() async throws {
         let model = await launch()
         XCTAssertEqual(model.letterRest, .none)
+        XCTAssertEqual(model.letterQuestion, "What do you hope for?")
     }
 
     func testNotTodayBelongsToOneServer() async throws {

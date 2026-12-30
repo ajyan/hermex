@@ -36,6 +36,8 @@ final class BookModel {
     /// The last one he didn't wait for.
     @ObservationIgnored var leftWait: BookFollowUpWait?
     @ObservationIgnored private(set) var isOpen = false
+    /// The book is on screen.
+    @ObservationIgnored var isUp = false
     @ObservationIgnored private(set) var draftSave: Task<Void, Never>?
 
     @ObservationIgnored let server: URL
@@ -62,7 +64,7 @@ final class BookModel {
         day = BookStore.Day(answers: BookAnswers(date: date))
         oneLineMode = settings.isOneLine(for: server)
         exchange.pageDate = { [weak self] in self?.date ?? date }
-        exchange.isWriting = { [weak self] in self?.isWriting == true }
+        exchange.minute = { [weak self] in self.map { $0.minute(of: $0.now()) } ?? "" }
         exchange.dayChanged = { [weak self] in self?.reload() }
         exchange.offerFields = { [weak self] in
             self?.settleRoom()
@@ -82,6 +84,26 @@ final class BookModel {
         settleRoom()
         await exchange.sync()
     }
+
+    /// Launch, coming back to the app, and the network's return. A book that is off is read only while it is on screen
+    /// or something depends on it.
+    func returned() async {
+        exchange.resume()
+        settleRoom()
+        if isUp || exchange.readsOnReturn { await sync() }
+    }
+
+    /// A screen is about to show something of the book, or that the pause hides. While the book is off, nothing else has
+    /// asked the Mac.
+    func syncIfOff() async {
+        if !exchange.readsOnReturn { await sync() }
+    }
+
+    /// Goals came from the Mac with her part paused, which another phone may have asked for.
+    func goalsSaidHerPaused(on server: URL) async {
+        if server == self.server, !isHerPaused { await sync() }
+    }
+
     func refresh() async { await exchange.refresh() }
     func sendWaiting() async { await exchange.sendWaiting() }
     func sendSwitch() async { await exchange.sendSwitch() }
@@ -198,12 +220,6 @@ final class BookModel {
         store.markEntered(page, on: date, for: server)
     }
 
-    /// He turned past the first page.
-    func usedPages() async {
-        settings.usedPages(for: server)
-        await sendSwitch()
-    }
-
     /// Days with a lantern, this one included.
     var lanterns: Int {
         guard let book else { return isLit ? 1 : 0 }
@@ -284,9 +300,7 @@ final class BookModel {
         }
     }
 
-    /// He saved something, so the Mac hears that he uses the book.
     func send() async {
-        settings.usedPages(for: server)
         await sendWaiting()
         await sendSwitch()
     }
@@ -517,12 +531,16 @@ struct BookSync: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .task { await model.sync() }
+            .task { await model.returned() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await model.sync() } } else { model.keepDrafts() }
+                if phase == .active { Task { await model.returned() } } else { model.keepDrafts() }
             }
             .onChange(of: NetworkPathMonitor.shared.changeCount) {
-                if NetworkPathMonitor.shared.isSatisfied { Task { await model.sync() } }
+                if NetworkPathMonitor.shared.isSatisfied { Task { await model.returned() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .goalsSaidHerPaused).receive(on: DispatchQueue.main)) { note in
+                guard let server = note.object as? URL else { return }
+                Task { await model.goalsSaidHerPaused(on: server) }
             }
             .onDisappear { model.stop() }
     }

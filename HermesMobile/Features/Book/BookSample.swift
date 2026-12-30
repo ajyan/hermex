@@ -192,7 +192,8 @@ struct BookSample {
     }
 
     /// Says words on launch, as Done would save them: `--book-line <words>` is the one line, `--book-quick <words>`
-    /// a quick line, and `--book-draft <words>` a quick line not finished. `--book-rest` lets her letter be, as Not today does.
+    /// a quick line, and `--book-draft <words>` a quick line not finished. `--book-rest` lets her letter be, as Not today does,
+    /// and `--book-write` opens it, as Write to her does.
     static func speak(into model: BookModel, arguments: [String] = ProcessInfo.processInfo.arguments) async {
         guard !hasSpoken else { return }
         hasSpoken = true
@@ -200,6 +201,7 @@ struct BookSample {
             arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
         }
         if arguments.contains("--book-rest") { model.restLetter() }
+        if arguments.contains("--book-write") { model.openLetter() }
         if let words = value("--book-draft") {
             model.write(on: .close)
             model.draft(on: .close)?.text = words

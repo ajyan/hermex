@@ -11,8 +11,6 @@ struct BookSettings {
     static func oneLineKey(for server: URL) -> String { "book.oneLine|\(server.absoluteString)" }
     /// The on or off the Mac has yet to hear.
     static func toSendKey(for server: URL) -> String { "book.switchToSend|\(server.absoluteString)" }
-    /// The Mac's switch has been set, from here or there, so an untouched default has nothing more to say.
-    static func isSetKey(for server: URL) -> String { "book.macIsSet|\(server.absoluteString)" }
 
     static func herPausedKey(for server: URL) -> String { "book.herPaused|\(server.absoluteString)" }
     /// The pause the Mac has yet to hear.
@@ -38,10 +36,8 @@ struct BookSettings {
         if herPausedToSend(for: server) == isPaused { defaults.removeObject(forKey: Self.herPausedToSendKey(for: server)) }
     }
 
-    /// Whether the app opens on the book for this server. On until he turns it off.
-    func opensOnBook(for server: URL) -> Bool {
-        defaults.object(forKey: Self.opensOnBookKey(for: server)) as? Bool ?? true
-    }
+    /// Whether the app opens on the book for this server. Off until he turns it on, which only its switch in Settings does.
+    func opensOnBook(for server: URL) -> Bool { defaults.bool(forKey: Self.opensOnBookKey(for: server)) }
 
     /// Whether a morning is one line. Off until he turns it on.
     func isOneLine(for server: URL) -> Bool { defaults.bool(forKey: Self.oneLineKey(for: server)) }
@@ -53,38 +49,20 @@ struct BookSettings {
         defaults.set(isOn, forKey: Self.toSendKey(for: server))
     }
 
-    private func isUntouched(for server: URL) -> Bool { defaults.object(forKey: Self.opensOnBookKey(for: server)) == nil }
-
-    /// He used the book's pages. With the switch untouched, the Mac hears "on" once, and only if it was never set.
-    func usedPages(for server: URL) {
-        guard isUntouched(for: server), !defaults.bool(forKey: Self.isSetKey(for: server))
-        else { return }
-        defaults.set(true, forKey: Self.isSetKey(for: server))
-        defaults.set(true, forKey: Self.toSendKey(for: server))
-    }
-
-    /// The Mac's switch is set, on or off. That stands over a default still waiting to go, never over his own choice.
-    func macIsSet(for server: URL) {
-        defaults.set(true, forKey: Self.isSetKey(for: server))
-        if isUntouched(for: server) { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
-    }
-
-    /// What the Mac has yet to hear, nil when that is nothing.
-    /// - Parameter hasHeard: the Mac has said where its switch is since the app opened. A default waits for that.
-    func switchToSend(for server: URL, hasHeard: Bool) -> Bool? {
-        guard hasHeard || !isUntouched(for: server) else { return nil }
+    /// What he chose that the Mac has yet to hear, nil when that is nothing. An "on" he never chose isn't his.
+    func switchToSend(for server: URL) -> Bool? {
+        guard defaults.object(forKey: Self.opensOnBookKey(for: server)) != nil else { return nil }
         return defaults.object(forKey: Self.toSendKey(for: server)) as? Bool
     }
 
     func macHas(_ isOn: Bool, for server: URL) {
-        defaults.set(true, forKey: Self.isSetKey(for: server))
-        if switchToSend(for: server, hasHeard: true) == isOn { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
+        if switchToSend(for: server) == isOn { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
     }
 
     /// Removing the server drops its choices.
     func remove(for server: URL) {
         for key in [
-            Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server), Self.isSetKey(for: server),
+            Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server),
             Self.herPausedKey(for: server), Self.herPausedToSendKey(for: server),
         ] {
             defaults.removeObject(forKey: key)
@@ -101,16 +79,19 @@ struct BookSettingsSection: View {
 
     init(server: URL) {
         self.server = server
-        _opensOnBook = AppStorage(wrappedValue: true, BookSettings.opensOnBookKey(for: server))
+        _opensOnBook = AppStorage(wrappedValue: false, BookSettings.opensOnBookKey(for: server))
     }
 
     var body: some View {
         SettingsToggleRow(title: "Open on the book", systemImage: "book.closed", isOn: $opensOnBook)
             .onChange(of: opensOnBook) { _, isOn in
                 BookSettings().choose(isOn, for: server)
-                Task { await book?.sendSwitch() }
+                // With the book off, it may never have been read.
+                Task { await book?.sync() }
             }
-        SettingsFootnote("Off, the app opens on the menu. The book stays in the menu either way.")
+            // The rows below need the book.
+            .task { await book?.syncIfOff() }
+        SettingsFootnote("On, the question, the two of you and her letter move into the book. Off, they go back to the Daily Brief.")
         if let book, book.hasPages {
             @Bindable var book = book
             SettingsDivider()

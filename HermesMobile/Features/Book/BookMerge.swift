@@ -5,20 +5,50 @@ enum BookMerge {
     /// - Parameters:
     ///   - confirmed: what both had last.
     ///   - sent: what this phone has sent since without hearing back, which the server may have stored.
-    static func answers(mine: BookAnswers, saved: [BookAnswer], confirmed: BookAnswers?, sent: [BookAnswers]) -> BookAnswers {
+    ///   - minute: the time of an answer that becomes a line of its own, because the server's is to another question.
+    static func answers(mine: BookAnswers, saved: [BookAnswer], confirmed: BookAnswers?, sent: [BookAnswers], at minute: String) -> BookAnswers {
         let theirs = BookAnswers(date: mine.date, answers: saved)
         let cards = saved.map(\.card) + mine.answers.map(\.card).filter { theirs[$0] == nil }
-        return BookAnswers(date: mine.date, answers: cards.map { card in
-            answer(card, mine[card], theirs[card], confirmed: confirmed?[card], sent: sent.map { $0[card] })
+        var apart: [BookLine] = []
+        var joined = BookAnswers(date: mine.date, answers: cards.map { card in
+            answer(card, mine[card], theirs[card], confirmed: confirmed?[card], sent: sent.map { $0[card] }) { text, question, card in
+                apart.append(BookLine(answer: text, to: question, on: card, of: mine.date, at: minute))
+            }
         })
+        let there = Set((joined["line"]?.lines ?? []).map(\.id))
+        apart.removeAll { there.contains($0.id) }
+        if !apart.isEmpty { joined.change("line") { $0.lines = ($0.lines ?? []) + apart } }
+        return joined
     }
 
+    /// Both sides have words, to different questions, so they can't stand under one.
+    private static func areApart(_ mine: String, _ question: String?, _ saved: String, _ other: String?, joined: String) -> Bool {
+        joined != mine && joined != saved && question?.isBlank == false && other?.isBlank == false && question != other
+    }
+
+    /// Words that share a private page with an answer to another question.
+    static func underItsQuestion(_ question: String?, _ text: String) -> String { "\(question ?? "")\n\(text)" }
+
+    /// Whether these paragraphs stand in `text` as they are.
+    static func holds(_ text: String, _ words: String) -> Bool { "\n\n\(text)\n\n".contains("\n\n\(words)\n\n") }
+
     private static func answer(
-        _ card: String, _ mine: BookAnswer?, _ saved: BookAnswer?, confirmed: BookAnswer?, sent: [BookAnswer?]
+        _ card: String, _ mine: BookAnswer?, _ saved: BookAnswer?, confirmed: BookAnswer?, sent: [BookAnswer?],
+        apart: (_ text: String, _ question: String?, _ card: String) -> Void
     ) -> BookAnswer {
-        let text = text(
+        var text = text(
             mine: mine?.text ?? "", saved: saved?.text ?? "", confirmed: confirmed?.text ?? "", sent: sent.map { $0?.text ?? "" }
         )
+        if let mine, let saved, card != "line", areApart(mine.text, mine.question, saved.text, saved.question, joined: text) {
+            text = saved.text
+            if card == "question" {
+                apart(mine.text, mine.question, card)
+            } else {
+                // A private page keeps them to itself.
+                let words = underItsQuestion(mine.question, mine.text)
+                if !holds(text, words) { text += "\n\n" + words }
+            }
+        }
         // The question goes with the words that answer it.
         let isMine = mine != nil && text == mine?.text
         var answer = BookAnswer(
@@ -29,7 +59,7 @@ enum BookMerge {
             )
         )
         if answer.lines?.isEmpty == true, mine?.lines == nil, saved?.lines == nil { answer.lines = nil }
-        answer.followUp = followUp(mine?.followUp, saved?.followUp, confirmed: confirmed?.followUp, sent: sent.map { $0?.followUp })
+        answer.followUp = followUp(mine?.followUp, saved?.followUp, confirmed: confirmed?.followUp, sent: sent.map { $0?.followUp }) { apart($0, $1, "followUp") }
         answer.extra = extra(
             mine: mine?.extra ?? [:], saved: saved?.extra ?? [:], confirmed: confirmed?.extra ?? [:], sent: sent.map { $0?.extra ?? [:] }
         )
@@ -37,13 +67,18 @@ enum BookMerge {
     }
 
     private static func followUp(
-        _ mine: BookAnswer.FollowUp?, _ saved: BookAnswer.FollowUp?, confirmed: BookAnswer.FollowUp?, sent: [BookAnswer.FollowUp?]
+        _ mine: BookAnswer.FollowUp?, _ saved: BookAnswer.FollowUp?, confirmed: BookAnswer.FollowUp?, sent: [BookAnswer.FollowUp?],
+        apart: (_ text: String, _ question: String?) -> Void
     ) -> BookAnswer.FollowUp? {
         guard let either = mine ?? saved else { return nil }
         var joined = either
         joined.text = text(
             mine: mine?.text ?? "", saved: saved?.text ?? "", confirmed: confirmed?.text ?? "", sent: sent.map { $0?.text ?? "" }
         )
+        if let mine, let saved, areApart(mine.text, mine.question, saved.text, saved.question, joined: joined.text) {
+            joined.text = saved.text
+            apart(mine.text, mine.question)
+        }
         let isMine = mine != nil && joined.text == mine?.text
         joined.question = isMine ? mine?.question ?? saved?.question : saved?.question ?? mine?.question
         joined.extra = extra(

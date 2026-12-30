@@ -154,6 +154,52 @@ final class DeckPauseTests: XCTestCase {
         }
     }
 
+    /// What has fired and still lies in Notification Center goes with what waits. One that fires later isn't about her.
+    @MainActor
+    func testPausingTakesDeliveredHabitRemindersToo() async {
+        let center = FakeReminderCenter(["habits.remind.walk"], delivered: ["habits.start.\(day)", "habits.remind.read", "dailyBrief"])
+        let client = mac(paused: true)
+        client.files[DailyDeckPaths.deck(date: day, kind: "morning")] = habitDeck(["walk"])
+        store.setSession("s1", for: server, date: day)
+        let keeper = HabitHerPause(server: server, client: client, store: store, defaults: defaults, center: center, now: { self.nineAM })
+        await keeper.follow(isPaused: false, isHeard: true)
+        XCTAssertEqual(center.delivered.count, 3, "not paused, nothing changes")
+        await keeper.follow(isPaused: true, isHeard: false)
+        XCTAssertEqual(center.delivered, ["dailyBrief"], "at once")
+        await keeper.follow(isPaused: true, isHeard: true)
+        center.delivered.append("habits.remind.walk")
+        await keeper.follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(center.delivered, ["dailyBrief", "habits.remind.walk"])
+    }
+
+    @MainActor
+    func testAReminderDeliveredBeforeThePauseStartsNothing() async {
+        let content = UNMutableNotificationContent()
+        content.userInfo = [HabitReminders.userInfoKey: "start", "title": "Read"]
+        for isPaused in [true, false] {
+            let center = FakeReminderCenter([])
+            var started: [Int] = []
+            for action in [UNNotificationDefaultActionIdentifier, HabitReminders.start15Action, HabitReminders.laterAction] {
+                await HabitReminders.respond(to: action, content: content, isHerPaused: isPaused, center: center) { minutes, _, _, _ in started.append(minutes) }
+            }
+            XCTAssertEqual(started, isPaused ? [] : [60, 15])
+            XCTAssertEqual(center.ids, isPaused ? [] : ["habits.start.later"])
+        }
+    }
+
+    /// He pauses while a card's reminders are being set: no more of them are, and the pause sets its own later.
+    @MainActor
+    func testAStoppedRefreshAddsNoMoreReminders() async throws {
+        let deck = try DailyDeck.decode(XCTUnwrap(habitDeck(["read", "walk"])))
+        let card = try XCTUnwrap(deck.cards.first { $0.type == .habits })
+        let center = FakeReminderCenter([])
+        var refresh: Task<Void, Never>?
+        center.onSchedule = { refresh?.cancel() }
+        refresh = Task { await HabitReminders.refresh(card: card, answer: nil, deckDate: day, now: nineAM, center: center) }
+        await refresh?.value
+        XCTAssertEqual(center.ids, ["habits.remind.read"])
+    }
+
     /// Out of reach, they stay away until the card can be read. Another server's choice is its own.
     @MainActor
     func testHabitRemindersWaitForTheCard() async {
@@ -434,9 +480,19 @@ private final class FakeReminderCenter: HabitReminderCenter {
     private var pending: Set<String>
     var ids: [String] { pending.sorted() }
 
-    init(_ ids: [String]) { pending = Set(ids) }
+    var delivered: [String]
+    private(set) var requests: [UNNotificationRequest] = []
+    var onSchedule: (() -> Void)?
+
+    init(_ ids: [String], delivered: [String] = []) { (pending, self.delivered) = (Set(ids), delivered) }
 
     func pendingIDs() async -> [String] { ids }
     func remove(_ ids: [String]) { pending.subtract(ids) }
-    func schedule(_ request: UNNotificationRequest) async { pending.insert(request.identifier) }
+    func deliveredIDs() async -> [String] { delivered }
+    func removeDelivered(_ ids: [String]) { delivered.removeAll(where: ids.contains) }
+    func schedule(_ request: UNNotificationRequest) async {
+        pending.insert(request.identifier)
+        requests.append(request)
+        onSchedule?()
+    }
 }

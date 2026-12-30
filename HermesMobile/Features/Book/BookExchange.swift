@@ -29,7 +29,7 @@ final class BookExchange {
     @ObservationIgnored private var isSendingPause = false
     /// The days the Mac answered with a refusal since the app opened, as they were, and when.
     @ObservationIgnored private var refusals: [String: (answers: BookAnswers?, at: Date)] = [:]
-    /// The server has no book, so there is nothing to send to. Every sync asks again.
+    /// The server has no book right now, so there is nothing to send to. Every sync asks again.
     @ObservationIgnored private var isMissing = false
     /// Its screens are gone, perhaps for another server's: nothing more is asked for.
     @ObservationIgnored private var isStopped = false
@@ -39,16 +39,14 @@ final class BookExchange {
     @ObservationIgnored private var exchanges = 0
     /// Goes up with each read that counted.
     @ObservationIgnored private var readsTaken = 0
-    /// The Mac has said where its switch is since the app opened.
-    @ObservationIgnored private var hasHeardSwitch = false
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var sendAgain = false
     @ObservationIgnored private var isSendingSwitch = false
 
     /// The day the pages belong to.
     @ObservationIgnored var pageDate: () -> String = { "" }
-    /// Words are being written, so their page must stay.
-    @ObservationIgnored var isWriting: () -> Bool = { false }
+    /// The minute it is, for words that become a line of their own.
+    @ObservationIgnored var minute: () -> String = { "" }
     /// The page's day changed on disk.
     @ObservationIgnored var dayChanged: () -> Void = {}
     /// The book or the day may ask for something else now.
@@ -80,7 +78,7 @@ final class BookExchange {
 
     /// The book as it was kept, until the server answers.
     func open() {
-        if book == nil, !isMissing { book = store.book(for: server) }
+        if book == nil { book = store.book(for: server) }
         if !hasReadChoices {
             hasReadChoices = true
             choices = store.openings(for: server)
@@ -90,11 +88,23 @@ final class BookExchange {
     /// The pages are for another day, which the Mac has refused nothing of.
     func dayTurned() { (isRefused, byHand) = (false, [:]) }
 
-    /// Reads the book, then sends what waits. For launch, coming back to the app, and the network's return.
-    func sync() async {
+    /// Whether coming back to the app reads the book: it is on, or something waits to be sent, or everything about her
+    /// is paused, which the deck, goals and reminders follow until the Mac says otherwise.
+    var readsOnReturn: Bool {
+        settings.opensOnBook(for: server) || settings.switchToSend(for: server) != nil || isHerPaused
+            || settings.herPausedToSend(for: server) != nil || !choices.isEmpty || !store.unsent(for: server).isEmpty
+    }
+
+    /// Its screens are there, and the server is asked again.
+    func resume() {
         isStopped = false
         isMissing = false
         open()
+    }
+
+    /// Reads the book, then sends what waits.
+    func sync() async {
+        resume()
         await refresh()
         await sendWaiting()
         await sendChoices()
@@ -142,27 +152,22 @@ final class BookExchange {
             for letter in book.room ?? [] where isCurrent && book.herPaused != true { heardChoices[letter.date ?? ""] = nil }
             self.book = book
             store.save(book, for: server)
-            hasHeardSwitch = true
             if isCurrent { readsTaken += 1 }
-            if book.on != nil { settings.macIsSet(for: server) }
             if isCurrent, let isPaused = book.herPaused {
                 settings.macSaysHerPaused(isPaused, for: server)
                 isHerPaused = settings.isHerPaused(for: server)
             }
             if isCurrent, case .known(let saved) = book.saved {
                 exchanges += 1
-                try store.adopt(saved, on: date, for: server)
+                try store.adopt(saved, on: date, at: minute(), for: server)
                 dayChanged()
             }
             offerFields()
         } catch APIError.http(statusCode: 404, _) {
             guard !Task.isCancelled, !isOver else { return }
+            // It may be running something older for a while. The book it once gave stays, and his words wait.
             isMissing = true
-            isRefused = true
-            // The page he is writing on stays until he is done.
-            guard !isWriting() else { return }
-            book = nil
-            store.save(nil, for: server)
+            isRefused = false
         } catch {}
     }
 
@@ -238,7 +243,7 @@ final class BookExchange {
                 return
             } catch BookFileError.changed(let saved) {
                 guard !isOver else { return }
-                try store.adopt(saved, on: date, for: server)
+                try store.adopt(saved, on: date, at: minute(), for: server)
                 if date == self.date {
                     dayChanged()
                     offerFields()
@@ -278,10 +283,10 @@ final class BookExchange {
 
     /// Tells the Mac whether the app opens on the book, until it has heard the latest.
     func sendSwitch() async {
-        guard book != nil, !isSendingSwitch else { return }
+        guard book != nil, !isMissing, !isSendingSwitch else { return }
         isSendingSwitch = true
         defer { isSendingSwitch = false }
-        while !isOver, let isOn = settings.switchToSend(for: server, hasHeard: hasHeardSwitch) {
+        while !isOver, let isOn = settings.switchToSend(for: server) {
             guard (try? await client.setBookOn(isOn)) != nil else { return }
             guard !isOver else { return }
             settings.macHas(isOn, for: server)
@@ -356,7 +361,7 @@ final class BookExchange {
             guard let book = try? await client.bookToday(date: date), !isOver, !isSending else { return }
             guard leaving == exchanges else { continue }
             guard case .known(let saved?) = book.saved else { return }
-            try? store.adopt(saved, on: date, for: server)
+            try? store.adopt(saved, on: date, at: minute(), for: server)
             if date == self.date { dayChanged() }
             return
         }

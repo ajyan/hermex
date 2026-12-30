@@ -81,22 +81,19 @@ struct BookLetterPage: View {
         .accessibilityLabel("More for this page")
     }
 
-    /// On a hard day the letter can wait: that is the page's main button, and writing is under it. Once he has let it be,
-    /// the page asks nothing more, and says nothing of it.
+    /// On a hard day the letter can wait: that is the page's main button, and writing is under it. It asks him nothing
+    /// until he taps that. Once he has let it be, it says nothing of it.
     @ViewBuilder
     private func rest(_ palette: BookPalette) -> some View {
         let isOffered = model.letterRest == .offered
-        if isOffered {
-            BookAsk(question: model.draft(on: .letter)?.question ?? "", palette: palette)
-        } else {
-            BookPlainLine(text: "That's all on this page.", palette: palette)
-        }
+        if !isOffered { BookPlainLine(text: "That's all on this page.", palette: palette) }
         Button(isOffered ? "Not today" : "Turn the page") {
             if isOffered { model.restLetter() }
             turn()
         }
         .buttonStyle(.hxPrimary(.large))
         .multilineTextAlignment(.center)
+        .bookFirst(isOffered)
         .padding(.top, HXSpace.sm)
         BookQuietRow { BookQuietButton(name: "Write to her", palette: palette, action: model.openLetter) }
     }
@@ -104,7 +101,7 @@ struct BookLetterPage: View {
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            BookAsk(question: draft.question ?? "", palette: palette)
+            BookAsk(question: model.letterQuestion ?? "", palette: palette)
             BookWriting(
                 draft: draft, placeholder: "Dear you", palette: palette, from: draft.label(on: model.date),
                 couldNotKeep: model.couldNotKeep, cancel: isToday && isNew ? nil : { model.stopWriting(on: .letter) },

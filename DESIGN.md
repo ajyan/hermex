@@ -1,6 +1,6 @@
 # Design
 
-Hermex opens on an illustrated book of its reader's life. Each morning he turns through a few pages: the day outside, one question that goes deep, a line about someone close, a letter. The rest of the app, chat first, is behind it.
+Hermex holds an illustrated book of its reader's life, and opens on it once he turns that on. Each morning he turns through a few pages: the day outside, one question that goes deep, a line about someone close, a letter. The rest of the app, chat first, is behind it.
 
 **The direction: one growing world, his words in it.** The book is a place: the same house, tree and rooms every day, in the real weather and light, changed by what he writes. Behind the book, the app stays calm and neutral, with color only on objects. The two share one type voice, one set of controls and one way of answering a touch.
 
@@ -58,7 +58,7 @@ Sizes are the default setting's; every one is Dynamic Type through `AppFont`.
 - **Her room is made ready.** It never says she is born or how old she is. The eight newest letters stand on the sill and the bookcase; each keeps its place until a newer one needs it, and older ones go in the box by the crib. The object follows the letter's subject: a star (advice, being her father), a book (a story, or a subject the app does not know), a flower (her mother), a globe (the world), a heart (love), a moon (thinking). Under the room its letters are listed too, newest first. Nothing counts them, and nothing in the bed may look like someone lying there.
 - **One hand draws her room.** Furniture and objects are solids from the same painter (`scripts/book-art/solids.js`): volume, texture, one light, soft shadows where things touch. At night the lamp's light falls off with distance over both.
 - **He can pause her.** One plain switch takes the letter, her room and questions about her out of the app, and her part out of the Daily Brief. Until the Mac has heard, any question it wrote may be about her, so none is asked. Nothing says so afterwards. Words he had begun there, or on any question that may be about her, are put away, not lost: they are back when he resumes, and until then no page or card shows, counts or sends them. The Goals screens, card, widget, reminders and Siri leave out what the Mac marks as about her, and say nothing of it.
-- **A hard day asks less.** The question comes plain, with no theme to keep or leave, and her letter offers **Not today** first with **Write to her** under it. Nothing says why, and nothing marks it afterwards. When he tells of something hard during the day, a question he hasn't begun gives way to a gentler one with a crossfade; one he is answering, or has answered, stays.
+- **A hard day asks less.** The question comes plain, with no theme to keep or leave, and her letter asks nothing: it offers **Not today** first with **Write to her** under it, and the question comes only when he taps that. Nothing says why, and nothing marks it afterwards. When he tells of something hard during the day, a question he hasn't begun gives way to a gentler one with a crossfade; one he is answering, or has answered, stays.
 - **Never gloomy on purpose.** The picture follows the sky, never the mood of what he wrote.
 
 ### Weather and light
@@ -167,7 +167,7 @@ Add a new kind of object to the object key, `Config/HermexStyle.swift` and `Obje
 
 ### Screens
 
-- **What opens first.** The book, unless something asked for a chat or a screen (an intent, a widget, a notification, a share) or he turned it off in Settings, when the menu opens. The first return on a new day opens it again if he left from the menu or the book. After a server switch, the menu opens.
+- **What opens first.** The menu, until he turns on **Open on the book** in Settings; then the book, unless something asked for a chat or a screen (an intent, a widget, a notification, a share). Only that switch turns it on: looking at the book from the menu, or writing in it, doesn't. With it on, the first return on a new day opens the book again if he left from the menu or the book. After a server switch, the menu opens.
 - **The menu** (`ChatDrawerView`) slides in from the left edge: search, the book, the modules as tiles that each carry the one fact that matters now, Pinned and Recents, then Status and Settings. Back out of a screen it opened returns to it.
 - **Module home.** The same order on every module: **Now** (one glow card), **Needs you** (only when something waits), **This week** (dots), then the rest.
 - **The deck.** One card at a time, with pips under the header. Each card is a kicker, a headline, the words and the foot. Writing happens in one sheet (`DeckWritingSheet`) with the mic as its largest control. A question the book asks is not also a card.

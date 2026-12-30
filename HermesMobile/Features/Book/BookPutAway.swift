@@ -102,14 +102,18 @@ extension BookModel {
             && asked?.isBlank == false && asked != draft.question
         var (words, question) = (text, draft.question ?? asked)
         if isForAnother {
-            // Taking back words that aren't there takes out nothing.
-            guard !text.isBlank else { return }
-            guard BookAnswers.ownFiles.contains(card) else {
-                let line = BookLine(id: draft.line, at: draft.at ?? minute(of: now()), text: text)
-                answers.change("line") { $0.lines = ($0.lines ?? []).filter { $0.id != line.id } + [line] }
+            guard BookAnswers.ownFiles.contains(card) else { return fileApart(draft, text, in: &answers) }
+            question = asked
+            let before = BookMerge.underItsQuestion(draft.question, original), now = BookMerge.underItsQuestion(draft.question, text)
+            if !original.isBlank, BookMerge.holds(there, before) {
+                // The words he changed stand there under their question.
+                let changed = "\n\n\(there)\n\n".replacingOccurrences(of: "\n\n\(before)\n\n", with: text.isBlank ? "\n\n" : "\n\n\(now)\n\n")
+                answers.change(card) { $0.text = changed.trimmingCharacters(in: .newlines) }
                 return
             }
-            (words, question) = (Self.underItsQuestion(draft, text), asked)
+            // Taking back words that aren't there takes out nothing.
+            guard !text.isBlank else { return }
+            words = now
         }
         words = BookMerge.text(mine: words, saved: there, confirmed: original)
         answers.change(card) {
@@ -123,17 +127,37 @@ extension BookModel {
         }
     }
 
-    private static func underItsQuestion(_ draft: Draft, _ text: String) -> String { "\(draft.question ?? "")\n\(text)" }
+    /// Makes them a line of their own, or changes the one they already became when two phones' answers were joined.
+    private func fileApart(_ draft: Draft, _ text: String, in answers: inout BookAnswers) {
+        let before = apart(draft, draft.original ?? "").id
+        answers.change("line") { answer in
+            var lines = answer.lines ?? []
+            if let index = lines.firstIndex(where: { $0.id == before }) {
+                if text.isBlank { lines.remove(at: index) } else { lines[index].text = text }
+            } else if !text.isBlank {
+                var line = BookLine(id: draft.line, at: draft.at ?? minute(of: now()), text: text)
+                line.question = draft.question
+                lines = lines.filter { $0.id != line.id } + [line]
+            }
+            answer.lines = lines
+        }
+    }
+
+    /// The line `BookMerge` makes of an answer.
+    private func apart(_ draft: Draft, _ text: String) -> BookLine {
+        BookLine(answer: text, to: draft.question, on: draft.page == .followUp ? "followUp" : draft.page.card ?? "", of: draft.date, at: "")
+    }
 
     /// The day has these words: the app stopped before it let go of the draft.
     func isFinished(_ draft: Draft) -> Bool {
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let answers = store.answers(for: server, date: draft.date) else { return false }
-        if answers["line"]?.lines?.contains(where: { $0.id == draft.line && $0.text == text }) == true { return true }
+        let ids = [draft.line, apart(draft, text).id]
+        if answers["line"]?.lines?.contains(where: { ids.contains($0.id) && $0.text == text }) == true { return true }
         guard draft.page != .close, let there = Self.words(on: draft.page, in: answers) else { return false }
         if there == text { return true }
         // Beside others. An edit that takes a paragraph out leaves the rest there too, and isn't done.
         guard draft.original?.isBlank != false else { return false }
-        return [text, Self.underItsQuestion(draft, text)].contains { "\n\n\(there)\n\n".contains("\n\n\($0)\n\n") }
+        return [text, BookMerge.underItsQuestion(draft.question, text)].contains { BookMerge.holds(there, $0) }
     }
 }

@@ -120,7 +120,8 @@ struct BookStore {
 
     /// Brings a day together with what the server has of it, nil when it has nothing. The day is done only when the
     /// server filed exactly what is here.
-    func adopt(_ saved: BookToday.Saved?, on date: String, for server: URL) throws {
+    /// - Parameter minute: the time of a line that joining the two makes (`BookMerge.answers`).
+    func adopt(_ saved: BookToday.Saved?, on date: String, at minute: String = "", for server: URL) throws {
         guard let saved else {
             // It had them once. They are his, so they go again.
             guard try load(date, server)?.confirmed != nil else { return }
@@ -135,7 +136,9 @@ struct BookStore {
             if !isKnown {
                 // A day that began again there may lack what it had, and that is not his deleting it.
                 if day.confirmed != nil, day.epoch == nil || day.epoch != saved.epoch { day.forgetServerCopy() }
-                day.answers = BookMerge.answers(mine: day.answers, saved: saved.answers, confirmed: day.confirmed, sent: day.sent)
+                day.answers = BookMerge.answers(
+                    mine: day.answers, saved: saved.answers, confirmed: day.confirmed, sent: day.sent, at: minute
+                )
                 day.confirmed = BookAnswers(date: date, answers: saved.answers)
                 day.serverIs(at: saved.rev)
                 (day.epoch, day.isUnheard) = (saved.epoch, false)

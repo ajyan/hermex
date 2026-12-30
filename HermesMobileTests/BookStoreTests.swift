@@ -89,7 +89,7 @@ final class BookStoreTests: XCTestCase {
             return BookAnswers(date: "2030-01-14", answers: [answer])
         }
         let joined = BookMerge.answers(
-            mine: try read(mine), saved: try read(saved).answers, confirmed: try read(confirmed), sent: []
+            mine: try read(mine), saved: try read(saved).answers, confirmed: try read(confirmed), sent: [], at: "07:20"
         )
         return try XCTUnwrap(joined["letter"])
     }
@@ -101,6 +101,53 @@ final class BookStoreTests: XCTestCase {
         XCTAssertEqual(try join("", said("Wind."), "").followUp?.text, "Wind.")
         XCTAssertEqual(try join(said("Rain."), said("Wind."), said("Wind.")).followUp?.text, "Rain.")
         XCTAssertNil(try join("", "", "").followUp)
+    }
+
+    // Two phones answered two questions of one morning.
+
+    private func answered(_ card: String, _ question: String, _ text: String) -> BookAnswers {
+        var answer = BookAnswer(card: card, text: text, question: question)
+        if card == "followUp" { answer = BookAnswer(card: "question", text: "Snow.", question: "What waited?"); answer.followUp = .init(question: question, text: text) }
+        return BookAnswers(date: "2030-01-14", answers: [answer])
+    }
+
+    func testAnAnswerToAnotherQuestionBecomesALineOfItsOwn() throws {
+        for card in ["question", "followUp"] {
+            let mine = answered(card, "Who waited?", "Rain."), theirs = answered(card, "Why?", "Wind.")
+            let joined = BookMerge.answers(mine: mine, saved: theirs.answers, confirmed: nil, sent: [], at: "07:20")
+            XCTAssertEqual(joined["question"], theirs["question"], "the other phone's, with its question")
+            let line = try XCTUnwrap(joined["line"]?.lines?.first)
+            XCTAssertEqual([line.at, line.text], ["07:20", "Rain."])
+            XCTAssertEqual(line.question, "Who waited?")
+            XCTAssertEqual(joined["line"]?.lines?.count, 1)
+
+            let again = BookMerge.answers(mine: mine, saved: theirs.answers, confirmed: nil, sent: [], at: "07:21")
+            XCTAssertEqual(again["line"]?.lines?.map(\.id), [line.id], "the same line however often they are joined")
+            let settled = BookMerge.answers(mine: joined, saved: theirs.answers, confirmed: theirs, sent: [joined], at: "07:22")
+            XCTAssertTrue(settled.isSame(as: joined))
+            let twice = BookMerge.answers(mine: mine, saved: joined.answers, confirmed: nil, sent: [], at: "07:23")
+            XCTAssertTrue(twice.isSame(as: joined), "nor doubled once the Mac has it")
+        }
+    }
+
+    func testAPrivateAnswerToAnotherQuestionStaysInItsOwnFile() throws {
+        for card in ["us", "letter"] {
+            let mine = answered(card, "Who waited?", "Rain."), theirs = answered(card, "Why?", "Wind.")
+            let joined = BookMerge.answers(mine: mine, saved: theirs.answers, confirmed: nil, sent: [], at: "07:20")
+            XCTAssertEqual(joined[card]?.text, "Wind.\n\nWho waited?\nRain.")
+            XCTAssertEqual(joined[card]?.question, "Why?")
+            XCTAssertNil(joined["line"], "never the journal")
+            let twice = BookMerge.answers(mine: mine, saved: joined.answers, confirmed: nil, sent: [], at: "07:20")
+            XCTAssertTrue(twice.isSame(as: joined))
+        }
+    }
+
+    func testAnswersToOneQuestionAreJoinedAsBefore() {
+        let joined = BookMerge.answers(
+            mine: answered("question", "Why?", "Rain."), saved: answered("question", "Why?", "Wind.").answers, confirmed: nil, sent: [], at: "07:20"
+        )
+        XCTAssertEqual(joined["question"]?.text, "Wind.\n\nRain.")
+        XCTAssertNil(joined["line"])
     }
 
     func testAChoiceMadeInThisEditWinsAndOnlyThen() throws {

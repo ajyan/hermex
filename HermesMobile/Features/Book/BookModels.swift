@@ -240,6 +240,23 @@ struct BookLine: Codable, Equatable, Identifiable {
     var text: String
     var extra: [String: JSONValue] = [:]
 
+    /// The question it answers, when it was an answer before another took its place.
+    var question: String? {
+        get { if case .string(let question)? = extra["question"] { question } else { nil } }
+        set { extra["question"] = newValue.map(JSONValue.string) }
+    }
+
+    /// An answer that has to leave its place to another. It is the same line every time it is made.
+    init(answer text: String, to question: String?, on card: String, of date: String, at: String) {
+        self.init(id: Self.id(of: "\(date)|\(card)|\(question ?? "")|\(text)"), at: at, text: text)
+        self.question = question
+    }
+
+    private static func id(of words: String) -> String {
+        let b = Array(SHA256.hash(data: Data(words.utf8)))
+        return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])).uuidString
+    }
+
     init(id: String = UUID().uuidString, at: String, text: String) { (self.id, self.at, self.text) = (id, at, text) }
 
     init(from decoder: Decoder) throws {
@@ -266,9 +283,7 @@ struct BookLine: Codable, Equatable, Identifiable {
             var line = line
             let words = "\(line.at)|\(line.text)"
             seen[words, default: 0] += 1
-            let b = Array(SHA256.hash(data: Data("\(words)|\(seen[words] ?? 1)".utf8)))
-            line.id = UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
-                .uuidString
+            line.id = id(of: "\(words)|\(seen[words] ?? 1)")
             return line
         }
     }

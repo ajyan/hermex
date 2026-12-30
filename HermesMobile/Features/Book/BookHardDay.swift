@@ -34,6 +34,9 @@ extension BookModel {
         return day.isHard || card(on: .letter)?.offerRest == true ? .offered : .none
     }
 
+    /// What the letter's page asks. On a hard day, nothing until he wants to write.
+    var letterQuestion: String? { letterRest == .none ? draft(on: .letter)?.question : nil }
+
     /// Not today. Only this phone knows, and only for the day. The page itself changes once it has turned (`turned`).
     func restLetter() { store.markLetterRests(date, for: server) }
 

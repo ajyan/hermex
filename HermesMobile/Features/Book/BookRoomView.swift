@@ -50,6 +50,7 @@ struct BookRoomView: View {
                 }
             }
         }
+        .task { await model.syncIfOff() }
         // Paused, here or on the Mac.
         .onChange(of: model.isHerPaused) { _, isPaused in if isPaused { dismiss() } }
         #if DEBUG

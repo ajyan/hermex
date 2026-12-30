@@ -454,11 +454,13 @@ private struct DeckHerPause: ViewModifier {
             }
             .onChange(of: book?.book?.herPaused == true, initial: true) { _, isServed in viewModel.isHerPauseServed = isServed }
             // The Mac may have written the deck anew, with something else in her place.
-            .onChange(of: book?.book?.herPaused) { before, _ in
-                guard before != nil else { return }
+            .onChange(of: book?.book?.herPaused) { before, isPaused in
+                guard before != nil || isPaused == true else { return }
                 Task { await viewModel.herPauseWasHeard() }
                 Task { await goals.load() }
             }
+            // This phone's copy of a deck may have what the pause hides.
+            .task { await book?.syncIfOff() }
             .task(id: viewModel.pausedReminders) { await viewModel.setPausedReminders() }
     }
 }
