@@ -1,0 +1,426 @@
+import XCTest
+@testable import HermesMobile
+
+/// The question's page and the page about the two of them, over the same saving as the rest of the book.
+@MainActor
+final class BookQuestionTests: XCTestCase {
+    private let home = URL(string: "https://home.test")!
+    private let suite = "BookQuestionTests"
+    private let today = "2030-01-14"
+    private var store: BookStore!
+    private var settings: BookSettings!
+    private var server: FakeServer!
+    private var now = Date()
+    /// The follow-up's 12 seconds, which pass only when a test says so.
+    private var clocks: [CheckedContinuation<Void, Never>] = []
+    private var waited: [Duration] = []
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        return calendar
+    }()
+
+    override func setUp() async throws {
+        store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        settings = BookSettings(defaults: defaults)
+        server = FakeServer()
+        try open(cards: """
+            [{"id": "question", "lead": "Yesterday you wrote, “The bus never came.”", "question": "What waited?",
+              "alt_questions": ["Who waited?", " "], "follow_up": "And then?", "why": "anything",
+              "said": [{"date": "2030-01-13", "quote": "The bus never came. I walked."}]},
+             {"id": "us", "kind": "us", "title": "Small things", "question": "What made you both laugh?"}]
+            """)
+        now = calendar.date(from: DateComponents(year: 2030, month: 1, day: 14, hour: 7, minute: 20))!
+    }
+
+    override func tearDown() async throws {
+        runOut()
+        try? FileManager.default.removeItem(at: store.root)
+        settings.defaults.removePersistentDomain(forName: suite)
+    }
+
+    private func open(cards: String, theme: String = #"{"title": "Patience", "day": 2}"#) throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        server.book = try decoder.decode(BookToday.self, from: Data(#"{"date": "\#(today)", "lanterns": 0, "theme": \#(theme), "cards": \#(cards)}"#.utf8))
+    }
+
+    private func launch() async -> BookModel {
+        let model = BookModel(
+            server: home, client: server, store: store, settings: settings, calendar: calendar, now: { self.now },
+            wait: { [weak self] duration in
+                guard duration > .seconds(1) else { return }
+                self?.waited.append(duration)
+                await withCheckedContinuation { self?.clocks.append($0) }
+            }
+        )
+        model.open()
+        await model.sync()
+        return model
+    }
+
+    private func runOut() {
+        clocks.forEach { $0.resume() }
+        clocks = []
+    }
+
+    private func write(_ text: String, on page: BookPageKind, of model: BookModel, line: UInt = #line) async throws {
+        if model.draft(on: page) == nil { model.write(on: page) }
+        let draft = try XCTUnwrap(model.draft(on: page), line: line)
+        draft.text = text
+        await model.finish(draft)
+    }
+
+    /// Answers the question and waits until the page stops waiting.
+    private func answer(_ text: String = "The bus.", of model: BookModel) async throws {
+        try await write(text, on: .question, of: model)
+        await settle(model)
+    }
+
+    private func settle(_ model: BookModel) async {
+        for _ in 0..<1000 where model.questionStage == .waiting { await Task.yield() }
+    }
+
+    private func asked() async {
+        for _ in 0..<1000 where server.followUpRequests.isEmpty || clocks.isEmpty { await Task.yield() }
+    }
+
+    private var filed: BookAnswer? { server.stored[today]?.answers.first { $0.card == "question" } }
+
+    // MARK: Pages
+
+    func testAPageShowsOnlyWithItsCard() async throws {
+        var model = await launch()
+        XCTAssertEqual(model.pages, [.opening, .question, .us, .close])
+        model.oneLineMode = true
+        XCTAssertEqual(model.pages, [.oneLine, .close])
+        model.oneLineMode = false
+
+        try open(cards: #"[{"id": "us", "question": "What made you both laugh?"}, {"id": "question", "question": " "}]"#)
+        model = await launch()
+        XCTAssertEqual(model.pages, [.opening, .us, .close], "a card with no question has nothing to show")
+        server.book.cards = nil
+        model = await launch()
+        XCTAssertEqual(model.pages, [.opening, .close])
+    }
+
+    func testYesterdaysBookHasNoPagesForToday() async {
+        _ = await launch()
+        now += 86400
+        server.failure = FakeServer.offline
+        let model = await launch()
+        XCTAssertEqual(model.pages, [.opening, .close])
+    }
+
+    // MARK: The question
+
+    func testTheAlternatesQuestionIsStored() async throws {
+        let model = await launch()
+        XCTAssertTrue(model.hasAnotherQuestion)
+        XCTAssertEqual(model.questionDraft?.question, "What waited?")
+        model.askAnother()
+        XCTAssertEqual(model.questionDraft?.question, "Who waited?")
+        model.askAnother()
+        XCTAssertEqual(model.questionDraft?.question, "What waited?", "and back")
+        model.askAnother()
+        await model.sync()
+        XCTAssertEqual(model.questionDraft?.question, "Who waited?", "reading the book again doesn't swap it")
+        try await answer("My sister.", of: model)
+        XCTAssertEqual(filed?.question, "Who waited?")
+        XCTAssertEqual(server.followUpRequests.map(\.question), ["Who waited?"])
+
+        model.write(on: .question)
+        XCTAssertFalse(model.hasAnotherQuestion, "he has answered this one")
+        XCTAssertEqual(model.questionDraft?.question, "Who waited?")
+        try await write("My sister and I.", on: .question, of: model)
+        XCTAssertEqual(filed?.question, "Who waited?")
+    }
+
+    func testTheQuestionStaysUnderWordsBegun() async throws {
+        let model = await launch()
+        model.questionDraft?.text = "The"
+        XCTAssertFalse(model.hasAnotherQuestion)
+        model.askAnother()
+        XCTAssertEqual(model.questionDraft?.question, "What waited?")
+    }
+
+    func testOneFollowUpThenRest() async throws {
+        server.followUp = .success(BookFollowUp(question: "What did you do then?", hard: false))
+        let model = await launch()
+        var onPhone: String?
+        server.onFollowUp = { [store, home, today] in onPhone = store!.answers(for: home, date: today)?["question"]?.text }
+        try await answer(of: model)
+        XCTAssertEqual(onPhone, "The bus.", "kept before anything is asked")
+        XCTAssertEqual(server.followUpRequests.map(\.answer), ["The bus."])
+        XCTAssertEqual(server.followUpRequests.map(\.date), [today])
+        XCTAssertEqual(model.questionStage, .followUp)
+        XCTAssertEqual(model.questionDraft?.question, "What did you do then?")
+
+        try await write("I walked.", on: .followUp, of: model)
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertNil(model.questionDraft)
+        XCTAssertEqual(filed, {
+            var answer = BookAnswer(card: "question", text: "The bus.", question: "What waited?")
+            answer.followUp = .init(question: "What did you do then?", text: "I walked.")
+            return answer
+        }())
+        XCTAssertEqual(server.followUpRequests.count, 1)
+    }
+
+    func testAnEditKeepsTheFollowUpAndAsksNothing() async throws {
+        server.followUp = .success(BookFollowUp(question: "What did you do then?"))
+        let model = await launch()
+        try await answer(of: model)
+        try await write("The late bus.", on: .question, of: model)
+        XCTAssertEqual(model.questionStage, .followUp)
+        XCTAssertEqual(model.questionDraft?.question, "What did you do then?")
+        XCTAssertEqual(server.followUpRequests.count, 1)
+
+        let next = await launch()
+        XCTAssertEqual(next.questionStage, .followUp, "still there after the app was closed")
+        XCTAssertEqual(next.questionDraft?.question, "What did you do then?")
+    }
+
+    func testAFailedOrEmptyFollowUpGivesThePreparedOne() async throws {
+        for reply in [.failure(FakeServer.offline), .success(BookFollowUp(question: " "))] as [Result<BookFollowUp, Error>] {
+            server.followUp = reply
+            let model = await launch()
+            try await answer(of: model)
+            XCTAssertEqual(model.questionDraft?.question, "And then?")
+            await model.takeBack(.question)
+        }
+    }
+
+    func testWithNoFollowUpAtAllThePageRests() async throws {
+        server.book.cards?[0].followUp = nil
+        let model = await launch()
+        try await answer(of: model)
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertNil(model.questionDraft)
+    }
+
+    func testTwelveSecondsAreTheLimit() async throws {
+        server.followUp = nil
+        let model = await launch()
+        try await write("The bus.", on: .question, of: model)
+        await asked()
+        XCTAssertEqual(model.questionStage, .waiting)
+        XCTAssertNil(model.questionDraft)
+        XCTAssertEqual(waited, [.seconds(12)])
+        runOut()
+        await settle(model)
+        XCTAssertEqual(model.questionDraft?.question, "And then?")
+        server.letFollowUpGo(BookFollowUp(question: "Too late?"))
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(model.questionDraft?.question, "And then?")
+    }
+
+    func testALateFollowUpIsDroppedOnceHeHasLeft() async throws {
+        server.followUp = nil
+        let model = await launch()
+        try await write("The bus.", on: .question, of: model)
+        await asked()
+        model.leaveQuestion()
+        XCTAssertEqual(model.questionStage, .resting)
+        server.letFollowUpGo(BookFollowUp(question: "Too late?"))
+        runOut()
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertNil(model.questionDraft)
+    }
+
+    func testSkippingFollowUpKeepsTheAnswer() async throws {
+        let model = await launch()
+        try await answer(of: model)
+        model.letFollowUpBe(true)
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertEqual(model.words(on: .question), "The bus.")
+        XCTAssertEqual(server.words(), ["The bus."])
+        XCTAssertNil(filed?.followUp)
+        XCTAssertEqual(model.leftFollowUp, "And then?")
+        let next = await launch()
+        XCTAssertEqual(next.questionStage, .resting)
+        next.letFollowUpBe(false)
+        XCTAssertEqual(next.questionDraft?.question, "And then?", "he can still come back to it")
+    }
+
+    func testAnsweringOfflineKeepsBothAnswersForLater() async throws {
+        let model = await launch()
+        server.failure = FakeServer.offline
+        server.followUp = .failure(FakeServer.offline)
+        try await answer(of: model)
+        try await write("I walked.", on: .followUp, of: model)
+        XCTAssertEqual(model.saving, .waiting)
+        server.failure = nil
+        await model.sync()
+        XCTAssertEqual(filed?.text, "The bus.")
+        XCTAssertEqual(filed?.followUp, .init(question: "And then?", text: "I walked."))
+    }
+
+    func testKeepGoingOpensChatWithBothAnswers() async throws {
+        let model = await launch()
+        try await write("Tea on the stairs.", on: .us, of: model)
+        try await answer(of: model)
+        XCTAssertEqual(model.keepGoing, "You asked: “What waited?”\nI said: The bus.")
+        try await write("I walked.", on: .followUp, of: model)
+        XCTAssertEqual(
+            model.keepGoing, "You asked: “What waited?”\nI said: The bus.\n\nThen you asked: “And then?”\nI said: I walked."
+        )
+    }
+
+    func testAnswersCanBeTakenBack() async throws {
+        let model = await launch()
+        try await answer(of: model)
+        try await write("I walked.", on: .followUp, of: model)
+        await model.takeBack(.followUp)
+        XCTAssertEqual(server.words(), ["The bus."])
+        XCTAssertEqual(filed?.followUp?.text, "")
+        XCTAssertEqual(model.questionStage, .followUp)
+        try await write("I ran.", on: .followUp, of: model)
+        await model.takeBack(.question)
+        XCTAssertEqual(server.words(), [])
+        XCTAssertEqual(filed?.followUp?.text, "")
+        XCTAssertEqual(model.questionStage, .asking)
+        XCTAssertEqual(model.questionDraft?.question, "What waited?")
+        try await answer("The train.", of: model)
+        XCTAssertEqual(server.followUpRequests.map(\.answer), ["The bus.", "The train."])
+    }
+
+    func testSteeringNeedsNoWords() async throws {
+        let model = await launch()
+        XCTAssertTrue(model.hasTheme)
+        await model.steer(.somethingElse)
+        XCTAssertEqual(filed?.extra, ["steer": .string("else")])
+        XCTAssertEqual(filed?.question, "What waited?")
+        XCTAssertEqual(model.questionStage, .asking)
+        XCTAssertFalse(model.isLit, "a choice is not something he wrote")
+        await model.steer(.stay)
+        XCTAssertEqual(filed?.extra, ["steer": .string("stay")])
+        try await answer(of: model)
+        XCTAssertEqual(filed?.steer, .stay)
+        let next = await launch()
+        XCTAssertEqual(next.steer, .stay)
+        try open(cards: #"[{"id": "question", "question": "What waited?"}]"#, theme: "null")
+        await next.sync()
+        XCTAssertFalse(next.hasTheme)
+    }
+
+    // MARK: Drafts
+
+    func testWordsHeardOnTheseTwoPagesSurvive() async throws {
+        var model = await launch()
+        model.askAnother()
+        model.draft(on: .question)?.text = "The bus never"
+        model.draft(on: .us)?.text = "Tea on"
+        await model.draftSave?.value
+        model.leaveQuestion()
+        XCTAssertEqual(model.questionDraft?.text, "The bus never", "a page turn keeps them")
+
+        model = await launch()
+        XCTAssertEqual(model.questionDraft?.text, "The bus never")
+        XCTAssertEqual(model.questionDraft?.question, "Who waited?")
+        XCTAssertEqual(model.draft(on: .us)?.text, "Tea on")
+        XCTAssertEqual(server.filed, [], "only Done saves them")
+        try await answer("The bus never came.", of: model)
+        model.draft(on: .followUp)?.text = "I walk"
+        model.keepDrafts()
+        model = await launch()
+        XCTAssertEqual(model.questionDraft?.text, "I walk")
+    }
+
+    func testLastNightsWordsKeepTheirQuestionAndTheirDay() async throws {
+        var model = await launch()
+        model.draft(on: .question)?.text = "The bus never"
+        model.keepDrafts()
+        now += 86400
+        server.book.date = "2030-01-15"
+        server.book.cards?[0].question = "What moved?"
+        model = await launch()
+        let draft = try XCTUnwrap(model.questionDraft)
+        XCTAssertEqual(draft.question, "What waited?")
+        XCTAssertNotNil(draft.label(on: model.date))
+        await model.steer(.stay)
+        XCTAssertEqual(store.answers(for: home, date: "2030-01-15")?["question"]?.question, "What moved?", "this day's, not that one's")
+        await model.finish(draft)
+        XCTAssertEqual(server.words(on: today), ["The bus never"])
+        XCTAssertEqual(server.followUpRequests.count, 0, "that evening is over")
+        XCTAssertEqual(model.questionDraft?.question, "What moved?")
+        XCTAssertEqual(model.questionStage, .asking)
+    }
+
+    // MARK: The two of them
+
+    func testUsWordsGoOnlyThroughTheirCard() async throws {
+        let model = await launch()
+        try await write("Tea on the stairs.", on: .us, of: model)
+        XCTAssertEqual(server.stored[today]?.answers, [
+            BookAnswer(card: "us", text: "Tea on the stairs.", question: "What made you both laugh?"),
+        ])
+        XCTAssertEqual(server.followUpRequests.count, 0)
+        try await answer(of: model)
+        XCTAssertFalse(server.followUpRequests.contains { "\($0)".contains("Tea") })
+        XCTAssertFalse(model.keepGoing.contains("Tea"))
+        XCTAssertFalse((model.quickLines.map(\.text) + [model.line]).contains { $0.contains("Tea") })
+        await model.takeBack(.us)
+        XCTAssertEqual(server.words(), ["The bus."])
+        XCTAssertNotNil(model.draft(on: .us))
+    }
+
+    func testFootprintsInSnowAndShoesWithoutIt() {
+        XCTAssertEqual(BookTraces(on: .winterSnow), .footprints)
+        for land in BookLand.allCases where land != .winterSnow { XCTAssertEqual(BookTraces(on: land), .shoes) }
+    }
+
+    func testOnlyHisQuotedWordsAreSetAsHis() {
+        let lead = "We’ve finished “Patience”, so something new: yesterday you wrote, “The bus never came.”"
+        XCTAssertEqual(BookLead.hisWords(in: lead, said: ["The bus never came. I walked."]).map { String(lead[$0]) }, ["“The bus never came.”"])
+        XCTAssertEqual(BookLead.hisWords(in: lead, said: []), [])
+    }
+
+    // MARK: Sending
+
+    func testTodayGoesBeforeOlderDays() async throws {
+        for date in ["2030-01-11", "2030-01-12"] {
+            try store.change(date, for: home) { $0.change("line") { $0.text = "Old." } }
+        }
+        server.failure = FakeServer.offline
+        let model = await launch()
+        await model.finish(.oneLine, text: "New.")
+        server.failure = nil
+        await model.sync()
+        XCTAssertEqual(server.filed.map(\.date), [today, "2030-01-12", "2030-01-11"])
+    }
+
+    func testARefusedDayIsTriedOnceAnHourAtLaunchOrWhenEdited() async throws {
+        var tries = 0
+        server.onFile = { _ in tries += 1 }
+        server.refusals[today] = APIError.http(statusCode: 409, body: "{}")
+        var model = await launch()
+        await model.finish(.oneLine, text: "Snow.")
+        XCTAssertEqual(tries, 1)
+        now += 3599
+        await model.sync()
+        XCTAssertEqual(tries, 1)
+        XCTAssertEqual(model.saving, .refused, "and the page still says so")
+        now += 1
+        await model.sync()
+        XCTAssertEqual(tries, 2)
+        await model.finish(.oneLine, text: "Snow, then sun.")
+        XCTAssertEqual(tries, 3)
+        model = await launch()
+        XCTAssertEqual(tries, 4)
+
+        // No connection is not a refusal.
+        server.refusals = [:]
+        server.failure = FakeServer.offline
+        now += 3600
+        await model.sync()
+        XCTAssertEqual(model.saving, .waiting)
+        server.failure = nil
+        await model.sync()
+        XCTAssertEqual(tries, 5)
+        XCTAssertEqual(model.saving, .saved)
+    }
+}

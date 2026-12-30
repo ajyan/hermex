@@ -184,10 +184,24 @@ struct BookDay: Equatable {
     }
 
     /// The picture in one sentence for VoiceOver: the weather, the hour, and what is new in it.
-    func picture(at hour: Double, isTodayLit: Bool) -> String {
-        let place = "the house and the tree", time = time(at: hour)
-        let scene = kind(at: hour).map { "\($0.scene) over \(place) at \(time)" } ?? "The house and the tree at \(time)"
-        return isTodayLit ? "\(scene), with today's lantern lit." : "\(scene)."
+    func picture(of scene: BookScene = .wide, at hour: Double, isTodayLit: Bool, hasTraces: Bool = false) -> String {
+        let place = switch scene {
+        case .wide: "the house and the tree"
+        case .tree: "the tree"
+        case .door: "the door and the path"
+        case .yard: "the yard"
+        }
+        let time = time(at: hour)
+        var picture = kind(at: hour).map { "\($0.scene) over \(place) at \(time)" } ?? "T\(place.dropFirst()) at \(time)"
+        if hasTraces {
+            switch BookTraces(on: land) {
+            case .footprints: picture += ", with two sets of footprints in the snow"
+            case .shoes: picture += ", with two pairs of shoes by the door"
+            }
+        } else if isTodayLit, scene != .door {
+            picture += ", with today's lantern lit"
+        }
+        return picture + "."
     }
 
     var greeting: String {

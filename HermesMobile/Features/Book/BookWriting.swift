@@ -129,6 +129,8 @@ struct BookWriting: View {
                     prominentDiameter: startsAsMicrophone ? Self.largeMicrophone : DictationMicButton.prominentSize
                 )
                 .tint(palette.action.color())
+                // The circle keeps its size, so its symbol stops growing before it reaches the edge.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 if !typeSize.isAccessibilitySize {
                     HStack {
                         beside
@@ -174,10 +176,17 @@ struct BookKeptWords: View {
     let text: String
     /// When he added it, for a quick line.
     var time: String?
+    /// What to call it.
+    var name = "line"
     let palette: BookPalette
-    let talk: () -> Void
+    /// Takes it to a chat, where the page offers that.
+    var talk: (() -> Void)?
+    /// Brings back the question after it, which he let be.
+    var again: (() -> Void)?
     let edit: () -> Void
     let delete: () -> Void
+    /// What deleting it does, when that is more than usual.
+    var deleting: String?
 
     @State private var asksToDelete = false
 
@@ -198,7 +207,8 @@ struct BookKeptWords: View {
             .padding(.vertical, HXSpace.sm)
             .accessibilityElement(children: .combine)
             Menu {
-                Button("Talk it through", systemImage: "bubble.left", action: talk)
+                if let talk { Button("Talk it through", systemImage: "bubble.left", action: talk) }
+                if let again { Button("Answer the next question", systemImage: "text.bubble", action: again) }
                 Button("Edit", systemImage: "pencil", action: edit)
                 Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
             } label: {
@@ -209,13 +219,13 @@ struct BookKeptWords: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.hxPress(.icon))
-            .accessibilityLabel("More for this line")
+            .accessibilityLabel("More for this \(name)")
         }
-        .confirmationDialog("Delete this line?", isPresented: $asksToDelete, titleVisibility: .visible) {
+        .confirmationDialog("Delete this \(name)?", isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("It goes from your journal too.")
+            Text(deleting ?? "It goes from your journal too.")
         }
     }
 }

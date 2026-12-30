@@ -14,6 +14,8 @@ struct BookWorldView: View {
     let lanterns: Int
     /// The last of `lanterns` is today's, which hangs larger and glows further.
     var isTodayLit = false
+    /// The two of them left something here today (`BookTraces`).
+    var hasTraces = false
     let isStirring: Bool
     /// The picture in one sentence, for VoiceOver.
     var spoken = ""
@@ -32,7 +34,7 @@ struct BookWorldView: View {
         ZStack {
             BookStillView(
                 scene: scene, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
-                pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
+                hasTraces: hasTraces, pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
             )
             .equatable()
             BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
@@ -72,11 +74,13 @@ private struct BookStillView: View, Equatable {
     let air: BookAir
     let lanterns: Int
     let isTodayLit: Bool
+    let hasTraces: Bool
     let pictures: BookPictures?
 
     static func == (a: Self, b: Self) -> Bool {
         a.scene == b.scene && a.land == b.land && a.light == b.light && a.air == b.air
-            && a.lanterns == b.lanterns && a.isTodayLit == b.isTodayLit && a.pictures === b.pictures
+            && a.lanterns == b.lanterns && a.isTodayLit == b.isTodayLit && a.hasTraces == b.hasTraces
+            && a.pictures === b.pictures
     }
 
     var body: some View {
@@ -104,6 +108,7 @@ private struct BookStillView: View, Equatable {
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
         if air.cloud > 0.4 { drawCloudShade(in: world) }
+        if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5) }
         drawLanterns(in: world)
         if land == .summer, dark > 0.6, air.rain == 0 { drawFireflies(in: world) }
         if air.fog > 0 { drawFog(in: context) }

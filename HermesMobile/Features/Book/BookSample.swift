@@ -15,6 +15,8 @@ struct BookSample {
     let startingHour: Double?
     /// How many pages to turn once the book is open (`--book-turn`), as a finger would.
     let turns: Int
+    /// The page to open on, where the day itself wouldn't (`question` and `us`).
+    let page: BookPageKind?
 
     static let launch = BookSample(arguments: ProcessInfo.processInfo.arguments)
 
@@ -35,6 +37,7 @@ struct BookSample {
         time = { now }
         startingHour = value("--book-hour").flatMap(Double.init)
         turns = value("--book-turn").flatMap(Int.init) ?? 0
+        page = value("--book-page").flatMap(BookPageKind.init).flatMap { [.question, .us].contains($0) ? $0 : nil }
         let suite = "book-sample", defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)
         weather = BookWeatherModel(
@@ -47,14 +50,20 @@ struct BookSample {
     }
 
     /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
-    /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet.
+    /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
+    /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
+    /// another theme chosen).
     private static func model(page: BookPageKind, state: String, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
         let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
         try? FileManager.default.removeItem(at: store.root)
         settings.setOneLine(page == .oneLine, for: server)
-        store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
         let model = BookModel(server: server, client: Server(isAway: state == "waiting"), store: store, settings: settings, now: { now })
+        if page == .question || page == .us {
+            openMorning(model, page: page, state: state, store: store, server: server)
+            return model
+        }
+        store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
         if state == "waiting" || state == "lit" || page == .close && ["writing", "yesterday"].contains(state) {
             let kept = try? store.change(model.date, for: server) {
                 $0.change("line") {
@@ -78,6 +87,43 @@ struct BookSample {
             model.draft(on: page)?.text = "The bakery had one loaf left and"
         }
         return model
+    }
+
+    /// The question's page and the one about the two of them, on a day whose book has both.
+    private static func openMorning(_ model: BookModel, page: BookPageKind, state: String, store: BookStore, server: URL) {
+        var book = BookToday(date: model.date, lanterns: 29)
+        book.theme = .init(title: "Room to try", day: 2)
+        var question = BookToday.Card(id: "question"), us = BookToday.Card(id: "us")
+        question.lead = "Yesterday you wrote, “I gave the new cook the whole kitchen and went for a walk.”"
+        question.said = [.init(date: nil, quote: "I gave the new cook the whole kitchen and went for a walk.")]
+        (question.question, question.altQuestions) = ("When did someone give you room?", ["What did the walk feel like?"])
+        question.followUp = "How did it feel to be trusted like that?"
+        (us.title, us.question) = ("Small things", "What did you two laugh about yesterday?")
+        book.cards = [question, us]
+        store.save(book, for: server)
+        let words = page == .us ? "We built the shelf from the worst instructions ever printed, and it stands."
+            : "My uncle, the summer I was sixteen. He gave me the keys to his shop and never once checked on me."
+        if state == "yesterday" {
+            try? store.save(
+                BookStore.Draft(text: "The bakery had one loaf left and", date: BookStore.dayBefore(model.date), at: "23:50", original: "", question: "What was worth waiting for?"),
+                on: page, for: server
+            )
+        } else if !["", "writing", "asking"].contains(state) {
+            let isResting = page == .question && ["rest", "else", "waiting"].contains(state)
+            let kept = try? store.change(model.date, for: server) {
+                $0.change(page.card ?? "") {
+                    $0.text = words
+                    if isResting { $0.followUp = .init(question: question.followUp, text: "Proud, and a little scared. I worked harder because nobody was watching.") }
+                    if state == "else" { $0.steer = .somethingElse }
+                }
+            }
+            if page == .question { try? store.setFollowUp(question.followUp, on: model.date, for: server) }
+            if state != "waiting", let kept { store.confirm(kept.answers, rev: nil, isFiled: true, for: server) }
+        }
+        model.open()
+        guard ["writing", "asking"].contains(state), let draft = model.draft(on: page) else { return }
+        draft.text = state == "asking" ? words : String(words.prefix(48))
+        if state == "asking" { Task { await model.finish(draft) } }
     }
 
     /// Says words on launch, as Done would save them: `--book-line <words>` is the one line, `--book-quick <words>`
@@ -108,6 +154,11 @@ struct BookSample {
             return nil
         }
         func setBookOn(_ isOn: Bool) async throws {}
+        func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp {
+            // It never comes, so the page waits its whole 12 seconds.
+            try await Task.sleep(for: .seconds(60))
+            throw APIError.network(underlying: URLError(.timedOut))
+        }
     }
 
     private enum Season: String {

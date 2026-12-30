@@ -21,6 +21,10 @@ struct BookStore {
         var isLit = false
         /// He reached the last page.
         var reachedClose = false
+        /// The question that came after his answer. Only this phone knows of it until he answers.
+        var followUp: String?
+        /// He let that question be.
+        var leavesFollowUp = false
         fileprivate var extra: [String: JSONValue] = [:]
 
         init(answers: BookAnswers) { self.answers = answers }
@@ -124,6 +128,11 @@ struct BookStore {
     func markReachedClose(_ date: String, for server: URL) {
         guard day(date, for: server)?.reachedClose != true else { return }
         _ = try? update(date, server) { $0.reachedClose = true }
+    }
+
+    /// Keeps the question that came after his answer, or nil, and whether he let it be.
+    func setFollowUp(_ question: String?, isLeft: Bool = false, on date: String, for server: URL) throws {
+        try update(date, server) { ($0.followUp, $0.leavesFollowUp) = (question, isLeft) }
     }
 
     /// Drops the days before `date` that have nothing left to send.
@@ -247,7 +256,11 @@ extension BookStore.Day: Codable {
         isFiled = try c.decodeIfPresent(Bool.self, forKey: "isFiled") ?? false
         isLit = try c.decodeIfPresent(Bool.self, forKey: "isLit") ?? false
         reachedClose = try c.decodeIfPresent(Bool.self, forKey: "reachedClose") ?? false
-        extra = try c.unknown(besides: ["answers", "confirmed", "rev", "sent", "isUnheard", "isFiled", "isLit", "reachedClose"])
+        followUp = try c.decodeIfPresent(String.self, forKey: "followUp")
+        leavesFollowUp = try c.decodeIfPresent(Bool.self, forKey: "leavesFollowUp") ?? false
+        extra = try c.unknown(besides: [
+            "answers", "confirmed", "rev", "sent", "isUnheard", "isFiled", "isLit", "reachedClose", "followUp", "leavesFollowUp",
+        ])
     }
 
     func encode(to encoder: Encoder) throws {
@@ -260,6 +273,8 @@ extension BookStore.Day: Codable {
         try c.encode(isFiled, forKey: "isFiled")
         try c.encode(isLit, forKey: "isLit")
         try c.encode(reachedClose, forKey: "reachedClose")
+        try c.encodeIfPresent(followUp, forKey: "followUp")
+        if leavesFollowUp { try c.encode(true, forKey: "leavesFollowUp") }
         for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
     }
 }

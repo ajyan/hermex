@@ -9,6 +9,22 @@ protocol BookServing: Sendable {
     func fileBook(_ answers: BookAnswers, base: String?) async throws -> String?
     /// Turns the book on or off for the Mac's morning deck.
     func setBookOn(_ isOn: Bool) async throws
+    /// One question that follows from his answer. Nothing is stored for it.
+    func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp
+}
+
+/// The reply of `POST /api/book/follow-up`.
+struct BookFollowUp: Decodable {
+    /// Empty when the Mac has none.
+    var question: String?
+    /// He wrote about something hard. Always false for now.
+    var hard: Bool?
+    /// The question is the one written that morning, not one made from his answer.
+    var prepared: Bool?
+}
+
+private struct BookFollowUpBody: Encodable {
+    let date, question, answer: String
 }
 
 /// The two refusals (409) that say what to do next.
@@ -76,5 +92,12 @@ extension APIClient: BookServing {
 
     func setBookOn(_ isOn: Bool) async throws {
         let _: BookSwitchBody = try await send(endpoint: .bookSettings, method: "POST", body: BookSwitchBody(on: isOn))
+    }
+
+    func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp {
+        let body = BookFollowUpBody(date: date, question: question, answer: answer)
+        return try await decode(
+            BookFollowUp.self, from: sendData(endpoint: .bookFollowUp, method: "POST", body: body, timeout: 13)
+        )
     }
 }

@@ -55,6 +55,8 @@ struct BookToday: Codable, Equatable {
 
     struct Card: Codable, Equatable {
         var id, type, kind, filesTo: String?
+        /// The heading over the page's question.
+        var title: String?
         var lead, question, followUp, why: String?
         var altQuestions: [String]?
         var said: [Said]?
@@ -195,6 +197,19 @@ struct BookAnswer: Codable, Equatable {
         try c.encodeIfPresent(lines, forKey: "lines")
         try c.encodeIfPresent(followUp, forKey: "followUp")
         for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
+    }
+}
+
+/// What he wants of the theme his question is on, from the next morning. The Mac applies it as it files the day.
+enum BookSteer: String {
+    case stay
+    case somethingElse = "else"
+}
+
+extension BookAnswer {
+    var steer: BookSteer? {
+        get { if case .string(let value)? = extra["steer"] { BookSteer(rawValue: value) } else { nil } }
+        set { extra["steer"] = newValue.map { .string($0.rawValue) } }
     }
 }
 

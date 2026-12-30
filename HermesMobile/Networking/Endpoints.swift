@@ -291,10 +291,12 @@ enum Endpoint {
     /// Files a Daily Deck's answers without the model (this user's webui fork):
     /// POST `{date, kind, answers}`. Servers without it answer 404.
     case briefFile
-    /// The morning book (this user's webui fork): GET a day's book, and POST `{on}` for the Mac's switch.
+    /// The morning book (this user's webui fork): GET a day's book, POST `{on}` for the Mac's switch, and POST
+    /// `{date, question, answer}` for one question that follows from his answer.
     /// Servers without it answer 404.
     case bookToday(date: String)
     case bookSettings
+    case bookFollowUp
     /// The Brain pages an answer touches (this user's webui fork): POST `{text, date}`, read-only.
     /// Servers without it answer 404.
     case briefConnects
@@ -757,6 +759,8 @@ enum Endpoint {
             return "/api/book/today"
         case .bookSettings:
             return "/api/book/settings"
+        case .bookFollowUp:
+            return "/api/book/follow-up"
         case .briefConnects:
             return "/api/brief/connects"
         case .briefsList:

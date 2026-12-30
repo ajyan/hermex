@@ -3,12 +3,14 @@ import SwiftUI
 /// The book's pages. Unfinished words are kept by these names.
 enum BookPageKind: String {
     case opening, question, us, letter, close, oneLine
+    /// Not a page: the second field on the question's page.
+    case followUp
 
     /// The server's card for what he writes on the page. Quick lines, on the last page, go with the one line.
     var card: String? {
         switch self {
         case .oneLine: "line"
-        case .question: "question"
+        case .question, .followUp: "question"
         case .us: "us"
         case .letter: "letter"
         case .opening, .close: nil

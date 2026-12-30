@@ -8,12 +8,14 @@ struct BookMoment {
     let isDay: Bool
 }
 
-/// A page with the whole house and tree as they are now, and the page's own words. Coming back to the app brings
+/// A page with its scene as it is now, and the page's own words. Coming back to the app brings
 /// the light and the weather up to date.
 struct BookNowPage<Words: View>: View {
     let weather: BookWeatherModel
+    let scene: BookScene
     let lanterns: Int
     let isTodayLit: Bool
+    let hasTraces: Bool
     /// A page that shows the temperature also credits Apple (`BookPageFoot`).
     let showsTemperature: Bool
     let openMenu: () -> Void
@@ -25,10 +27,11 @@ struct BookNowPage<Words: View>: View {
     @GestureState private var isTouched = false
 
     init(
-        weather: BookWeatherModel, lanterns: Int, isTodayLit: Bool, showsTemperature: Bool, time: @escaping () -> Date,
-        openMenu: @escaping () -> Void, @ViewBuilder words: @escaping (BookMoment) -> Words
+        weather: BookWeatherModel, scene: BookScene = .wide, lanterns: Int, isTodayLit: Bool, hasTraces: Bool = false,
+        showsTemperature: Bool, time: @escaping () -> Date, openMenu: @escaping () -> Void, @ViewBuilder words: @escaping (BookMoment) -> Words
     ) {
-        (self.weather, self.lanterns, self.isTodayLit) = (weather, lanterns, isTodayLit)
+        (self.weather, self.scene, self.lanterns) = (weather, scene, lanterns)
+        (self.isTodayLit, self.hasTraces) = (isTodayLit, hasTraces)
         (self.showsTemperature, self.openMenu, self.words) = (showsTemperature, openMenu, words)
         _clock = State(initialValue: BookClock(time: time))
     }
@@ -44,9 +47,9 @@ struct BookNowPage<Words: View>: View {
         let moment = BookMoment(day: day, words: dayWords, palette: palette, isDay: light.isDay)
         BookPageLayout(palette: palette, hasField: true) { _ in
             BookWorldView(
-                scene: .wide, land: dayWords.land, light: light, air: day.air(at: day.nowHour), lanterns: lanterns,
-                isTodayLit: isTodayLit, isStirring: isTouched || !hasArrived,
-                spoken: day.picture(at: day.nowHour, isTodayLit: isTodayLit)
+                scene: scene, land: dayWords.land, light: light, air: day.air(at: day.nowHour), lanterns: lanterns,
+                isTodayLit: isTodayLit, hasTraces: hasTraces, isStirring: isTouched || !hasArrived,
+                spoken: day.picture(of: scene, at: day.nowHour, isTodayLit: isTodayLit, hasTraces: hasTraces)
             )
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })

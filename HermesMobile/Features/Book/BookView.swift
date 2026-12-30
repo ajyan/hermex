@@ -64,6 +64,9 @@ struct BookView: View {
             isOpen = true
             model.open()
             pager.show(model.startPage)
+            #if DEBUG
+            if let page = BookSample.launch?.page, model.pages.contains(page) { pager.show(page) }
+            #endif
         }
         .task(id: model.date) { await model.sync() }
         .onChange(of: kinds) { _, kinds in
@@ -86,7 +89,10 @@ struct BookView: View {
     }
 
     private func turn(_ step: Int) {
-        guard pager.turn(by: step, in: model.pages, reduceMotion: reduceMotion), step > 0 else { return }
+        guard pager.turn(by: step, in: model.pages, reduceMotion: reduceMotion) else { return }
+        // At once, so that no question arrives on a page that is on its way out.
+        model.leaveQuestion()
+        guard step > 0 else { return }
         Task { await model.usedPages() }
     }
 
@@ -109,7 +115,11 @@ struct BookView: View {
             BookClosePage(
                 model: model, weather: weather, time: time, openMenu: openMenu, turnBack: { turn(-1) }, talk: talk
             )
-        case .opening, .question, .us, .letter:
+        case .question:
+            BookQuestionPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) }, talk: talk)
+        case .us:
+            BookUsPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) })
+        case .opening, .letter, .followUp:
             opening
         }
     }

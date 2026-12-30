@@ -210,6 +210,26 @@ final class BookStoreTests: XCTestCase {
         XCTAssertThrowsError(try decoder.decode(BookToday.self, from: Data(#"{"ok": true}"#.utf8)), "not a book")
     }
 
+    func testTheFollowUpCarriesOnlyTheQuestionAndItsAnswer() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let client = APIClient(baseURL: home, session: URLSession(configuration: configuration))
+        nonisolated(unsafe) var sent: NSDictionary = [:]
+        MockURLProtocol.requestHandler = { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path, "/api/book/follow-up")
+            let body = request.httpBody ?? request.httpBodyStream.map(Self.data) ?? Data()
+            sent = try JSONSerialization.jsonObject(with: body) as? NSDictionary ?? [:]
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"question": "And then?", "hard": false, "prepared": true, "new": 1}"#.utf8))
+        }
+        defer { MockURLProtocol.requestHandler = nil }
+        let reply = try await client.bookFollowUp(date: "2030-01-14", question: "What waited?", answer: "The bus.")
+        XCTAssertEqual(sent, ["date": "2030-01-14", "question": "What waited?", "answer": "The bus."])
+        XCTAssertEqual(reply.question, "And then?")
+        XCTAssertEqual(reply.hard, false)
+    }
+
     func testTheWholeDayGoesInTheServersShape() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]

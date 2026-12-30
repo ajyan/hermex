@@ -10,12 +10,18 @@
 		B00CA2700000000000000055 /* BookMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000054 /* BookMerge.swift */; };
 		B00CA2700000000000000053 /* BookModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000052 /* BookModelTests.swift */; };
 		B00CA2700000000000000051 /* BookStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000050 /* BookStoreTests.swift */; };
+		B00CA270000000000000006B /* BookQuestionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000006A /* BookQuestionTests.swift */; };
+		B00CA2700000000000000069 /* BookFakeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000068 /* BookFakeServer.swift */; };
 		B00CA270000000000000004F /* APIClient+Book.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000004E /* APIClient+Book.swift */; };
 		B00CA270000000000000004D /* BookPageParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000004C /* BookPageParts.swift */; };
 		B00CA270000000000000004B /* BookPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000004A /* BookPager.swift */; };
 		B00CA2700000000000000049 /* BookWriting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000048 /* BookWriting.swift */; };
 		B00CA2700000000000000047 /* BookNowPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000046 /* BookNowPage.swift */; };
 		B00CA2700000000000000045 /* BookClosePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000044 /* BookClosePage.swift */; };
+		B00CA2700000000000000067 /* BookTraces.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000066 /* BookTraces.swift */; };
+		B00CA2700000000000000065 /* BookUsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000064 /* BookUsPage.swift */; };
+		B00CA2700000000000000063 /* BookQuestionPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000062 /* BookQuestionPage.swift */; };
+		B00CA2700000000000000061 /* BookFollowUpWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000060 /* BookFollowUpWait.swift */; };
 		B00CA2700000000000000043 /* BookOneLinePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000042 /* BookOneLinePage.swift */; };
 		B00CA2700000000000000041 /* BookModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000040 /* BookModel.swift */; };
 		B00CA270000000000000003F /* BookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000003E /* BookStore.swift */; };
@@ -1069,12 +1075,18 @@
 		B00CA2700000000000000054 /* BookMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMerge.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000052 /* BookModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModelTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000050 /* BookStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookStoreTests.swift; sourceTree = "<group>"; };
+		B00CA270000000000000006A /* BookQuestionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookQuestionTests.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000068 /* BookFakeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookFakeServer.swift; sourceTree = "<group>"; };
 		B00CA270000000000000004E /* APIClient+Book.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIClient+Book.swift"; sourceTree = "<group>"; };
 		B00CA270000000000000004C /* BookPageParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageParts.swift; sourceTree = "<group>"; };
 		B00CA270000000000000004A /* BookPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPager.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000048 /* BookWriting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookWriting.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000046 /* BookNowPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookNowPage.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000044 /* BookClosePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookClosePage.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000066 /* BookTraces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTraces.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000064 /* BookUsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookUsPage.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000062 /* BookQuestionPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookQuestionPage.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000060 /* BookFollowUpWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookFollowUpWait.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000042 /* BookOneLinePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookOneLinePage.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000040 /* BookModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModel.swift; sourceTree = "<group>"; };
 		B00CA270000000000000003E /* BookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookStore.swift; sourceTree = "<group>"; };
@@ -2372,6 +2384,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000038 /* BookHoursTests.swift */,
 				B00CA2700000000000000052 /* BookModelTests.swift */,
 				B00CA2700000000000000050 /* BookStoreTests.swift */,
+				B00CA270000000000000006A /* BookQuestionTests.swift */,
+				B00CA2700000000000000068 /* BookFakeServer.swift */,
 				B00CA2700000000000000024 /* BookWeatherTests.swift */,
 				B0D70000000000000000000F /* BodyHomeViewModelTests.swift */,
 				B0D700000000000000000017 /* WorkoutViewModelTests.swift */,
@@ -3350,6 +3364,10 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000048 /* BookWriting.swift */,
 				B00CA2700000000000000046 /* BookNowPage.swift */,
 				B00CA2700000000000000044 /* BookClosePage.swift */,
+				B00CA2700000000000000066 /* BookTraces.swift */,
+				B00CA2700000000000000064 /* BookUsPage.swift */,
+				B00CA2700000000000000062 /* BookQuestionPage.swift */,
+				B00CA2700000000000000060 /* BookFollowUpWait.swift */,
 				B00CA2700000000000000042 /* BookOneLinePage.swift */,
 				B00CA2700000000000000040 /* BookModel.swift */,
 				B00CA270000000000000003E /* BookStore.swift */,
@@ -3816,6 +3834,10 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000049 /* BookWriting.swift in Sources */,
 				B00CA2700000000000000047 /* BookNowPage.swift in Sources */,
 				B00CA2700000000000000045 /* BookClosePage.swift in Sources */,
+				B00CA2700000000000000067 /* BookTraces.swift in Sources */,
+				B00CA2700000000000000065 /* BookUsPage.swift in Sources */,
+				B00CA2700000000000000063 /* BookQuestionPage.swift in Sources */,
+				B00CA2700000000000000061 /* BookFollowUpWait.swift in Sources */,
 				B00CA2700000000000000043 /* BookOneLinePage.swift in Sources */,
 				B00CA2700000000000000041 /* BookModel.swift in Sources */,
 				B00CA270000000000000003F /* BookStore.swift in Sources */,
@@ -4410,6 +4432,8 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000039 /* BookHoursTests.swift in Sources */,
 				B00CA2700000000000000053 /* BookModelTests.swift in Sources */,
 				B00CA2700000000000000051 /* BookStoreTests.swift in Sources */,
+				B00CA270000000000000006B /* BookQuestionTests.swift in Sources */,
+				B00CA2700000000000000069 /* BookFakeServer.swift in Sources */,
 				B00CA2700000000000000025 /* BookWeatherTests.swift in Sources */,
 				B0D70000000000000000000E /* BodyHomeViewModelTests.swift in Sources */,
 				B0D700000000000000000016 /* WorkoutViewModelTests.swift in Sources */,

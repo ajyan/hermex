@@ -84,17 +84,61 @@ struct BookPageLabels: View {
 struct BookQuietButton: View {
     let name: String
     let palette: BookPalette
+    /// Of two or more choices, this is the one he made.
+    var isChosen = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(name)
-                .font(AppFont.display(style: .subheadline))
-                .foregroundStyle(palette.question.color())
-                .frame(minHeight: HXSpace.rowCompact)
-                .contentShape(Rectangle())
+            HStack(spacing: HXSpace.xs) {
+                if isChosen { Image(systemName: "checkmark").accessibilityHidden(true) }
+                Text(name)
+            }
+            .font(AppFont.display(style: .subheadline))
+            .foregroundStyle(palette.question.color())
+            .frame(minHeight: HXSpace.rowCompact)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.hxPress(.row))
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// Quiet choices in a row, or one under another where they don't fit.
+struct BookQuietRow<Choices: View>: View {
+    @ViewBuilder let choices: Choices
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: HXSpace.lg) { choices }
+            VStack(spacing: 0) { choices }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// What a page offers beside a field while there are no words in it. Only this follows the typing.
+struct BookWhileEmpty<Content: View>: View {
+    let draft: BookModel.Draft
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if draft.text.isBlank { VStack(spacing: 0) { content } }
+    }
+}
+
+/// Says that his words are still only on the phone, and why. Nothing once they are saved, or on their way.
+struct BookUnsentNote: View {
+    let saving: BookModel.Saving
+    let palette: BookPalette
+
+    var body: some View {
+        if saving == .waiting || saving == .refused, let line = BookSavingWords.line(saving) {
+            Text(line)
+                .font(AppFont.display(style: .subheadline))
+                .foregroundStyle(palette.quiet.color())
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
