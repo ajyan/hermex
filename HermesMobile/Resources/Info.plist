@@ -118,7 +118,7 @@
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Atlas sets the alarms and timers you ask for in a chat or on a call.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Atlas reads where you are only when you ask something that needs it, like what is nearby.</string>
+	<string>Atlas uses where you are for the weather in your book, and when you ask something that needs it, like what is nearby.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Atlas uses Face ID to unlock the app when the lock is on.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
