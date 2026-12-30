@@ -22,18 +22,6 @@ enum BookPageKind: String {
     }
 }
 
-/// One page in the book's order (`BookModel.pages`).
-struct BookPage: Identifiable {
-    let kind: BookPageKind
-    let content: AnyView
-    var id: BookPageKind { kind }
-
-    init(_ kind: BookPageKind, @ViewBuilder content: () -> some View) {
-        self.kind = kind
-        self.content = AnyView(content())
-    }
-}
-
 /// A page's shape: a picture above that fades into the ground, labels over it, and words at the foot
 /// (DESIGN.md § The book, Pages). Longer words climb over the picture, and scroll once they reach `top`.
 struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
@@ -52,6 +40,9 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     @ViewBuilder let top: (_ scale: CGFloat) -> Top
     @ViewBuilder let words: (_ scale: CGFloat) -> Words
 
+    @Environment(\.bookTouch) private var touch
+    @Environment(\.bookArrival) private var arrival
+
     var body: some View {
         GeometryReader { proxy in
             // On a wide screen the page stays page-shaped, in the middle.
@@ -60,6 +51,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             let scale = width / BookArt.size.width
             ZStack(alignment: .top) {
                 picture(scale)
+                    .overlay { BookVeil() }
                     .overlay(alignment: .bottom) { fade(height: pictureFade * scale) }
                     .frame(width: width, height: BookArt.size.height * scale)
                 VStack(spacing: 0) {
@@ -88,6 +80,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             .offset(y: -proxy.safeAreaInsets.top)
         }
         .environment(\.bookPalette, palette)
+        .onChange(of: palette, initial: true) { if let page = arrival.page { touch?.palettes[page] = palette } }
         // The shared controls and the field follow the page's light too, not the phone's.
         .environment(\.colorScheme, palette == .night ? .dark : .light)
     }

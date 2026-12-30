@@ -12,6 +12,8 @@ struct BookPalette: Equatable {
     let field: BookTint
     /// The weather marks in the hours strip.
     let cloud, sun, drop: BookTint
+    /// The back of the page, seen as it turns.
+    let leaf: BookTint
 
     init(light: BookLight, land: BookLand) {
         self = light.isDay ? .day(land) : .night
@@ -21,7 +23,8 @@ struct BookPalette: Equatable {
         ground: BookTint(28, 31, 69), text: BookTint(251, 239, 226), quiet: BookTint(205, 196, 222),
         question: BookTint(255, 217, 160), action: BookTint(255, 217, 160), onAction: BookTint(42, 28, 16),
         field: BookTint(44, 48, 96),
-        cloud: BookTint(185, 180, 218), sun: BookTint(255, 210, 122), drop: BookTint(169, 208, 255)
+        cloud: BookTint(185, 180, 218), sun: BookTint(255, 210, 122), drop: BookTint(169, 208, 255),
+        leaf: BookTint(216, 203, 208)
     )
 
     static func day(_ land: BookLand) -> BookPalette {
@@ -29,7 +32,8 @@ struct BookPalette: Equatable {
             ground: paper(land), text: BookTint(38, 48, 74), quiet: BookTint(79, 88, 112),
             question: BookTint(122, 53, 32), action: BookTint(122, 53, 32), onAction: BookTint(255, 255, 255),
             field: BookTint(255, 255, 255),
-            cloud: BookTint(118, 130, 160), sun: BookTint(184, 106, 10), drop: BookTint(47, 116, 184)
+            cloud: BookTint(118, 130, 160), sun: BookTint(184, 106, 10), drop: BookTint(47, 116, 184),
+            leaf: BookTint(255, 251, 244)
         )
     }
 
@@ -48,11 +52,11 @@ struct BookPalette: Equatable {
 
     private init(
         ground: BookTint, text: BookTint, quiet: BookTint, question: BookTint, action: BookTint, onAction: BookTint,
-        field: BookTint, cloud: BookTint, sun: BookTint, drop: BookTint
+        field: BookTint, cloud: BookTint, sun: BookTint, drop: BookTint, leaf: BookTint
     ) {
         (self.ground, self.text, self.quiet, self.question) = (ground, text, quiet, question)
         (self.action, self.onAction, self.field) = (action, onAction, field)
-        (self.cloud, self.sun, self.drop) = (cloud, sun, drop)
+        (self.cloud, self.sun, self.drop, self.leaf) = (cloud, sun, drop, leaf)
     }
 }
 

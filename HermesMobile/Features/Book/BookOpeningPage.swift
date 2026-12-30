@@ -14,6 +14,7 @@ struct BookOpeningPage: View {
     var oneLine: (() -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.bookArrival) private var arrival
     @State private var clock: BookClock
 
     /// `time` gives the time now. A test launch has its own.
@@ -42,7 +43,8 @@ struct BookOpeningPage: View {
             day: day, words: BookDayWords(day), clock: clock, weather: weather, lanterns: lanterns,
             isTodayLit: isTodayLit, openMenu: openMenu, openToday: openToday, oneLine: oneLine
         )
-        .task {
+        .task(id: arrival.isUp) {
+            guard arrival.isUp else { return }
             returnToNow()
             await weather.refresh()
         }
@@ -96,8 +98,8 @@ private struct BookOpeningScene: View, Animatable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookTouch) private var touch
+    @Environment(\.bookArrival) private var arrival
     @State private var hold: Hold?
-    @State private var hasArrived = false
     @GestureState private var isTouched = false
 
     /// What a finger on the picture has hold of.
@@ -125,11 +127,6 @@ private struct BookOpeningScene: View, Animatable {
         // The animation is `hour` alone. Everything drawn from it changes at once.
         .transaction { $0.animation = nil }
         .accessibilityElement(children: .contain)
-        .task {
-            // The air stirs once as the page opens, then settles.
-            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
-            hasArrived = true
-        }
     }
 
     // MARK: Picture
@@ -137,7 +134,7 @@ private struct BookOpeningScene: View, Animatable {
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
         BookWorldView(
             scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
-            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || !hasArrived,
+            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || arrival.stirsAir,
             spoken: day.picture(at: hour, isTodayLit: isTodayLit)
         )
         .overlay {

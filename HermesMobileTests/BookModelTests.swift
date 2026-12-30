@@ -967,36 +967,6 @@ final class BookModelTests: XCTestCase {
         await model.sync()
         XCTAssertEqual(server.switches, [true, false])
     }
-
-    // MARK: Turning
-
-    func testADragTurnsOnePageAndTheEdgeIsTheMenus() {
-        func step(_ x: CGFloat, _ width: CGFloat, _ height: CGFloat = 0) -> Int? {
-            BookPager.step(from: CGPoint(x: x, y: 300), moved: CGSize(width: width, height: height))
-        }
-        XCTAssertEqual(step(200, -120), 1)
-        XCTAssertEqual(step(25, 120), -1)
-        XCTAssertNil(step(24, 120))
-        XCTAssertNil(step(200, -20))
-        XCTAssertNil(step(200, -60, 60), "a scroll")
-    }
-
-    func testAPageTurnsAndSettlesWhenPagesChange() {
-        let pager = BookPager(on: .opening), pages: [BookPageKind] = [.opening, .close]
-        XCTAssertFalse(pager.turn(by: -1, in: pages, reduceMotion: false))
-        XCTAssertTrue(pager.turn(by: 1, in: pages, reduceMotion: false))
-        // With no view on screen the turn lands at once.
-        XCTAssertEqual(pager.current, .close)
-        XCTAssertNil(pager.arriving)
-        XCTAssertFalse(pager.turn(by: 1, in: pages, reduceMotion: false))
-        pager.show(.opening)
-        pager.settle(in: [.oneLine, .close])
-        XCTAssertEqual(pager.current, .oneLine)
-        pager.show(.close)
-        pager.settle(in: pages)
-        XCTAssertEqual(pager.current, .close)
-    }
-
 }
 
 /// The same numbers every run.

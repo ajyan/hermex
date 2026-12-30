@@ -20,6 +20,8 @@ struct BookWorldView: View {
     /// The picture in one sentence, for VoiceOver.
     var spoken = ""
 
+    @Environment(\.bookArrival) private var arrival
+
     /// Holding them here is what keeps them in memory.
     @State private var loaded: Loaded?
 
@@ -30,13 +32,18 @@ struct BookWorldView: View {
         let pictures: BookPictures
     }
 
+    /// The page's entrance, when it is drawn here. The light's is `BookVeil`, and her room has its own.
+    private var entrance: BookEntrance {
+        let entrance = arrival.page.flatMap(BookEntrance.init(of:))
+        return entrance == .mobile ? .daylight : entrance ?? .daylight
+    }
+
     var body: some View {
         ZStack {
-            BookStillView(
-                scene: scene, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
-                hasTraces: hasTraces, pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
-            )
-            .equatable()
+            BookArriving(entrance: entrance) { share in
+                still(.ground, share: entrance == .sun ? share : 1)
+                still(.marks, share: [.lanterns, .footprints, .todaysLantern].contains(entrance) ? share : 1)
+            }
             BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
         }
         .aspectRatio(BookArt.size, contentMode: .fit)
@@ -50,6 +57,16 @@ struct BookWorldView: View {
             guard let pictures = await BookArt.pictures(scene, land), !Task.isCancelled else { return }
             loaded = Loaded(scene: scene, land: land, pictures: pictures)
         }
+    }
+
+    /// Only the part that arrives gets its `share`, so the other isn't drawn again.
+    private func still(_ part: BookStillView.Part, share: Double) -> some View {
+        BookStillView(
+            part: part, scene: scene, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
+            hasTraces: hasTraces, pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded),
+            entrance: entrance, share: share
+        )
+        .equatable()
     }
 
     /// What to draw now. While a new season loads, the old one may stay, because the house and tree stand
@@ -68,6 +85,14 @@ struct BookWorldView: View {
 
 /// Everything but the falling air. It redraws only when one of its values changes.
 private struct BookStillView: View, Equatable {
+    enum Part {
+        /// The sky, the land and the light on it.
+        case ground
+        /// What stands on it: footprints or boots, the lanterns, fireflies, and the fog over them.
+        case marks
+    }
+
+    let part: Part
     let scene: BookScene
     let land: BookLand
     let light: BookLight
@@ -76,39 +101,47 @@ private struct BookStillView: View, Equatable {
     let isTodayLit: Bool
     let hasTraces: Bool
     let pictures: BookPictures?
+    let entrance: BookEntrance
+    /// How much of the entrance has been.
+    let share: Double
 
     static func == (a: Self, b: Self) -> Bool {
-        a.scene == b.scene && a.land == b.land && a.light == b.light && a.air == b.air
+        a.part == b.part && a.scene == b.scene && a.land == b.land && a.light == b.light && a.air == b.air
             && a.lanterns == b.lanterns && a.isTodayLit == b.isTodayLit && a.hasTraces == b.hasTraces
-            && a.pictures === b.pictures
+            && a.pictures === b.pictures && a.entrance == b.entrance && a.share == b.share
     }
 
     var body: some View {
-        Canvas(opaque: true) { context, size in
+        Canvas(opaque: part == .ground) { context, size in
             context.scaleBy(x: size.width / BookArt.size.width, y: size.width / BookArt.size.width)
-            draw(in: context)
+            // The whole scene's points, seen through this scene's camera.
+            let camera = BookArt.spots(in: scene)
+            var world = context
+            world.scaleBy(x: camera.zoom, y: camera.zoom)
+            world.translateBy(x: -camera.origin.x, y: -camera.origin.y)
+            switch part {
+            case .ground: drawGround(in: context, world)
+            case .marks: drawMarks(in: context, world)
+            }
         }
     }
 
     private var dark: Double { 1 - light.day }
     private let everywhere = CGRect(x: -20, y: -20, width: 440, height: 660)
 
-    private func draw(in context: GraphicsContext) {
-        let camera = BookArt.spots(in: scene)
-        // The whole scene's points, seen through this scene's camera.
-        var world = context
-        world.scaleBy(x: camera.zoom, y: camera.zoom)
-        world.translateBy(x: -camera.origin.x, y: -camera.origin.y)
-
+    private func drawGround(in context: GraphicsContext, _ world: GraphicsContext) {
         let sky = BookSky(light: light, air: air)
         sky.drawColors(in: context)
-        sky.drawContents(in: world, scene: scene)
+        sky.drawContents(in: world, scene: scene, sun: entrance == .sun ? BookLight.eased(share) : 1)
         drawLand(in: context)
         drawLowSun(in: world)
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
         if air.cloud > 0.4 { drawCloudShade(in: world) }
-        if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5) }
+    }
+
+    private func drawMarks(in context: GraphicsContext, _ world: GraphicsContext) {
+        if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5, share: entrance == .footprints ? share : 1) }
         drawLanterns(in: world)
         if land == .summer, dark > 0.6, air.rain == 0 { drawFireflies(in: world) }
         if air.fog > 0 { drawFog(in: context) }
@@ -169,15 +202,15 @@ private struct BookStillView: View, Equatable {
 
     /// Past 60 they are smaller, and only every fourth one glows, so a full tree stays a tree. Today's is last.
     private func drawLanterns(in context: GraphicsContext) {
-        let spots = BookArt.lanternSpots.prefix(max(0, lanterns)), small = lanterns > 60
+        let spots = BookArt.lanternSpots.prefix(max(0, lanterns)), small = lanterns > 60, unlit = BookTint(110, 78, 56)
         for (index, spot) in spots.enumerated() {
             let isTodays = isTodayLit && index == spots.count - 1
-            let size = isTodays ? 1.7 : small ? 0.62 : 1
+            let size = isTodays ? 1.7 : small ? 0.62 : 1, lit = lit(index, of: spots.count, isTodays: isTodays)
             if isTodays || !small || index.isMultiple(of: 4) {
                 context.fillGlow(
                     at: CGPoint(x: spot.x, y: spot.y + 4),
                     radius: BookWorldView.lanternGlowRadius(count: lanterns, isTodays: isTodays),
-                    BookTint(255, 196, 110), 0.3 + dark * 0.7
+                    BookTint(255, 196, 110), (0.3 + dark * 0.7) * lit
                 )
             }
             var string = Path()
@@ -185,8 +218,17 @@ private struct BookStillView: View, Equatable {
             string.addLine(to: CGPoint(x: spot.x, y: spot.y + 2.4 * size))
             context.stroke(string, with: .color(BookTint(74, 55, 45).color()), lineWidth: 0.7)
             let body = CGPoint(x: spot.x, y: spot.y + 5 * size)
-            context.fillOval(at: body, radii: CGSize(width: 2.3 * size, height: 2.8 * size), BookTint(226, 139, 62))
-            context.fillOval(at: body, radii: CGSize(width: 1.7 * size, height: 2.3 * size), BookTint(255, 227, 160))
+            context.fillOval(at: body, radii: CGSize(width: 2.3 * size, height: 2.8 * size), unlit.mixed(with: BookTint(226, 139, 62), lit))
+            context.fillOval(at: body, radii: CGSize(width: 1.7 * size, height: 2.3 * size), BookTint(141, 104, 74).mixed(with: BookTint(255, 227, 160), lit))
+        }
+    }
+
+    /// How brightly a lantern burns while its page arrives.
+    private func lit(_ index: Int, of count: Int, isTodays: Bool) -> Double {
+        switch entrance {
+        case .lanterns: BookEntrance.lit(lantern: index, of: count, at: share)
+        case .todaysLantern: isTodays ? BookLight.eased(share) : 1
+        default: 1
         }
     }
 

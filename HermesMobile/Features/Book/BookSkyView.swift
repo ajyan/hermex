@@ -30,14 +30,15 @@ struct BookSky {
     }
 
     /// The sun and moon are only in `wide` and `yard`: the closer scenes look below them.
-    func drawContents(in context: GraphicsContext, scene: BookScene) {
+    /// - Parameter sun: how far the sun or moon has come out.
+    func drawContents(in context: GraphicsContext, scene: BookScene, sun: Double = 1) {
         drawStars(in: context)
-        if scene == .wide || scene == .yard { drawSunOrMoon(in: context) }
+        if scene == .wide || scene == .yard { drawSunOrMoon(in: context, out: sun) }
         drawClouds(in: context)
         if scene == .wide, air.cloud > 0.55 {
             // The brighter patch where the sun or moon is behind the cloud.
             let tint = light.day > 0.4 ? BookTint(255, 250, 230) : BookTint(220, 214, 240)
-            context.fillGlow(at: sunOrMoon, radius: 70, tint, 0.75)
+            context.fillGlow(at: sunOrMoon, radius: 70 * (0.4 + 0.6 * sun), tint, 0.75 * sun)
         }
         if air.storm > 0.5 { drawLightning(in: context) }
     }
@@ -57,13 +58,13 @@ struct BookSky {
         }
     }
 
-    private func drawSunOrMoon(in context: GraphicsContext) {
+    private func drawSunOrMoon(in context: GraphicsContext, out: Double) {
         let center = sunOrMoon, isSun = light.isSunUp
         var context = context
-        context.opacity = 1 - BookLight.eased((air.cloud - 0.4) / 0.4)
+        context.opacity = (1 - BookLight.eased((air.cloud - 0.4) / 0.4)) * out
         guard context.opacity > 0 else { return }
         context.fillGlow(
-            at: center, radius: isSun ? 120 : 100, isSun ? BookTint(255, 224, 150) : BookTint(255, 230, 190), 0.95
+            at: center, radius: (isSun ? 120 : 100) * (0.4 + 0.6 * out), isSun ? BookTint(255, 224, 150) : BookTint(255, 230, 190), 0.95
         )
         let face = isSun
             ? [BookTint(255, 253, 240), BookTint(255, 233, 168), BookTint(255, 200, 104)]

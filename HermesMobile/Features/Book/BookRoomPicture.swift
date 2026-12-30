@@ -71,7 +71,8 @@ struct BookRoomPicture: View {
                             .offset(x: foot.x * scale - side / 2, y: foot.y * scale - side * spots.keepsakeFoot)
                         }
                     }
-                    lamp(spots.lamp, scale: scale, dark: 1 - light.day)
+                    BookMobile(day: light.day)
+                    if light.day < 1 { lamp(spots.lamp, scale: scale, dark: 1 - light.day) }
                     if let open { targets(BookRoomTargets(spots: spots, scale: scale).all, open) }
                 }
             }
@@ -155,9 +156,13 @@ struct BookKeepsakeView: View {
     var isArriving = false
     var arrived: () -> Void = {}
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var hasLessMotion
+    @Environment(\.bookArrival) private var arrival
     @State private var pictures: BookPictures?
     @State private var hasLanded = false
+
+    /// On a hard morning too it is simply there.
+    private var reduceMotion: Bool { hasLessMotion || arrival.isQuiet }
 
     var body: some View {
         let isThere = !isArriving || hasLanded || reduceMotion

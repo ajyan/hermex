@@ -187,6 +187,14 @@ final class BookModel {
         store.markReachedClose(date, for: server)
     }
 
+    /// A page makes its entrance once a day (`BookEntrance`).
+    func hasEntered(_ page: BookPageKind) -> Bool { day.entered.contains(page.rawValue) }
+    func entered(_ page: BookPageKind) {
+        guard !hasEntered(page) else { return }
+        day.entered.append(page.rawValue)
+        store.markEntered(page, on: date, for: server)
+    }
+
     /// He turned past the first page.
     func usedPages() async {
         settings.usedPages(for: server)

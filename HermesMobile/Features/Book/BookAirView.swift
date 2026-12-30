@@ -9,6 +9,7 @@ struct BookAirView: View {
     let isStirring: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.bookArrival) private var arrival
     @State private var field = BookAirField()
     /// When the touch ended, until the air has settled.
     @State private var releasedAt: Date?
@@ -16,7 +17,7 @@ struct BookAirView: View {
     var body: some View {
         let paused = Self.isPaused(
             isStirring: isStirring, isSettling: releasedAt != nil, reduceMotion: reduceMotion,
-            hasAir: BookAirField.hasAir(air, over: land)
+            hasAir: BookAirField.hasAir(air, over: land), isHeld: !arrival.isUp
         )
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: paused)) { timeline in
             Canvas { context, size in
@@ -37,9 +38,10 @@ struct BookAirView: View {
         }
     }
 
-    /// Whether the timeline stands still, so nothing redraws.
-    static func isPaused(isStirring: Bool, isSettling: Bool, reduceMotion: Bool, hasAir: Bool) -> Bool {
-        reduceMotion || !hasAir || !(isStirring || isSettling)
+    /// Whether the timeline stands still, so nothing redraws. A page that turns holds its air, so that it is the same
+    /// when it lies flat again.
+    static func isPaused(isStirring: Bool, isSettling: Bool, reduceMotion: Bool, hasAir: Bool, isHeld: Bool = false) -> Bool {
+        isHeld || reduceMotion || !hasAir || !(isStirring || isSettling)
     }
 
     /// How fast the air still moves, 1 at the moment of release. It loses 3.5% each 60th of a second.

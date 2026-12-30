@@ -1,0 +1,422 @@
+import SwiftUI
+import XCTest
+@testable import HermesMobile
+
+/// How a page turns: what a drag asks for, how the paper bends, and where a turn lands whatever happens meanwhile.
+@MainActor
+final class BookTurnTests: XCTestCase {
+    private let morning: [BookPageKind] = [.opening, .question, .us, .letter, .close]
+
+    // MARK: Rules
+
+    func testPastAThirdOrAFastFlickFinishes() {
+        XCTAssertTrue(BookTurnRule.finishes(done: 0.31, speed: 0))
+        XCTAssertFalse(BookTurnRule.finishes(done: 0.3, speed: 0))
+        XCTAssertFalse(BookTurnRule.finishes(done: 0.05, speed: 500))
+        XCTAssertTrue(BookTurnRule.finishes(done: 0.05, speed: 700))
+        XCTAssertFalse(BookTurnRule.finishes(done: 0.8, speed: -700), "flicked back")
+    }
+
+    func testOnlyAClearlySidewaysDragThatNothingOwnsTurns() {
+        func takes(_ x: CGFloat, _ width: CGFloat, _ height: CGFloat = 0, isOwned: Bool = false) -> Bool {
+            BookTurnRule.takes(start: x, moved: CGSize(width: width, height: height), isOwned: isOwned)
+        }
+        XCTAssertTrue(takes(200, -10))
+        XCTAssertTrue(takes(25, 10))
+        XCTAssertFalse(takes(24, 10), "the menu's")
+        XCTAssertFalse(takes(24, -10))
+        XCTAssertFalse(takes(200, -10, 8), "a scroll")
+        XCTAssertFalse(takes(200, 0))
+        XCTAssertFalse(takes(200, -10, isOwned: true))
+    }
+
+    func testTheEndsGiveALittleAndNoMore() {
+        XCTAssertEqual(BookTurnRule.stretch(0), 0)
+        XCTAssertGreaterThan(BookTurnRule.stretch(0.2), 0)
+        XCTAssertLessThan(BookTurnRule.stretch(0.2), BookTurnRule.stretch(0.6))
+        XCTAssertLessThan(BookTurnRule.stretch(5), 0.05)
+        XCTAssertEqual(BookTurnRule.stretch(-0.4), -BookTurnRule.stretch(0.4), accuracy: 0.0001)
+    }
+
+    // MARK: The paper
+
+    func testAPageThatHasNotTurnedIsFlatAndOneThatHasIsGone() {
+        let flat = BookCurl(turned: 0)
+        for (index, strip) in flat.strips.enumerated() {
+            XCTAssertEqual(strip.angle, 0, accuracy: 0.0001)
+            XCTAssertEqual(strip.x, Double(index) / 13, accuracy: 0.0001)
+            XCTAssertEqual(strip.z, 0, accuracy: 0.0001)
+            XCTAssertEqual(strip.shade.leading + strip.shade.trailing, 0, accuracy: 0.0001)
+        }
+        XCTAssertEqual(flat.cast, 0)
+        XCTAssertEqual(flat.strips.count, 13)
+
+        let gone = BookCurl(turned: 1)
+        for strip in gone.strips {
+            XCTAssertLessThan(strip.angle, -.pi / 2)
+            XCTAssertLessThanOrEqual(strip.x, 0.0001)
+        }
+        XCTAssertEqual(gone.cast, 0)
+    }
+
+    func testThePaperCurlsFromItsOuterEdgeAndHoldsTogether() {
+        for step in 1..<20 {
+            let strips = BookCurl(turned: Double(step) / 20).strips
+            for (strip, next) in zip(strips, strips.dropFirst()) {
+                XCTAssertLessThanOrEqual(next.angle, strip.angle, "the outer edge leads")
+                XCTAssertEqual(next.x, strip.x + cos(strip.angle) / 13, accuracy: 0.0001)
+                XCTAssertEqual(next.z, strip.z - sin(strip.angle) / 13, accuracy: 0.0001)
+                XCTAssertEqual(next.shade.leading, strip.shade.trailing, accuracy: 0.0001, "one shade, with no step in it")
+            }
+            XCTAssertGreaterThan(BookCurl(turned: Double(step) / 20).cast, 0)
+        }
+        // Nothing jumps as it follows the finger.
+        for step in 0..<200 {
+            let a = BookCurl(turned: Double(step) / 200).strips, b = BookCurl(turned: Double(step + 1) / 200).strips
+            for (a, b) in zip(a, b) { XCTAssertLessThan(abs(a.angle - b.angle), 0.1) }
+        }
+    }
+
+    func testBackIsTheSameMovementReversed() {
+        let forward = BookTurn(from: .us, to: .letter, isForward: true, leaf: nil)
+        let back = BookTurn(from: .letter, to: .us, isForward: false, leaf: nil)
+        XCTAssertEqual(forward.turned(at: 0.3), 0.3, accuracy: 0.0001)
+        XCTAssertEqual(back.turned(at: 0.7), 0.3, accuracy: 0.0001)
+    }
+
+    // MARK: Turning
+
+    /// A page 400 points wide. No view shows it, so an unattended move lands at once.
+    private func turner(on page: BookPageKind, in pages: [BookPageKind]? = nil, reduceMotion: Bool = false) -> BookTurner {
+        let turner = BookTurner(on: page)
+        turner.pages = pages ?? morning
+        turner.reduceMotion = reduceMotion
+        turner.width = 400
+        turner.leaf = { [weak self] page in
+            self?.pictured.append(page)
+            let leaf = BookLeaf(picture: UIImage(), back: BookPalette.night.leaf)
+            self?.lastLeaf = leaf
+            return leaf
+        }
+        return turner
+    }
+    /// The pages a picture was taken of.
+    private var pictured: [BookPageKind] = []
+    private weak var lastLeaf: BookLeaf?
+
+    func testADragFollowsTheFingerBothWaysAndOnePictureServes() throws {
+        let turner = turner(on: .question), pager = turner.pager
+        turner.dragBegan(-10)
+        XCTAssertEqual(pager.turn?.to, .us)
+        XCTAssertEqual(pager.progress, 0, "nothing jumps under the finger")
+        turner.dragMoved(-210)
+        XCTAssertEqual(pager.progress, 0.575, accuracy: 0.001)
+        turner.dragMoved(-110)
+        XCTAssertEqual(pager.progress, 0.2875, accuracy: 0.001)
+        turner.dragMoved(150)
+        XCTAssertEqual(pager.progress, 0, "never the page before it")
+        XCTAssertEqual(pager.turn?.to, .us)
+        turner.dragMoved(-900)
+        XCTAssertEqual(pager.progress, 1, "never the page after it")
+        XCTAssertEqual(pager.current, .question)
+        turner.dragEnded(-900, speed: 0)
+        XCTAssertEqual(pager.current, .us)
+        XCTAssertNil(pager.turn)
+        XCTAssertEqual(pictured, [.question])
+    }
+
+    func testAShortDragFallsBackAndBackwardShowsThePageBefore() {
+        let turner = turner(on: .us), pager = turner.pager
+        turner.dragBegan(10)
+        XCTAssertEqual(pager.turn?.to, .question)
+        turner.dragMoved(90)
+        turner.dragEnded(90, speed: 0)
+        XCTAssertEqual(pager.current, .us)
+        XCTAssertEqual(pictured, [.question], "the page before comes back over this one")
+        turner.dragBegan(10)
+        turner.dragEnded(30, speed: 900)
+        XCTAssertEqual(pager.current, .question)
+    }
+
+    func testThePictureIsFreedAsTheTurnEnds() {
+        let turner = turner(on: .us)
+        autoreleasepool {
+            turner.dragBegan(-10)
+            turner.dragMoved(-200)
+            XCTAssertNotNil(lastLeaf)
+            turner.dragEnded(-200, speed: 0)
+        }
+        XCTAssertNil(lastLeaf)
+    }
+
+    func testTheEndsOnlyGive() {
+        let turner = turner(on: .close), pager = turner.pager
+        turner.dragBegan(-10)
+        turner.dragMoved(-210)
+        XCTAssertNil(pager.turn)
+        XCTAssertLessThan(pager.stretch, 0)
+        turner.dragMoved(200)
+        XCTAssertEqual(pager.stretch, 0, "and don't turn back in the same drag")
+        turner.dragMoved(-300)
+        turner.dragEnded(-300, speed: -2000)
+        XCTAssertEqual(pager.stretch, 0)
+        XCTAssertEqual(pager.current, .close)
+        XCTAssertFalse(turner.turn(1))
+    }
+
+    func testAButtonPlaysTheSameTurn() {
+        let turner = turner(on: .opening)
+        XCTAssertTrue(turner.turn(1))
+        XCTAssertEqual(turner.pager.current, .question)
+        XCTAssertTrue(turner.turn(-1))
+        XCTAssertEqual(turner.pager.current, .opening)
+        XCTAssertFalse(turner.turn(-1))
+        XCTAssertEqual(pictured, [.opening, .opening])
+    }
+
+    func testReduceMotionCrossfadesAndNothingFollowsTheFinger() {
+        let turner = turner(on: .opening, reduceMotion: true), pager = turner.pager
+        turner.dragBegan(-10)
+        turner.dragMoved(-300)
+        XCTAssertNil(pager.turn)
+        turner.dragEnded(-300, speed: 0)
+        XCTAssertEqual(pager.current, .question)
+        turner.dragBegan(-10)
+        turner.dragEnded(-40, speed: 0)
+        XCTAssertEqual(pager.current, .question)
+        XCTAssertTrue(turner.turn(1))
+        XCTAssertEqual(pictured, [], "a crossfade needs no picture")
+    }
+
+    // MARK: Caught
+
+    /// Leaves a turn on its way, as it is while it is drawn.
+    private func settling(_ turner: BookTurner, at shown: Double, finishes: Bool = true) {
+        turner.dragBegan(-10)
+        turner.pager.hold(headedFor: finishes, shown: shown)
+        turner.dragLost()
+    }
+
+    func testATurnCanBeCaughtAndGoesOnFromThere() {
+        let turner = turner(on: .question), pager = turner.pager
+        settling(turner, at: 0.4)
+        XCTAssertTrue(turner.canCatch)
+        turner.dragBegan(0)
+        XCTAssertEqual(pager.progress, 0.4, accuracy: 0.001, "it stops where it is")
+        turner.dragMoved(100)
+        XCTAssertEqual(pager.progress, 0.1125, accuracy: 0.001)
+        turner.dragEnded(100, speed: 0)
+        XCTAssertEqual(pager.current, .question)
+        XCTAssertEqual(pictured, [.question], "the same leaf")
+    }
+
+    func testATapOnATurningPageLetsItGoOn() {
+        let turner = turner(on: .question)
+        settling(turner, at: 0.1)
+        turner.dragBegan(0)
+        turner.dragEnded(2, speed: 0)
+        XCTAssertEqual(turner.pager.current, .us)
+
+        settling(turner, at: 0.6, finishes: false)
+        turner.dragBegan(0)
+        turner.dragEnded(0, speed: 0)
+        XCTAssertEqual(turner.pager.current, .us, "it was falling back")
+    }
+
+    func testRapidSwipesNeverSkipAPage() {
+        let turner = turner(on: .opening)
+        for expected in [BookPageKind.question, .us, .letter, .close, .close] {
+            turner.dragBegan(-12)
+            turner.dragEnded(-40, speed: -1500)
+            XCTAssertEqual(turner.pager.current, expected)
+        }
+        // A swipe that lands on a turn still under way takes hold of that one.
+        turner.pager.show(.opening)
+        settling(turner, at: 0.5)
+        turner.dragBegan(0)
+        turner.dragEnded(-60, speed: -1500)
+        XCTAssertEqual(turner.pager.current, .question)
+    }
+
+    // MARK: What can happen meanwhile
+
+    func testTheTurnFinishesAtOnceAsTheAppLeaves() {
+        let turner = turner(on: .us), pager = turner.pager
+        settling(turner, at: 0.1)
+        turner.finishNow()
+        XCTAssertEqual(pager.current, .letter, "where it was going")
+        XCTAssertNil(pager.turn)
+        XCTAssertNil(lastLeaf)
+
+        turner.dragBegan(10)
+        turner.dragMoved(60)
+        turner.finishNow()
+        XCTAssertEqual(pager.current, .letter, "barely lifted")
+        // The finger is still down. It has nothing left to move.
+        turner.dragMoved(300)
+        turner.dragEnded(300, speed: 2000)
+        XCTAssertEqual(pager.current, .letter)
+        XCTAssertNil(pager.turn)
+    }
+
+    func testNoPictureIsTakenWhileTheAppIsNotInFront() {
+        let turner = turner(on: .us)
+        turner.leaf = { _ in nil }
+        XCTAssertTrue(turner.turn(1))
+        XCTAssertEqual(turner.pager.current, .letter, "it still turns")
+    }
+
+    func testAPageThatGoesMidTurnIsNeverLandedOn() {
+        let turner = turner(on: .us), pager = turner.pager
+        turner.dragBegan(-10)
+        turner.dragMoved(-300)
+        turner.pagesChanged(to: [.opening, .question, .us, .close])
+        XCTAssertEqual(pager.current, .us, "the letter was paused away")
+        XCTAssertNil(pager.turn)
+        turner.dragEnded(-300, speed: -2000)
+        XCTAssertEqual(pager.current, .us)
+
+        pager.show(.letter)
+        turner.pages = morning
+        turner.dragBegan(-10)
+        turner.pagesChanged(to: [.opening, .question, .us, .close])
+        XCTAssertEqual(pager.current, .close, "the one being left has gone")
+
+        turner.dragBegan(10)
+        turner.pagesChanged(to: [.oneLine])
+        XCTAssertEqual(pager.current, .oneLine)
+        XCTAssertNil(pager.turn)
+    }
+
+    func testAPageThatComesBetweenIsNotSkipped() {
+        let turner = turner(on: .opening, in: [.opening, .close]), pager = turner.pager
+        turner.dragBegan(-10)
+        turner.dragMoved(-300)
+        XCTAssertEqual(pager.turn?.to, .close)
+        turner.pagesChanged(to: morning)
+        XCTAssertNil(pager.turn)
+        XCTAssertEqual(pager.current, .opening)
+        turner.dragEnded(-300, speed: -2000)
+        XCTAssertEqual(pager.current, .opening)
+        XCTAssertTrue(turner.turn(1))
+        XCTAssertEqual(pager.current, .question)
+    }
+
+    func testAPageElsewhereDoesNotDisturbATurn() {
+        let turner = turner(on: .opening, in: [.opening, .question, .close])
+        turner.dragBegan(-10)
+        turner.dragMoved(-300)
+        turner.pagesChanged(to: morning)
+        XCTAssertEqual(turner.pager.turn?.to, .question)
+        turner.dragEnded(-300, speed: 0)
+        XCTAssertEqual(turner.pager.current, .question)
+    }
+
+    // MARK: The keyboard
+
+    func testTheKeyboardGoesFirst() async {
+        let center = NotificationCenter(), turner = BookTurner(on: .question, keyboard: BookKeyboard(center: center))
+        turner.pages = morning
+        turner.width = 400
+        var wasUp: [Bool] = []
+        turner.leaf = { _ in
+            wasUp.append(turner.keyboard.isUp)
+            return BookLeaf(picture: UIImage(), back: BookPalette.night.leaf)
+        }
+        center.post(name: UIResponder.keyboardWillShowNotification, object: nil)
+        XCTAssertTrue(turner.turn(1))
+        XCTAssertNil(turner.pager.turn, "not before it is gone")
+        XCTAssertFalse(turner.turn(1), "asked twice")
+        let button = turner.waiting
+        await Task.yield()
+        center.post(name: UIResponder.keyboardDidHideNotification, object: nil)
+        await button?.value
+        XCTAssertEqual(turner.pager.current, .us)
+
+        // Under a finger: the page follows it from where it is once the keyboard is gone.
+        center.post(name: UIResponder.keyboardWillShowNotification, object: nil)
+        turner.dragBegan(-10)
+        turner.dragMoved(-100)
+        let drag = turner.waiting
+        await Task.yield()
+        center.post(name: UIResponder.keyboardDidHideNotification, object: nil)
+        await drag?.value
+        XCTAssertEqual(turner.pager.turn?.to, .letter)
+        XCTAssertEqual(turner.pager.progress, 0)
+        turner.dragMoved(-300)
+        turner.dragEnded(-300, speed: 0)
+        XCTAssertEqual(turner.pager.current, .letter)
+        XCTAssertEqual(wasUp, [false, false])
+    }
+
+    func testAFlickThatEndsBeforeTheKeyboardIsGoneStillTurns() async {
+        let center = NotificationCenter(), turner = BookTurner(on: .question, keyboard: BookKeyboard(center: center))
+        turner.pages = morning
+        turner.width = 400
+        for (speed, expected) in [(-100.0, BookPageKind.question), (-900, .us)] {
+            center.post(name: UIResponder.keyboardWillShowNotification, object: nil)
+            turner.dragBegan(-10)
+            turner.dragEnded(-40, speed: speed)
+            let drag = turner.waiting
+            await Task.yield()
+            center.post(name: UIResponder.keyboardDidHideNotification, object: nil)
+            await drag?.value
+            XCTAssertEqual(turner.pager.current, expected)
+        }
+    }
+
+    // MARK: On screen
+
+    func testTheLeafIsThirteenPicturedStripsAndHoldsNothingAfterwards() throws {
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 390, height: 844)).image { $0.fill(CGRect(x: 0, y: 0, width: 390, height: 844)) }
+        let view = BookLeafView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        view.show(BookLeaf(picture: picture, back: BookPalette.night.leaf), turned: 0.5)
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.fronts.count, 13)
+        let first = try XCTUnwrap(view.fronts.first), last = try XCTUnwrap(view.fronts.last)
+        XCTAssertEqual(first.contentsRect.minX, 0, accuracy: 0.0001)
+        XCTAssertEqual(last.contentsRect.maxX, 1, accuracy: 0.0001)
+        for (front, next) in zip(view.fronts, view.fronts.dropFirst()) {
+            XCTAssertGreaterThan(front.contentsRect.maxX, next.contentsRect.minX, "they overlap, so no seam shows")
+        }
+        XCTAssertTrue(view.backs.allSatisfy { $0.contents == nil }, "plain paper, never his words mirrored")
+        // A new size, mid-turn.
+        view.frame.size = CGSize(width: 700, height: 500)
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.fronts[0].bounds.height, 500)
+        view.clear()
+        XCTAssertTrue(view.fronts.allSatisfy { $0.contents == nil })
+        XCTAssertTrue(view.layer.animationKeys()?.isEmpty != false)
+    }
+
+    /// A button's turn in a real window: it is drawn on its way, lands, and then nothing is left that draws.
+    func testNothingIsLeftOfATurnThatLanded() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), turner = turner(on: .question), pager = turner.pager
+        window.rootViewController = UIHostingController(rootView: BookTurnLayer(pager: pager))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        turner.turn(1)
+        XCTAssertEqual(pager.current, .question, "it takes its time")
+        window.layoutIfNeeded()
+        XCTAssertEqual(Self.leaves(in: window).count, 1)
+        let landed = expectation(description: "landed")
+        withObservationTracking { _ = pager.turn } onChange: { landed.fulfill() }
+        await fulfillment(of: [landed], timeout: 10)
+        await Task.yield()
+        XCTAssertEqual(pager.current, .us)
+        window.layoutIfNeeded()
+        XCTAssertEqual(Self.leaves(in: window), [])
+        XCTAssertNil(lastLeaf)
+        pager.shown = -1
+        let drawn = expectation(description: "drawn at rest")
+        drawn.isInverted = true
+        await fulfillment(of: [drawn], timeout: 0.3)
+        XCTAssertEqual(pager.shown, -1, "nothing draws at rest")
+    }
+
+    private static func leaves(in view: UIView) -> [BookLeafView] {
+        (view as? BookLeafView).map { [$0] } ?? view.subviews.flatMap(leaves)
+    }
+}

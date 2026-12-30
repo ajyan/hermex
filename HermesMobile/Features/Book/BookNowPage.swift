@@ -57,8 +57,8 @@ struct BookNowPage<Picture: View, Words: View>: View {
     @ViewBuilder let words: (BookMoment) -> Words
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.bookArrival) private var arrival
     @State private var clock: BookClock
-    @State private var hasArrived = false
     @GestureState private var isTouched = false
     @State private var tap = BookTap()
 
@@ -85,7 +85,7 @@ struct BookNowPage<Picture: View, Words: View>: View {
         let palette = BookPalette(light: light, land: dayWords.land)
         let moment = BookMoment(day: day, words: dayWords, palette: palette, light: light, air: day.air(at: day.nowHour))
         BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFollowPicture: wordsFollowPicture) { _ in
-            picture(moment, isTouched || !hasArrived)
+            picture(moment, isTouched)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -102,14 +102,11 @@ struct BookNowPage<Picture: View, Words: View>: View {
                 .padding(.horizontal, BookPageParts.gutter)
         }
         .accessibilityElement(children: .contain)
-        .task {
+        .task(id: arrival.isUp) {
+            // While the page turns, nothing on it changes.
+            guard arrival.isUp else { return }
             clock.reset()
             await weather.refresh()
-        }
-        .task {
-            // The air stirs once as the page opens, then settles.
-            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
-            hasArrived = true
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

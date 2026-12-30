@@ -21,6 +21,7 @@ struct BookWriting: View {
 
     @Environment(\.dictationServer) private var macServer
     @Environment(\.bookTouch) private var touch
+    @Environment(\.bookArrival) private var arrival
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isFocused: Bool
@@ -77,8 +78,9 @@ struct BookWriting: View {
         .tint(palette.question.color())
         .environment(\.dictationServer, server)
         .onAppear { dictation.opened($draft.text, server: server) }
-        .onChange(of: isFocused || dictation.isBusy) { _, isWriting in inHand(isWriting) }
-        .onDisappear { inHand(false) }
+        .onChange(of: isFocused) { inHand(isTyping: isFocused, isSpeaking: dictation.isBusy) }
+        .onChange(of: dictation.isBusy) { inHand(isTyping: isFocused, isSpeaking: dictation.isBusy) }
+        .onDisappear { inHand(isTyping: false, isSpeaking: false) }
         .hxOwnsKeyboardDone()
         .confirmationDialog("Discard what you wrote?", isPresented: $asksToDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { cancel?() }
@@ -86,9 +88,12 @@ struct BookWriting: View {
         }
     }
 
-    private func inHand(_ isWriting: Bool) {
-        touch?.isWriting = isWriting
-        draft.isInHand = isWriting
+    private func inHand(isTyping: Bool, isSpeaking: Bool) {
+        // A page that only comes to have its picture taken holds nothing.
+        guard arrival.isUp || draft.isInHand else { return }
+        touch?.isTyping = isTyping
+        touch?.isSpeaking = isSpeaking
+        draft.isInHand = isTyping || isSpeaking
     }
 
     /// What else he can do, in plain words, or what the microphone hears when it is alone.

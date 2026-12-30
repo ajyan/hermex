@@ -7,10 +7,11 @@ enum BookTraces {
 
     init(on land: BookLand) { self = land == .winterSnow ? .footprints : .shoes }
 
-    func draw(in context: GraphicsContext, isDark: Bool) {
+    /// - Parameter share: how much of `BookEntrance.footprints` has been.
+    func draw(in context: GraphicsContext, isDark: Bool, share: Double = 1) {
         switch self {
-        case .footprints: Self.drawFootprints(in: context, isDark: isDark)
-        case .shoes: Self.drawShoes(in: context, isDark: isDark)
+        case .footprints: Self.drawFootprints(in: context, isDark: isDark, share: share)
+        case .shoes: Self.drawShoes(in: context, isDark: isDark, share: share)
         }
     }
 
@@ -21,7 +22,9 @@ enum BookTraces {
 
     /// Two people side by side, each with a left and a right foot of their own size and stride, smaller as they near
     /// the house.
-    private static func drawFootprints(in context: GraphicsContext, isDark: Bool) {
+    private static func drawFootprints(in context: GraphicsContext, isDark: Bool, share: Double) {
+        // They walk side by side, so both have come as far.
+        let reached = share * zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
         // Which way the path goes at each of its points.
         let headings = path.indices.map { index in
             let from = path[max(0, index - 1)], to = path[min(path.count - 1, index + 1)]
@@ -32,7 +35,7 @@ enum BookTraces {
             for index in path.indices.dropLast() {
                 let from = path[index], to = path[index + 1]
                 let length = hypot(to.x - from.x, to.y - from.y)
-                while next <= walked + length {
+                while next <= walked + length, next < reached {
                     let part = (next - walked) / length
                     let near = (from.y + (to.y - from.y) * part) / 480
                     var print = context
@@ -60,18 +63,22 @@ enum BookTraces {
     }
 
     /// Two pairs of boots on the ground beside the step, in front of the shrubs, the second pair smaller.
-    private static func drawShoes(in context: GraphicsContext, isDark: Bool) {
-        for (x, size, tint) in [(261.5, 1.0, BookTint(62, 90, 134)), (272, 0.82, BookTint(217, 89, 63))] {
+    private static func drawShoes(in context: GraphicsContext, isDark: Bool, share: Double) {
+        for (pair, (x, size, tint)) in [(261.5, 1.0, BookTint(62, 90, 134)), (272, 0.82, BookTint(217, 89, 63))].enumerated() {
             // Their shadow falls to the lower right, like the house's.
             for (reach, blur, strength) in [(5.5, 1.1, 0.3), (4, 0.4, 0.4)] {
                 var shadow = context
                 shadow.translateBy(x: x + (4 + reach * 0.3) * size, y: ground + 0.1)
                 shadow.addFilter(.blur(radius: blur))
-                shadow.fillOval(at: .zero, radii: CGSize(width: reach * size, height: 1.1 * size), BookTint(24, 26, 52), strength)
+                shadow.fillOval(at: .zero, radii: CGSize(width: reach * size, height: 1.1 * size), BookTint(24, 26, 52), strength * BookEntrance.setDown(boot: pair * 2, at: share))
             }
-            for (step, shade) in [(0.0, 0.16), (3.4, 0)] {
+            for (foot, (step, shade)) in [(0.0, 0.16), (3.4, 0)].enumerated() {
+                // Set down from a hand's height, one boot after another.
+                let down = BookEntrance.setDown(boot: pair * 2 + foot, at: share)
+                guard down > 0 else { continue }
                 var boot = context
-                boot.translateBy(x: x + step * size, y: ground + (step == 0 ? -0.5 : 0))
+                boot.opacity = min(1, down * 3)
+                boot.translateBy(x: x + step * size, y: ground + (step == 0 ? -0.5 : 0) - 5 * (1 - down))
                 boot.scaleBy(x: size, y: size)
                 func color(_ tint: BookTint) -> GraphicsContext.Shading { .color((isDark ? tint.moonlit : tint).color()) }
                 let dark = BookTint(38, 34, 48), light = BookTint(255, 246, 232)

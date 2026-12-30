@@ -211,7 +211,11 @@ extension BookModel {
     var hasRoom: Bool { !isHerPaused && book?.room != nil }
 
     /// The new object has made its entrance.
-    func letterArrived() { arrivingLetter = nil }
+    func letterArrived() {
+        arrivingLetter = nil
+        // That was the page's entrance for the day.
+        entered(.letter)
+    }
 
     // MARK: When it opens
 

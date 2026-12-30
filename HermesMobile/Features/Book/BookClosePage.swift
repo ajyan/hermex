@@ -10,6 +10,8 @@ struct BookClosePage: View {
     let turnBack: () -> Void
     let talk: (String) -> Void
 
+    @Environment(\.bookArrival) private var arrival
+
     var body: some View {
         BookNowPage(
             weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false, time: time,
@@ -47,7 +49,8 @@ struct BookClosePage: View {
                 }
             }
         }
-        .onAppear { model.reachedClose() }
+        // Not while it only shows under a page that may fall back.
+        .onChange(of: arrival.isUp, initial: true) { if arrival.isUp { model.reachedClose() } }
     }
 
     private var note: String {

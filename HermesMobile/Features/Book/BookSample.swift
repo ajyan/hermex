@@ -13,8 +13,12 @@ struct BookSample {
     let time: () -> Date
     /// An hour other than now to hold the page on.
     let startingHour: Double?
-    /// How many pages to turn once the book is open (`--book-turn`), as a finger would.
+    /// How many pages to turn once the book is open (`--book-turn`), as a finger would. Below zero turns back.
     let turns: Int
+    /// Holds the first of those turns on its way (`--book-hold`), 0 to 1.
+    let heldTurn: Double?
+    /// Holds each page's entrance at a share of its time (`--book-entrance`), 0 to 1.
+    let entrance: Double?
     /// The page to open on, where the day itself wouldn't (`question`, `us` and `letter`).
     let page: BookPageKind?
     /// Her room is open (`--book-room`), with one of its letters, by its place in the list, or the box (`--book-read`).
@@ -46,7 +50,11 @@ struct BookSample {
         time = { now }
         startingHour = value("--book-hour").flatMap(Double.init)
         turns = value("--book-turn").flatMap(Int.init) ?? 0
-        page = value("--book-page").flatMap(BookPageKind.init).flatMap { [.question, .us, .letter].contains($0) ? $0 : nil }
+        heldTurn = value("--book-hold").flatMap(Double.init)
+        entrance = value("--book-entrance").flatMap(Double.init)
+        page = value("--book-page").flatMap(BookPageKind.init).flatMap {
+            [.question, .us, .letter].contains($0) || ["morning", "hard"].contains(value("--book-state")) ? $0 : nil
+        }
         opensRoom = arguments.contains("--book-room")
         read = value("--book-read")
         let suite = "book-sample", defaults = UserDefaults(suiteName: suite) ?? .standard
@@ -65,13 +73,14 @@ struct BookSample {
     /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
     /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
     /// another theme chosen) and `plain` (at rest, with no theme).
+    /// `morning` has every page answered, and `hard` is that on a hard morning.
     private static func model(page: BookPageKind, state: String, letters: Int, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
         let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
         try? FileManager.default.removeItem(at: store.root)
         settings.setOneLine(page == .oneLine, for: server)
         let model = BookModel(server: server, client: Server(isAway: state == "waiting"), store: store, settings: settings, now: { now })
-        if [.question, .us, .letter].contains(page) {
+        if [.question, .us, .letter].contains(page) || ["morning", "hard"].contains(state) {
             openMorning(model, page: page, state: state, letters: letters, store: store, server: server)
             return model
         }
@@ -125,6 +134,14 @@ struct BookSample {
                 BookStore.Draft(text: "The bakery had one loaf left and", date: BookStore.dayBefore(model.date), at: "23:50", original: "", question: "What was worth waiting for?"),
                 on: page, for: server
             )
+        } else if ["morning", "hard"].contains(state) {
+            // Everything is answered, so each page has what its entrance is about.
+            let kept = try? store.change(model.date, for: server) {
+                $0.change("question") { $0.text = "My uncle, the summer I was sixteen. He gave me the keys to his shop." }
+                $0.change("us") { $0.text = "We built the shelf from the worst instructions ever printed, and it stands." }
+                $0.change("letter") { $0.text = "Someone once handed me his keys and trusted me. I want to hand you yours." }
+            }
+            if let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         } else if !["", "writing", "asking", "arriving"].contains(state) {
             let isResting = page == .question && ["rest", "else", "plain", "waiting"].contains(state)
             let kept = try? store.change(model.date, for: server) {
@@ -135,10 +152,11 @@ struct BookSample {
                     if state == "else" { $0.steer = .somethingElse }
                 }
             }
-            if page == .question { try? store.setFollowUp(question.followUp, on: model.date, for: server) }
+            if page == .question { _ = try? store.setFollowUp(question.followUp, on: model.date, for: server) }
             if state != "waiting", let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         }
         model.open()
+        model.isHardDay = state == "hard"
         guard ["writing", "asking", "arriving"].contains(state), let draft = model.draft(on: page) else { return }
         draft.text = state != "writing" ? words : String(words.prefix(48))
         if state != "writing" { Task { await model.finish(draft) } }
@@ -154,6 +172,23 @@ struct BookSample {
         let topic = topics[index % topics.count], start = Date(timeIntervalSince1970: 1_890_000_000)
         let day = start.addingTimeInterval(-Double(index) * 3 * 86400).formatted(.iso8601.year().month().day())
         return .init(date: day, topic: topic.0, title: topic.1, opens: opens[index % opens.count])
+    }
+
+    /// Says the words, then turns the pages, each once the one before has arrived.
+    static func play(model: BookModel, turner: BookTurner) async {
+        await speak(into: model)
+        guard let launch, launch.turns != 0 else { return }
+        for _ in 0..<abs(launch.turns) {
+            guard (try? await Task.sleep(for: .seconds(launch.heldTurn == nil ? 3 : 2))) != nil else { return }
+            let step = launch.turns.signum()
+            guard let progress = launch.heldTurn else {
+                turner.turn(step)
+                continue
+            }
+            turner.dragBegan(0, toward: step)
+            turner.pager.follow(progress)
+            return
+        }
     }
 
     /// Says words on launch, as Done would save them: `--book-line <words>` is the one line, `--book-quick <words>`

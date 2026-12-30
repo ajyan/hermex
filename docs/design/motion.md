@@ -26,12 +26,27 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `reveal` | easeOut 0.35 s | A row or tile arriving as its card comes on top; lists stagger by `rowStagger` (0.08 s) |
 | `pop` | spring 0.4 s, bounce 0.3 | A mark landing: a dot filling (staggered by `dotStagger`, 0.025 s), a star, a seal, a bot's reaction |
 | `draw` | easeInOut 1.2 s | A number counting up or a ring drawing itself, once |
+| `turn` | easeOut 0.72 s for a whole turn, less for what is left, at least 0.18 s | The rest of a book page's turn when he lets go, or all of it for a button |
+| `arrive` | linear 1.2 s | A page of the book arriving. `BookEntrance` shapes each part of it |
 | `drift` | easeOut 0.9 s | The book's sun, and the light with it, going back to now 1.6 s after he lets the hours go |
 | `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve; each of the mark's three stars starts a third of the clock after the last |
 | `wake` | easeOut 1.1 s | One shell of light crossing a card's stars (`.hxWake`): a card coming on top, a card opening |
 | `spark` | smooth 0.4 s | A point of light crossing from one thing to another (`HXSparkFlight`), or hopping between the fan's marks |
 
-A page of the book turns on `panel`: the next one slides in as the last slides out, or crossfades under Reduce Motion (`BookPageTurn`).
+A page of the book bends like paper under his finger, both ways, and is still when the finger is (`BookPageTurn`). It is one picture of the page, taken as the turn begins, in thirteen upright strips that curl from the outer edge, with one soft shade along the fold, a shadow on the page beneath and plain paper on the back. Letting go past 30%, or with a flick, finishes the turn on `turn`; otherwise it falls back on the same curve. A touch catches it on its way. Buttons, VoiceOver and the arrow keys play the same turn. The first and the last page only give a little. Under Reduce Motion nothing follows the finger and the pages crossfade.
+
+Each page of the book then arrives in its own way (`BookEntrance`), from something in its picture, once a day and only after the turn has landed. It never holds up a tap or a word.
+
+| Page | What plays, on `arrive` |
+|---|---|
+| Opening | The light comes up over the picture, and the weather stirs and settles |
+| One line | The sun or the moon comes out |
+| Question | The lanterns of his earlier days light one after another |
+| The two of them | Their footprints come up the path a step at a time; without snow, their boots are set down by the door one after another. Plays once he has written |
+| Letter | The mobile over the crib swings and comes to rest. When a letter was just written its keepsake lands instead, on `pop` |
+| Last | Today's lantern is lit, once there are words to light it |
+
+On a hard morning every page has only the light coming up, without the weather. Under Reduce Motion the entrance is already finished.
 
 `clarificationToggle` (easeOut 0.22 s, the keyboard's clock) and the transcript's row transitions stay chat-only.
 

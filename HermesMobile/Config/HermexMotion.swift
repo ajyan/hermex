@@ -95,6 +95,20 @@ enum HXMotion {
         reduceMotion ? nil : .easeOut(duration: 0.9)
     }
 
+    /// The rest of a page's turn once he lets go, or all of it for a button. `left` is the share still to go. It
+    /// starts at the speed of a finger and lands softly.
+    static func turn(left: Double) -> Animation {
+        .timingCurve(0.22, 0.61, 0.36, 1, duration: max(0.18, 0.72 * left))
+    }
+
+    /// How long a page of the book takes to arrive.
+    static let arrivalDuration = 1.2
+
+    /// A page of the book arriving in its own way (`BookEntrance`), which shapes this even pace itself.
+    static func arrive(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .linear(duration: arrivalDuration)
+    }
+
     // MARK: Light
 
     /// A shell of light crossing a card's stars once, as the card comes on top or opens
