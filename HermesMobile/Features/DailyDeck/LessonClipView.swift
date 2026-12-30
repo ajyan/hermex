@@ -10,7 +10,6 @@ struct LessonClipView: View {
 
     @State private var isPlaying = false
     @State private var failed = false
-    @State private var showsSignIn = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -41,16 +40,8 @@ struct LessonClipView: View {
                 } label: { Label("Open in YouTube", systemImage: "arrow.up.right") }
                     .buttonStyle(.hxSecondary(.large))
             }
-            Button("Seeing ads? Sign in to YouTube") { showsSignIn = true }
-                .font(AppFont.footnote(weight: .semibold))
-                .foregroundStyle(palette.secondaryInk)
-                .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
-                .contentShape(Rectangle())
-                .buttonStyle(.hxPress(.row))
         }
         .onChange(of: isCurrent) { _, current in if !current { isPlaying = false } }
-        .sheet(isPresented: $showsSignIn) { YouTubeSignInSheet().presentationDragIndicator(.visible) }
-        .onChange(of: showsSignIn) { _, shows in if shows { isPlaying = false } }
     }
 
     @ViewBuilder
@@ -100,19 +91,16 @@ struct LessonClipView: View {
     }
 }
 
-/// YouTube's own page in a web view that keeps its cookies, so a sign-in lasts between clips. The player is loaded
-/// as the page itself, not in a frame, where those cookies would not reach it.
+/// YouTube's own player in a web view, loaded as the page itself. Links out of it open in YouTube or the browser.
 struct YouTubeWebView: UIViewRepresentable {
     let url: URL
-    /// Whether links stay in this view (signing in) or open outside it (the player).
-    var staysInside = false
     /// The page couldn't load.
     var onFailure: () -> Void = {}
 
     /// YouTube's player refuses a page that doesn't say where it is embedded.
     static let referer = "https://hermex.local/"
 
-    func makeCoordinator() -> Coordinator { Coordinator(staysInside: staysInside, onFailure: onFailure) }
+    func makeCoordinator() -> Coordinator { Coordinator(onFailure: onFailure) }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -124,7 +112,7 @@ struct YouTubeWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isOpaque = false
         webView.backgroundColor = .clear
-        webView.scrollView.isScrollEnabled = staysInside
+        webView.scrollView.isScrollEnabled = false
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         var request = URLRequest(url: url)
@@ -143,11 +131,9 @@ struct YouTubeWebView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let staysInside: Bool
         private let onFailure: () -> Void
 
-        init(staysInside: Bool, onFailure: @escaping () -> Void = {}) {
-            self.staysInside = staysInside
+        init(onFailure: @escaping () -> Void = {}) {
             self.onFailure = onFailure
         }
 
@@ -168,7 +154,7 @@ struct YouTubeWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            guard !staysInside, let url = action.request.url,
+            guard let url = action.request.url,
                   Self.opensOutside(url, isMainFrame: action.targetFrame?.isMainFrame ?? true) else { return .allow }
             await Self.open(url)
             return .cancel
@@ -177,7 +163,7 @@ struct YouTubeWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             guard let url = action.request.url else { return nil }
-            if staysInside { webView.load(action.request) } else { Task { await Self.open(url) } }
+            Task { await Self.open(url) }
             return nil
         }
 
@@ -185,25 +171,6 @@ struct YouTubeWebView: UIViewRepresentable {
         private static func open(_ url: URL) async {
             guard url.scheme == "https" else { return }
             await UIApplication.shared.open(url)
-        }
-    }
-}
-
-/// Google's own sign-in page. He types into Google's page; Hermex reads nothing from it.
-private struct YouTubeSignInSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    static let url = URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F")
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let url = Self.url { YouTubeWebView(url: url, staysInside: true).ignoresSafeArea(edges: .bottom) }
-            }
-            .hxNavigationTitle("YouTube")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
         }
     }
 }
