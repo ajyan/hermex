@@ -156,7 +156,11 @@ struct WorkoutView: View {
             // A resumed workout opens on its first unfinished lift, which may be far down.
             // A fresh one starts at the top, where the offers are.
             .onAppear { if viewModel.current > 0 { scrollToOpenLift(proxy, animated: false) } }
-            .onChange(of: viewModel.current) { scrollToOpenLift(proxy, animated: !reduceMotion) }
+            .onChange(of: viewModel.current) { old, new in
+                // Moving between the lifts of one card (a superset, the warm-up) keeps his place in it.
+                guard !WorkoutViewModel.group(of: old, in: session.exercises).contains(new) else { return }
+                scrollToOpenLift(proxy, animated: !reduceMotion)
+            }
         }
     }
 
@@ -173,12 +177,15 @@ struct WorkoutView: View {
     @ViewBuilder
     private func liftRows(_ lift: BodyExercise, index: Int, startsSection: Bool, in exercises: [BodyExercise]) -> some View {
         let group = WorkoutViewModel.group(of: index, in: exercises)
-        if startsSection {
+        if startsSection, lift.section != .warmup {
             HXSectionHeader(title: WorkoutCopy.sectionTitle(lift.section))
                 .padding(.top, 8)
                 .workoutPlainRow()
         }
-        if group.count > 1, group.contains(viewModel.current) {
+        if lift.section == .warmup {
+            // The warm-up is one card too: its moves, each one tap.
+            if index == group.lowerBound { warmup(group, in: exercises) }
+        } else if group.count > 1, group.contains(viewModel.current) {
             // An open superset is one card, drawn once by its first lift.
             if index == group.lowerBound { pairedCard(group, in: exercises) }
         } else if index == viewModel.current {
@@ -186,8 +193,10 @@ struct WorkoutView: View {
                 .equatable()
                 .workoutCardRow(.top)
                 .id(lift.id)
+            let next = WorkoutViewModel.nextSet(WorkoutViewModel.pairedRows(exercises, group: index...index), in: exercises)
             ForEach(Array(lift.sets.enumerated()), id: \.element.uid) { setIndex, _ in
-                WorkoutSetRow(lift: lift, exercise: index, index: setIndex, viewModel: viewModel)
+                WorkoutSetRow(lift: lift, exercise: index, index: setIndex, viewModel: viewModel,
+                              isAsked: asksRepsLeft(lift, set: setIndex), isNext: next == lift.sets[setIndex].uid)
                     .equatable()
                     .workoutCardRow(.middle)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -199,8 +208,9 @@ struct WorkoutView: View {
                             }
                         }
                     }
+                repsLeftRow(lift, set: setIndex, named: false)
             }
-            afterSetRow(lift, index: index, named: false)
+            focusRow(lift, index: index, named: false)
             WorkoutCardFooter(group: index...index, hurts: hurtLines(index...index, in: exercises), viewModel: viewModel)
                 .equatable()
                 .workoutCardRow(.bottom)
@@ -218,14 +228,19 @@ struct WorkoutView: View {
     @ViewBuilder
     private func pairedCard(_ group: ClosedRange<Int>, in exercises: [BodyExercise]) -> some View {
         let lifts = Array(exercises[group])
+        let rows = WorkoutViewModel.pairedRows(exercises, group: group)
+        let next = WorkoutViewModel.nextSet(rows, in: exercises)
         WorkoutPairHeader(lifts: lifts, openForm: openForm)
             .equatable()
             .workoutCardRow(.top)
             .id(exercises[group.lowerBound].id)
-        ForEach(WorkoutViewModel.pairedRows(exercises, group: group)) { ref in
+        ForEach(rows) { ref in
             let lift = exercises[ref.exercise]
-            WorkoutSetRow(lift: lift, exercise: ref.exercise, index: ref.set, viewModel: viewModel, named: true)
+            let opensRound = WorkoutViewModel.startsRound(ref, in: rows, of: exercises)
+            WorkoutSetRow(lift: lift, exercise: ref.exercise, index: ref.set, viewModel: viewModel, named: true,
+                          showsTag: opensRound || ref == rows.first, isAsked: asksRepsLeft(lift, set: ref.set), isNext: next == ref.id)
                 .equatable()
+                .padding(.top, opensRound ? WorkoutLayout.roundGap : 0)
                 .workoutCardRow(.middle)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if WorkoutViewModel.canDelete(set: ref.set, of: lift) {
@@ -236,20 +251,66 @@ struct WorkoutView: View {
                         }
                     }
                 }
+            repsLeftRow(lift, set: ref.set, named: true)
         }
         ForEach(Array(group), id: \.self) { e in
-            afterSetRow(exercises[e], index: e, named: true)
+            focusRow(exercises[e], index: e, named: true)
         }
         WorkoutCardFooter(group: group, hurts: hurtLines(group, in: exercises), viewModel: viewModel)
             .equatable()
             .workoutCardRow(.bottom)
     }
 
-    /// What the open card asks after a set: reps left on the set he just ticked, and the coach's
-    /// question once the lift is done. No row when there is nothing to ask.
+    /// The warm-up: open, a card of moves in their blocks; else one row that opens it.
     @ViewBuilder
-    private func afterSetRow(_ lift: BodyExercise, index: Int, named: Bool) -> some View {
-        let after = WorkoutCoach.afterSet(lift, asked: viewModel.askedSet(in: lift), named: named)
+    private func warmup(_ group: ClosedRange<Int>, in exercises: [BodyExercise]) -> some View {
+        let first = exercises[group.lowerBound].id
+        if group.contains(viewModel.current) {
+            WorkoutWarmupHeader().workoutCardRow(.top).id(first)
+            ForEach(WorkoutWarmup.blocks(exercises, group: group)) { block in
+                WorkoutWarmupBlockHeader(block: block, viewModel: viewModel).equatable().workoutCardRow(.middle)
+                ForEach(block.moves) { move in
+                    WorkoutWarmupRow(move: move, viewModel: viewModel, openForm: openForm)
+                        .equatable()
+                        .workoutCardRow(.middle)
+                }
+            }
+            WorkoutWarmupFooter(hurts: hurtLines(group, in: exercises), viewModel: viewModel)
+                .equatable()
+                .workoutCardRow(.bottom)
+        } else {
+            WorkoutWarmupFoldedRow(moves: Array(exercises[group]), index: group.lowerBound, viewModel: viewModel)
+                .equatable()
+                .workoutPlainRow()
+                .id(first)
+        }
+    }
+
+    /// The reps-left choices are open on this set: it was just ticked and has no answer, or he is
+    /// changing the one it has.
+    private func asksRepsLeft(_ lift: BodyExercise, set s: Int) -> Bool {
+        viewModel.askedSet(in: lift) == s && (lift.sets[s].left == nil || viewModel.changesAnswer)
+    }
+
+    /// Reps left, right under the set he just ticked. In a superset the next set is the partner's, so only
+    /// a nudge is said about this lift's.
+    @ViewBuilder
+    private func repsLeftRow(_ lift: BodyExercise, set s: Int, named: Bool) -> some View {
+        if viewModel.askedSet(in: lift) == s {
+            let after = WorkoutCoach.afterSet(lift, asked: s, named: named).underSet
+            let asks = asksRepsLeft(lift, set: s)
+            if asks || after.nudge != nil || after.next != nil {
+                WorkoutRepsLeftRow(after: after, asks: asks, viewModel: viewModel)
+                    .equatable()
+                    .workoutCardRow(.middle)
+            }
+        }
+    }
+
+    /// The coach's question at the card's foot once the lift is done. No row when there is nothing to ask.
+    @ViewBuilder
+    private func focusRow(_ lift: BodyExercise, index: Int, named: Bool) -> some View {
+        let after = WorkoutCoach.afterSet(lift, asked: viewModel.askedSet(in: lift), named: named).atFoot
         if !after.isEmpty {
             WorkoutEffortRow(after: after, exercise: index, viewModel: viewModel)
                 .equatable()
@@ -370,11 +431,16 @@ enum WorkoutLayout {
     static let rowGap: CGFloat = 4
     /// The open card's inner side padding.
     static let cardInset: CGFloat = HXSpace.cardInset
-    static let tagWidth: CGFloat = 30
-    static let weightWidth: CGFloat = 72
-    static let countWidth: CGFloat = 60
+    static let tagWidth: CGFloat = 18
+    static let weightWidth: CGFloat = 64
+    static let countWidth: CGFloat = 52
     static let checkSize: CGFloat = 44
+    static let maxCheckSize: CGFloat = 56
     static let columnSpacing: CGFloat = 8
+    /// The extra space over each round of a superset.
+    static let roundGap: CGFloat = HXSpace.md
+    /// A set's row: its 44 pt boxes with air between them.
+    static let rowHeight: CGFloat = 56
 }
 
 extension View {
@@ -412,7 +478,6 @@ struct WorkoutCardFooter: View, Equatable {
     let group: ClosedRange<Int>
     let hurts: [WorkoutHurtLine]
     let viewModel: WorkoutViewModel
-    @State private var asksWhere = false
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.group == rhs.group && lhs.hurts == rhs.hurts
@@ -421,38 +486,58 @@ struct WorkoutCardFooter: View, Equatable {
     private var unit: String { group.count > 1 ? "round" : "set" }
 
     var body: some View {
-        VStack(spacing: 8) {
-            ForEach(hurts, id: \.index) { hurt in
-                HStack(spacing: 10) {
-                    Image(systemName: "bandage.fill")
-                        .foregroundStyle(HermexPaper.training.glow)
-                        .accessibilityHidden(true)
-                    Text(verbatim: hurt.text)
-                        .foregroundStyle(Color.hxTextPrimary)
-                    Spacer(minLength: 8)
-                    Button { viewModel.removeHurt(at: hurt.index) } label: { Text(verbatim: "Undo") }
-                        .buttonStyle(.borderless)
-                        .tint(HermexPaper.training.glow)
-                        .frame(minHeight: 44)
-                        .accessibilityLabel(Text(verbatim: "Undo \(hurt.text)"))
-                }
-                .font(AppFont.subheadline())
-            }
-            HStack(spacing: 8) {
+        VStack(spacing: HXSpace.sm) {
+            WorkoutHurtLines(hurts: hurts, viewModel: viewModel)
+            HStack(spacing: HXSpace.sm) {
                 Button { viewModel.addRound(group) } label: { Text(verbatim: "Add a \(unit)").bodyTapHeight() }
-                    .buttonStyle(ChatDecisionButtonStyle(emphasis: .secondary))
+                    .buttonStyle(HXButtonStyle(emphasis: .secondary))
                     .accessibilityHint(Text(verbatim: "Swipe a set to remove it"))
-                Button { asksWhere = true } label: { Text(verbatim: "Something hurt").bodyTapHeight() }
-                    .buttonStyle(ChatDecisionButtonStyle(emphasis: .secondary))
-                    .accessibilityHint(Text(verbatim: "Notes where and when, for the check at the end"))
+                WorkoutHurtButton(viewModel: viewModel)
             }
         }
-        .confirmationDialog(Text(verbatim: "Where did it hurt?"), isPresented: $asksWhere, titleVisibility: .visible) {
-            Button { viewModel.logHurt(.back) } label: { Text(verbatim: "Back") }
-            Button { viewModel.logHurt(.shoulders) } label: { Text(verbatim: "Shoulders") }
-            Button { viewModel.logHurt(.other) } label: { Text(verbatim: "Something else") }
+        .padding(.top, HXSpace.md)
+    }
+}
+
+/// What hurt on the open card so far, each with its Undo.
+struct WorkoutHurtLines: View {
+    let hurts: [WorkoutHurtLine]
+    let viewModel: WorkoutViewModel
+
+    var body: some View {
+        ForEach(hurts, id: \.index) { hurt in
+            HStack(spacing: HXSpace.md) {
+                Image(systemName: "bandage.fill")
+                    .foregroundStyle(HermexPaper.training.glow)
+                    .accessibilityHidden(true)
+                Text(verbatim: hurt.text)
+                    .foregroundStyle(Color.hxTextPrimary)
+                Spacer(minLength: HXSpace.sm)
+                Button { viewModel.removeHurt(at: hurt.index) } label: { Text(verbatim: "Undo") }
+                    .buttonStyle(.borderless)
+                    .tint(HermexPaper.training.glow)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(Text(verbatim: "Undo \(hurt.text)"))
+            }
+            .font(AppFont.subheadline())
         }
-        .padding(.top, 6)
+    }
+}
+
+/// "Something hurt": asks where, and logs it on the open lift.
+struct WorkoutHurtButton: View {
+    let viewModel: WorkoutViewModel
+    @State private var asksWhere = false
+
+    var body: some View {
+        Button { asksWhere = true } label: { Text(verbatim: "Something hurt").bodyTapHeight() }
+            .buttonStyle(HXButtonStyle(emphasis: .secondary))
+            .accessibilityHint(Text(verbatim: "Notes where and when, for the check at the end"))
+            .confirmationDialog(Text(verbatim: "Where did it hurt?"), isPresented: $asksWhere, titleVisibility: .visible) {
+                Button { viewModel.logHurt(.back) } label: { Text(verbatim: "Back") }
+                Button { viewModel.logHurt(.shoulders) } label: { Text(verbatim: "Shoulders") }
+                Button { viewModel.logHurt(.other) } label: { Text(verbatim: "Something else") }
+            }
     }
 }
 

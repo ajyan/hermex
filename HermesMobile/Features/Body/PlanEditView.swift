@@ -148,7 +148,10 @@ struct PlanEditView: View {
                         PlanExerciseRow(
                             exercise: exercise, day: day, isOpen: openID == exercise.id,
                             partners: PlanEditViewModel.pairOptions(for: exercise, in: exercises),
-                            pairedName: exercises.first { $0.id == exercise.pairedWith }?.name,
+                            subtitle: exercises.first { $0.id == exercise.pairedWith }.map { "With \($0.name)" }
+                                ?? PlanEditCopy.warmupDays(exercise),
+                            warmupDays: day == "warmup" ? viewModel.dayKeys.filter { $0 != "warmup" } : [],
+                            setWarmupDay: { viewModel.setWarmup(exercise.id, on: $0, $1) },
                             toggle: { openID = openID == exercise.id ? nil : exercise.id },
                             update: { change in viewModel.update(day: day, id: exercise.id, change) },
                             remove: { removal = Removal(day: day, id: exercise.id, name: exercise.name) })
@@ -172,6 +175,7 @@ struct PlanEditView: View {
                 }
                 .listRowBackground(Color.hxSurface)
             }
+            Section { newbornRow }
             Section { phases }
         }
         .listStyle(.insetGrouped)
@@ -213,7 +217,22 @@ struct PlanEditView: View {
 
     // MARK: Phases
 
-    private static let phaseOrder = ["recover", "reentry", "build", "newborn"]
+    private static let phaseOrder = ["recover", "reentry", "build"]
+
+    /// Newborn mode's switch, with what it does to a workout.
+    private var newbornRow: some View {
+        Toggle(isOn: Binding(get: { viewModel.newbornOn }, set: { viewModel.setNewborn($0) })) {
+            VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                Text(verbatim: "Newborn mode").font(AppFont.body())
+                Text(verbatim: "Shorter workouts: only the lifts marked for it. Off until you turn it on.")
+                    .font(AppFont.footnote())
+                    .foregroundStyle(.hxSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(minHeight: HXSpace.row)
+        .listRowBackground(Color.hxSurface)
+    }
 
     private var phases: some View {
         DisclosureGroup {
@@ -261,8 +280,11 @@ private struct PlanExerciseRow: View {
     let isOpen: Bool
     /// The lifts this one can be supersetted with, by id and name; empty when it can't be.
     let partners: [(id: String, name: String)]
-    /// The lift this one is supersetted with, by name, for the line under its own.
-    let pairedName: String?
+    /// The line under the name: the lift it is supersetted with, or the days a warm-up move is in.
+    let subtitle: String?
+    /// The days a warm-up move can be in; empty for a lift.
+    let warmupDays: [String]
+    let setWarmupDay: (String, Bool) -> Void
     let toggle: () -> Void
     let update: ((inout BodyPlanExercise) -> Void) -> Void
     let remove: () -> Void
@@ -277,8 +299,8 @@ private struct PlanExerciseRow: View {
                         Text(verbatim: exercise.name)
                             .font(AppFont.body(weight: isOpen ? .semibold : nil))
                             .foregroundStyle(isOpen ? paper.glow : Color.hxTextPrimary)
-                        if let pairedName {
-                            Text(verbatim: "With \(pairedName)")
+                        if let subtitle {
+                            Text(verbatim: subtitle)
                                 .font(AppFont.footnote())
                                 .foregroundStyle(isOpen ? AnyShapeStyle(paper.secondaryInk) : AnyShapeStyle(.hxSecondary))
                         }
@@ -324,8 +346,16 @@ private struct PlanExerciseRow: View {
                                                               set: { v in update { $0.pairedWith = v.isEmpty ? nil : v } }),
                           options: [("", "Not paired")] + partners.map { ($0.id, $0.name) })
             }
-            toggleRow("In newborn mode", isOn: Binding(get: { exercise.newborn }, set: { v in update { $0.newborn = v } }))
-            toggleRow("Big lift", isOn: Binding(get: { exercise.big }, set: { v in update { $0.big = v } }))
+            ForEach(warmupDays, id: \.self) { key in
+                toggleRow("On \(PlanEditCopy.dayTitle(key)) days", isOn: Binding(
+                    get: { exercise.forDays?.contains(key) ?? true }, set: { setWarmupDay(key, $0) }))
+                    // A move stays in one warm-up at least; Remove takes it out of the plan.
+                    .disabled(exercise.forDays == [key])
+            }
+            if day != "warmup" {
+                toggleRow("In newborn mode", isOn: Binding(get: { exercise.newborn }, set: { v in update { $0.newborn = v } }))
+                toggleRow("Big lift", isOn: Binding(get: { exercise.big }, set: { v in update { $0.big = v } }))
+            }
             Button(role: .destructive, action: remove) {
                 Text(verbatim: "Remove from \(PlanEditCopy.dayTitle(day))")
                     .font(AppFont.body())

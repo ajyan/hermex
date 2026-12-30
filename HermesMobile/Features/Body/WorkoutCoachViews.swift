@@ -349,19 +349,85 @@ struct WorkoutPairCues: View {
 
 // MARK: - After a set
 
-/// The open card's foot after a set: how many more the set he just ticked had in it (0, 1, 2 or
-/// 3+, never needed to go on), the next set, and after the last set the coach's focus question
-/// and a line on the sets that hit their targets.
+/// Right under the set he just ticked, below its check: how many more it had in it (0, 1, 2 or 3+, never
+/// needed to go on). An answer folds the choices into the set's own row and leaves the next set's line.
+struct WorkoutRepsLeftRow: View, Equatable {
+    let after: WorkoutAfterSet
+    /// The choices are open: no answer yet, or he is changing it.
+    let asks: Bool
+    let viewModel: WorkoutViewModel
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.after == rhs.after && lhs.asks == rhs.asks }
+
+    private static let choices: [(value: Int, label: String, spoken: String)] = [
+        (0, "0", "None left"), (1, "1", "One left"), (2, "2", "Two left"), (3, "3+", "Three or more left"),
+    ]
+
+    private var paper: HermexPaper { .training }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
+            if asks {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: HXSpace.sm) {
+                        label
+                        choices
+                    }
+                    VStack(alignment: .leading, spacing: HXSpace.xs) {
+                        label
+                        HStack(spacing: HXSpace.sm) { choices }
+                    }
+                }
+            }
+            if let nudge = after.nudge {
+                Text(verbatim: nudge)
+                    .font(AppFont.footnote(weight: .semibold))
+                    .foregroundStyle(paper.glow)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !asks, let next = after.next {
+                Text(verbatim: next)
+                    .font(AppFont.footnote())
+                    .foregroundStyle(paper.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, HXSpace.xs)
+        .padding(.bottom, HXSpace.md)
+    }
+
+    private var label: some View {
+        Text(verbatim: "Reps left?")
+            .font(AppFont.subheadline(weight: .semibold))
+            .foregroundStyle(Color.hxTextPrimary)
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityLabel(Text(verbatim: after.question ?? "Reps left?"))
+    }
+
+    private var choices: some View {
+        ForEach(Self.choices, id: \.value) { choice in
+            Button {
+                withAnimation(HXMotion.disclosure(reduceMotion: reduceMotion)) { viewModel.setRepsLeft(choice.value) }
+            } label: {
+                Text(verbatim: choice.label).monospacedDigit().bodyTapHeight()
+            }
+            .buttonStyle(HXButtonStyle(emphasis: after.answer == choice.value ? .primary : .secondary))
+            .accessibilityLabel(Text(verbatim: choice.spoken))
+            .accessibilityAddTraits(after.answer == choice.value ? .isSelected : [])
+        }
+    }
+}
+
+/// The open card's foot once a lift is done: the coach's focus question and a line on the sets that hit
+/// their targets.
 struct WorkoutEffortRow: View, Equatable {
     let after: WorkoutAfterSet
     let exercise: Int
     let viewModel: WorkoutViewModel
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.after == rhs.after && lhs.exercise == rhs.exercise }
-
-    private static let choices: [(value: Int, label: String, spoken: String)] = [
-        (0, "0", "None left"), (1, "1", "One left"), (2, "2", "Two left"), (3, "3+", "Three or more left"),
-    ]
 
     private var paper: HermexPaper { .training }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -373,30 +439,6 @@ struct WorkoutEffortRow: View, Equatable {
                 Text(verbatim: name)
                     .font(AppFont.caption(weight: .semibold))
                     .foregroundStyle(paper.glow)
-            }
-            if let question = after.question {
-                title(question)
-                HStack(spacing: 8) {
-                    ForEach(Self.choices, id: \.value) { choice in
-                        Button { answer { viewModel.setRepsLeft(choice.value) } } label: {
-                            Text(verbatim: choice.label).monospacedDigit().bodyTapHeight()
-                        }
-                        .buttonStyle(ChatDecisionButtonStyle(emphasis: after.answer == choice.value ? .primary : .secondary))
-                        .accessibilityLabel(Text(verbatim: choice.spoken))
-                        .accessibilityAddTraits(after.answer == choice.value ? .isSelected : [])
-                    }
-                }
-                if let nudge = after.nudge {
-                    Text(verbatim: nudge)
-                        .font(AppFont.footnote(weight: .semibold))
-                        .foregroundStyle(paper.glow)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if let next = after.next {
-                    Text(verbatim: next)
-                        .font(AppFont.footnote())
-                        .foregroundStyle(.hxSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
             if let ask = after.focusAsk {
                 title(ask)

@@ -57,6 +57,7 @@
 		B0D7000000000000000001A6 /* MonthlyReviewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D7000000000000000001A7 /* MonthlyReviewModelTests.swift */; };
 		B0D7000000000000000001B2 /* WeeklyReviewV4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D7000000000000000001B3 /* WeeklyReviewV4Tests.swift */; };
 		B0D700000000000000000014 /* WorkoutLiftCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000015 /* WorkoutLiftCard.swift */; };
+		7D321076FD664BF38120A0A2 /* WorkoutWarmup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */; };
 		B0D700000000000000000019 /* WorkoutFinishView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000018 /* WorkoutFinishView.swift */; };
 		B0D70000000000000000001B /* WorkoutFinishViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D70000000000000000001A /* WorkoutFinishViewModel.swift */; };
 		B0D700000000000000000027 /* WorkoutFinishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000026 /* WorkoutFinishTests.swift */; };
@@ -1079,6 +1080,7 @@
 		B0D7000000000000000001A7 /* MonthlyReviewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyReviewModelTests.swift; sourceTree = "<group>"; };
 		B0D7000000000000000001B3 /* WeeklyReviewV4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewV4Tests.swift; sourceTree = "<group>"; };
 		B0D700000000000000000015 /* WorkoutLiftCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiftCard.swift; sourceTree = "<group>"; };
+		7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutWarmup.swift; sourceTree = "<group>"; };
 		B0D700000000000000000018 /* WorkoutFinishView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishView.swift; sourceTree = "<group>"; };
 		B0D70000000000000000001A /* WorkoutFinishViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishViewModel.swift; sourceTree = "<group>"; };
 		B0D700000000000000000026 /* WorkoutFinishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishTests.swift; sourceTree = "<group>"; };
@@ -2130,6 +2132,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D70000000000000000001A /* WorkoutFinishViewModel.swift */,
 				B0D700000000000000000018 /* WorkoutFinishView.swift */,
 				B0D700000000000000000015 /* WorkoutLiftCard.swift */,
+				7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */,
 				B0D700000000000000000013 /* WorkoutView.swift */,
 				B0D700000000000000000011 /* WorkoutViewModel.swift */,
 			);
@@ -3764,6 +3767,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D70000000000000000001B /* WorkoutFinishViewModel.swift in Sources */,
 				B0D700000000000000000019 /* WorkoutFinishView.swift in Sources */,
 				B0D700000000000000000014 /* WorkoutLiftCard.swift in Sources */,
+				7D321076FD664BF38120A0A2 /* WorkoutWarmup.swift in Sources */,
 				B0D700000000000000000012 /* WorkoutView.swift in Sources */,
 				B0D700000000000000000010 /* WorkoutViewModel.swift in Sources */,
 				B1A1C0DE00000000000F0005 /* GoalsDataClient.swift in Sources */,
