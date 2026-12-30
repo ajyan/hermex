@@ -463,33 +463,35 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertNotNil(defaults.data(forKey: keys[2]))
     }
 
-    func testSignOutAndServerRemovalKeepOnlyUnsentBookWords() async throws {
+    func testSignOutKeepsAWeekOfBookDaysAndRemovalOnlyUnsentWords() async throws {
         let keychain = InMemoryKeychainStore()
         let registry = ServerRegistry.inMemory(keychain: keychain)
         let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
         let urls = try ["https://a.test", "https://b.test", "https://c.test"].map { try XCTUnwrap(URL(string: $0)) }
-        let store = BookStore()
+        let store = BookStore(), style = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
+        let old = "2020-01-13", waiting = "2020-01-14", recent = Date().formatted(style)
+        func send(_ date: String, _ url: URL) throws {
+            let day = try store.change(date, for: url) { $0.answers = [BookAnswer(card: "line", text: "Snow.")] }
+            store.confirm(day.answers, rev: "r", isFiled: true, for: url)
+        }
         defer {
             for url in urls {
-                store.markSent(BookAnswers(date: "2030-01-14", answers: [BookAnswer(card: "line", text: "Waiting.")]), for: url)
-                store.forget(for: url)
+                try? send(waiting, url)
+                store.forget(for: url, keepingSince: nil)
             }
         }
         for url in urls {
-            let sent = BookAnswers(date: "2030-01-13", answers: [BookAnswer(card: "line", text: "Sent.")])
-            try store.save(sent, for: url)
-            store.markSent(sent, for: url)
-            try store.save(BookAnswers(date: "2030-01-14", answers: [BookAnswer(card: "line", text: "Waiting.")]), for: url)
+            try send(old, url)
+            try send(recent, url)
+            try store.change(waiting, for: url) { $0.answers = [BookAnswer(card: "line", text: "Waiting.")] }
         }
+        func kept(_ url: URL) -> [String] { [old, waiting, recent].filter { store.day($0, for: url) != nil } }
 
         await manager.signOut()
+        XCTAssertEqual(kept(urls[0]), [waiting, recent])
         await manager.removeServer(bAccount)
-
-        for url in urls.prefix(2) {
-            XCTAssertNil(store.day("2030-01-13", for: url))
-            XCTAssertEqual(store.unsent(for: url).map(\.date), ["2030-01-14"])
-        }
-        XCTAssertNotNil(store.day("2030-01-13", for: urls[2]))
+        XCTAssertEqual(kept(urls[1]), [waiting])
+        XCTAssertEqual(kept(urls[2]), [old, waiting, recent])
     }
 
     /// Runs `body` against the app-group widget stores AuthManager clears, restoring

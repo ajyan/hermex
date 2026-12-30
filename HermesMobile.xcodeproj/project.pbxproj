@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B00CA2700000000000000055 /* BookMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000054 /* BookMerge.swift */; };
 		B00CA2700000000000000053 /* BookModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000052 /* BookModelTests.swift */; };
 		B00CA2700000000000000051 /* BookStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000050 /* BookStoreTests.swift */; };
 		B00CA270000000000000004F /* APIClient+Book.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000004E /* APIClient+Book.swift */; };
@@ -1065,6 +1066,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B00CA2700000000000000054 /* BookMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMerge.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000052 /* BookModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModelTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000050 /* BookStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookStoreTests.swift; sourceTree = "<group>"; };
 		B00CA270000000000000004E /* APIClient+Book.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIClient+Book.swift"; sourceTree = "<group>"; };
@@ -3342,6 +3344,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000010 /* BookLight.swift */,
 				B00CA2700000000000000012 /* BookSkyView.swift */,
 				B00CA2700000000000000014 /* BookWorldView.swift */,
+				B00CA2700000000000000054 /* BookMerge.swift */,
 				B00CA270000000000000004C /* BookPageParts.swift */,
 				B00CA270000000000000004A /* BookPager.swift */,
 				B00CA2700000000000000048 /* BookWriting.swift */,
@@ -3807,6 +3810,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000011 /* BookLight.swift in Sources */,
 				B00CA2700000000000000013 /* BookSkyView.swift in Sources */,
 				B00CA2700000000000000015 /* BookWorldView.swift in Sources */,
+				B00CA2700000000000000055 /* BookMerge.swift in Sources */,
 				B00CA270000000000000004D /* BookPageParts.swift in Sources */,
 				B00CA270000000000000004B /* BookPager.swift in Sources */,
 				B00CA2700000000000000049 /* BookWriting.swift in Sources */,

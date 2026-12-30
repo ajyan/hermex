@@ -137,7 +137,8 @@ private struct BookOpeningScene: View, Animatable {
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
         BookWorldView(
             scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
-            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || !hasArrived
+            isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring || !hasArrived,
+            spoken: day.picture(at: hour, isTodayLit: isTodayLit)
         )
         .overlay {
             if clock.isAway { sunLabel(scale) }

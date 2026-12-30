@@ -6,6 +6,17 @@ enum BookPageParts {
     static let gutter: CGFloat = 26
 }
 
+extension View {
+    /// His own words: New York at 18 pt (DESIGN.md § Who is speaking).
+    func bookHisWords() -> some View { modifier(BookHisWords()) }
+}
+
+private struct BookHisWords: ViewModifier {
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 18
+
+    func body(content: Content) -> some View { content.font(AppFont.serif(points: size)) }
+}
+
 /// Over a page's picture: the menu, the date and, where the page speaks of weather, the temperature. At large text
 /// sizes the date goes under the menu button, where it has the whole width.
 struct BookPageLabels: View {

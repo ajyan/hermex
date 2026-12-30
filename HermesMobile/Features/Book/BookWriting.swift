@@ -8,6 +8,8 @@ struct BookWriting: View {
     let palette: BookPalette
     /// The page is only a microphone until he speaks, or asks to type.
     var startsAsMicrophone = false
+    /// The day the words are from, on a later day's page.
+    var from: String?
     /// The phone couldn't write the words down.
     let couldNotKeep: Bool
     /// Beside "Type instead", while there are no words.
@@ -25,6 +27,7 @@ struct BookWriting: View {
     @State private var dictation = DictationModel()
     @State private var isTyping = false
     @State private var isFinishing = false
+    @State private var asksToDiscard = false
 
     /// The controls there are for a state of the field, top to bottom.
     enum Control { case field, microphone, done, typeInstead, cancel }
@@ -48,14 +51,15 @@ struct BookWriting: View {
     var body: some View {
         let controls = controls
         VStack(spacing: HXSpace.md) {
+            if let from {
+                Text(from)
+                    .font(AppFont.display(style: .footnote))
+                    .foregroundStyle(palette.quiet.color())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if controls.contains(.field) { field }
             microphone
-            if couldNotKeep {
-                Text("Your phone couldn't save this. Your words are still here. Try Done again.")
-                    .font(AppFont.display(style: .subheadline))
-                    .foregroundStyle(palette.text.color())
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            if couldNotKeep { BookCouldNotKeep(palette: palette) }
             if controls.contains(.done) {
                 Button(isFinishing ? "Tidying your words" : "Done", action: finish)
                     .buttonStyle(.hxPrimary(.large))
@@ -69,9 +73,18 @@ struct BookWriting: View {
         .frame(maxWidth: .infinity)
         .tint(palette.question.color())
         .onAppear { dictation.opened($draft.text, server: server) }
-        .onChange(of: isFocused || dictation.isBusy) { _, isWriting in touch?.isWriting = isWriting }
-        .onDisappear { touch?.isWriting = false }
+        .onChange(of: isFocused || dictation.isBusy) { _, isWriting in inHand(isWriting) }
+        .onDisappear { inHand(false) }
         .hxOwnsKeyboardDone()
+        .confirmationDialog("Discard what you wrote?", isPresented: $asksToDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { cancel?() }
+            Button("Keep writing", role: .cancel) {}
+        }
+    }
+
+    private func inHand(_ isWriting: Bool) {
+        touch?.isWriting = isWriting
+        draft.isInHand = isWriting
     }
 
     /// What else he can do, in plain words, or what the microphone hears when it is alone.
@@ -86,12 +99,16 @@ struct BookWriting: View {
         } else if dictation.isBusy, !controls.contains(.field) {
             status.frame(minHeight: HXSpace.rowCompact)
         }
-        if let cancel, !isFinishing { BookQuietButton(name: "Cancel", palette: palette, action: cancel) }
+        if let cancel, !isFinishing {
+            BookQuietButton(name: "Cancel", palette: palette) {
+                if draft.hasChanges { asksToDiscard = true } else { cancel() }
+            }
+        }
     }
 
     private var field: some View {
         TextField("", text: $draft.text, prompt: Text(placeholder).foregroundStyle(palette.quiet.color()), axis: .vertical)
-            .font(AppFont.serif(style: .body))
+            .bookHisWords()
             .foregroundStyle(palette.text.color())
             .lineLimit(2...8)
             .focused($isFocused)
@@ -162,6 +179,8 @@ struct BookKeptWords: View {
     let edit: () -> Void
     let delete: () -> Void
 
+    @State private var asksToDelete = false
+
     var body: some View {
         HStack(alignment: .top, spacing: HXSpace.sm) {
             VStack(alignment: .leading, spacing: HXSpace.xxs) {
@@ -171,7 +190,7 @@ struct BookKeptWords: View {
                         .foregroundStyle(palette.quiet.color())
                 }
                 Text(text)
-                    .font(AppFont.serif(style: .body))
+                    .bookHisWords()
                     .foregroundStyle(palette.text.color())
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -181,7 +200,7 @@ struct BookKeptWords: View {
             Menu {
                 Button("Talk it through", systemImage: "bubble.left", action: talk)
                 Button("Edit", systemImage: "pencil", action: edit)
-                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+                Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(AppFont.body(weight: .semibold))
@@ -192,6 +211,24 @@ struct BookKeptWords: View {
             .buttonStyle(.hxPress(.icon))
             .accessibilityLabel("More for this line")
         }
+        .confirmationDialog("Delete this line?", isPresented: $asksToDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive, action: delete)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It goes from your journal too.")
+        }
+    }
+}
+
+/// The phone itself couldn't write something down.
+struct BookCouldNotKeep: View {
+    let palette: BookPalette
+
+    var body: some View {
+        Text("This couldn't be saved on this phone. Your words are still here.")
+            .font(AppFont.display(style: .subheadline))
+            .foregroundStyle(palette.text.color())
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -202,6 +239,7 @@ enum BookSavingWords {
         case .nothing: nil
         case .sending: "Saved on your phone. Sending it to your Mac now."
         case .waiting: "Saved on your phone. It will reach your Mac when it's back."
+        case .refused: "Saved on your phone. Your Mac couldn't file it yet; it will try again."
         case .saved: "Your lantern is lit."
         }
     }

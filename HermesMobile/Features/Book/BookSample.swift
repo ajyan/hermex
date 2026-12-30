@@ -47,7 +47,7 @@ struct BookSample {
     }
 
     /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
-    /// a line half said. Otherwise nothing is saved yet.
+    /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet.
     private static func model(page: BookPageKind, state: String, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
         let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
@@ -55,16 +55,23 @@ struct BookSample {
         settings.setOneLine(page == .oneLine, for: server)
         store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
         let model = BookModel(server: server, client: Server(isAway: state == "waiting"), store: store, settings: settings, now: { now })
-        var answers = BookAnswers(date: model.date)
-        if state == "waiting" || state == "lit" || page == .close && state == "writing" {
-            answers.change("line") {
-                if page == .oneLine { $0.text = "We walked to the pond before anyone else was up." }
-                if page == .close { $0.lines = [BookLine(at: "12:40", text: "The bakery had one loaf left and gave it to us.")] }
+        if state == "waiting" || state == "lit" || page == .close && ["writing", "yesterday"].contains(state) {
+            let kept = try? store.change(model.date, for: server) {
+                $0.change("line") {
+                    if page == .oneLine { $0.text = "We walked to the pond before anyone else was up." }
+                    if page == .close { $0.lines = [BookLine(at: "12:40", text: "The bakery had one loaf left and gave it to us.")] }
+                }
             }
-            try? store.save(answers, for: server)
-            if state != "waiting" { store.markSent(answers, for: server) }
+            if state != "waiting", let kept { store.confirm(kept.answers, rev: nil, isFiled: true, for: server) }
         }
         if page == .close { store.markReachedClose(model.date, for: server) }
+        if state == "yesterday" {
+            let yesterday = BookStore.dayBefore(model.date)
+            try? store.save(
+                BookStore.Draft(text: "The bakery had one loaf left and", date: yesterday, at: "23:50", original: page == .close ? nil : ""),
+                on: page, for: server
+            )
+        }
         model.open()
         if state == "writing" {
             if page == .close { model.write(on: .close) }
@@ -96,8 +103,9 @@ struct BookSample {
         let isAway: Bool
 
         func bookToday(date: String) async throws -> BookToday { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
-        func fileBook(_ answers: BookAnswers) async throws {
+        func fileBook(_ answers: BookAnswers, base: String?) async throws -> String? {
             if isAway { throw APIError.network(underlying: URLError(.cannotConnectToHost)) }
+            return nil
         }
         func setBookOn(_ isOn: Bool) async throws {}
     }

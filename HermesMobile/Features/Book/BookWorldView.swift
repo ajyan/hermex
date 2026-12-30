@@ -15,6 +15,8 @@ struct BookWorldView: View {
     /// The last of `lanterns` is today's, which hangs larger and glows further.
     var isTodayLit = false
     let isStirring: Bool
+    /// The picture in one sentence, for VoiceOver.
+    var spoken = ""
 
     /// Holding them here is what keeps them in memory.
     @State private var loaded: Loaded?
@@ -39,9 +41,9 @@ struct BookWorldView: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.spoken(isTodayLit: isTodayLit))
+        .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isImage)
-        .accessibilityHidden(!Self.hasTree(scene))
+        .accessibilityHidden(spoken.isEmpty)
         .task(id: [scene.rawValue, land.rawValue]) {
             guard let pictures = await BookArt.pictures(scene, land), !Task.isCancelled else { return }
             loaded = Loaded(scene: scene, land: land, pictures: pictures)
@@ -60,9 +62,6 @@ struct BookWorldView: View {
         isTodays ? 34 : count > 60 ? 12 : 15
     }
 
-    static func spoken(isTodayLit: Bool) -> String { isTodayLit ? "The tree, with today's lantern lit" : "The tree" }
-
-    private static func hasTree(_ scene: BookScene) -> Bool { scene == .wide || scene == .tree }
 }
 
 /// Everything but the falling air. It redraws only when one of its values changes.

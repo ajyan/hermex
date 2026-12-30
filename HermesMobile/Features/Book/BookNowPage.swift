@@ -45,7 +45,8 @@ struct BookNowPage<Words: View>: View {
         BookPageLayout(palette: palette, hasField: true) { _ in
             BookWorldView(
                 scene: .wide, land: dayWords.land, light: light, air: day.air(at: day.nowHour), lanterns: lanterns,
-                isTodayLit: isTodayLit, isStirring: isTouched || !hasArrived
+                isTodayLit: isTodayLit, isStirring: isTouched || !hasArrived,
+                spoken: day.picture(at: day.nowHour, isTodayLit: isTodayLit)
             )
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })

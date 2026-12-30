@@ -10,17 +10,12 @@ struct BookClosePage: View {
     let turnBack: () -> Void
     let talk: (String) -> Void
 
-    /// The field that is open: a quick line, or his one line being changed.
-    private var draft: BookModel.Draft? {
-        model.draft(on: .close) ?? (model.line.isBlank ? nil : model.draft(on: .oneLine))
-    }
-
     var body: some View {
         BookNowPage(
             weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false, time: time,
             openMenu: openMenu
         ) { moment in
-            let palette = moment.palette, draft = draft
+            let palette = moment.palette, draft = model.closeDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 VStack(alignment: .leading, spacing: HXSpace.xs) {
                     Text("That's today")
@@ -35,13 +30,15 @@ struct BookClosePage: View {
 
                 if let draft {
                     BookWriting(
-                        draft: draft, placeholder: "A quick line", palette: palette, couldNotKeep: model.couldNotKeep,
+                        draft: draft, placeholder: "A quick line", palette: palette,
+                        from: draft.label(on: model.date), couldNotKeep: model.couldNotKeep,
                         cancel: { model.stopWriting(on: draft.page) }, done: { Task { await model.finish(draft) } }
                     )
                     .id(ObjectIdentifier(draft))
                     .padding(.bottom, HXSpace.md)
                 } else {
                     kept(palette)
+                    if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
                     Button("Add a line") { model.write(on: .close) }
                         .buttonStyle(.hxPrimary(.large))
                         .padding(.top, HXSpace.sm)
@@ -58,7 +55,7 @@ struct BookClosePage: View {
         return switch model.saving {
         case .nothing: model.isLit ? "Your lantern is lit. \(invitation)" : invitation
         case .saved: "Your lantern is lit. \(invitation)"
-        case .sending, .waiting: BookSavingWords.line(model.saving) ?? invitation
+        case .sending, .waiting, .refused: BookSavingWords.line(model.saving) ?? invitation
         }
     }
 

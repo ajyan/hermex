@@ -33,6 +33,22 @@ enum BookSkyKind: Int, Comparable {
     }
 }
 
+private extension BookSkyKind {
+    /// As the start of a picture's sentence.
+    var scene: String {
+        switch self {
+        case .clear: "A clear sky"
+        case .someCloud: "Some cloud"
+        case .cloudy: "A cloudy sky"
+        case .windy: "Wind"
+        case .fog: "Fog"
+        case .rain: "Rain"
+        case .snow: "Snow"
+        case .storm: "A thunderstorm"
+        }
+    }
+}
+
 /// The day the opening page shows: the light, the weather and the words for each of its hours.
 ///
 /// Hours run along the sun's path from 6 to 23 (`BookLight.sunPosition`). An hour here is a place on that path.
@@ -145,8 +161,9 @@ struct BookDay: Equatable {
     // MARK: Words
 
     /// "4 PM", "4:15 PM", or "Now".
-    func clock(at hour: Double) -> String {
-        guard !isNow(hour) else { return "Now" }
+    func clock(at hour: Double) -> String { isNow(hour) ? "Now" : time(at: hour) }
+
+    private func time(at hour: Double) -> String {
         let date = spokenDate(at: hour)
         var style = Date.FormatStyle.dateTime.hour()
         if calendar.component(.minute, from: date) != 0 { style = style.minute() }
@@ -164,6 +181,13 @@ struct BookDay: Equatable {
     func spoken(at hour: Double) -> String {
         [clock(at: hour), kind(at: hour)?.words, temperature(at: hour)?.replacingOccurrences(of: "°", with: " degrees")]
             .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The picture in one sentence for VoiceOver: the weather, the hour, and what is new in it.
+    func picture(at hour: Double, isTodayLit: Bool) -> String {
+        let place = "the house and the tree", time = time(at: hour)
+        let scene = kind(at: hour).map { "\($0.scene) over \(place) at \(time)" } ?? "The house and the tree at \(time)"
+        return isTodayLit ? "\(scene), with today's lantern lit." : "\(scene)."
     }
 
     var greeting: String {

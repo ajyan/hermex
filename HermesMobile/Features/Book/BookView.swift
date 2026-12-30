@@ -65,8 +65,15 @@ struct BookView: View {
             model.open()
             pager.show(model.startPage)
         }
-        .task(id: model.date) { await model.refresh() }
-        .onChange(of: kinds) { _, kinds in pager.settle(in: kinds) }
+        .task(id: model.date) { await model.sync() }
+        .onChange(of: kinds) { _, kinds in
+            // Half-said words go with him from the one-line page.
+            if pager.current == .oneLine, !kinds.contains(.oneLine), model.closeDraft != nil, kinds.contains(.close) {
+                pager.show(.close)
+            } else {
+                pager.settle(in: kinds)
+            }
+        }
         #if DEBUG
         .task {
             await BookSample.speak(into: model)
@@ -79,7 +86,8 @@ struct BookView: View {
     }
 
     private func turn(_ step: Int) {
-        pager.turn(by: step, in: model.pages, reduceMotion: reduceMotion)
+        guard pager.turn(by: step, in: model.pages, reduceMotion: reduceMotion), step > 0 else { return }
+        Task { await model.usedPages() }
     }
 
     private var time: () -> Date {

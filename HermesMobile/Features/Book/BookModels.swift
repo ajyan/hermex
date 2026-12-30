@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// `GET /api/book/today`: the day's book. Only `lanterns` has to be there; a page or a field this build doesn't
@@ -17,6 +18,25 @@ struct BookToday: Codable, Equatable {
     /// The letters in her room, newest first.
     var room: [Kept]?
     var cards: [Card]?
+    /// What the server has of his words for `date`. Kept with the day's own file, never with this.
+    var saved = ServerCopy.unknown
+
+    /// A day's answers as the server last stored them.
+    struct Saved: Decodable, Equatable {
+        /// Changes whenever they do.
+        let rev: String
+        let answers: [BookAnswer]
+    }
+
+    enum ServerCopy: Equatable {
+        /// An older server doesn't say, or said something this build can't read.
+        case unknown
+        /// Nothing, or these words.
+        case known(Saved?)
+    }
+
+    private enum CodingKeys: String, CodingKey { case date, ready, on, lanterns, lit, theme, room, cards }
+    private enum SavedKey: String, CodingKey { case saved }
 
     struct Theme: Codable, Equatable {
         var slug, title: String?
@@ -61,6 +81,12 @@ struct BookToday: Codable, Equatable {
         theme = try? c.decodeIfPresent(Theme.self, forKey: .theme)
         room = (try? c.decodeIfPresent([Readable<Kept>].self, forKey: .room))?.compactMap(\.value)
         cards = (try? c.decodeIfPresent([Readable<Card>].self, forKey: .cards))?.compactMap(\.value)
+        let copy = try decoder.container(keyedBy: SavedKey.self)
+        if copy.contains(.saved), let known = try? copy.decodeIfPresent(Saved.self, forKey: .saved) {
+            saved = .known(known)
+        } else if copy.contains(.saved), (try? copy.decodeNil(forKey: .saved)) == true {
+            saved = .known(nil)
+        }
     }
 
     /// One item of a list, or nothing where it couldn't be read.
@@ -77,6 +103,9 @@ struct BookAnswers: Codable, Equatable {
 
     var hasWords: Bool { answers.contains(where: \.hasWords) }
 
+    /// Anything the server should have, his words or a choice he made on a page.
+    var hasContent: Bool { answers.contains { $0.hasWords || !$0.extra.isEmpty } }
+
     subscript(card: String) -> BookAnswer? { answers.first { $0.card == card } }
 
     /// Changes a card's answer, adding it when there is none yet.
@@ -87,9 +116,22 @@ struct BookAnswers: Codable, Equatable {
         }()
         change(&answers[index])
     }
+
+    /// The same words, whatever order the cards and lines are in.
+    func isSame(as other: BookAnswers?) -> Bool {
+        guard let other else { return false }
+        func plain(_ day: BookAnswers) -> [BookAnswer] {
+            day.answers.filter { $0.hasWords || !$0.extra.isEmpty }.map {
+                var answer = $0
+                answer.lines = (answer.lines ?? []).sorted { $0.id < $1.id }
+                return answer
+            }.sorted { $0.card < $1.card }
+        }
+        return plain(self) == plain(other)
+    }
 }
 
-/// What he wrote on one page.
+/// What he wrote on one page. Fields this build doesn't know are kept and sent back as they were.
 struct BookAnswer: Codable, Equatable {
     let card: String
     var text = ""
@@ -97,29 +139,75 @@ struct BookAnswer: Codable, Equatable {
     var question: String?
     /// The day's quick lines, on the `line` card.
     var lines: [BookLine]?
+    var extra: [String: JSONValue] = [:]
 
     var hasWords: Bool { !text.isBlank || lines?.contains { !$0.text.isBlank } == true }
-}
 
-/// A quick line, with the minute he added it as `21:14`.
-struct BookLine: Codable, Equatable, Identifiable {
-    let id: UUID
-    let at: String
-    var text: String
-
-    init(at: String, text: String) { (id, self.at, self.text) = (UUID(), at, text) }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = UUID()
-        at = try c.decode(String.self, forKey: .at)
-        text = try c.decode(String.self, forKey: .text)
+    init(card: String, text: String = "", question: String? = nil, lines: [BookLine]? = nil) {
+        (self.card, self.text, self.question, self.lines) = (card, text, question, lines)
     }
 
-    /// `id` tells two alike apart on screen. It is never written down or sent.
-    private enum CodingKeys: String, CodingKey { case at, text }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BookKey.self)
+        card = try c.decode(String.self, forKey: "card")
+        text = try c.decodeIfPresent(String.self, forKey: "text") ?? ""
+        question = try c.decodeIfPresent(String.self, forKey: "question")
+        extra = try c.unknown(besides: ["card", "text", "question", "lines"])
+        lines = try c.decodeIfPresent([BookLine].self, forKey: "lines").map { lines in
+            if lines.contains(where: \.id.isEmpty) { (decoder.userInfo[.bookMadeIDs] as? BookMadeIDs)?.any = true }
+            return BookLine.identified(lines)
+        }
+    }
 
-    static func == (a: Self, b: Self) -> Bool { a.at == b.at && a.text == b.text }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: BookKey.self)
+        try c.encode(card, forKey: "card")
+        try c.encode(text, forKey: "text")
+        try c.encodeIfPresent(question, forKey: "question")
+        try c.encodeIfPresent(lines, forKey: "lines")
+        for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
+    }
+}
+
+/// A quick line, with the minute he began it as `21:14`. Its id stays with it through every change.
+struct BookLine: Codable, Equatable, Identifiable {
+    private(set) var id: String
+    let at: String
+    var text: String
+    var extra: [String: JSONValue] = [:]
+
+    init(id: String = UUID().uuidString, at: String, text: String) { (self.id, self.at, self.text) = (id, at, text) }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: BookKey.self)
+        id = try c.decodeIfPresent(String.self, forKey: "id") ?? ""
+        at = try c.decode(String.self, forKey: "at")
+        text = try c.decode(String.self, forKey: "text")
+        extra = try c.unknown(besides: ["id", "at", "text"])
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: BookKey.self)
+        try c.encode(id, forKey: "id")
+        try c.encode(at, forKey: "at")
+        try c.encode(text, forKey: "text")
+        for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
+    }
+
+    /// Gives lines written before they had ids one each, the same one every time they are read.
+    static func identified(_ lines: [BookLine]) -> [BookLine] {
+        var seen: [String: Int] = [:]
+        return lines.map { line in
+            guard line.id.isEmpty else { return line }
+            var line = line
+            let words = "\(line.at)|\(line.text)"
+            seen[words, default: 0] += 1
+            let b = Array(SHA256.hash(data: Data("\(words)|\(seen[words] ?? 1)".utf8)))
+            line.id = UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
+                .uuidString
+            return line
+        }
+    }
 
     /// "9:14 PM", or as the phone writes the time.
     func time(locale: Locale = .current) -> String {
@@ -137,3 +225,26 @@ struct BookLine: Codable, Equatable, Identifiable {
 extension String {
     var isBlank: Bool { allSatisfy(\.isWhitespace) }
 }
+
+/// Any field's name, so that ones this build doesn't know can be kept.
+struct BookKey: CodingKey, ExpressibleByStringLiteral {
+    let stringValue: String
+    var intValue: Int? { nil }
+
+    init(_ name: String) { stringValue = name }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init(stringLiteral value: String) { stringValue = value }
+    init?(intValue: Int) { nil }
+}
+
+extension KeyedDecodingContainer where Key == BookKey {
+    func unknown(besides known: Set<String>) throws -> [String: JSONValue] {
+        try allKeys.filter { !known.contains($0.stringValue) }
+            .reduce(into: [:]) { $0[$1.stringValue] = try decode(JSONValue.self, forKey: $1) }
+    }
+}
+
+/// Says that reading gave a line its id, so the file is written again with it.
+final class BookMadeIDs { var any = false }
+
+extension CodingUserInfoKey { static let bookMadeIDs = CodingUserInfoKey(rawValue: "bookMadeIDs")! }

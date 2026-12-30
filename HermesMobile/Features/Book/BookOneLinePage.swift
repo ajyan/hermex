@@ -24,8 +24,8 @@ struct BookOneLinePage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     BookWriting(
                         draft: draft, placeholder: "One line is plenty", palette: moment.palette, startsAsMicrophone: true,
-                        couldNotKeep: model.couldNotKeep, turnOn: turn,
-                        cancel: model.line.isBlank ? nil : { model.stopWriting(on: .oneLine) },
+                        from: draft.label(on: model.date), couldNotKeep: model.couldNotKeep, turnOn: turn,
+                        cancel: model.line.isBlank && draft.label(on: model.date) == nil ? nil : { model.stopWriting(on: .oneLine) },
                         done: { Task { await model.finish(draft) } }
                     )
                     .id(ObjectIdentifier(draft))
@@ -46,6 +46,7 @@ struct BookOneLinePage: View {
                 text: model.line, palette: moment.palette, talk: { talk(model.line) },
                 edit: { model.write(on: .oneLine) }, delete: { Task { await model.finish(.oneLine, text: "") } }
             )
+            if model.couldNotKeep { BookCouldNotKeep(palette: moment.palette) }
             if let line = BookSavingWords.line(model.saving) {
                 Text(line)
                     .font(AppFont.display(style: .subheadline))
