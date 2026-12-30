@@ -6,21 +6,36 @@ enum BookAdvice {
     static func line(for forecast: BookForecast, now: Date, locale: Locale) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = forecast.timeZone
-        let ahead = forecast.hours.filter { $0.date + 3600 > now && calendar.isDate($0.date, inSameDayAs: now) }
+        let day = forecast.hours.filter { calendar.isDate($0.date, inSameDayAs: now) }
+        let ahead = day.filter { $0.date + 3600 > now }
         guard !ahead.isEmpty else { return "" }
 
-        if ahead.contains(where: { $0.air.storm > 0 }) { return "Storms today. Stay in if you can." }
-        if let snow = ahead.first(where: { $0.air.snow > 0 }) {
-            guard snow.date > now else { return "Snow today. Wear your boots." }
-            var style = Date.FormatStyle.dateTime.hour().locale(locale)
+        /// "Snow from 3 PM", or "Snow today" once it has begun.
+        func starting(_ what: String, _ hour: BookHour) -> String {
+            guard hour.date > now else { return "\(what) today" }
+            var style = Date.FormatStyle.dateTime.hour()
             style.timeZone = forecast.timeZone
-            return "Snow from \(snow.date.formatted(style)). Wear your boots."
+            return "\(what) from \(hour.date.formatted(style.locale(locale)))"
         }
+
+        if ahead.contains(where: { $0.air.storm > 0 }) { return "Storms today. Stay in if you can." }
+        if let snow = ahead.first(where: { $0.air.snow > 0 && $0.air.rain == 0 }) {
+            return "\(starting("Snow", snow)). Wear your boots."
+        }
+        // Rain and snow in one hour.
+        if let sleet = ahead.first(where: { $0.air.snow > 0 }) { return "\(starting("Sleet", sleet)). Watch your step." }
         if ahead.contains(where: { $0.air.rain > 0 }) { return "Take an umbrella." }
         if ahead.contains(where: { $0.air.wind >= 0.6 }) { return "Take a jacket." }
         if ahead.contains(where: { $0.celsius >= 32 }) { return "Very hot today. Drink water." }
         if ahead.contains(where: { $0.celsius <= -10 }) { return "Very cold today. Wear your warm coat." }
-        let isClear = ahead.allSatisfy { $0.air.cloud < 0.5 && $0.air.fog < 0.3 }
+
+        // Too little to plan around, but enough that the day is not dry.
+        func isWet(_ hour: BookHour) -> Bool { hour.precipitationMM >= 0.1 || hour.air.rain > 0 || hour.air.snow > 0 }
+        if let damp = ahead.first(where: isWet) {
+            return damp.celsius < 0 ? "Maybe a few flakes today." : "Maybe a few drops today."
+        }
+        if day.contains(where: isWet) { return "Dry for the rest of the day." }
+        let isClear = day.allSatisfy { $0.air.cloud < 0.5 && $0.air.fog < 0.3 }
         return isClear ? "Clear all day." : "Dry all day."
     }
 }

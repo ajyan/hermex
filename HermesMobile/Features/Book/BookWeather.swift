@@ -8,6 +8,8 @@ struct BookHour: Codable, Equatable {
     let date: Date
     let celsius: Double
     let air: BookAir
+    /// What the hour brings down, whatever its condition calls it.
+    var precipitationMM = 0.0
 
     /// The temperature in the reader's own unit, such as "32°F".
     func temperature(locale: Locale = .current) -> String {
@@ -32,6 +34,21 @@ struct BookForecast: Codable, Equatable {
     func hour(covering date: Date) -> BookHour? {
         hours.last { $0.date <= date && date < $0.date + 3600 }
     }
+
+    /// When this was fetched, on the place's clock, such as "3:00 PM", or "Fri 11:00 PM" from an earlier day.
+    func fetchedTime(now: Date, locale: Locale = .current) -> String {
+        var style = Date.FormatStyle.dateTime.hour().minute()
+        if !isFetched(onTheDayOf: now) { style = style.weekday(.abbreviated) }
+        style.timeZone = timeZone
+        return fetchedAt.formatted(style.locale(locale))
+    }
+
+    /// Whether `date` is on the day this was fetched, where it was fetched.
+    func isFetched(onTheDayOf date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(fetchedAt, inSameDayAs: date)
+    }
 }
 
 extension BookForecast {
@@ -41,6 +58,7 @@ extension BookForecast {
         let celsius: Double
         let air: BookAir
         let snowfallCentimeters: Double
+        var precipitationMM = 0.0
     }
 
     /// Snow is judged by this much of the past.
@@ -60,7 +78,9 @@ extension BookForecast {
         }
         self.init(
             hours: samples.filter { $0.date >= first && $0.date <= now + Self.ahead }
-                .map { BookHour(date: $0.date, celsius: $0.celsius, air: $0.air) },
+                .map {
+                    BookHour(date: $0.date, celsius: $0.celsius, air: $0.air, precipitationMM: $0.precipitationMM)
+                },
             sunrise: today(suns.map(\.sunrise), else: 6),
             sunset: today(suns.map(\.sunset), else: 18),
             fetchedAt: now,
@@ -82,8 +102,12 @@ extension BookForecast {
 }
 
 extension BookAir {
-    /// The sky for one hour. The condition says what is falling or blowing; the amounts only say how hard.
-    init(condition: WeatherCondition, cloudCover: Double, precipitationMM: Double, windKmh: Double, visibilityMeters: Double) {
+    /// The sky for one hour. The condition says what is falling or blowing and the amounts how hard, but
+    /// half a millimetre or more falls as rain or snow whatever the condition calls it.
+    init(
+        condition: WeatherCondition, cloudCover: Double, precipitationMM: Double, windKmh: Double,
+        visibilityMeters: Double, celsius: Double = 10, snowfallCentimeters: Double = 0
+    ) {
         var rain = 0.0, snow = 0.0, fog = 0.0, wind = 0.0, storm = 0.0
         switch condition {
         case .clear, .mostlyClear, .partlyCloudy, .mostlyCloudy, .cloudy, .hot, .frigid: break
@@ -117,6 +141,13 @@ extension BookAir {
         func clamped(_ value: Double) -> Double { min(1, max(0, value)) }
         if rain > 0 { rain = max(rain, precipitationMM / 8) }
         if snow > 0 { snow = max(snow, precipitationMM / 4) }
+        if rain == 0, snow == 0, precipitationMM >= 0.5 {
+            if celsius < 0 || snowfallCentimeters > 0 {
+                snow = max(0.25, precipitationMM / 4)
+            } else {
+                rain = max(0.25, precipitationMM / 8)
+            }
+        }
         self.init(
             cloud: clamped(cloudCover),
             rain: clamped(rain),
@@ -163,17 +194,23 @@ struct WeatherKitForecaster: BookForecasting {
             .daily(startDate: dayStart, endDate: dayStart + 2 * 86_400)
         )
         let samples = hourly.map { hour in
-            BookForecast.Sample(
+            let celsius = hour.temperature.converted(to: .celsius).value
+            let precipitation = hour.precipitationAmount.converted(to: .millimeters).value
+            let snowfall = hour.snowfallAmount.converted(to: .centimeters).value
+            return BookForecast.Sample(
                 date: hour.date,
-                celsius: hour.temperature.converted(to: .celsius).value,
+                celsius: celsius,
                 air: BookAir(
                     condition: hour.condition,
                     cloudCover: hour.cloudCover,
-                    precipitationMM: hour.precipitationAmount.converted(to: .millimeters).value,
+                    precipitationMM: precipitation,
                     windKmh: hour.wind.speed.converted(to: .kilometersPerHour).value,
-                    visibilityMeters: hour.visibility.converted(to: .meters).value
+                    visibilityMeters: hour.visibility.converted(to: .meters).value,
+                    celsius: celsius,
+                    snowfallCentimeters: snowfall
                 ),
-                snowfallCentimeters: hour.snowfallAmount.converted(to: .centimeters).value
+                snowfallCentimeters: snowfall,
+                precipitationMM: precipitation
             )
         }
         return BookForecast(
@@ -198,7 +235,8 @@ final class BookWeatherModel {
     enum State: Equatable {
         case none
         case live(BookForecast)
-        /// Fetched over 2 hours ago, or the latest try failed. The page says its time, `fetchedAt`.
+        /// Fetched over 2 hours ago or on an earlier day, or the latest try failed. The page says its
+        /// time, `BookForecast.fetchedTime(now:locale:)`.
         case old(BookForecast)
     }
 
@@ -212,12 +250,24 @@ final class BookWeatherModel {
     private let location: any PhoneLocating
     private let defaults: UserDefaults
     private let now: () -> Date
-    private var isRefreshing = false
+    private var lastRefresh: Task<Void, Never>?
 
     private struct Saved: Codable {
         let forecast: BookForecast
         let latitude, longitude: Double
         let attribution: BookAttribution
+
+        func meters(to place: PhonePlace) -> Double {
+            CLLocation(latitude: latitude, longitude: longitude)
+                .distance(from: CLLocation(latitude: place.roundedLatitude, longitude: place.roundedLongitude))
+        }
+    }
+
+    static func savedKey(for server: URL) -> String { "book.weather|\(server.absoluteString)" }
+
+    /// Drops the server's saved forecast and the place it was for.
+    static func forget(server: URL, defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: savedKey(for: server))
     }
 
     init(
@@ -227,7 +277,7 @@ final class BookWeatherModel {
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { Date() }
     ) {
-        key = "book.weather|\(server.absoluteString)"
+        key = Self.savedKey(for: server)
         self.forecaster = forecaster ?? WeatherKitForecaster()
         self.location = location ?? PhoneLocation()
         self.defaults = defaults
@@ -242,30 +292,48 @@ final class BookWeatherModel {
     }
 
     /// Never shows a permission prompt. Fetches at most every 30 minutes, unless the place moved 5 km.
+    /// A call made while another is running reads after it. A cancelled call changes and saves nothing.
     func refresh() async {
+        let previous = lastRefresh
+        let task = Task {
+            await previous?.value
+            await read()
+        }
+        lastRefresh = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private func read() async {
+        guard !Task.isCancelled else { return }
         let permission = location.permission
         needsPermission = permission == .notAsked
         guard permission == .allowed else {
             state = .none
             return
         }
-        guard !isRefreshing else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
 
         let saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
         let kept = saved.flatMap { isStillToday($0.forecast) ? $0 : nil }
         if let kept { show(kept) }
+        var found: PhonePlace?
         do {
-            let place = try await location.current()
-            if let kept, now().timeIntervalSince(kept.forecast.fetchedAt) < 30 * 60,
-               CLLocation(latitude: kept.latitude, longitude: kept.longitude).distance(
-                   from: CLLocation(latitude: place.roundedLatitude, longitude: place.roundedLongitude)
-               ) <= 5_000 {
+            var place = try await location.current()
+            guard !Task.isCancelled else { return }
+            found = place
+            // Without a geocoder, the zone last used nearby beats the device's.
+            if place.timeZoneID == nil, let saved, saved.meters(to: place) <= 50_000 {
+                place.timeZoneID = saved.forecast.timeZoneID
+            }
+            if let kept, (0..<30 * 60).contains(age(of: kept.forecast)), kept.meters(to: place) <= 5_000 {
                 return
             }
             let forecast = try await forecaster.today(at: place)
             let credit = (try? await forecaster.attribution()) ?? saved?.attribution ?? .appleWeather
+            guard !Task.isCancelled else { return }
             let fresh = Saved(
                 forecast: forecast, latitude: place.roundedLatitude, longitude: place.roundedLongitude,
                 attribution: credit
@@ -273,20 +341,30 @@ final class BookWeatherModel {
             if let data = try? JSONEncoder().encode(fresh) { defaults.set(data, forKey: key) }
             show(fresh)
         } catch {
-            state = kept.map { .old($0.forecast) } ?? .none
+            guard !Task.isCancelled else { return }
+            // Another town's weather is worse than none.
+            if let kept, found.map({ kept.meters(to: $0) <= 50_000 }) ?? true {
+                state = .old(kept.forecast)
+            } else {
+                state = .none
+            }
         }
     }
 
     private func show(_ saved: Saved) {
         attribution = saved.attribution
-        let age = now().timeIntervalSince(saved.forecast.fetchedAt)
-        state = age > 2 * 3600 ? .old(saved.forecast) : .live(saved.forecast)
+        let age = age(of: saved.forecast)
+        // A negative age means the clock moved back, so nothing says how old this is.
+        let isFresh = age >= 0 && age <= 2 * 3600 && saved.forecast.isFetched(onTheDayOf: now())
+        state = isFresh ? .live(saved.forecast) : .old(saved.forecast)
+    }
+
+    private func age(of forecast: BookForecast) -> TimeInterval {
+        now().timeIntervalSince(forecast.fetchedAt)
     }
 
     /// Fetched today where it was fetched, or still covering this hour.
     private func isStillToday(_ forecast: BookForecast) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = forecast.timeZone
-        return calendar.isDate(forecast.fetchedAt, inSameDayAs: now()) || forecast.hour(covering: now()) != nil
+        forecast.isFetched(onTheDayOf: now()) || forecast.hour(covering: now()) != nil
     }
 }

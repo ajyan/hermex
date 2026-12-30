@@ -424,6 +424,25 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertEqual(cache.value(String.self, for: third), "c's home", "removal drops only the removed server's")
     }
 
+    func testSignOutAndServerRemovalDropOnlyTheirBookWeather() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let keys = try ["https://a.test", "https://b.test", "https://c.test"]
+            .map { BookWeatherModel.savedKey(for: try XCTUnwrap(URL(string: $0))) }
+        let defaults = UserDefaults.standard
+        defer { keys.forEach { defaults.removeObject(forKey: $0) } }
+        keys.forEach { defaults.set(Data("forecast".utf8), forKey: $0) }
+
+        await manager.signOut()
+        XCTAssertNil(defaults.data(forKey: keys[0]))
+        XCTAssertNotNil(defaults.data(forKey: keys[1]))
+
+        await manager.removeServer(bAccount)
+        XCTAssertNil(defaults.data(forKey: keys[1]))
+        XCTAssertNotNil(defaults.data(forKey: keys[2]))
+    }
+
     /// Runs `body` against the app-group widget stores AuthManager clears, restoring
     /// whatever snapshots the simulator held before.
     private func withWidgetStores(

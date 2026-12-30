@@ -263,12 +263,154 @@ final class BookWeatherTests: XCTestCase {
     func testMeasurementsShapeTheAir() {
         let air = BookAir(condition: .rain, cloudCover: 0.4, precipitationMM: 8, windKmh: 30, visibilityMeters: 5_000)
         XCTAssertEqual(air, BookAir(cloud: 0.4, rain: 1, snow: 0, fog: 0.5, wind: 0.5, storm: 0))
-        // An amount alone does not make it rain.
-        let dry = BookAir(condition: .cloudy, cloudCover: 1, precipitationMM: 3, windKmh: 0, visibilityMeters: 20_000)
-        XCTAssertEqual(dry.rain, 0)
+    }
+
+    func testHalfAMillimetreFallsWhateverTheConditionSays() {
+        func air(_ mm: Double, celsius: Double = 5, snowfall: Double = 0) -> BookAir {
+            BookAir(condition: .cloudy, cloudCover: 1, precipitationMM: mm, windKmh: 0, visibilityMeters: 20_000,
+                    celsius: celsius, snowfallCentimeters: snowfall)
+        }
+        XCTAssertEqual(air(0.4), BookAir(cloud: 1))
+        XCTAssertEqual(air(0.5), BookAir(cloud: 1, rain: 0.25))
+        XCTAssertEqual(air(0.5, celsius: -1), BookAir(cloud: 1, snow: 0.25))
+        XCTAssertEqual(air(0.5, snowfall: 0.3), BookAir(cloud: 1, snow: 0.25))
+    }
+
+    func testHoursKeepTheirPrecipitation() {
+        let wet = BookForecast.Sample(date: clock, celsius: 3, air: BookAir(), snowfallCentimeters: 0, precipitationMM: 0.2)
+        let forecast = BookForecast(samples: [wet], suns: [], now: clock, timeZone: tokyo)
+        XCTAssertEqual(forecast.hours.map(\.precipitationMM), [0.2])
+    }
+
+    // MARK: Staleness
+
+    func testAnEarlierDaysForecastIsNeverLive() async {
+        clock = date("2030-02-01T23:50:00+09:00")
+        let model = model()
+        await model.refresh()
+        clock += 20 * 60
+        await model.refresh()
+        XCTAssertEqual(forecaster.places.count, 1)
+        guard case .old(let forecast) = model.state else { return XCTFail("\(model.state)") }
+        let text = forecast.fetchedTime(now: clock, locale: Locale(identifier: "en_US"))
+        XCTAssertTrue(text.contains("Fri") && text.contains("11:50"), text)
+    }
+
+    func testTodaysFetchTimeHasNoWeekday() {
+        let forecast = forecaster.forecast(date("2030-02-01T15:00:00+09:00"))
+        let text = forecast.fetchedTime(now: date("2030-02-01T18:00:00+09:00"), locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(text, "3:00\u{202F}PM")
+    }
+
+    func testAClockMovedBackMakesTheForecastStale() async {
+        await model().refresh()
+        clock -= 600
+        forecaster.failure = PhoneAccessError("offline")
+        let offline = model()
+        await offline.refresh()
+        guard case .old = offline.state else { return XCTFail("\(offline.state)") }
+
+        forecaster.failure = nil
+        await offline.refresh()
+        XCTAssertEqual(forecaster.places.count, 2, "a forecast from the future is not a recent one")
+    }
+
+    func testAFarAwayForecastIsDroppedWhenTheFetchFails() async {
+        await model().refresh()
+        forecaster.failure = PhoneAccessError("offline")
+        location.latitude += 0.4 // about 44 km
+        let near = model()
+        clock += 3600
+        await near.refresh()
+        guard case .old = near.state else { return XCTFail("\(near.state)") }
+
+        location.latitude += 0.1 // about 56 km
+        let far = model()
+        await far.refresh()
+        XCTAssertEqual(far.state, .none)
+    }
+
+    func testAMissingTimeZoneUsesTheSavedOneNearby() async {
+        await model().refresh()
+        clock += 3600
+        location.latitude += 0.4
+        await model().refresh()
+        XCTAssertEqual(forecaster.places.last?.timeZoneID, "Asia/Tokyo")
+
+        clock += 3600
+        location.latitude += 1
+        await model().refresh()
+        XCTAssertNil(forecaster.places.last?.timeZoneID, "too far: the forecaster takes the device's")
+    }
+
+    // MARK: Cancellation
+
+    func testACancelledRefreshIsNotAFailure() async {
+        let model = model()
+        await model.refresh()
+        let before = model.state
+        clock += 3600
+        let first = await heldRefresh(model)
+        first.cancel()
+        location.failure = CancellationError()
+        location.release()
+        await first.value
+        XCTAssertEqual(model.state, before)
+    }
+
+    func testACancelledRefreshSavesNothing() async {
+        let model = model()
+        let first = await heldRefresh(model)
+        first.cancel()
+        location.release()
+        await first.value
+        XCTAssertEqual(model.state, .none)
+        XCTAssertNil(defaults.data(forKey: BookWeatherModel.savedKey(for: server)))
+    }
+
+    func testACallerDuringACancelledRefreshStillGetsAResult() async {
+        let model = model()
+        let first = await heldRefresh(model)
+        first.cancel()
+        let second = await startedRefresh(model)
+        location.release()
+        await second.value
+        XCTAssertEqual(model.state, .live(forecaster.forecast(clock)))
+        XCTAssertEqual(forecaster.places.count, 1)
+    }
+
+    func testACallerDuringARunningRefreshWaitsForIt() async {
+        let model = model()
+        let first = await heldRefresh(model)
+        let second = await startedRefresh(model)
+        location.release()
+        await second.value
+        XCTAssertEqual(model.state, .live(forecaster.forecast(clock)))
+        XCTAssertEqual(forecaster.places.count, 1)
+        await first.value
     }
 
     // MARK: Helpers
+
+    /// A refresh stopped while it waits for the location, until `location.release()`.
+    private func heldRefresh(_ model: BookWeatherModel) async -> Task<Void, Never> {
+        let held = expectation(description: "waiting for the location")
+        location.onHold = { held.fulfill() }
+        let task = Task { await model.refresh() }
+        await fulfillment(of: [held], timeout: 5)
+        return task
+    }
+
+    /// A refresh that has been called, though not necessarily finished.
+    private func startedRefresh(_ model: BookWeatherModel) async -> Task<Void, Never> {
+        let started = expectation(description: "called")
+        let task = Task {
+            started.fulfill()
+            await model.refresh()
+        }
+        await fulfillment(of: [started], timeout: 5)
+        return task
+    }
 
     private func model(_ server: URL? = nil) -> BookWeatherModel {
         BookWeatherModel(
@@ -324,6 +466,15 @@ private final class FakeBookLocation: PhoneLocating {
     var asks = 0
     var readings = 0
 
+    /// When set, the next reading waits for `release()`.
+    var onHold: (() -> Void)?
+    private var held: CheckedContinuation<Void, Never>?
+
+    func release() {
+        held?.resume()
+        held = nil
+    }
+
     func requestAccess() async throws {
         asks += 1
         permission = .allowed
@@ -331,6 +482,13 @@ private final class FakeBookLocation: PhoneLocating {
 
     func current() async throws -> PhonePlace {
         readings += 1
+        if let onHold {
+            self.onHold = nil
+            await withCheckedContinuation {
+                held = $0
+                onHold()
+            }
+        }
         if let failure { throw failure }
         return PhonePlace(name: nil, latitude: latitude, longitude: 139, accuracyMeters: 50)
     }

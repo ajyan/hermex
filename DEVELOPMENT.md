@@ -394,7 +394,8 @@ directly instead:
    ([CONTRIBUTING.md](CONTRIBUTING.md) § Code signing for contributors). On a free
    team, also set `APP_ENTITLEMENTS = Config/HermesMobile.FreeTeam.entitlements`,
    since a free team can't sign Push. The file is gitignored, so each new worktree
-   needs its own copy.
+   needs its own copy. A free team can't sign WeatherKit either, so it must remove
+   the `com.apple.developer.weatherkit` key from that file to sign.
 2. Connect the phone (cable or wireless pairing) and find its UDID:
 
    ```zsh

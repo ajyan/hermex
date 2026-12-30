@@ -47,7 +47,26 @@ final class BookAdviceTests: XCTestCase {
 
     func testOnlyTheHoursStillAheadTodayCount() {
         // Two hours ago, and 1 AM tomorrow.
-        XCTAssertEqual(line([-2: BookAir(rain: 1), 16: BookAir(snow: 1)]), "Clear all day.")
+        XCTAssertEqual(line([-2: BookAir(rain: 1), 16: BookAir(snow: 1)]), "Dry for the rest of the day.")
+        XCTAssertEqual(line([16: BookAir(snow: 1)]), "Clear all day.")
+    }
+
+    func testAllDayCountsTheHoursAlreadyPast() {
+        XCTAssertEqual(line([-2: BookAir(cloud: 0.9)]), "Dry all day.")
+        XCTAssertEqual(line([-3: BookAir(snow: 0.5)]), "Dry for the rest of the day.")
+        XCTAssertEqual(line([:], wet: [-2: 0.1]), "Dry for the rest of the day.")
+    }
+
+    func testALittlePrecipitationIsNeverCalledDry() {
+        XCTAssertEqual(line([:], wet: [3: 0.1]), "Maybe a few drops today.")
+        XCTAssertEqual(line([:], celsius: -1, wet: [3: 0.4]), "Maybe a few flakes today.")
+        XCTAssertEqual(line([:], wet: [3: 0.09]), "Clear all day.")
+    }
+
+    func testSleetIsNotCalledSnow() {
+        let sleet = BookAir(rain: 0.4, snow: 0.3)
+        XCTAssertEqual(line([6: sleet]), "Sleet from 3\u{202F}PM. Watch your step.")
+        XCTAssertEqual(line([0: sleet]), "Sleet today. Watch your step.")
     }
 
     func testNoHoursAheadSaysNothing() {
@@ -57,10 +76,11 @@ final class BookAdviceTests: XCTestCase {
     }
 
     /// Hours from 3 before now to 30 after, clear and mild but for those named by their distance from now.
-    private func line(_ airs: [Int: BookAir], celsius: Double = 10) -> String {
+    private func line(_ airs: [Int: BookAir], celsius: Double = 10, wet: [Int: Double] = [:]) -> String {
         let forecast = BookForecast(
             hours: (-3...30).map {
-                BookHour(date: now + Double($0) * 3600, celsius: celsius, air: airs[$0] ?? BookAir())
+                BookHour(date: now + Double($0) * 3600, celsius: celsius, air: airs[$0] ?? BookAir(),
+                         precipitationMM: wet[$0] ?? 0)
             },
             sunrise: now, sunset: now, fetchedAt: now, timeZoneID: "Asia/Tokyo", snowOnGround: false
         )
