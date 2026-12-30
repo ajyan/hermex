@@ -20,6 +20,25 @@ struct BookPageTop {
     var more: AnyView?
 }
 
+/// Tells a tap from a finger on its way somewhere, also one that comes back to where it began.
+@MainActor
+final class BookTap {
+    private static let slop: CGFloat = 10
+    private var hasStrayed = false
+
+    func moved(_ translation: CGSize) {
+        // Each touch begins with no movement, also after one the system took away.
+        if translation == .zero { hasStrayed = false }
+        if hypot(translation.width, translation.height) > Self.slop { hasStrayed = true }
+    }
+
+    /// The finger is up. True when it was a tap.
+    func ended(_ translation: CGSize) -> Bool {
+        defer { hasStrayed = false }
+        return !hasStrayed && hypot(translation.width, translation.height) <= Self.slop
+    }
+}
+
 /// A page with its picture as it is now, and the page's own words. Coming back to the app brings
 /// the light and the weather up to date.
 struct BookNowPage<Picture: View, Words: View>: View {
@@ -31,6 +50,8 @@ struct BookNowPage<Picture: View, Words: View>: View {
     let pictureFade: CGFloat
     let wordsFollowPicture: Bool
     let openMenu: () -> Void
+    /// He tapped the picture. A finger that moves turns the page or stirs the air instead.
+    let tapPicture: (() -> Void)?
     /// The picture, and whether its air stirs now.
     @ViewBuilder let picture: (BookMoment, Bool) -> Picture
     @ViewBuilder let words: (BookMoment) -> Words
@@ -39,16 +60,18 @@ struct BookNowPage<Picture: View, Words: View>: View {
     @State private var clock: BookClock
     @State private var hasArrived = false
     @GestureState private var isTouched = false
+    @State private var tap = BookTap()
 
     init(
         weather: BookWeatherModel, showsTemperature: Bool, keepsFoot: Bool = false,
         top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFollowPicture: Bool = false,
-        time: @escaping () -> Date, openMenu: @escaping () -> Void,
+        time: @escaping () -> Date, openMenu: @escaping () -> Void, tapPicture: (() -> Void)? = nil,
         @ViewBuilder picture: @escaping (BookMoment, Bool) -> Picture, @ViewBuilder words: @escaping (BookMoment) -> Words
     ) {
         self.weather = weather
         (self.showsTemperature, self.keepsFoot, self.top, self.pictureFade) = (showsTemperature, keepsFoot, top, pictureFade)
         (self.openMenu, self.picture, self.words, self.wordsFollowPicture) = (openMenu, picture, words, wordsFollowPicture)
+        self.tapPicture = tapPicture
         _clock = State(initialValue: BookClock(time: time))
     }
 
@@ -64,7 +87,12 @@ struct BookNowPage<Picture: View, Words: View>: View {
         BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFollowPicture: wordsFollowPicture) { _ in
             picture(moment, isTouched || !hasArrived)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, isTouched, _ in isTouched = true })
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isTouched) { _, isTouched, _ in isTouched = true }
+                    .onChanged { tap.moved($0.translation) }
+                    .onEnded { if tap.ended($0.translation) { tapPicture?() } }
+            )
         } top: { _ in
             BookPageLabels(
                 words: dayWords, temperature: showsTemperature ? day.temperature(at: day.nowHour) : nil, top: top, openMenu: openMenu

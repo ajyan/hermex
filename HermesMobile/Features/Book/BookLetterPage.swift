@@ -15,25 +15,25 @@ struct BookLetterPage: View {
     @State private var showsRoom = false
     @State private var isReading = false
     @State private var asksToPause = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let words = model.words(on: .letter), room = model.room
         BookNowPage(
             weather: weather, showsTemperature: false,
-            top: .init(more: AnyView(more)), time: time, openMenu: openMenu
-        ) { moment, isStirring in
+            top: .init(more: AnyView(more)), time: time, openMenu: openMenu,
             // The whole picture leads into the room.
-            Button { showsRoom = true } label: {
-                BookRoomPicture(
-                    room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
-                    arriving: model.arrivingLetter, arrived: model.letterArrived
-                )
-            }
-            .buttonStyle(BookStillStyle())
+            tapPicture: { showsRoom = true }
+        ) { moment, isStirring in
+            BookRoomPicture(
+                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                arriving: model.arrivingLetter, arrived: model.letterArrived
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Her room")
             .accessibilityHint("Opens her room, where each letter has its place")
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction { showsRoom = true }
         } words: { moment in
             let palette = moment.palette
             VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -97,23 +97,19 @@ struct BookLetterPage: View {
         }
     }
 
-    /// The first lines of the letter, so that the room stays in sight. The whole of it is a tap away.
+    /// The first lines of the letter, so that the room stays in sight, and the way to the whole of it.
     @ViewBuilder
     private func kept(_ words: String, _ palette: BookPalette) -> some View {
         BookKeptWords(
-            text: words, name: "letter", palette: palette, lines: 2, read: { isReading = true },
+            text: words, name: "letter", palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
             edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
-            deleting: { "It goes from her room and from your Mac too." }
+            // One day's letters are one object, and this phone may not know of the others.
+            deleting: { "It goes from your Mac too. What it left in her room goes with the day's last letter." }
         )
         BookOpeningChoice(opening: model.opening(ofLetterOf: model.date), palette: palette) { opening in
             Task { await model.choose(opening, forLetterOf: model.date) }
         }
     }
-}
-
-/// A picture that is a button, and doesn't move when it is pressed.
-private struct BookStillStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.contentShape(Rectangle()) }
 }
 
 /// When she can open a letter. One tap chooses, and he can change it any time.
@@ -134,12 +130,12 @@ struct BookOpeningChoice: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             FlowRow(spacing: HXSpace.sm, rowSpacing: typeSize.isAccessibilitySize ? HXSpace.sm : 0) {
+                choice("Decide later", isChosen: opening == nil) { choose(nil) }
                 choice(BookOpening.age(age).words, isChosen: isAge) { choose(.age(age)) }
                 if isAge { stepper }
                 ForEach(BookOpening.Moment.allCases, id: \.self) { moment in
                     choice(BookOpening.moment(moment).words, isChosen: opening == .moment(moment)) { choose(.moment(moment)) }
                 }
-                choice("Decide later", isChosen: opening == nil) { choose(nil) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,15 +177,18 @@ struct BookOpeningChoice: View {
     }
 
     private func choice(_ words: String, isChosen: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let shape = RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous)
+        return Button(action: action) {
             Text(words)
                 .font(AppFont.display(style: .subheadline))
                 .monospacedDigit()
                 .multilineTextAlignment(.leading)
-                .foregroundStyle((isChosen ? palette.onAction : palette.text).color())
+                .foregroundStyle(palette.text.color())
                 .padding(.horizontal, HXSpace.md)
                 .padding(.vertical, HXSpace.sm)
-                .background((isChosen ? palette.action : palette.field).color(), in: RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous))
+                .background(palette.field.color(), in: shape)
+                // Quieter than the page's button: an outline, not a fill.
+                .overlay { if isChosen { shape.strokeBorder(palette.question.color(), lineWidth: 2) } }
                 .frame(minHeight: HXSpace.rowCompact)
                 .contentShape(Rectangle())
         }

@@ -183,7 +183,7 @@ struct BookKeptWords: View {
     /// What to call it.
     var name = "line"
     let palette: BookPalette
-    /// Only this many lines, where the rest is a tap away with `read`.
+    /// Only this many lines, with "Read it" for the rest.
     var lines: Int?
     var read: (() -> Void)?
     /// Takes it to a chat, where the page offers that.
@@ -211,14 +211,15 @@ struct BookKeptWords: View {
                     .foregroundStyle(palette.text.color())
                     .lineLimit(lines)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentShape(Rectangle())
+                    .onTapGesture { read?() }
+                if let read { BookQuietButton(name: "Read it", palette: palette, action: read) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, HXSpace.sm)
-            .contentShape(Rectangle())
-            .onTapGesture { read?() }
-            .accessibilityElement(children: .combine)
+            .padding(.top, HXSpace.sm)
+            .padding(.bottom, read == nil ? HXSpace.sm : 0)
+            .accessibilityElement(children: read == nil ? .combine : .contain)
             Menu {
-                if let read { Button("Read it", systemImage: "text.alignleft", action: read) }
                 if let talk { Button("Talk it through", systemImage: "bubble.left", action: talk) }
                 if let again { Button("Answer the next question", systemImage: "text.bubble", action: again) }
                 Button("Edit", systemImage: "pencil", action: edit)

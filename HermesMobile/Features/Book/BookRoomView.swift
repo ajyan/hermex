@@ -28,10 +28,20 @@ struct BookRoomView: View {
             )
             .accessibilityElement(children: .contain)
         } words: { moment in
-            BookPlainLine(
-                text: room.placed.isEmpty ? "Each letter leaves something here." : "Tap something to read its letter.",
-                palette: moment.palette
-            )
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
+                BookPlainLine(
+                    text: room.placed.isEmpty ? "Each letter leaves something here." : "Tap something to read its letter.",
+                    palette: moment.palette
+                )
+                // The letters whose things stand in the room. The box has its own list.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(room.placed) { placed in
+                        Button { shown = .letter(placed.id) } label: { BookLetterRow(letter: placed.letter, palette: moment.palette) }
+                            .buttonStyle(.hxPress(.row))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, HXSpace.md)
             .sheet(item: $shown) { shown in
                 switch shown {

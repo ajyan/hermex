@@ -59,7 +59,7 @@ struct DailyDeckView: View {
             .environment(showsLabels ? labels : nil)
             .environment(showsLabels && viewModel.date == viewModel.today && !viewModel.isReview ? labelQueue : nil)
             .environment(goals)
-            .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
+            .modifier(DeckHerPause(viewModel: viewModel, book: book))
             .environment(dailyAsk)
             .environment(search)
             .task(id: labelsAvailable) {
@@ -436,5 +436,20 @@ private struct DeckLoadingPlaceholder: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Loading \(name)"))
+    }
+}
+
+/// Keeps the deck to what he chose about pages about her.
+private struct DeckHerPause: ViewModifier {
+    let viewModel: DailyDeckViewModel
+    let book: BookModel?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
+            // The Mac may have written the deck anew, with something else in her place.
+            .onChange(of: book?.isHerPauseHeard) { before, isHeard in
+                if before == false, isHeard == true { Task { await viewModel.reload() } }
+            }
     }
 }

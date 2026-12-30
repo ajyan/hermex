@@ -255,10 +255,29 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// (then her age) in `lines`. Its answer is filed as a letter to her, not into the journal.
     var isLetter: Bool { self.type == .prompt && self.itemKind == "letter" }
 
-    /// Asks for a letter to her or for words said to her, or opens the part of the deck about being her father. None of
-    /// them shows while pages about her are paused (`BookModel.isHerPaused`).
+    /// The season front about being her father.
+    static let herFront = "fatherhood"
+
+    /// Asks for a letter to her or for words said to her, or belongs to the front about being her father. None of them
+    /// shows while pages about her are paused (`BookModel.isHerPaused`). The weekly review's choice of a front stays:
+    /// there `front` is only the one suggested.
     var isAboutHer: Bool {
-        isLetter || (isMandarin && self.speaker == "baby") || ([.front, .section].contains(self.type) && self.front == "fatherhood")
+        isLetter || (isMandarin && self.speaker == "baby") || (self.front == Self.herFront && self.fronts.isEmpty)
+    }
+
+    // What a card that stays leaves out while pages about her are paused.
+
+    func shownTags(herPaused: Bool) -> [DeckTag] { openerTags.filter { !herPaused || !$0.isAboutHer } }
+    func shownLines(herPaused: Bool) -> [String] {
+        guard herPaused else { return self.lines }
+        let hers = Set(self.headlineTags.filter(\.isAboutHer).map(\.text))
+        return self.lines.filter { !hers.contains($0) }
+    }
+    func shownOptions(herPaused: Bool) -> [DeckSleepTag] { self.options.filter { !herPaused || $0.front != Self.herFront } }
+    func shownFronts(herPaused: Bool) -> [DeckSleepTag] { self.fronts.filter { !herPaused || $0.id != Self.herFront } }
+    func shownWeekRows(herPaused: Bool) -> [DeckFrontRow] { self.weekRows.filter { !herPaused || $0.front != Self.herFront } }
+    func shownYesterdayOne(herPaused: Bool) -> DeckYesterdayOne? {
+        herPaused && self.yesterdayOne?.front == Self.herFront ? nil : self.yesterdayOne
     }
 
     /// The Mandarin practice card: one question from his life to tell out loud, hear retold naturally,
@@ -654,6 +673,9 @@ struct DeckCard: Decodable, Equatable, Identifiable {
 struct DeckTag: Decodable, Equatable, Hashable {
     let icon: String?
     let text: String
+
+    /// It counts the days to her.
+    var isAboutHer: Bool { icon == "due" }
 
     /// The tag's mark; an icon the app doesn't know yet gets a plain dot.
     var symbol: String {

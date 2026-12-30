@@ -1118,7 +1118,7 @@ struct DeckCardView: View {
                     Text(verbatim: line).font(AppFont.footnote())
                 }
             } else {
-                DeckTagLines(tags: card.openerTags)
+                DeckTagLines(tags: card.shownTags(herPaused: viewModel.isHerPaused))
             }
         }
         .foregroundStyle(palette.ink)
@@ -1144,7 +1144,7 @@ struct DeckCardView: View {
     @ViewBuilder
     private var frontOpener: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(card.lines, id: \.self) { line in
+            ForEach(card.shownLines(herPaused: viewModel.isHerPaused), id: \.self) { line in
                 Text(verbatim: line).font(AppFont.footnote())
             }
             // Far enough apart that two rules' Undo targets never overlap.
@@ -1167,7 +1167,7 @@ struct DeckCardView: View {
         ForEach(Array(card.entries.enumerated()), id: \.offset) { _, entry in
             recapLine(entry.label, entry.text).padding(.top, 10)
         }
-        if let one = card.yesterdayOne {
+        if let one = card.shownYesterdayOne(herPaused: viewModel.isHerPaused) {
             DeckYesterdayLine(card: card, one: one, palette: palette, viewModel: viewModel).padding(.top, 18)
         }
         let acts = Self.acts(viewModel.visiblePages)
@@ -1419,7 +1419,7 @@ struct DeckCardView: View {
                 .font(AppFont.display(style: .title2, weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
                 .accessibilityAddTraits(.isHeader)
-            DeckWeekGrid(rows: card.weekRows, deckDate: viewModel.date)
+            DeckWeekGrid(rows: card.shownWeekRows(herPaused: viewModel.isHerPaused), deckDate: viewModel.date)
                 .padding(.top, 12)
                 .hxSensoryFeedback(.success, trigger: goalCheckIns?.landedCheckIns ?? 0)
             Text(verbatim: "What Atlas learned")
@@ -1480,7 +1480,7 @@ struct DeckCardView: View {
                     .padding(.top, 4)
             }
             closeStatus(seal: seal)
-            if !card.options.isEmpty, !seal {
+            if !card.shownOptions(herPaused: viewModel.isHerPaused).isEmpty, !seal {
                 DeckTodaysOne(card: card, palette: palette, viewModel: viewModel).padding(.top, 24)
             }
             if let variantCard = viewModel.variantCard, !seal {

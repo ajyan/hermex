@@ -200,13 +200,13 @@ struct WeekIntentionCard: View {
                 .font(AppFont.subheadline(weight: .semibold))
                 .foregroundStyle(Color.hxTextPrimary)
             FlowRow(spacing: HXSpace.sm, rowSpacing: dynamicTypeSize.chipRowGap) {
-                ForEach(card.fronts) { front in
+                ForEach(card.shownFronts(herPaused: viewModel.isHerPaused)) { front in
                     ChoiceButton(title: front.label, isSelected: chosen == front.id) {
                         viewModel.setIntentionField("front", front.id, for: card)
                     }
                 }
             }
-            if let reason = card.frontReason, chosen == card.front {
+            if let reason = card.frontReason, chosen == card.front, !(viewModel.isHerPaused && chosen == DeckCard.herFront) {
                 Text(verbatim: "Suggested · \(reason)")
                     .font(AppFont.caption())
                     .foregroundStyle(palette.secondaryInk)

@@ -255,12 +255,16 @@ final class BookExchange {
     /// What he last chose for a letter, until a book from the Mac says it too.
     func choice(for date: String) -> BookStore.Choice? { choices[date] ?? heardChoices[date] }
 
-    /// Keeps a choice for a letter the Mac has, and sends it.
-    func choose(_ opens: BookOpening?, for date: String) async {
+    /// Keeps a choice for a letter the Mac has, and sends it. False when this phone couldn't write it down, and then
+    /// nothing has changed.
+    func choose(_ opens: BookOpening?, for date: String) async -> Bool {
         open()
-        choices[date] = .init(opens: opens)
-        try? store.save(openings: choices, for: server)
+        var kept = choices
+        kept[date] = .init(opens: opens)
+        guard (try? store.save(openings: kept, for: server)) != nil else { return false }
+        choices = kept
         await sendChoices()
+        return true
     }
 
     /// He took a day's letter back.
@@ -306,11 +310,19 @@ final class BookExchange {
     }
 
     /// The Mac gave a day this phone holds a new revision. It is taken with the day's words, never alone: another phone
-    /// may have written some since, and the bare revision would let the next filing go over them.
+    /// may have written some since, and the bare revision would let the next filing go over them. Words sent during the
+    /// read are newer than its answer, so it is read again.
     private func readBack(_ date: String) async {
-        guard let book = try? await client.bookToday(date: date), !isOver, !isSending, case .known(let saved?) = book.saved else { return }
-        try? store.adopt(saved, on: date, for: server)
-        if date == self.date { dayChanged() }
+        while !isOver {
+            let leaving = exchanges
+            // A day being sent brings its own revision.
+            guard let book = try? await client.bookToday(date: date), !isOver, !isSending else { return }
+            guard leaving == exchanges else { continue }
+            guard case .known(let saved?) = book.saved else { return }
+            try? store.adopt(saved, on: date, for: server)
+            if date == self.date { dayChanged() }
+            return
+        }
     }
 
     /// He paused or resumed the pages about her, which holds here from now on.

@@ -45,7 +45,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     var keepsFoot = false
     /// How much of the picture's foot fades into the ground, in the picture's points.
     var pictureFade: CGFloat = 160
-    /// Few words stand right under the picture, not at the page's foot.
+    /// The words stand right under the picture, not at the page's foot, and scroll there.
     var wordsFollowPicture = false
     /// Each part takes the page's points for one of the picture's.
     @ViewBuilder let picture: (_ scale: CGFloat) -> Picture
@@ -67,7 +67,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
                         .padding(.top, proxy.safeAreaInsets.top)
                     Spacer(minLength: 0)
                     foot(scale)
-                        .frame(minHeight: wordsFollowPicture ? max(0, height - BookArt.size.height * scale - proxy.safeAreaInsets.bottom) : nil, alignment: .top)
+                        .frame(height: wordsFollowPicture ? max(Self.leastWords, height - BookArt.size.height * scale - proxy.safeAreaInsets.bottom) : nil, alignment: .top)
                         .layoutPriority(1)
                     .padding(.bottom, proxy.safeAreaInsets.bottom)
                     .background(alignment: .top) {
@@ -107,6 +107,9 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             }
         }
     }
+
+    /// On a short phone the words under the picture reach a little over its foot.
+    private static var leastWords: CGFloat { 160 }
 
     /// How far the ground reaches over the picture above the words.
     private static var wordsFade: CGFloat { 28 }

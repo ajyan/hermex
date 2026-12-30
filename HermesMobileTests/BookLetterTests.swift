@@ -104,6 +104,14 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(model.letters.count, 1)
     }
 
+    func testASecondLetterOfADayLeavesItsObjectWhereItIs() async throws {
+        server.book.room = [.init(date: today, topic: "mom", title: "Your mother")]
+        let model = await launch()
+        try await write("The first snow.", of: model)
+        XCTAssertNil(model.arrivingLetter, "the day's object is already there")
+        XCTAssertEqual(model.room.placed.map(\.id), [today])
+    }
+
     func testTodaysLetterIsOneThingOnceTheMacHasIt() async throws {
         server.book.room = letters(2)
         let model = await launch()
@@ -209,6 +217,20 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(server.openings.count, 1, "sent once")
     }
 
+    func testAChoiceThePhoneCannotKeepSaysSoAndChangesNothing() async throws {
+        server.book.room = letters(1)
+        let model = await launch()
+        await model.choose(.age(9), forLetterOf: "2029-11-01")
+        XCTAssertFalse(model.couldNotKeep)
+        let folder = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: store.root, includingPropertiesForKeys: nil).first)
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        await model.choose(.age(30), forLetterOf: "2029-11-01")
+        XCTAssertTrue(model.couldNotKeep)
+        XCTAssertEqual(model.opening(ofLetterOf: "2029-11-01"), .age(9))
+        XCTAssertEqual(server.openings.map(\.opens), [.age(9)])
+    }
+
     func testAChoiceChangedWhileItIsSentGoesAgain() async throws {
         server.book.room = letters(1)
         let model = await launch()
@@ -255,6 +277,33 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(day.answers["us"]?.text, "Tea.")
         XCTAssertFalse(day.needsSending)
         XCTAssertEqual(server.filed.count, 1, "nothing is filed again")
+    }
+
+    /// The day read back after a choice may be from before words sent meanwhile. Taking it would undo them.
+    func testAnOldReadBackNeverUndoesNewerWords() async throws {
+        var model = await launch()
+        try await write("The first snow.", of: model)
+        now += 86400
+        server.book.date = "2030-01-15"
+        server.book.room = [.init(date: today, topic: "world", title: "The world")]
+        model = await launch()
+        let reading = expectation(description: "the read back has its answer")
+        server.holdRead = { reading.fulfill() }
+        let choosing = Task { await model.choose(.moment(.marries), forLetterOf: today) }
+        await fulfillment(of: [reading])
+        server.holdRead = nil
+        XCTAssertTrue(model.keep(on: today) { $0.change("us") { $0.text = "Tea, then." } })
+        await model.send()
+        server.letGoOfReads()
+        await choosing.value
+
+        let day = try XCTUnwrap(store.day(today, for: home))
+        XCTAssertEqual(day.answers["us"]?.text, "Tea, then.")
+        XCTAssertEqual(day.answers["letter"]?.opens, .moment(.marries))
+        XCTAssertEqual(day.rev, server.stored[today]?.rev)
+        XCTAssertFalse(day.needsSending)
+        await model.sync()
+        XCTAssertEqual(server.words(on: today).sorted(), ["Tea, then.", "The first snow."])
     }
 
     func testAChoiceOnAnOlderLetterNotYetSentGoesWithItsDay() async throws {
@@ -364,6 +413,40 @@ final class BookLetterTests: XCTestCase {
         }
     }
 
+    func testTheLampReachesLessOfWhatIsFarFromIt() throws {
+        let spots = try XCTUnwrap(BookArt.roomSpots)
+        XCTAssertEqual(spots.lamplight(at: spots.lamp.center), 1)
+        let sill = spots.places.prefix(4).sorted { $0.x < $1.x }.map(spots.lamplight)
+        XCTAssertEqual(sill, sill.sorted())
+    }
+
+    func testAFingerThatMovesIsNoTap() {
+        let tap = BookTap()
+        tap.moved(.zero)
+        XCTAssertTrue(tap.ended(CGSize(width: 3, height: 2)))
+        tap.moved(.zero)
+        tap.moved(CGSize(width: -60, height: 4))
+        XCTAssertFalse(tap.ended(.zero), "it came back")
+        tap.moved(CGSize(width: -60, height: 4))
+        tap.moved(.zero)
+        XCTAssertTrue(tap.ended(.zero), "the system took the last one away")
+    }
+
+    func testALetterThatIsGoneIsNotOneToTryAgain() {
+        XCTAssertEqual(BookLetterFailure(APIError.http(statusCode: 404, body: nil)), .gone)
+        XCTAssertEqual(BookLetterFailure(APIError.http(statusCode: 502, body: nil)), .away)
+        XCTAssertEqual(BookLetterFailure(FakeServer.offline), .away)
+    }
+
+    func testTheBoxSaysWhereTheRestAreOnlyWhenThereAreMore() async {
+        server.book.room = letters(59)
+        let model = await launch()
+        XCTAssertFalse(model.hasOlderLetters)
+        server.book.room = letters(60)
+        await model.sync()
+        XCTAssertTrue(model.hasOlderLetters)
+    }
+
     func testVoiceOverNamesAnObjectByItsTopicAndDate() {
         let letter = BookToday.Kept(date: "2029-11-05", topic: "mom", title: "Your mother")
         XCTAssertEqual(letter.spoken(locale: Locale(identifier: "en_US")), "Your mother, November 5, 2029")
@@ -391,9 +474,11 @@ final class BookLetterTests: XCTestCase {
         server.failure = FakeServer.offline
         await model.pauseHer(true)
         XCTAssertTrue(model.isHerPaused)
-        XCTAssertEqual(model.pages, [.opening, .us, .close], "the phone can't tell whether the question is about her")
+        XCTAssertEqual(model.pages, [.opening, .close], "the phone can't tell whether a question is about her")
+        XCTAssertFalse(model.isHerPauseHeard)
         XCTAssertTrue(model.letters.isEmpty)
         XCTAssertNil(model.draft(on: .question))
+        XCTAssertNil(model.draft(on: .us))
 
         model = open()
         XCTAssertTrue(model.isHerPaused, "it holds across a relaunch")
@@ -401,9 +486,42 @@ final class BookLetterTests: XCTestCase {
         server.failure = nil
         await model.sync()
         XCTAssertEqual(server.herPauses, [true])
-        XCTAssertEqual(model.pages, [.opening, .question, .us, .close], "the Mac left a question that isn't about her")
+        XCTAssertEqual(model.pages, [.opening, .question, .us, .close], "the Mac left questions that aren't about her")
+        XCTAssertTrue(model.isHerPauseHeard)
         await model.sync()
         XCTAssertEqual(server.herPauses, [true])
+    }
+
+    func testThePreparedFollowUpWaitsForTheMacToHearThePause() async throws {
+        server.book.cards?[0].followUp = "What will you tell her about it?"
+        server.followUp = nil
+        let model = await launch()
+        let answer = try XCTUnwrap(model.draft(on: .question))
+        answer.text = "The kettle."
+        await model.finish(answer)
+        XCTAssertEqual(model.questionStage, .waiting)
+        server.failure = FakeServer.offline
+        await model.pauseHer(true)
+        server.letFollowUpGo(BookFollowUp(question: ""))
+        await until { model.questionStage != .waiting }
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertNil(model.draft(on: .followUp))
+    }
+
+    func testAFollowUpAlreadyAskedIsPutAwayUntilTheMacHasHeard() async throws {
+        server.book.cards?[0].followUp = "What will you tell her about it?"
+        let model = await launch()
+        let answer = try XCTUnwrap(model.draft(on: .question))
+        answer.text = "The kettle."
+        await model.finish(answer)
+        await until { model.questionStage == .followUp }
+        server.failure = FakeServer.offline
+        await model.pauseHer(true)
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertNil(model.draft(on: .followUp))
+        XCTAssertNil(model.leftFollowUp)
+        await model.pauseHer(false)
+        XCTAssertEqual(model.draft(on: .followUp)?.question, "What will you tell her about it?")
     }
 
     func testResumingBringsItAllBack() async throws {
@@ -505,8 +623,33 @@ final class BookLetterTests: XCTestCase {
         XCTAssertTrue(try card(#"{"id": "f", "type": "front", "front": "fatherhood", "title": "Becoming a dad"}"#).isAboutHer)
         XCTAssertTrue(try card(#"{"id": "m", "type": "prompt", "kind": "mandarin", "speaker": "baby", "question": "?"}"#).isAboutHer)
         XCTAssertFalse(try card(#"{"id": "m", "type": "prompt", "kind": "mandarin", "speaker": "mom", "question": "?"}"#).isAboutHer)
+        XCTAssertTrue(try card(#"{"id": "g", "type": "goal", "front": "fatherhood", "title": "Read to her"}"#).isAboutHer)
+        XCTAssertFalse(
+            try card(#"{"id": "n", "type": "decision", "front": "fatherhood", "fronts": [{"id": "ai", "label": "Work"}]}"#).isAboutHer,
+            "next week's choice stays, without her part"
+        )
         XCTAssertFalse(try card(#"{"id": "b", "type": "front", "front": "living-well", "title": "Body"}"#).isAboutHer)
         XCTAssertFalse(try card(#"{"id": "q", "type": "prompt", "question": "What waits?"}"#).isAboutHer)
+    }
+
+    func testACardThatStaysLeavesHerPartOut() throws {
+        let card = try XCTUnwrap(DailyDeck.decode(#"""
+            {"date": "2030-01-14", "kind": "morning", "cards": [{"id": "x", "type": "headline", "lines": ["80 days to go", "A walk at noon"],
+             "tags": [{"icon": "due", "text": "80 days to go"}, {"icon": "race", "text": "A walk at noon"}],
+             "options": [{"id": "a", "label": "Write to her", "front": "fatherhood"}, {"id": "b", "label": "Lift", "front": "living-well"}],
+             "fronts": [{"id": "fatherhood", "label": "Dad"}, {"id": "ai", "label": "Work"}],
+             "week_rows": [{"label": "Letter", "front": "fatherhood"}, {"label": "Lift", "front": "living-well"}],
+             "yesterday_one": {"label": "Write to her", "front": "fatherhood"}}]}
+            """#).cards.first)
+        XCTAssertEqual(card.shownTags(herPaused: true).map(\.text), ["A walk at noon"])
+        XCTAssertEqual(card.shownLines(herPaused: true), ["A walk at noon"])
+        XCTAssertEqual(card.shownOptions(herPaused: true).map(\.id), ["b"])
+        XCTAssertEqual(card.shownFronts(herPaused: true).map(\.id), ["ai"])
+        XCTAssertFalse(card.shownWeekRows(herPaused: true).contains { $0.front == "fatherhood" })
+        XCTAssertNil(card.shownYesterdayOne(herPaused: true))
+        XCTAssertEqual(card.shownTags(herPaused: false).count, 2)
+        XCTAssertEqual(card.shownOptions(herPaused: false).count, 2)
+        XCTAssertEqual(card.shownFronts(herPaused: false).count, 2)
     }
 
     // MARK: Privacy

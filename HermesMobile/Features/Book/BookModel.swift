@@ -16,7 +16,7 @@ final class BookModel {
     /// The day the pages belong to. It changes only when the book is opened again, never under his hands.
     private(set) var date: String
     /// The phone itself couldn't write the last words down. They are still in the field.
-    private(set) var couldNotKeep = false
+    var couldNotKeep = false
     /// A morning is one line, spoken.
     var oneLineMode: Bool { didSet { settings.setOneLine(oneLineMode, for: server) } }
 
@@ -124,11 +124,13 @@ final class BookModel {
         book?.date == date ? book?.cards?.first { $0.id == page.card } : nil
     }
 
+    /// Until the Mac has heard of the pause, any question it wrote may be about her, and this phone can't tell.
+    private var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
+
     /// The questions a page may ask, the day's own first.
     private func questions(on page: BookPageKind) -> [String] {
         guard let card = card(on: page) else { return [] }
-        // Until the Mac has heard of the pause its question may be about her, and this phone can't tell.
-        if page == .question, isHerPaused, book?.herPaused == false { return [] }
+        if [.question, .us].contains(page), mayBeAboutHer { return [] }
         return ([card.question] + (page == .question ? card.altQuestions ?? [] : [])).compactMap { $0 }.filter { !$0.isBlank }
     }
 
@@ -319,7 +321,7 @@ final class BookModel {
     /// the same place meanwhile stay beside them. His first answer to the question asks for the one that follows it.
     func finish(_ draft: Draft) async {
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines), original = draft.original ?? ""
-        let isNewLetter = draft.page == .letter && !text.isBlank && ownLetter(of: draft.date) == nil
+        let isNewLetter = draft.page == .letter && !text.isBlank && !letters.contains { $0.date == draft.date }
         let isFirstAnswer = draft.page == .question && draft.date == date && !text.isBlank && questionStage == .asking
         let kept = keep(on: draft.date) { answers in
             guard draft.page == .close else {
@@ -470,7 +472,7 @@ final class BookModel {
     var questionStage: QuestionStage {
         guard let answer = day.answers["question"], answer.hasWords else { return .asking }
         if followUpWait != nil { return .waiting }
-        let isOpen = day.followUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
+        let isOpen = !mayBeAboutHer && day.followUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
         return isOpen ? .followUp : .resting
     }
 
@@ -531,7 +533,8 @@ final class BookModel {
         followUpWait = nil
         guard !exchange.isOver else { return }
         isHardDay = isHardDay || reply?.hard == true
-        let question = [reply?.question, card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
+        let prepared = mayBeAboutHer ? nil : card(on: .question)?.followUp
+        let question = [reply?.question, prepared].compactMap { $0 }.first { !$0.isBlank }
         if let question { setFollowUp(question, isLeft: false) }
     }
 
@@ -548,7 +551,7 @@ final class BookModel {
 
     /// A follow-up he let be, which he can still answer.
     var leftFollowUp: String? {
-        day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
+        !mayBeAboutHer && day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
     }
 
     func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft) }

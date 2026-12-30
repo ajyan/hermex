@@ -129,6 +129,8 @@ enum BookLetterDay {
 /// Where the letters are in her room: the newest eight each in a place of its own, the older ones in the box.
 struct BookRoom: Equatable {
     static let size = 8
+    /// The most letters the Mac names. Any older are in Brain only.
+    static let most = 60
 
     struct Placed: Equatable, Identifiable {
         /// Into `BookArt.RoomSpots.places`.
@@ -202,6 +204,9 @@ extension BookModel {
         store.save(places: settled, for: server)
     }
 
+    /// She has letters older than the room and its box know.
+    var hasOlderLetters: Bool { (book?.room?.count ?? 0) >= BookRoom.most }
+
     /// There is a room to open: the Mac has one, and nothing is paused.
     var hasRoom: Bool { !isHerPaused && book?.room != nil }
 
@@ -222,7 +227,10 @@ extension BookModel {
     /// Chooses when she may open a letter, or nil to decide later. A letter still on its way to the Mac, and today's,
     /// take the choice along. For any other the choice goes alone.
     func choose(_ opening: BookOpening?, forLetterOf date: String) async {
-        guard ownLetters.contains(where: { $0.date == date }) else { return await exchange.choose(opening, for: date) }
+        guard ownLetters.contains(where: { $0.date == date }) else {
+            couldNotKeep = await !exchange.choose(opening, for: date)
+            return
+        }
         if keep(on: date, { $0.change("letter") { $0.opens = opening } }) { await send() }
     }
 
@@ -254,6 +262,9 @@ extension BookModel {
 
     /// Nothing in the app asks or shows anything about her.
     var isHerPaused: Bool { exchange.isHerPaused }
+
+    /// The Mac has the same choice, so what it makes from here on follows it.
+    var isHerPauseHeard: Bool { book?.herPaused == isHerPaused }
 
     /// Works on this phone at once, and reaches the Mac when it can. Nothing he wrote is touched.
     func pauseHer(_ isPaused: Bool) async {

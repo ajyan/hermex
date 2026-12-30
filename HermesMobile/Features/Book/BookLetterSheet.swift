@@ -22,8 +22,15 @@ struct BookBoxSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(model.room.box, id: \.date) { letter in
-                        Button { if let date = letter.date { path.append(date) } } label: { row(letter) }
+                        Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette) }
                             .buttonStyle(.hxPress(.row))
+                    }
+                    if model.hasOlderLetters {
+                        Text("Older letters are in Brain.")
+                            .font(AppFont.display(style: .footnote))
+                            .foregroundStyle(palette.quiet.color())
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, HXSpace.md)
                     }
                 }
                 .padding(.horizontal, BookPageParts.gutter)
@@ -35,8 +42,14 @@ struct BookBoxSheet: View {
             }
         }
     }
+}
 
-    private func row(_ letter: BookToday.Kept) -> some View {
+/// A letter in a list: its subject and its day.
+struct BookLetterRow: View {
+    let letter: BookToday.Kept
+    let palette: BookPalette
+
+    var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.xxs) {
             Text(letter.name)
                 .font(AppFont.display(style: .body, weight: .medium))
@@ -72,12 +85,31 @@ private struct BookLetterStack<Content: View>: View {
     }
 }
 
+/// Why a letter can't be shown.
+enum BookLetterFailure {
+    /// The Mac didn't answer.
+    case away
+    /// The Mac has no such letter any more.
+    case gone
+
+    init(_ error: Error) {
+        if case APIError.http(statusCode: 404, _) = error { self = .gone } else { self = .away }
+    }
+
+    var words: String {
+        switch self {
+        case .away: "This letter is on your Mac, which can't be reached now."
+        case .gone: "This letter isn't there any more."
+        }
+    }
+}
+
 private struct BookLetterReading: View {
     let model: BookModel
     let date: String
     let palette: BookPalette
     @State private var letter: BookLetter?
-    @State private var isMissing = false
+    @State private var failure: BookLetterFailure?
 
     var body: some View {
         // This phone's own words show at once. The Mac's copy may hold a second letter of that day.
@@ -95,9 +127,9 @@ private struct BookLetterReading: View {
                     }
                     .padding(.top, HXSpace.sm)
                     if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
-                } else if isMissing {
-                    BookPlainLine(text: "This letter is on your Mac, which can't be reached now.", palette: palette)
-                    BookQuietButton(name: "Try again", palette: palette) { Task { await read() } }
+                } else if let failure {
+                    BookPlainLine(text: failure.words, palette: palette)
+                    if failure == .away { BookQuietButton(name: "Try again", palette: palette) { Task { await read() } } }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,9 +142,9 @@ private struct BookLetterReading: View {
     }
 
     private func read() async {
-        isMissing = false
+        failure = nil
         do { letter = try await model.readLetter(of: date) } catch {
-            if !Task.isCancelled { isMissing = true }
+            if !Task.isCancelled { failure = BookLetterFailure(error) }
         }
     }
 }

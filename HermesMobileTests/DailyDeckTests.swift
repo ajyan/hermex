@@ -1017,14 +1017,15 @@ final class DailyDeckTests: XCTestCase {
         let viewModel = try await loadedViewModel(#"""
         {"date":"2026-10-04","kind":"morning","cards":[
           {"id":"dad","type":"front","front":"fatherhood"},{"id":"her","type":"prompt","kind":"letter","question":"What waits?"},
-          {"id":"a","type":"reflect"},{"id":"b","type":"reflect"}]}
+          {"id":"goal","type":"goal","front":"fatherhood","title":"Read to her"},{"id":"a","type":"reflect"},{"id":"b","type":"reflect"}]}
         """#)
         let letter = try XCTUnwrap(viewModel.cards.first { $0.id == "her" })
         viewModel.setNote("The first snow.", for: letter)
         let all = viewModel.visiblePages.map(\.id)
+        XCTAssertTrue(all.contains("goal"))
         viewModel.index = try XCTUnwrap(all.firstIndex(of: "a"))
         viewModel.pauseHer(true)
-        XCTAssertEqual(viewModel.visiblePages.map(\.id), all.filter { $0 != "dad" && $0 != "her" })
+        XCTAssertEqual(viewModel.visiblePages.map(\.id), all.filter { !["dad", "her", "goal"].contains($0) })
         XCTAssertEqual(viewModel.currentPage?.id, "a")
         let payload = DeckAnswersPayload(deck: try XCTUnwrap(viewModel.deck), answers: viewModel.answers, completedAt: morning)
         XCTAssertEqual(payload.answers.map(\.card), ["her"])
