@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><title>Book art exporter</title>
 <body><pre id="out"></pre>
 <script src="world.js"></script><script src="nature.js"></script>
-<script src="furniture.js"></script><script src="keepsakes.js"></script>
+<script src="solids.js"></script><script src="furniture.js"></script><script src="keepsakes.js"></script>
 <script>
 // export.html?wide-spring-night   one picture, as a PNG data URL in #out
 // export.html?keepsake-star-day   one of her keepsakes, 120 points square
@@ -23,7 +23,7 @@ function picture(name) {
     room(scratch, W, H, { se: 'winter', h: 12, cloud: 0, cover: true }, 0, false);
     const painted = cache.get('room0' + (second === 'night')), c = painted.getContext('2d');
     c.save();
-    furnish(c, second === 'night');
+    furnish(c, second === 'night', third === 'draft' ? 1 : 2);
     c.restore();
     return painted;
   }
@@ -62,7 +62,8 @@ function spots() {
     room: {
       window: [[98, 104], [194, 214]],
       yard: [[98, 42], [194, round(194 * H / W)]],
-      lamp: { center: [352, 334], radius: 210 },
+      lamp: { center: LAMP.at, radius: 210 },
+      lampHalf: LAMP.half,
       places: PLACES,
       box: CHEST,
       keepsakeFoot: KEEP.foot,

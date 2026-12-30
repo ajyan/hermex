@@ -1,51 +1,205 @@
-// What stands in her room for the keepsakes: a low bookcase beside the crib, and the box the older ones go in.
-// Painted into the room's own picture, in its colors and its light.
+// Her room's furniture: the crib, made up, with a cloth over its rail; the lamp; a low bookcase; and the box the older
+// keepsakes go in. They are solids painted like the keepsakes (`solids.js`), so one hand draws everything in the room.
+// The bed is flat and tidy: nothing in it may look like someone lying there.
+
 // Where a keepsake can stand: the foot of each, in the picture's points, in the order they fill. No two are nearer
-// than 46 points, so each keeps a 44 point target on the narrowest phone.
-const PLACES = [[127, 331], [219, 331], [173, 331], [265, 331], [25, 357], [71, 357], [71, 407], [25, 407]];
+// than 46 points, so each keeps a 44 point target on the narrowest phone. On the sill they stand clear of the crib.
+const PLACES = [[127, 327], [219, 327], [173, 327], [265, 327], [25, 357], [71, 357], [71, 407], [25, 407]];
 const CHEST = [[298, 408], [50, 50]];
+// The lamp's light, and the distance in points at which half of it is left.
+const LAMP = { at: [352, 334], half: 130 };
 
-function furnish(c, night) {
-  const C = ink(night), side = night ? 1 : 0;
-  // The bookcase: white paint like the crib, open at the front, its boards catching the light.
-  oval(c, 48, 451, 52, 6.5, C('#8A5A38', 0.3));
-  box(c, 3, 356, 89, 95, C('#F4E6DA'), 2);
-  const inside = (y, h) => {
-    box(c, 8, y, 79, h, lg(c, 0, y, 0, y + h, [C('#C9A88E'), C('#DCC0A6'), C('#E9D3BC')]));
-    // Shade from the board above and from the side the light comes over.
-    c.fillStyle = lg(c, 0, y, 0, y + 13, [C('#7A4E3A', 0.42), C('#7A4E3A', 0)]); c.fillRect(8, y, 79, 13);
-    const x = side ? 87 : 8, to = side ? 71 : 24;
-    c.fillStyle = lg(c, x, 0, to, 0, [C('#7A4E3A', 0.34), C('#7A4E3A', 0)]); c.fillRect(8, y, 79, h);
-    for (let i = 1; i < 5; i++) line(c, `M${9 + i * 16} ${y}V${y + h}`, 0.8, C('#8A5A38', 0.16));
-    box(c, 8, y + h - 5, 79, 5, C('#F7EADC'));
+const FURNITURE = (() => {
+  if (typeof Solids === 'undefined') globalThis.Solids = require('./solids.js');
+  const { abs, min, max, sin, cos, hypot, floor, exp } = Math;
+  const { clamp, mixN, ease, smin, noise, pick, boxD, canD, rodD } = Solids;
+  const UNIT = 20, CT = cos(0.2);
+
+  const WHITE = ['#B4917C', '#F3E7DB', '#FFFFFF'];
+  // Painted wood: brush marks along `u`, and a little wear.
+  const paintwork = (u, v, w, more = 0) => ({
+    ramp: WHITE, shift: (noise(u * 1.6, v * 16, w * 16) - 0.5) * 0.1 + (noise(u * 7, v * 7, w * 7) - 0.5) * 0.06 + more, shine: 0.16, gloss: 14,
+  });
+  const cloth = (ramp, x, y, z, more = 0) => ({
+    ramp, shift: sin(x * 74) * sin(y * 74) * 0.025 + (noise(x * 9, y * 9, z * 9) - 0.5) * 0.12 + more, shine: 0.02, gloss: 4,
+  });
+  const wood = (u, v, w, more = 0) => {
+    const grain = noise(u * 2.2, v * 17 + sin(u * 2.4) * 0.9, w * 8), fine = noise(u * 5, v * 60, w * 40);
+    return { ramp: ['#6B3D26', '#BD7F50', '#EDBD8E'], shift: (grain - 0.5) * 0.28 + (fine - 0.5) * 0.08 + more, shine: 0.12, gloss: 8 };
   };
-  inside(364, 45); inside(413, 33);
-  box(c, 8, 409, 79, 4, C('#FFFFFF')); box(c, 8, 413, 79, 1.4, C('#C9A88E'));
-  box(c, 3, 361, 5, 88, C(side ? '#EBDACB' : '#FFFFFF')); box(c, 87, 361, 5, 88, C(side ? '#FFFFFF' : '#EBDACB'));
-  box(c, 0, 350, 95, 9, lg(c, 0, 350, 0, 359, [C('#FFFDF8'), C('#F7EADC')]), 2);
-  box(c, 0, 359, 95, 3.4, C('#CDAE94')); box(c, 3, 444, 89, 7, C('#FFFFFF'), 1.5); box(c, 3, 450, 89, 2, C('#CDAE94'), 1);
-  // A few folded blankets on the lowest shelf, so that it isn't bare.
-  for (const [y, w, a, b] of [[438, 62, '#E9A08A', '#F6C3AE'], [431, 58, '#A9CCE6', '#CBE2F2'], [424.5, 55, '#F3D08C', '#FBE6B8']]) {
-    box(c, 18, y - 0.6, w, 7, C('#7A4E3A', 0.35), 3); box(c, 18, y - 1.4, w, 7, lg(c, 0, y - 1.4, 0, y + 5.6, [C(b), C(a)]), 3.2);
-    line(c, `M20 ${y + 2.4}H${15 + w}`, 0.8, C('#7A4E3A', 0.28)); line(c, `M21 ${y}H${13 + w}`, 0.7, C('#FFFFFF', 0.45));
+
+  // --- crib
+  const CRIB = { post: 4.6, rail: 4.98, slats: 11 };
+  const step = 2 * CRIB.post / CRIB.slats;
+  // The cloth hangs in soft folds that open towards the hem.
+  const HANG = { x: 2.25, half: 1.3 };
+  const fold = (u, y) => (0.13 * sin(u * 5.1 + 0.6 + 0.25 * y) + 0.05 * sin(u * 9.7 + 2)) * ease(CRIB.rail + 0.3, 3.7, y);
+  const hemAt = u => 3.1 + 0.05 * sin(u * 3.3 + 1) - 0.05 * u;
+  const FOLDED = { x: -2.92, half: 1.14 };
+  function crib(x, y, z) {
+    Solids.part = 0;
+    const side = abs(x) - CRIB.post;
+    // Turned posts: a foot, a collar under the knob, and the knob.
+    const post = hypot(side, z), waist = 0.27 + 0.05 * exp(-(((y - 0.35) / 0.16) ** 2)) - 0.05 * ease(0.2, 0, y);
+    let d = max(post - waist, y - 5.08, -y) * 0.9;
+    d = min(d, hypot(max(post - 0.29, 0), max(abs(y - 5.1) - 0.02, 0)) - 0.04);
+    d = min(d, hypot(side, (y - 5.4) * 1.02, z) - 0.31);
+    d = min(d, rodD(x, y, z, -CRIB.post, CRIB.rail, 0, CRIB.post, CRIB.rail, 0, 0.23, 0.23));
+    d = min(d, boxD(x, y - 1.32, z, CRIB.post, 0.3, 0.17, 0.12));
+    const slat = x - (clamp(Math.round(x / step - 0.5), -5, 4) + 0.5) * step;
+    d = min(d, boxD(slat, y - 3.1, z, 0.125, 1.8, 0.085, 0.07));
+    // A flat mattress in its sheet, with a seam round the edge, and a blanket folded on one end.
+    const top = 2.2, tuck = 0.02 * noise(x * 2.4, y * 3, z * 2.4);
+    d = pick(d, boxD(x, y - 1.6, z + 1.55, CRIB.post - 0.45, 0.6 - tuck, 1.05, 0.2), 1);
+    for (let i = 0; i < 3; i++) {
+      const wide = FOLDED.half - i * 0.03, wave = 0.018 * sin(x * 4 + i * 2);
+      d = pick(d, boxD(x - FOLDED.x - i * 0.03, y - top - 0.16 - i * 0.25 + wave, z + 1.5, wide, 0.125, 0.86 - i * 0.02, 0.12), 2 + i);
+    }
+    // Over the rail: the front, the turn, and a short flap behind.
+    const u = x - HANG.x;
+    if (abs(u) < HANG.half + 0.6) {
+      const down = ease(CRIB.rail, 3.2, y), wide = HANG.half + 0.07 * down;
+      // Its edges hang a little crooked, and its corners are soft.
+      const edge = abs(u + 0.05 * sin(y * 2.6)) - wide, low = hemAt(u) - y;
+      const outline = min(max(edge + 0.12, low + 0.12), 0) + hypot(max(edge + 0.12, 0), max(low + 0.12, 0)) - 0.12;
+      const front = max(abs(z - 0.32 - 0.12 * down - fold(u, y)) - 0.03, y - CRIB.rail) * 0.62;
+      const over = max(abs(hypot(y - CRIB.rail, z) - 0.3 - 0.025 * sin(u * 5.1 + 1.8)) - 0.03, CRIB.rail - y) * 0.9;
+      const behind = max(abs(z + 0.3 + 0.03 * sin(u * 6)) - 0.03, y - CRIB.rail, 4.25 - 0.06 * u - y);
+      d = pick(d, max(min(front, over), outline), 5);
+      d = pick(d, max(behind, abs(u - 0.12) - HANG.half), 6);
+    } else d = min(d, boxD(u, y - 4.15, z - 0.1, HANG.half + 0.25, 1.35, 0.75));
+    return d;
+  }
+  function cribPaint(x, y, z, id) {
+    if (id === 1) {
+      const seam = exp(-(((y - 2.02) / 0.025) ** 2)) + exp(-(((y - 1.2) / 0.025) ** 2));
+      return cloth(['#7FA3C2', '#C3DEEF', '#F4FAFD'], x, y, z, -0.22 * seam);
+    }
+    if (id > 1 && id < 5) {
+      // Each layer is dark where it lies on the next, and its fold shows as a line round the front.
+      const band = abs(x - FOLDED.x - 0.72) < 0.08, up = y - 2.2 - (id - 2) * 0.25 + 0.018 * sin(x * 4 + (id - 2) * 2);
+      const crease = -0.3 * ease(0.09, 0.03, up) - 0.16 * exp(-(((up - 0.17) / 0.02) ** 2));
+      return cloth(band ? ['#B08F7C', '#F6E6D4', '#FFFFFF'] : ['#4A779F', '#86B4D6', '#C6E2F1'], x, y * 1.2, z, 0.05 + crease);
+    }
+    if (id === 5 || id === 6) {
+      const u = x - HANG.x, up = y - (id === 5 ? hemAt(u) : 4.25), hem = exp(-(((up - 0.17) / 0.016) ** 2));
+      const stitch = abs(up - 0.17) < 0.022 && ((u * 7 + 50) % 1) < 0.55;
+      const side = HANG.half + 0.07 * ease(CRIB.rail, 3.2, y) - abs(u);
+      return cloth(stitch ? ['#C98A68', '#FFE3CC', '#FFFFFF'] : ['#A85A3A', '#EF9E70', '#FFD0AC'], x, y, z, (id === 5 ? 1.9 * fold(u, y) - 0.06 : -0.2) - 0.14 * hem - 0.1 * exp(-(((side - 0.07) / 0.02) ** 2)));
+    }
+    const upright = abs(y - CRIB.rail) > 0.3 && abs(y - 1.32) > 0.32;
+    // Where a slat goes into its rail there is a shadow.
+    const joint = upright && abs(x) < CRIB.post - 0.3 ? -0.22 * (ease(4.35, 4.8, y) + ease(1.95, 1.6, y)) : 0;
+    return upright ? paintwork(y, x, z, joint) : paintwork(x, y, z);
   }
 
-  // The box: a wooden chest with a lid, drawn from a little above like the floor it is on.
-  oval(c, 325, 457, 33, 5.5, C('#6A3E26', 0.42));
-  const wood = ['#C98A58', '#B77747'], [[x, y], [w, h]] = CHEST;
-  box(c, x + 2, y + 12, w - 4, h - 12, lg(c, 0, y + 12, 0, y + h, [C(wood[0]), C(wood[1])]), 2);
-  for (const q of [0, 1, 2]) {
-    const top = y + 14 + q * 12;
-    for (let i = 0; i < 3; i++) line(c, `M${x + 4 + i * 5} ${top + 3 + i * 2.6}q${10 + i * 4} ${i - 1.6} ${w - 14 - i * 7} ${(i % 2) - 0.4}`, 0.6, C('#7E4826', 0.32));
-    if (q) line(c, `M${x + 2} ${top - 1}H${x + w - 2}`, 0.9, C('#7E4826', 0.6)), line(c, `M${x + 2} ${top}H${x + w - 2}`, 0.6, C('#E9B688', 0.6));
+  // --- lamp: a paper shade on a turned pole.
+  const SHADE = { low: 4.6, high: 6.55, wide: 1.2, narrow: 0.7 };
+  function lamp(x, y, z) {
+    Solids.part = 0;
+    const q = hypot(x, z);
+    let d = canD(x, y - 0.1, z, 0.78, 0.1, 0.07);
+    d = smin(d, max(q - 0.1 - 0.24 * exp(-(y - 0.18) * 9), 0.05 - y, y - 5) * 0.75, 0.06);
+    d = min(d, canD(x, y - 4.2, z, 0.15, 0.07, 0.05));
+    const at = clamp((y - SHADE.low) / (SHADE.high - SHADE.low)), wall = mixN(SHADE.wide, SHADE.narrow, at) - 0.03 * sin(at * Math.PI);
+    d = pick(d, max(abs(q - wall) - 0.025, SHADE.low - y, y - SHADE.high) * 0.9, 1);
+    for (const [r, h] of [[SHADE.wide, SHADE.low], [SHADE.narrow, SHADE.high]]) d = pick(d, hypot(q - r, y - h) - 0.048, 2);
+    return d;
   }
-  for (const [a, f] of [[x + 2, side ? '#B77747' : '#DDA270'], [x + w - 8, side ? '#DDA270' : '#A96A3E']]) box(c, a, y + 12, 6, h - 12, C(f), 1.5);
-  c.fillStyle = lg(c, 0, y + 12, 0, y + 20, [C('#5A3018', 0.5), C('#5A3018', 0)]); c.fillRect(x + 2, y + 12, w - 4, 8);
-  poly(c, lg(c, 0, y, 0, y + 9, [C('#E9BC8E'), C('#DCA673')]), [x + 5, y], [x + w - 5, y], [x + w, y + 8], [x, y + 8]);
-  line(c, `M${x + 9} ${y + 3}q14 1.4 ${w - 22} 0M${x + 7} ${y + 5.6}q18 -1 ${w - 16} .3`, 0.6, C('#A96A3E', 0.4));
-  box(c, x, y + 8, w, 6, lg(c, 0, y + 8, 0, y + 14, [C('#D69C68'), C('#BD7D4C')]), 1.5); line(c, `M${x + 1} ${y + 8.4}H${x + w - 1}`, 0.8, C('#F6D2A8', 0.9));
-  // A brass catch over the lid's edge, with its shadow.
-  box(c, x + w / 2 - 4, y + 11.2, 9, 11.5, C('#5A3018', 0.4), 2);
-  box(c, x + w / 2 - 4.5, y + 10, 9, 11.5, lg(c, 0, y + 10, 0, y + 21, [C('#F8DC9A'), C('#D9A648'), C('#A8742C')]), 2);
-  line(c, `M${x + w / 2 - 3.6} ${y + 15.6}h7.2`, 0.8, C('#8A5A20', 0.7)); oval(c, x + w / 2, y + 18.4, 1.1, 1.3, C('#5E3A18'));
+  function lampPaint(x, y, z, id) {
+    if (!id) return { ...wood(y, x, z, -0.02), ramp: ['#5A3222', '#A2684A', '#E3AC82'], shine: 0.6, gloss: 20 };
+    const rib = noise(Math.atan2(x, z) * 14, 1, 2) - 0.5, up = clamp((y - SHADE.low) / (SHADE.high - SHADE.low));
+    if (id === 2) return { ramp: ['#A8763C', '#EBC078', '#FFF0C4'], shift: 0, shine: 0.3, gloss: 14, lit: ['#D98F4A', '#F6CB86'] };
+    const warm = 1 - abs(up - 0.42) * 1.2, h = Solids.blend([244, 184, 104], [255, 240, 200], clamp(warm)).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    return { ramp: ['#D3A05C', '#FCE0A2', '#FFF7DC'], shift: rib * 0.1 + 0.08 * warm, shine: 0.08, gloss: 6, lit: ['#EDA85A', '#' + h] };
+  }
+
+  // --- bookcase: painted like the crib, open at the front, with folded blankets on its lowest shelf.
+  const CASE = { half: 2.33, deep: 1.0, top: 4.66, shelf: 2.12 };
+  const PILE = [[0.62, 1.55, 0.2], [0.98, 1.46, 0.17], [1.3, 1.36, 0.16]];
+  function bookcase(x, y, z) {
+    Solids.part = 0;
+    const w = z + CASE.deep; // its middle is behind the front
+    let d = boxD(x, y - CASE.top + 0.13, w, CASE.half + 0.08, 0.13, CASE.deep + 0.07, 0.05);
+    d = min(d, boxD(abs(x) - CASE.half + 0.12, y - 2.25, w, 0.12, 2.25, CASE.deep, 0.03));
+    d = min(d, boxD(x, y - CASE.shelf + 0.09, w - 0.02, CASE.half - 0.1, 0.09, CASE.deep - 0.02, 0.03));
+    d = min(d, boxD(x, y - 0.24, w, CASE.half - 0.1, 0.18, CASE.deep - 0.02, 0.04));
+    d = pick(d, max(boxD(x, y - 2.2, w + CASE.deep - 0.06, CASE.half - 0.1, 2.1, 0.06), -hypot(((x + 20) % 0.62) - 0.31, w + CASE.deep - 0.125) + 0.022), 1);
+    PILE.forEach(([h, wide, thick], i) => {
+      const sag = 0.02 * sin(x * 3 + i * 2);
+      d = pick(d, boxD(x + 0.12 - i * 0.05, y - h + sag, w - 0.1, wide, thick, 0.72, thick * 0.9), 2 + i);
+    });
+    return d;
+  }
+  function casePaint(x, y, z, id) {
+    if (id === 0) return abs(x) > CASE.half - 0.26 && y < CASE.top - 0.28 ? paintwork(y, x, z) : paintwork(x, y, z);
+    if (id === 1) return { ...paintwork(y, x, z), ramp: ['#C39A7C', '#E6CBB1', '#F6E2CC'], shift: (noise(x * 14, y * 1.4, 2) - 0.5) * 0.04 };
+    // The edge of each fold shows as a line round the front.
+    const [h] = PILE[id - 2], crease = z > -0.5 ? -0.22 * exp(-(((y - h) / 0.018) ** 2)) : 0;
+    return cloth([['#A2563F', '#EDA88F', '#FFD6C2'], ['#5F86A8', '#AFCFE6', '#E4F2FA'], ['#B98A3E', '#F5D592', '#FFF1CC']][id - 2], x, y, z, crease);
+  }
+
+  // --- the box: planks, a lid with a lip, and a brass catch.
+  const BOX = { half: 1.16, deep: 0.85, body: 1.62, lid: 2.12 };
+  function chest(x, y, z) {
+    Solids.part = 0;
+    const w = z + BOX.deep;
+    let d = boxD(x, y - 0.84, w, BOX.half, 0.8, BOX.deep, 0.04);
+    for (const at of [0.58, 1.1]) d = max(d, -(hypot(y - at, max(w - BOX.deep + 0.02, -0.04)) - 0.022));
+    d = min(d, boxD(abs(x) - BOX.half + 0.13, y - 0.83, w - 0.03, 0.15, 0.83, BOX.deep, 0.03));
+    d = pick(d, boxD(x, y - 1.89, w, BOX.half + 0.08, 0.23, BOX.deep + 0.07, 0.09), 1);
+    d = pick(d, boxD(x, y - 1.62, z - 0.1, 0.2, 0.28, 0.05, 0.04), 2);
+    d = pick(d, max(hypot(x, y - 1.5) - 0.09, abs(z - 0.15) - 0.05), 2);
+    return d;
+  }
+  function chestPaint(x, y, z, id) {
+    if (id === 2) return hypot(x, y - 1.49) < 0.035 ? { ramp: ['#2E1A12', '#4A2A1A', '#6B3D26'], shift: 0, shine: 0, gloss: 1 }
+      : { ramp: ['#7E4E1C', '#DDA748', '#FFEDB4'], shift: (noise(x * 20, y * 20, z * 20) - 0.5) * 0.1, shine: 0.7, gloss: 22 };
+    if (id === 1) return wood(x, z * 0.8 + y * 0.5, y, 0.06);
+    return abs(x) > BOX.half - 0.3 ? wood(y, x, z, 0.03) : wood(x + floor((y + 0.06) / 0.52) * 7, y, z, (floor(y / 0.55) % 2) * 0.05 - 0.03);
+  }
+
+  // Each piece, the point its front stands on, the points around it to paint, how its shadow leaves the floor, and what
+  // it keeps in shadow under it: half its width, its back, its front, and how dark.
+  const edges = (a, b) => (x, z) => ease(a + 0.9, a, abs(x)) * ease(2.6, 0.6, z) * ease(-b - 2.4, -b, z);
+  const PIECES = [
+    { solid: lamp, paint: lampPaint, foot: [352, 440], area: [318, 302, 68, 150], floor: edges(1.1, 0.6), base: [0.7, -0.7, 0.7, 0.15] },
+    { solid: bookcase, paint: casePaint, foot: [47.5, 451], area: [0, 340, 112, 124], floor: edges(2.6, 2), base: [2.3, -2, 0, 0.42] },
+    { solid: chest, paint: chestPaint, foot: [323, 458], area: [272, 402, 102, 72], floor: edges(1.5, 1.7), base: [1.1, -1.7, 0, 0.42] },
+    { solid: crib, paint: cribPaint, foot: [196, 446], area: [90, 326, 212, 134], floor: edges(4.75, 2.6), base: [4.3, -1.6, -0.6, 0.4] },
+  ];
+
+  /// Lamplight left at a point of the picture.
+  const lampShare = (x, y) => 1 / (1 + (hypot(x - LAMP.at[0], y - LAMP.at[1]) / LAMP.half) ** 2);
+
+  function light(piece, night) {
+    if (!night) { const n = hypot(0.52, 0.66, 0.54), l = [-0.52 / n, 0.66 / n, 0.54 / n, 1]; return () => l; }
+    const [fx, fy] = piece.foot;
+    if (piece.solid === lamp) return (x, y, z) => { const v = [x * 0.6 + 0.2, 5 - y, 0.9], n = hypot(...v); return [v[0] / n, v[1] / n, v[2] / n, 1 / (1 + ((5 - y) / 5) ** 2)]; };
+    return (x, y, z) => {
+      const v = [(LAMP.at[0] - fx) / UNIT - x, (fy - LAMP.at[1]) / UNIT / CT - y + 0.8, 2.6 - z], n = hypot(...v);
+      return [v[0] / n, v[1] / n, v[2] / n, lampShare(fx + x * UNIT, fy - y * UNIT)];
+    };
+  }
+
+  // RGBA pixels of one piece, `scale` for each of the picture's points.
+  function pixels(piece, night, scale, spread) {
+    const [left, top, w, h] = piece.area, [fx, fy] = piece.foot, wide = w * scale, high = h * scale;
+    return { left, top, wide, high, data: Solids.render({
+      wide, high, night, spread, distance: piece.solid, paint: piece.paint, floor: piece.floor, sharp: 4, reach: 5.2,
+      under: (x, z) => { const [half, back, front, dark] = piece.base; return dark * exp(-1.2 * max(abs(x) - half, 0) - 0.5 * max(back - z, z - front, 0) ** 1.4); }, light: light(piece, night),
+      at: (i, j) => [(left + i / scale - fx) / UNIT, (fy - top - j / scale) / UNIT],
+    }) };
+  }
+  return { PIECES, pixels };
+})();
+
+// Stands the furniture in the painted room.
+function furnish(c, night, spread = 2) {
+  for (const piece of FURNITURE.PIECES) {
+    const { left, top, wide, high, data } = FURNITURE.pixels(piece, night, Q, spread), layer = cv(wide, high);
+    layer.getContext('2d').putImageData(new ImageData(data, wide, high), 0, 0);
+    c.drawImage(layer, left, top, wide / Q, high / Q);
+  }
 }
+if (typeof module !== 'undefined') module.exports = { FURNITURE, PLACES, CHEST, LAMP };

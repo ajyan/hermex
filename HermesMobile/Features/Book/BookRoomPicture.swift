@@ -65,7 +65,7 @@ struct BookRoomPicture: View {
                             let side = Self.keepsakeSize * scale, foot = spots.places[placed.place]
                             BookKeepsakeView(
                                 keepsake: BookKeepsake(of: placed.letter), day: light.day, foot: spots.keepsakeFoot,
-                                isArriving: arriving == placed.id, arrived: arrived
+                                lamplight: spots.lamplight(at: CGPoint(x: foot.x, y: foot.y - Self.keepsakeSize / 2)), isArriving: arriving == placed.id, arrived: arrived
                             )
                             .frame(width: side, height: side)
                             .offset(x: foot.x * scale - side / 2, y: foot.y * scale - side * spots.keepsakeFoot)
@@ -130,11 +130,13 @@ private struct BookThingStyle: ButtonStyle {
 private struct BookPainted: View {
     let pictures: BookPictures?
     let day: Double
+    /// Taken from the night's picture, where the lamp hardly reaches.
+    var shade = BookTint(255, 255, 255)
 
     var body: some View {
         if let pictures {
             ZStack {
-                if day < 1 { Image(uiImage: pictures.night).resizable() }
+                if day < 1 { Image(uiImage: pictures.night).resizable().colorMultiply(shade.color()) }
                 if day > 0 { Image(uiImage: pictures.day).resizable().opacity(day) }
             }
             .accessibilityHidden(true)
@@ -148,6 +150,8 @@ struct BookKeepsakeView: View {
     let day: Double
     /// Its foot, as a share of the picture's height.
     let foot: CGFloat
+    /// The lamp's light where it stands, 0 to 1. Its night picture is painted beside the lamp.
+    var lamplight = 1.0
     var isArriving = false
     var arrived: () -> Void = {}
 
@@ -158,16 +162,26 @@ struct BookKeepsakeView: View {
     var body: some View {
         let isThere = !isArriving || hasLanded || reduceMotion
         GeometryReader { proxy in
-            BookPainted(pictures: BookArt.heldPictures(of: keepsake) ?? pictures, day: day)
+            BookPainted(pictures: BookArt.heldPictures(of: keepsake) ?? pictures, day: day, shade: Self.shade(lamplight))
                 .scaleEffect(isThere ? 1 : 0.7, anchor: UnitPoint(x: 0.5, y: foot))
                 .offset(y: isThere ? 0 : -proxy.size.height * 0.3)
                 .opacity(isThere ? 1 : 0)
         }
-        .task(id: keepsake) {
+        .task(id: Entrance(keepsake: keepsake, isArriving: isArriving)) {
             pictures = await BookArt.pictures(of: keepsake)
-            guard isArriving, !Task.isCancelled else { return }
+            guard isArriving, !hasLanded, !Task.isCancelled else { return }
             withAnimation(HXMotion.pop(reduceMotion: reduceMotion, delay: HXMotion.settle)) { hasLanded = true } completion: { arrived() }
         }
         .onDisappear { if isArriving { arrived() } }
+    }
+
+    /// What is left of a night picture's colors where that much of the lamp reaches: less of the warm ones.
+    private static func shade(_ lamplight: Double) -> BookTint {
+        BookTint(110, 104, 184).mixed(with: BookTint(255, 255, 255), min(1, lamplight * 1.25))
+    }
+
+    private struct Entrance: Hashable {
+        let keepsake: BookKeepsake
+        let isArriving: Bool
     }
 }

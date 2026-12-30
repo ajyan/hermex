@@ -96,12 +96,19 @@ enum BookArt {
         /// Where the whole `yard` scene goes, clipped to `window`.
         let yard: CGRect
         let lamp: Glow
+        /// How far from the lamp half its light is left. The furniture is painted by it.
+        let lampHalf: CGFloat
         /// The foot of each place a keepsake stands, in the order they fill.
         let places: [CGPoint]
         /// The box by the crib, painted into the room.
         let box: CGRect
         /// How far down its picture a keepsake's foot is, as a share of the height.
         let keepsakeFoot: CGFloat
+
+        /// The lamp's light that reaches a point, 0 to 1.
+        func lamplight(at point: CGPoint) -> Double {
+            1 / (1 + pow(hypot(point.x - lamp.center.x, point.y - lamp.center.y) / lampHalf, 2))
+        }
     }
 
     private struct Layout: Decodable {

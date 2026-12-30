@@ -3,39 +3,13 @@
 // upper left; by night it is the lamp's, from the right.
 //
 // keepsake(name, night, pixels) gives RGBA pixels of a square `KEEP.span` units wide, seen a little from above.
-// It stands on y 0, which is `KEEP.foot` of the way down the picture.
-const KEEP = { names: ['star', 'book', 'flower', 'globe', 'heart', 'moon'], span: 3, foot: 0.86, tilt: 0.2 };
+// It stands on y 0, which is `KEEP.foot` of the way down the picture. `solids.js` paints it.
+const KEEP = { names: ['star', 'book', 'flower', 'globe', 'heart', 'moon'], span: 3, foot: 0.86 };
 
 const keepsake = (() => {
-  const { abs, min, max, sqrt, sin, cos, atan2, hypot, floor, exp, PI } = Math;
-  const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mixN = (a, b, t) => a + (b - a) * t;
-  const ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-  const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const blend = (a, b, t) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t);
-
-  // Value noise, for grain and thread.
-  const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 1440662683) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const noise = (x, y, z) => {
-    const i = floor(x), j = floor(y), k = floor(z), s = t => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k);
-    const at = (a, b) => mixN(hash(i + a, j + b, k), hash(i + a, j + b, k + 1), w);
-    return mixN(mixN(at(0, 0), at(1, 0), u), mixN(at(0, 1), at(1, 1), u), v);
-  };
-
-  // The solids. Each returns the nearer of two distances and remembers which part it was.
-  let part = 0;
-  const pick = (a, b, id) => { if (b < a) { part = id; return b; } return a; };
-  const boxD = (x, y, z, a, b, c, r = 0) => { const p = abs(x) - a + r, q = abs(y) - b + r, s = abs(z) - c + r; return hypot(max(p, 0), max(q, 0), max(s, 0)) + min(max(p, q, s), 0) - r; };
-  const canD = (x, y, z, rad, h, r = 0) => { const p = hypot(x, z) - rad + r, q = abs(y) - h + r; return hypot(max(p, 0), max(q, 0)) + min(max(p, q), 0) - r; };
-  const eggD = (x, y, z, a, b, c) => { const k = hypot(x / a, y / b, z / c), g = hypot(x / a / a, y / b / b, z / c / c); return g < 1e-9 ? -min(a, b, c) : k * (k - 1) / g; };
-  const rodD = (x, y, z, ax, ay, az, bx, by, bz, r0, r1) => {
-    const px = x - ax, py = y - ay, pz = z - az, ex = bx - ax, ey = by - ay, ez = bz - az, t = clamp((px * ex + py * ey + pz * ez) / (ex * ex + ey * ey + ez * ez));
-    return hypot(px - ex * t, py - ey * t, pz - ez * t) - mixN(r0, r1, t);
-  };
-  // A cushion with the flat outline `edge` (a distance, negative inside), `deep` at its thickest.
-  const cushion = (edge, z, wide, deep) => { const q = max(edge + wide, 0) / wide, k = hypot(q, z / deep); return (k - 1) * min(wide, deep) * 0.8; };
-
-  const turn = (a, b, t) => [a * cos(t) - b * sin(t), a * sin(t) + b * cos(t)];
+  if (typeof Solids === 'undefined') globalThis.Solids = require('./solids.js');
+  const { abs, min, max, sqrt, sin, cos, atan2, hypot, exp, PI } = Math;
+  const { clamp, mixN, ease, smin, noise, pick, boxD, canD, eggD, rodD, cushion, turn, render } = Solids;
 
   // --- star: a carved wooden star, gilded, standing on two points and leaning back a little.
   const STAR = { R: 1.0, r: 0.45, deep: 0.3 };
@@ -46,7 +20,7 @@ const keepsake = (() => {
     const q = hypot(u, v), px = q * cos(a), py = q * sin(a), pz = abs(w), { R, r, deep } = STAR;
     // The facet through the middle, a point of the star and the notch beside it.
     const nx = r * sin(sector) * deep, ny = (R - r * cos(sector)) * deep, nz = R * r * sin(sector), n = hypot(nx, ny, nz);
-    part = 0;
+    Solids.part = 0;
     return max((px * nx + py * ny + pz * nz - R * nx) / n - 0.045, px - R + 0.03);
   }
   function starPaint(x, y, z) {
@@ -62,7 +36,7 @@ const keepsake = (() => {
   const bookSpace = (x, y, z) => { const [a, c] = turn(x, z, -0.62); return [a, y - BOOK.h, c]; };
   function book(x, y, z) {
     const [u, v, w] = bookSpace(x, y, z), { w: a, h, t } = BOOK;
-    part = 0;
+    Solids.part = 0;
     let d = boxD(u + 0.02, v, w, a - 0.05, h - 0.05, t - 0.05, 0.01);
     const covers = boxD(u, v, abs(w) - t + 0.03, a, h, 0.035, 0.03);
     d = pick(d, covers, 1);
@@ -106,7 +80,7 @@ const keepsake = (() => {
   const bloomSpace = (x, y, z) => { let [a, c] = turn(x - BLOOM.x, z - BLOOM.z, 0.22), b; [b, c] = turn(y - BLOOM.y, c, 0.42); return [a, b, c]; };
   function flower(x, y, z) {
     const q = hypot(x, z), wide = mixN(0.36, 0.52, clamp(y / 0.62));
-    part = 0;
+    Solids.part = 0;
     let d = max(hypot(max(q - wide + 0.04, 0), max(abs(y - 0.32) - 0.28, 0)) - 0.04, q - wide) * 0.92;
     d = smin(d, hypot(max(q - 0.53, 0), max(abs(y - 0.63) - 0.07, 0)) - 0.035, 0.03);
     d = max(d, -canD(x, y - 0.8, z, 0.47, 0.13, 0.02));
@@ -168,7 +142,7 @@ const keepsake = (() => {
   const globeSpace = (x, y, z) => { const [a, b] = turn(x, y - GLOBE.y, GLOBE.lean); return [a, b, z]; };
   function globe(x, y, z) {
     const [a, b, c] = globeSpace(x, y, z), { r } = GLOBE;
-    part = 0;
+    Solids.part = 0;
     let d = hypot(a, b, c) - r;
     // The ring goes round behind the right side, from pole to pole.
     const ring = hypot(max(abs(hypot(a, b) - r - 0.1) - 0.03, 0), max(abs(c) - 0.045, 0)) - 0.012;
@@ -202,7 +176,7 @@ const keepsake = (() => {
   const heartSpace = (x, y, z) => { let [b, c] = turn(y, z, -0.26), a; [a, b] = turn(x + 0.62, b, 0.7); return [a / HEART, b / HEART, c / HEART]; };
   function heart(x, y, z) {
     const [u, v, w] = heartSpace(x, y, z), e = heartEdge(u, v) - 0.02;
-    part = 0;
+    Solids.part = 0;
     // Pinched at the seam, full between, with small puckers along it.
     const pucker = 0.012 * sin(atan2(u, v - 0.55) * 44) * exp(-(((e + 0.07) / 0.05) ** 2));
     return cushion(e, w, 0.36, 0.27 + pucker) * HEART;
@@ -226,7 +200,7 @@ const keepsake = (() => {
   }
   function moon(x, y, z) {
     const m = moonSolid(x, y, z);
-    part = 0;
+    Solids.part = 0;
     const block = max(boxD(x, y - 0.17, z, 0.62, 0.17, 0.34, 0.05), -(m - 0.02));
     return pick(m * 0.85, block, 1);
   }
@@ -237,10 +211,6 @@ const keepsake = (() => {
   }
 
   const SOLIDS = { star: [star, starPaint], book: [book, bookPaint], flower: [flower, flowerPaint], globe: [globe, globePaint], heart: [heart, heartPaint], moon: [moon, moonPaint] };
-
-  // The room's own moonlight (`moonlit` in world.js), and the lamp's warm side over it.
-  const moonlight = a => [a[0] * 0.36 + 10, a[1] * 0.34 + 8, a[2] * 0.54 + 24];
-  const lamplight = a => [min(255, a[0] * 0.92 + 14), a[1] * 0.68 + 8, a[2] * 0.5 + 14];
 
   // How far each solid has to come down to stand on the ground.
   const drops = {};
@@ -253,55 +223,14 @@ const keepsake = (() => {
   }
 
   return function keepsake(name, night, pixels, spread = 2) {
-    const [solid, paint] = SOLIDS[name], low = drop(name), D = (x, y, z) => solid(x, y + low, z);
-    const L = night ? [0.8, 0.34, 0.5] : [-0.52, 0.66, 0.54], ll = hypot(...L), [lx, ly, lz] = L.map(v => v / ll);
-    const { span, foot, tilt } = KEEP, ct = cos(tilt), st = sin(tilt), out = new Uint8ClampedArray(pixels * pixels * 4);
-    const near = (x, y, z) => { // how open the place is to the sky: 0 in a corner, 1 in the clear
-      return (nx, ny, nz) => { let o = 0, k = 1; for (let i = 1; i <= 5; i++) { const h = 0.05 * i * (1 + i * 0.12); o += (h - D(x + nx * h, y + ny * h, z + nz * h)) * k; k *= 0.72; } return clamp(1 - 1.5 * o); };
-    };
-    const shade = (x, y, z, sharp) => { let s = 1, t = 0.03; for (let i = 0; i < 34 && t < 2.6; i++) { const d = D(x + lx * t, y + ly * t, z + lz * t); s = min(s, sharp * d / t); if (s < 0.002) return 0; t += clamp(d, 0.018, 0.16); } return clamp(s); };
-    const see = (sx, sy) => { // one ray: premultiplied colour and cover
-      const oy = sy * ct + 4 * st, oz = -sy * st + 4 * ct; // from the eye's plane, looking a little down
-      let t = 1.6;
-      for (let i = 0; i < 150 && t < 6.4; i++) {
-        const y = oy - st * t, z = oz - ct * t, d = D(sx, y, z);
-        if (d < 0.0012) {
-          const id = part, x = sx, e = 0.0022;
-          let nx = D(x + e, y, z) - D(x - e, y, z), ny = D(x, y + e, z) - D(x, y - e, z), nz = D(x, y, z + e) - D(x, y, z - e); const n = hypot(nx, ny, nz) || 1; nx /= n; ny /= n; nz /= n;
-          const p = paint(x, y + low, z, id), lit = nx * lx + ny * ly + nz * lz, open = near(x, y, z)(nx, ny, nz);
-          const key = clamp(lit * 1.15 + 0.12) * shade(x + nx * 0.012, y + ny * 0.012, z + nz * 0.012, 9);
-          const sky = 0.5 + 0.5 * ny, foots = ease(0, 0.24, y) * 0.35 + 0.65;
-          let tone = clamp((0.16 + key * 0.68 + sky * 0.16) * mixN(0.52, 1, open) * foots + p.shift);
-          // Three tones, with soft steps between them, as the hills and the leaves have.
-          tone = mixN(tone, ease(0.12, 0.44, tone) * 0.5 + ease(0.5, 0.92, tone) * 0.5, 0.55);
-          const [dark, mid, light] = p.ramp.map(rgb);
-          let c = tone < 0.5 ? blend(dark, mid, tone * 2) : blend(mid, light, tone * 2 - 1);
-          const hx = lx, hy = ly + st, hz = lz + ct, hn = hypot(hx, hy, hz), spec = max(0, (nx * hx + ny * hy + nz * hz) / hn) ** (p.gloss * 2) * p.shine * key;
-          if (night) c = blend(blend(moonlight(c), moonlight(blend(mid, light, 0.6)), 0.3), lamplight(blend(mid, c, 0.7)), clamp(key * 1.15) * 0.8);
-          c = blend(c, night ? [255, 214, 150] : [255, 252, 240], clamp(spec) * (night ? 0.7 : 0.85));
-          return [c[0], c[1], c[2], 1];
-        }
-        t += d * 0.8;
-      }
-      // The ground: darkest where it touches, and a short shadow away from the light.
-      const g = oy / st, x = sx, z = oz - ct * g;
-      if (abs(z) > 1 || abs(x) > 1.5) return [0, 0, 0, 0];
-      const d = max(D(x, 0.01, z), 0), touch = exp(-d * 15) * 0.62, cast = exp(-max(D(x + lx * 0.3, ly * 0.3, z + lz * 0.3), 0) * 6) * exp(-d * 2.2) * 0.4;
-      const fall = ease(1.5, 1.05, abs(x)) * ease(0.95, 0.45, z) * ease(-1, -0.6, z), a = clamp(1 - (1 - touch) * (1 - cast)) * fall * (night ? 0.95 : 0.8);
-      const tint = night ? [26, 16, 38] : [92, 52, 40];
-      return [tint[0] * a, tint[1] * a, tint[2] * a, a];
-    };
-    for (let j = 0; j < pixels; j++) for (let i = 0; i < pixels; i++) {
-      const sum = [0, 0, 0, 0];
-      for (let a = 0; a < spread; a++) for (let b = 0; b < spread; b++) {
-        const c = see(((i + (a + 0.5) / spread) / pixels - 0.5) * span, (foot - (j + (b + 0.5) / spread) / pixels) * span);
-        for (let k = 0; k < 4; k++) sum[k] += c[k];
-      }
-      const at = (j * pixels + i) * 4, cover = sum[3];
-      if (cover) for (let k = 0; k < 3; k++) out[at + k] = sum[k] / cover;
-      out[at + 3] = cover / spread ** 2 * 255;
-    }
-    return out;
+    const [solid, paint] = SOLIDS[name], low = drop(name), { span, foot } = KEEP;
+    const L = night ? [0.8, 0.34, 0.5] : [-0.52, 0.66, 0.54], long = hypot(...L), light = [...L.map(v => v / long), 1];
+    return render({
+      wide: pixels, high: pixels, night, spread,
+      at: (i, j) => [(i / pixels - 0.5) * span, (foot - j / pixels) * span],
+      distance: (x, y, z) => solid(x, y + low, z), paint: (x, y, z, id) => paint(x, y + low, z, id), light: () => light,
+      floor: (x, z) => abs(z) > 1 || abs(x) > 1.5 ? 0 : ease(1.5, 1.05, abs(x)) * ease(0.95, 0.45, z) * ease(-1, -0.6, z),
+    });
   };
 })();
 if (typeof module !== 'undefined') module.exports = { KEEP, keepsake };
