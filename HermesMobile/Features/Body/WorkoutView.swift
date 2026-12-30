@@ -9,6 +9,8 @@ import SwiftUI
 struct WorkoutView: View {
     @State private var viewModel: WorkoutViewModel
     @State private var showsFinish = false
+    /// The next set on the Lock Screen; ends when this screen goes.
+    @State private var activity = WorkoutLiveActivity()
     private let client: BodyDataClient
     private let onAPIError: (Error) -> Void
     /// Leaves the finished workout for the screen it started from.
@@ -25,7 +27,9 @@ struct WorkoutView: View {
         self.onAPIError = onAPIError
         self.onDone = onDone
         self.onOpen = onOpen
-        _viewModel = State(initialValue: WorkoutViewModel(client: client, day: day, onAPIError: onAPIError))
+        let viewModel = WorkoutViewModel(client: client, day: day, onAPIError: onAPIError)
+        viewModel.holdsLandings = true
+        _viewModel = State(initialValue: viewModel)
     }
 
     /// The saved workout `sessionID` opened again, pushed as `.bodyReopen(id)` from its page.
@@ -36,7 +40,9 @@ struct WorkoutView: View {
         self.onAPIError = onAPIError
         self.onDone = onDone
         self.onOpen = onOpen
-        _viewModel = State(initialValue: WorkoutViewModel(client: client, sessionID: sessionID, onAPIError: onAPIError))
+        let viewModel = WorkoutViewModel(client: client, sessionID: sessionID, onAPIError: onAPIError)
+        viewModel.holdsLandings = true
+        _viewModel = State(initialValue: viewModel)
     }
 
     private var paper: HermexPaper { .training }
@@ -48,6 +54,26 @@ struct WorkoutView: View {
             .background(Color.hxCanvas.ignoresSafeArea())
             .task { await viewModel.load() }
             .onDisappear { viewModel.saveNow() }
+            // The phone sits on the bench between sets: it stays lit while the workout is on screen.
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .hxSensoryFeedback(trigger: viewModel.beat) { _, beat in
+                switch beat.kind {
+                case .move: .selection
+                case .set: .impact(weight: .medium)
+                case .lift: .success
+                }
+            }
+            // A finished lift's result lands, then its card folds and the next one opens.
+            .task(id: viewModel.landing) {
+                guard viewModel.landing != nil else { return }
+                do { try await Task.sleep(for: .seconds(HXMotion.landing)) } catch { return }
+                withAnimation(HXMotion.swap(reduceMotion: reduceMotion)) { viewModel.finishLanding() }
+            }
+            // The finish screen is the end of the sets, so the Lock Screen lets go there too.
+            .onChange(of: showsFinish ? nil : viewModel.nextUp, initial: true) { _, next in
+                activity.show(next, day: title)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background {
                     saveInBackground()
@@ -164,9 +190,13 @@ struct WorkoutView: View {
         }
     }
 
+    /// The open card's header, never shared with the lift's folded row: with one id for both, the list keeps
+    /// the old row on screen until the next scroll.
+    private static func openID(_ lift: String) -> String { "open-\(lift)" }
+
     private func scrollToOpenLift(_ proxy: ScrollViewProxy, animated: Bool) {
         guard let exercises = viewModel.session?.exercises, exercises.indices.contains(viewModel.current) else { return }
-        let id = exercises[WorkoutViewModel.group(of: viewModel.current, in: exercises).lowerBound].id
+        let id = Self.openID(exercises[WorkoutViewModel.group(of: viewModel.current, in: exercises).lowerBound].id)
         if animated {
             withAnimation(HXMotion.scroll(reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .top) }
         } else {
@@ -192,7 +222,7 @@ struct WorkoutView: View {
             WorkoutCardHeader(lift: lift, openForm: openForm)
                 .equatable()
                 .workoutCardRow(.top)
-                .id(lift.id)
+                .id(Self.openID(lift.id))
             let next = WorkoutViewModel.nextSet(WorkoutViewModel.pairedRows(exercises, group: index...index), in: exercises)
             ForEach(Array(lift.sets.enumerated()), id: \.element.uid) { setIndex, _ in
                 WorkoutSetRow(lift: lift, exercise: index, index: setIndex, viewModel: viewModel,
@@ -208,18 +238,14 @@ struct WorkoutView: View {
                             }
                         }
                     }
-                repsLeftRow(lift, set: setIndex, named: false)
+                repsLeftRow(lift, index: index, set: setIndex, named: false)
             }
-            focusRow(lift, index: index, named: false)
-            WorkoutCardFooter(group: index...index, hurts: hurtLines(index...index, in: exercises), viewModel: viewModel)
-                .equatable()
-                .workoutCardRow(.bottom)
+            cardFoot(index...index, in: exercises)
         } else if index == group.lowerBound {
             // A closed superset is one row, drawn by its first lift.
             WorkoutFoldedRow(lifts: Array(exercises[group]), index: index, viewModel: viewModel)
                 .equatable()
                 .workoutPlainRow()
-                .id(lift.id)
         }
     }
 
@@ -233,7 +259,7 @@ struct WorkoutView: View {
         WorkoutPairHeader(lifts: lifts, openForm: openForm)
             .equatable()
             .workoutCardRow(.top)
-            .id(exercises[group.lowerBound].id)
+            .id(Self.openID(exercises[group.lowerBound].id))
         ForEach(rows) { ref in
             let lift = exercises[ref.exercise]
             let opensRound = WorkoutViewModel.startsRound(ref, in: rows, of: exercises)
@@ -251,14 +277,26 @@ struct WorkoutView: View {
                         }
                     }
                 }
-            repsLeftRow(lift, set: ref.set, named: true)
+            repsLeftRow(lift, index: ref.exercise, set: ref.set, named: true)
         }
-        ForEach(Array(group), id: \.self) { e in
-            focusRow(exercises[e], index: e, named: true)
+        cardFoot(group, in: exercises)
+    }
+
+    /// The open card's end: the coach's question and the buttons, or, once the lift is finished, its result.
+    @ViewBuilder
+    private func cardFoot(_ group: ClosedRange<Int>, in exercises: [BodyExercise]) -> some View {
+        if viewModel.landing == group {
+            WorkoutLandingRow(results: exercises[group].map(LiftResults.result))
+                .equatable()
+                .workoutCardRow(.bottom)
+        } else {
+            ForEach(Array(group), id: \.self) { e in
+                focusRow(exercises[e], index: e, named: group.count > 1)
+            }
+            WorkoutCardFooter(group: group, hurts: hurtLines(group, in: exercises), viewModel: viewModel)
+                .equatable()
+                .workoutCardRow(.bottom)
         }
-        WorkoutCardFooter(group: group, hurts: hurtLines(group, in: exercises), viewModel: viewModel)
-            .equatable()
-            .workoutCardRow(.bottom)
     }
 
     /// The warm-up: open, a card of moves in their blocks; else one row that opens it.
@@ -266,7 +304,7 @@ struct WorkoutView: View {
     private func warmup(_ group: ClosedRange<Int>, in exercises: [BodyExercise]) -> some View {
         let first = exercises[group.lowerBound].id
         if group.contains(viewModel.current) {
-            WorkoutWarmupHeader().workoutCardRow(.top).id(first)
+            WorkoutWarmupHeader().workoutCardRow(.top).id(Self.openID(first))
             ForEach(WorkoutWarmup.blocks(exercises, group: group)) { block in
                 WorkoutWarmupBlockHeader(block: block, viewModel: viewModel).equatable().workoutCardRow(.middle)
                 ForEach(block.moves) { move in
@@ -282,7 +320,6 @@ struct WorkoutView: View {
             WorkoutWarmupFoldedRow(moves: Array(exercises[group]), index: group.lowerBound, viewModel: viewModel)
                 .equatable()
                 .workoutPlainRow()
-                .id(first)
         }
     }
 
@@ -293,14 +330,14 @@ struct WorkoutView: View {
     }
 
     /// Reps left, right under the set he just ticked. In a superset the next set is the partner's, so only
-    /// a nudge is said about this lift's.
+    /// a nudge or another weight is said about this lift's.
     @ViewBuilder
-    private func repsLeftRow(_ lift: BodyExercise, set s: Int, named: Bool) -> some View {
-        if viewModel.askedSet(in: lift) == s {
-            let after = WorkoutCoach.afterSet(lift, asked: s, named: named).underSet
+    private func repsLeftRow(_ lift: BodyExercise, index: Int, set s: Int, named: Bool) -> some View {
+        if viewModel.askedSet(in: lift) == s, viewModel.landing == nil {
+            let after = viewModel.underSet(lift, set: s, named: named)
             let asks = asksRepsLeft(lift, set: s)
-            if asks || after.nudge != nil || after.next != nil {
-                WorkoutRepsLeftRow(after: after, asks: asks, viewModel: viewModel)
+            if asks || after.nudge != nil || after.next != nil || after.offer != nil {
+                WorkoutRepsLeftRow(after: after, asks: asks, exercise: index, viewModel: viewModel)
                     .equatable()
                     .workoutCardRow(.middle)
             }
@@ -319,6 +356,7 @@ struct WorkoutView: View {
     }
 
     private func openForm(_ liftID: String) {
+        viewModel.keepOpen()
         onOpen(.bodyLiftForm(liftID))
     }
 

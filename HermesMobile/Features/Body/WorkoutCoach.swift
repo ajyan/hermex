@@ -18,6 +18,8 @@ struct WorkoutAfterSet: Equatable {
     /// In place of `next` when the set stopped short of its goal with reps to spare:
     /// "2 left at 10 reps. Take set 3 to 12."
     var nudge: String?
+    /// In place of both when the set says the weight is wrong: another weight for the next one, his to take.
+    var offer: WorkoutWeightOffer?
     /// The coach's question once every work set is done, and the answer so far.
     var focusAsk: String?
     var focusAnswer: BodyFocusAnswer?
@@ -27,7 +29,7 @@ struct WorkoutAfterSet: Equatable {
 
     /// What belongs right under the set he just ticked: its reps left, and what the next set asks.
     var underSet: WorkoutAfterSet {
-        WorkoutAfterSet(question: question, answer: answer, next: name == nil ? next : nil, nudge: nudge)
+        WorkoutAfterSet(question: question, answer: answer, next: name == nil ? next : nil, nudge: nudge, offer: offer)
     }
 
     /// What belongs at the card's foot, once the lift is done.
@@ -35,6 +37,20 @@ struct WorkoutAfterSet: Equatable {
         guard focusAsk != nil || praise != nil else { return WorkoutAfterSet() }
         return WorkoutAfterSet(name: name, focusAsk: focusAsk, focusAnswer: focusAnswer, praise: praise)
     }
+}
+
+/// Another weight for the sets still to do, with why. Nothing changes until he taps Use.
+struct WorkoutWeightOffer: Equatable {
+    /// The work set that raised it, by its place in the lift's sets.
+    let after: Int
+    let weight: Double
+    /// The reps the sets still to do ask for at that weight.
+    let reps: Int
+    /// "5 reps at 115 is short of 6. 105 should give you 7."
+    let why: String
+    /// "Use 105" and "Keep 115".
+    let use: String
+    let keep: String
 }
 
 /// One of Hulcher's adjustments on the workout screen: still a question, or taken and showing its
@@ -270,15 +286,19 @@ enum WorkoutCoach {
     }
 
     /// What the card's foot asks and says. `asked` is the place in `sets` of the work set he just
-    /// ticked, or nil when none is waiting; `named` is true in a superset card.
-    static func afterSet(_ lift: BodyExercise, asked: Int?, named: Bool = false) -> WorkoutAfterSet {
+    /// ticked, or nil when none is waiting; `named` is true in a superset card. `offers` is false once he
+    /// answered that set's weight offer, `offersHeavier` on a day that shouldn't go up.
+    static func afterSet(_ lift: BodyExercise, asked: Int?, named: Bool = false,
+                         offers: Bool = true, offersHeavier: Bool = true) -> WorkoutAfterSet {
         var after = WorkoutAfterSet()
         if let asked, lift.sets.indices.contains(asked), lift.sets[asked].kind == .work, lift.sets[asked].done,
            asksRepsLeft(lift) {
             after.question = "Set \(WorkoutCopy.tag(lift, set: asked)): how many more could you have done?"
             after.answer = lift.sets[asked].left
             after.nudge = nudge(lift, set: asked)
-            after.next = after.nudge == nil ? nextLine(lift) : nil
+            after.offer = offers ? offer(lift, set: asked, heavier: offersHeavier) : nil
+            if after.offer != nil { after.nudge = nil }
+            after.next = after.nudge == nil && after.offer == nil ? nextLine(lift) : nil
         }
         if isComplete(lift) {
             if asksFocus(lift) {
@@ -303,7 +323,72 @@ enum WorkoutCoach {
         var parts: [String] = []
         if let reps = lift.sets[next].reps { parts.append("\(reps) \(reps == 1 ? "rep" : "reps")") }
         if let leave = lift.coach?.leave { parts.append("leave \(leave)") }
+        if let from = restedAt(lift) { parts.append("from \(from)") }
         return parts.isEmpty ? "Next, set \(number)." : "Next, set \(number): \(parts.joined(separator: ", "))."
+    }
+
+    /// How long a rest trial asks for between sets.
+    static let trialRest: TimeInterval = 180
+
+    /// During a rest trial, when the next set is due as a clock time ("9:14"). Never a running timer.
+    static func restedAt(_ lift: BodyExercise, locale: Locale = .current) -> String? {
+        guard lift.trial?.isRunning == true,
+              let last = lift.workSets.filter(\.done).compactMap(\.at).compactMap(WorkoutFinishCopy.date).max() else { return nil }
+        let f = DateFormatter()
+        f.locale = locale
+        f.setLocalizedDateFormatFromTemplate("jmm")
+        return f.string(from: last.addingTimeInterval(trialRest))
+    }
+
+    // MARK: The weight offer
+
+    /// The reps one set at `weight` should give, from a set of `reps` with `left` more in it at `from`
+    /// (Epley, the server's formula). The next set starts tired, so it takes one off.
+    static func expectedReps(at weight: Double, from: Double, reps: Int, left: Int) -> Int {
+        let max = from * (1 + Double(reps + left) / 30)
+        return Int(((max / weight - 1) * 30).rounded(.down)) - 1
+    }
+
+    /// Another weight for the sets still to do, when work set `s` missed the rep range with nothing to
+    /// spare, or reached its top with 3 or more left. Only a weight the gym has, and only one that should land
+    /// in the range. A lift with its own reps per set keeps its weight, and so does one whose next set already
+    /// weighs something else.
+    static func offer(_ lift: BodyExercise, set s: Int, heavier: Bool) -> WorkoutWeightOffer? {
+        guard asksRepsLeft(lift), WorkoutCopy.isWeighted(lift), lift.goalReps?.isEmpty != false,
+              lift.sets.indices.contains(s), lift.sets[s].kind == .work, lift.sets[s].done,
+              let left = lift.sets[s].left, let reps = lift.sets[s].reps, let from = lift.sets[s].weight, from > 0,
+              let lo = lift.target.reps?.first, let hi = lift.target.reps?.last, let weights = lift.weights,
+              let next = lift.sets.firstIndex(where: { $0.kind == .work && !$0.done }), lift.sets[next].weight == from
+        else { return nil }
+        func expected(_ weight: Double) -> Int { expectedReps(at: weight, from: from, reps: reps, left: left) }
+        func label(_ weight: Double) -> String { WorkoutCopy.shortWeight(unit: lift.unit, weight: weight) ?? "" }
+        let done = "\(reps) \(reps == 1 ? "rep" : "reps")"
+        func offer(_ weight: Double, reps: Int, why: String) -> WorkoutWeightOffer {
+            WorkoutWeightOffer(after: s, weight: weight, reps: reps, why: why,
+                               use: "Use \(label(weight))", keep: "Keep \(label(from))")
+        }
+        if (reps < lo && left <= 1) || (reps <= lo && left == 0) {
+            // The heaviest one that should make the range, and never a drop of more than a quarter.
+            guard let weight = weights.last(where: { $0 < from && $0 >= from * 0.75 && expected($0) >= lo }) else { return nil }
+            let should = min(expected(weight), hi)
+            let short = reps < lo ? "\(done) at \(label(from)) is short of \(lo)." : "\(done) at \(label(from)) left nothing."
+            return offer(weight, reps: should, why: "\(short) \(label(weight)) should give you \(should).")
+        }
+        if heavier, reps >= hi, left >= 3, (lift.coach?.leave ?? 0) < 3 {
+            guard let weight = weights.first(where: { $0 > from }), expected(weight) >= lo else { return nil }
+            let should = min(expected(weight), hi)
+            return offer(weight, reps: should,
+                         why: "\(done) with 3+ left at \(label(from)). \(label(weight)) should still give you \(should).")
+        }
+        return nil
+    }
+
+    /// Whether a lift may be offered more weight today: not in a deload or on a trimmed day, and not once
+    /// something hurt on it or he named a sore area it loads.
+    static func offersHeavier(_ lift: BodyExercise, in session: BodySession) -> Bool {
+        guard !session.deload, !session.trimmed, !session.hurts.contains(where: { $0.lift == lift.id }) else { return false }
+        guard let check = session.bodyCheck, let area = check.bodyArea, check.score > 0 else { return true }
+        return !loads(lift, area)
     }
 
     /// "2 left at 10 reps. Take set 3 to 12." when work set `s` stopped below its goal with more reps
@@ -356,6 +441,7 @@ enum WorkoutCoach {
     /// The note beside "Watching": "Last 4 times", for as many sessions as the pips cover.
     static func watchingCaption(_ items: [BodyWatching]) -> String {
         let most = items.map(\.pips.count).max() ?? 0
+        if most == 0, !items.isEmpty { return "" }
         return most > 1 ? "Last \(most) times" : "Last time"
     }
 

@@ -175,6 +175,7 @@ struct PlanEditView: View {
                 }
                 .listRowBackground(Color.hxSurface)
             }
+            if viewModel.plan.dumbbells != nil { Section { dumbbells } }
             Section { newbornRow }
             Section { phases }
         }
@@ -231,6 +232,26 @@ struct PlanEditView: View {
             }
         }
         .frame(minHeight: HXSpace.row)
+        .listRowBackground(Color.hxSurface)
+    }
+
+    /// The dumbbells his gym has, a tap each: Hulcher only ever asks for one of these.
+    private var dumbbells: some View {
+        DisclosureGroup {
+            FlowRow(spacing: HXSpace.sm) {
+                ForEach(viewModel.dumbbellChoices, id: \.self) { weight in
+                    let has = viewModel.plan.dumbbells?.contains(weight) ?? false
+                    ChoiceButton(title: BodyFormat.number(weight), isSelected: has) {
+                        viewModel.setDumbbell(weight, has: !has)
+                    }
+                    .accessibilityLabel(Text(verbatim: "\(BodyFormat.number(weight)) pound dumbbells"))
+                    .accessibilityAddTraits(has ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, HXSpace.sm)
+        } label: {
+            Text(verbatim: "Dumbbells at your gym").font(AppFont.subheadline(weight: .semibold))
+        }
         .listRowBackground(Color.hxSurface)
     }
 

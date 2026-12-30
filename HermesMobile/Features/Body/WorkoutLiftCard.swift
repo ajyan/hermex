@@ -95,6 +95,17 @@ enum WorkoutCopy {
         upBy(lift).map { "↑ \(BodyFormat.number($0)) lb\(lift.unit == "lb_each" ? " each" : "")" }
     }
 
+    /// What earns the next weight when it is a big jump: "12 on every set earns the 40s."
+    static func unlockNote(_ lift: BodyExercise) -> String? {
+        lift.unlock.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// While a rest trial runs: "Rest 3 minutes between sets: workout 2 of 3."
+    static func trialNote(_ lift: BodyExercise) -> String? {
+        guard let trial = lift.trial, trial.isRunning else { return nil }
+        return "Rest 3 minutes between sets: workout \(trial.done + 1) of \(trial.of)."
+    }
+
     /// How much more today's work sets weigh than last time's.
     private static func upBy(_ lift: BodyExercise) -> Double? {
         guard lift.up, let from = lift.upFrom, let to = lift.workSets.first?.weight, to > from else { return nil }
@@ -364,6 +375,16 @@ struct WorkoutCardHeader: View, Equatable {
                         .font(AppFont.footnote())
                         .foregroundStyle(paper.glow)
                 }
+                if let line = WorkoutCopy.unlockNote(lift) {
+                    Text(verbatim: line)
+                        .font(AppFont.footnote())
+                        .foregroundStyle(paper.secondaryInk)
+                }
+                if let line = WorkoutCopy.trialNote(lift) {
+                    Text(verbatim: line)
+                        .font(AppFont.footnote())
+                        .foregroundStyle(paper.glow)
+                }
                 if let note = lift.note, !note.isEmpty {
                     Text(verbatim: note)
                         .font(AppFont.footnote())
@@ -418,6 +439,11 @@ struct WorkoutPairHeader: View, Equatable {
                             .fontWeight(.semibold).foregroundColor(paper.glow))
                             .font(AppFont.subheadline())
                             .monospacedDigit()
+                        if let line = WorkoutCopy.trialNote(lift) ?? WorkoutCopy.unlockNote(lift) {
+                            Text(verbatim: line)
+                                .font(AppFont.footnote())
+                                .foregroundStyle(paper.secondaryInk)
+                        }
                     }
                     Spacer(minLength: HXSpace.sm)
                     // A lift whose cue is showing has its Form link beside the cue.
@@ -542,25 +568,21 @@ struct WorkoutSetRow: View, Equatable {
         }
         .padding(.vertical, HXSpace.xs)
         .frame(minHeight: WorkoutLayout.rowHeight)
-        .onChange(of: focus) { old, _ in
+        .onChange(of: focus) { old, new in
+            if new != nil { viewModel.keepOpen() }
             if let old { commit(old) }
             draft = ""
         }
     }
 
-    /// The round, the lift in a superset, and the quiet line.
-    @ViewBuilder
+    /// The round, the lift in a superset, and the quiet line. One view whether or not it can be tapped, so the name slides up for the answer instead of redrawing.
     private var words: some View {
-        if showsLeft {
-            Button(action: askAgain) { wordsLabel }
-                .buttonStyle(.hxPress(.row))
-                .accessibilityLabel(Text(verbatim: spokenWords))
-                .accessibilityHint(Text(verbatim: "Says how many reps you had left"))
-        } else {
-            wordsLabel
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: spokenWords))
-        }
+        Button(action: askAgain) { wordsLabel }
+            .buttonStyle(.hxPress(.row))
+            .allowsHitTesting(showsLeft)
+            .accessibilityLabel(Text(verbatim: spokenWords))
+            .accessibilityHint(Text(verbatim: showsLeft ? "Says how many reps you had left" : ""))
+            .accessibilityRemoveTraits(showsLeft ? [] : .isButton)
     }
 
     private var spokenWords: String {
@@ -585,6 +607,8 @@ struct WorkoutSetRow: View, Equatable {
                         .fontWeight(showsLeft ? .semibold : nil)
                         .monospacedDigit()
                         .foregroundStyle(showsLeft ? paper.glow : paper.secondaryInk)
+                        .id(showsLeft)
+                        .transition(HXMotion.foldInTransition(reduceMotion: reduceMotion))
                 }
             }
             .lineLimit(1)
@@ -640,7 +664,6 @@ struct WorkoutSetRow: View, Equatable {
             WorkoutCheckMark(done: row.done, size: columns.check, isNext: isNext)
         }
         .buttonStyle(.hxPress(.row))
-        .hxSensoryFeedback(.success, trigger: row.done) { old, new in !old && new }
         .accessibilityLabel(Text(verbatim: row.done ? "\(setName) done" : "Mark \(setName.lowercased()) done"))
     }
 
@@ -656,6 +679,9 @@ struct WorkoutSetRow: View, Equatable {
                     .foregroundStyle(isFocused ? Color.hxTextSecondary : Color.hxTextPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                    // A number that carries from an earlier set rolls down the card, one set after another.
+                    .animation(HXMotion.swap(reduceMotion: reduceMotion)?.delay(Double(index) * HXMotion.rowStagger), value: shown)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
