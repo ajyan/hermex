@@ -93,7 +93,7 @@ struct GoalItemRow: View {
                     ? "\(GoalItemCopy.spoken(row)). \(GoalPips.atRiskSpoken(row))"
                     : GoalItemCopy.spoken(row)))
                 .accessibilityAction(named: Text(verbatim: "Remove last")) {
-                    if !row.items.isEmpty { actions.removeLast() }
+                    if row.canRemoveLast { actions.removeLast() }
                 }
                 Group {
                     if recentDate != nil, draft == nil {
@@ -116,7 +116,7 @@ struct GoalItemRow: View {
         .frame(minHeight: HXSpace.rowCompact)
         .contextMenu {
             Button { actions.removeLast() } label: { Label("Remove last", systemImage: "arrow.uturn.backward") }
-                .disabled(row.items.isEmpty || isPending)
+                .disabled(!row.canRemoveLast || isPending)
         }
     }
 

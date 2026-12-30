@@ -452,16 +452,13 @@ private struct DeckHerPause: ViewModifier {
             .onChange(of: book?.book?.herPaused != nil && book?.isHerPauseHeard == false, initial: true) { _, isUnheard in
                 viewModel.isHerPauseHeard = !isUnheard
             }
+            .onChange(of: book?.book?.herPaused == true, initial: true) { _, isServed in viewModel.isHerPauseServed = isServed }
             // The Mac may have written the deck anew, with something else in her place.
             .onChange(of: book?.book?.herPaused) { before, _ in
                 guard before != nil else { return }
-                Task {
-                    await viewModel.herPauseWasHeard()
-                    // Otherwise they change when the habit card is next on screen.
-                    guard let card = viewModel.cards.first(where: { $0.type == .habits }) else { return }
-                    await HabitReminders.refresh(card: card, answer: viewModel.answer(for: card), deckDate: viewModel.date)
-                }
+                Task { await viewModel.herPauseWasHeard() }
                 Task { await goals.load() }
             }
+            .task(id: viewModel.pausedReminders) { await viewModel.setPausedReminders() }
     }
 }

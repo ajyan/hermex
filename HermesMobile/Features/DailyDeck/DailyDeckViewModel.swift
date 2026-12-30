@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import Observation
 import OSLog
 
@@ -250,11 +251,35 @@ final class DailyDeckViewModel {
     private(set) var isHerPaused = false
     /// The server knows whether they are, so the decks it serves follow his choice.
     var isHerPauseHeard = true
+    /// The Mac serves decks without what is about her.
+    var isHerPauseServed = false
+    /// The deck on screen is one of those.
+    private(set) var isDeckWithoutHer = false
+    /// Its habit card may set reminders: none may be about her.
+    var setsHabitReminders: Bool { !isHerPaused || isDeckWithoutHer }
+
+    /// While paused the card can be gone, or have nothing to show, so its reminders are set from here.
+    func setPausedReminders(center: any HabitReminderCenter = UNUserNotificationCenter.current()) async {
+        guard isHerPaused, isDeckWithoutHer, state == .ready, kind == "morning", date == DailyDeckPaths.day(now()) else { return }
+        guard let card = cards.first(where: { $0.type == .habits }) else { return await HabitReminders.clear(center) }
+        await HabitReminders.refresh(card: card, answer: answer(for: card), deckDate: date, now: now(), center: center)
+    }
+
+    /// Changes when they have to be set again.
+    var pausedReminders: String {
+        guard isHerPaused, isDeckWithoutHer else { return "" }
+        return ([date, kind] + cards.filter { $0.type == .habits }.flatMap(\.habits).map(\.id)).joined(separator: "|")
+    }
+
     /// The cards of this deck the pause hides.
     private var herCards: Set<String> {
         guard isHerPaused else { return [] }
         let hidesWeek = cards.contains { $0.type == .section && $0.isAboutHer }
-        return Set(cards.filter { $0.isAboutHer || (hidesWeek && $0.weekVariant != nil) }.map(\.id))
+        return Set(cards.filter {
+            $0.isAboutHer || (hidesWeek && $0.weekVariant != nil)
+                // Every habit on it was about her.
+                || ($0.type == .habits && $0.habits.isEmpty && $0.question?.isBlank != false)
+        }.map(\.id))
     }
 
     /// The answers that may leave the phone: of a hidden card, only the one already filed, since the server would take
@@ -292,6 +317,7 @@ final class DailyDeckViewModel {
             store.holdDrafts(for: server)
         }
         // The card on screen stays, or the one after it takes its place.
+        isDeckWithoutHer = false
         let onScreen = currentPage?.id, ahead = Set(visiblePages.prefix(index).map(\.id))
         isHerPaused = isPaused
         let visible = visiblePages
@@ -553,7 +579,7 @@ final class DailyDeckViewModel {
             isAwaitingLiveRead = false
         }
         let (date, kind) = (date, kind)
-        let wasHeard = isHerPauseHeard, paused = isHerPaused
+        let wasHeard = isHerPauseHeard, paused = isHerPaused, wasServed = isHerPauseServed
         do {
             guard let workspace = try await resolveWorkspace() else {
                 isAwaitingLiveRead = false
@@ -570,6 +596,7 @@ final class DailyDeckViewModel {
             guard date == self.date, kind == self.kind else { return }
             // Read while the server still had the pause, it lacks them yet.
             if wasHeard, isHerPauseHeard, paused == isHerPaused { mayLackHerCards = false }
+            isDeckWithoutHer = wasServed && isHerPauseServed && paused && isHerPaused
             if inPlace, isOfflineCopy == false, let opened, let shownFiles,
                shownFiles.deck == opened.deck, shownFiles.answers == opened.answers {
                 lastRead = now()
@@ -615,6 +642,7 @@ final class DailyDeckViewModel {
         hasWeekRecord = false
         shownFiles = nil
         lastRead = nil
+        isDeckWithoutHer = false
         show(decoded, inPlace: false)
         isOfflineCopy = offline
         isAwaitingLiveRead = !offline

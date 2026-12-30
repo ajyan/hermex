@@ -55,13 +55,16 @@ enum GoalCheckInEdit {
         var row = goal.week.commitments[i]
         if n > 0 {
             row.items.append(GoalItem(date: date, note: note))
+            row.isLastItemHidden = false
         } else if n < 0 {
-            guard !row.items.isEmpty else { return }
+            guard row.canRemoveLast else { return }
             row.items.removeLast()
+            // Which of the rest is the latest, only the server knows.
+            row.isLastItemHidden = row.hiddenItems > 0
         } else {
             return
         }
-        row.done = row.items.count
+        row.done = row.items.count + row.hiddenItems
         row.remaining = max(0, row.target - row.done)
         row.hit = row.done >= row.target
         goal.week.commitments[i] = row

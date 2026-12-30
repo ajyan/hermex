@@ -1001,7 +1001,8 @@ struct DeckCardView: View {
         // His reminders, rebuilt from today's card whenever it shows or the plan's words or time change.
         let answer = viewModel.answer(for: card)
         Color.clear.frame(height: 0)
-            .task(id: "\(viewModel.date)|\(answer?.time ?? "")|\(answer?.text ?? "")") {
+            .task(id: "\(viewModel.date)|\(answer?.time ?? "")|\(answer?.text ?? "")|\(viewModel.setsHabitReminders)") {
+                guard viewModel.setsHabitReminders else { return }
                 await HabitReminders.refresh(card: card, answer: answer, deckDate: viewModel.date)
             }
     }

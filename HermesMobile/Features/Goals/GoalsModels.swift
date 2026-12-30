@@ -174,6 +174,11 @@ struct GoalCommitmentProgress: Decodable, Hashable, Sendable, Identifiable {
     var sourceDays: [String]
     /// The counted items of an item row, oldest first.
     var items: [GoalItem]
+    /// The items left out for being about her still count.
+    var hiddenItems = 0
+    var isLastItemHidden = false
+    /// The server takes off the latest, and he isn't asked about one he can't see.
+    var canRemoveLast: Bool { !items.isEmpty && !isLastItemHidden }
     /// A day row's Mon–Sun as the Brief draws it (`DeckDot` states); empty for an item row, or
     /// from a server that doesn't send it.
     var weekDays: [DeckDay]
@@ -221,6 +226,8 @@ struct GoalCommitmentProgress: Decodable, Hashable, Sendable, Identifiable {
         source = c.optional(String.self, .source)
         sourceDays = c.optional([String].self, .sourceDays) ?? []
         items = c.lossy(GoalItem.self, .items)
+        let marks = c.optional([GoalMark].self, .items) ?? []
+        (hiddenItems, isLastItemHidden) = (marks.filter(\.isAboutHer).count, marks.last?.isAboutHer == true)
         weekDays = c.lossy(DeckDay.self, .weekDays)
         lastWeek = c.optional(GoalLastWeek.self, .lastWeek)
     }

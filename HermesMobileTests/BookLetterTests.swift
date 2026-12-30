@@ -684,6 +684,101 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(model.draft(on: .us)?.text, "On the")
     }
 
+    /// Put away under one question, and finished once another has his answer: each keeps its own.
+    func testAnAnswerFinishedAfterAnotherKeepsItsOwnQuestion() async throws {
+        let cards = server.book.cards
+        let model = await launch()
+        try XCTUnwrap(model.draft(on: .question)).text = "I told"
+        try XCTUnwrap(model.draft(on: .us)).text = "On the stairs"
+        server.book.cards?[0].question = "What waited outside?"
+        server.book.cards?[1].question = "What did you cook?"
+        await model.pauseHer(true)
+        for (page, words) in [(BookPageKind.question, "Snow"), (.us, "Soup")] {
+            let draft = try XCTUnwrap(model.draft(on: page))
+            draft.text = words
+            await model.finish(draft)
+        }
+        server.book.cards = cards
+        await model.pauseHer(false)
+        let late = try XCTUnwrap(model.draft(on: .question))
+        XCTAssertEqual(late.text, "I told")
+        late.text = "I told her"
+        await model.finish(late)
+        await model.finish(try XCTUnwrap(model.draft(on: .us)))
+
+        let answers = try XCTUnwrap(server.stored[today]).answers
+        let question = answers.first { $0.card == "question" }
+        XCTAssertEqual(question?.text, "Snow")
+        XCTAssertEqual(question?.question, "What waited outside?")
+        XCTAssertEqual(answers.first { $0.card == "line" }?.lines?.map(\.text), ["I told her"], "a line of its own, and never one of the Us page")
+        let us = answers.first { $0.card == "us" }
+        XCTAssertEqual(us?.question, "What did you cook?")
+        XCTAssertEqual(us?.text, "Soup\n\nWhat made you laugh?\nOn the stairs", "a private page keeps it to itself, with its question")
+        XCTAssertFalse(model.isWriting)
+        XCTAssertTrue(store.drafts(for: home).isEmpty)
+    }
+
+    /// The same for a follow-up.
+    func testAFollowUpFinishedAfterAnotherKeepsItsOwnQuestion() async throws {
+        let model = await launch()
+        XCTAssertTrue(model.keep(on: today) {
+            $0.change("question") { $0.text = "Snow"; $0.followUp = .init(question: "Was it deep?", text: "Knee deep") }
+        })
+        await model.finish(BookModel.Draft(page: .followUp, date: today, question: "Would she like that?", text: "She would"))
+        XCTAssertEqual(model.day.answers["question"]?.followUp, .init(question: "Was it deep?", text: "Knee deep"))
+        XCTAssertEqual(model.quickLines.map(\.text), ["She would"])
+        let line = try XCTUnwrap(model.quickLines.first)
+        XCTAssertEqual(line.at, "07:20")
+    }
+
+    /// The app stopped, or a write failed, between the two files: the copy left in one never comes back once he is done.
+    func testACopyLeftBehindDoesNotReturn() async throws {
+        var model = await launch()
+        try XCTUnwrap(model.draft(on: .question)).text = "I told"
+        server.book.cards?[0].question = "What waited outside?"
+        await model.pauseHer(true)
+        let kept = store.putAway(for: home)
+        XCTAssertEqual(kept.count, 1)
+        await model.pauseHer(false)
+        model.keepDrafts()
+        XCTAssertTrue(store.putAway(for: home).isEmpty)
+        // As if that last removal had failed.
+        try store.changePutAway(for: home) { $0 = kept }
+        model = await launch()
+        XCTAssertEqual(model.questionDraft?.text, "I told")
+        XCTAssertTrue(store.putAway(for: home).isEmpty, "skipped, so removed")
+
+        // And it fails while the app is open, and he goes on writing.
+        try store.changePutAway(for: home) { $0 = kept }
+        let draft = try XCTUnwrap(model.questionDraft)
+        draft.text = "I told her"
+        await model.finish(draft)
+        model = await launch()
+        XCTAssertFalse(model.isWriting)
+        XCTAssertTrue(model.putAway.isEmpty)
+    }
+
+    func testFinishedWordsNeverReturnAsUnfinished() async throws {
+        var model = await launch()
+        XCTAssertTrue(model.keep(on: today) {
+            $0.change("question") { $0.text = "Snow\n\nI told her"; $0.question = "What waited?" }
+            $0.change("line") { $0.lines = [BookLine(id: "l1", at: "07:20", text: "On the stairs")] }
+        })
+        func copy(_ page: BookPageKind, _ text: String, line: String) -> BookStore.PutAway {
+            .init(page: page.rawValue, draft: BookModel.Draft(page: page, date: today, line: line, question: "What waited?", text: text).saved)
+        }
+        try store.changePutAway(for: home) {
+            $0 = [copy(.question, "I told her", line: "a"), copy(.us, "On the stairs", line: "l1"), copy(.us, "Not done", line: "b")]
+        }
+        try store.save(BookModel.Draft(page: .question, date: today, line: "l1", question: "Old?", text: "On the stairs ").saved, on: .question, for: home)
+        model = await launch()
+        XCTAssertEqual(model.draft(on: .us)?.text, "Not done")
+        XCTAssertTrue(model.putAway.isEmpty)
+        XCTAssertTrue(store.putAway(for: home).isEmpty)
+        XCTAssertNil(model.draft(on: .question))
+        XCTAssertNil(store.drafts(for: home)["question"])
+    }
+
     /// Paused on the Mac while the field is in his hands: it is never taken from under them.
     func testAFieldInHisHandsStaysThroughThePause() async throws {
         let model = await launch()

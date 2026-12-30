@@ -212,6 +212,10 @@ struct ChatShellView: View {
             .onChange(of: book.book?.herPaused) { before, _ in
                 if before != nil { Task { await GoalsWidgetSync.herPauseChanged(server: server) } }
             }
+            .task(id: [book.isHerPaused, book.isHerPauseHeard, scenePhase == .active]) {
+                let client = APIClientDailyDeckAdapter(apiClient: APIClient(baseURL: server))
+                await HabitHerPause(server: server, client: client).follow(isPaused: book.isHerPaused, isHeard: book.isHerPauseHeard)
+            }
             .task { await feedbackAvailability.check() }
             .task { await prefetchBrief() }
             .task { await recoverMockProfileIfNeeded() }

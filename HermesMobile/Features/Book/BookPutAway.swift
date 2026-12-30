@@ -39,7 +39,7 @@ extension BookModel {
             putAway.removeAll { $0 === draft }
             drafts[draft.page] = draft
             guard (try? store.save(draft.saved, on: draft.page, for: server)) != nil else { continue }
-            try? store.changePutAway(for: server) { $0.removeAll { $0.draft.line == draft.line } }
+            dropCopies(of: [draft])
         }
     }
 
@@ -71,12 +71,69 @@ extension BookModel {
         }
     }
 
-    /// As they were when the app closed. One that came back to its page just before is there already.
+    /// Removes what the file still has of words that are on their page, or done.
+    func dropCopies(of gone: [Draft]) {
+        let lines = Set(gone.map(\.line)).subtracting(putAway.map(\.line))
+        guard !lines.isEmpty else { return }
+        try? store.changePutAway(for: server) { $0.removeAll { lines.contains($0.draft.line ?? "") } }
+    }
+
+    /// As they were when the app closed. The app may have stopped between the two files, so one that is on its page, or
+    /// finished, is only a copy, and goes.
     func restorePutAway() {
         for kept in store.putAway(for: server) {
-            guard let page = BookPageKind(rawValue: kept.page), drafts[page]?.line != kept.draft.line,
-                  !putAway.contains(where: { $0.line == kept.draft.line }) else { continue }
-            putAway.append(restored(kept.draft, on: page))
+            guard let page = BookPageKind(rawValue: kept.page), !putAway.contains(where: { $0.line == kept.draft.line }) else { continue }
+            let draft = restored(kept.draft, on: page)
+            if drafts[page]?.line == draft.line || isFinished(draft) { dropCopies(of: [draft]) } else { putAway.append(draft) }
         }
+    }
+}
+
+/// Words finished after another question has had its answer.
+extension BookModel {
+    /// Puts a page's words in the day. An answer has one question. Words for another become a line of their own, but a
+    /// private page keeps them to itself, under theirs.
+    func file(_ draft: Draft, _ text: String, in answers: inout BookAnswers) {
+        guard let card = draft.page.card else { return }
+        let answer = answers[card], original = draft.original ?? "", isFollowUp = draft.page == .followUp
+        let there = isFollowUp ? answer?.followUp?.text ?? "" : answer?.text ?? ""
+        let asked = isFollowUp ? answer?.followUp?.question : answer?.question
+        let isForAnother = !there.isBlank && there != original && draft.question?.isBlank == false
+            && asked?.isBlank == false && asked != draft.question
+        var (words, question) = (text, draft.question ?? asked)
+        if isForAnother {
+            // Taking back words that aren't there takes out nothing.
+            guard !text.isBlank else { return }
+            guard BookAnswers.ownFiles.contains(card) else {
+                let line = BookLine(id: draft.line, at: draft.at ?? minute(of: now()), text: text)
+                answers.change("line") { $0.lines = ($0.lines ?? []).filter { $0.id != line.id } + [line] }
+                return
+            }
+            (words, question) = (Self.underItsQuestion(draft, text), asked)
+        }
+        words = BookMerge.text(mine: words, saved: there, confirmed: original)
+        answers.change(card) {
+            if isFollowUp {
+                var followUp = $0.followUp ?? .init()
+                (followUp.text, followUp.question) = (words, question)
+                $0.followUp = followUp
+            } else {
+                ($0.text, $0.question) = (words, question)
+            }
+        }
+    }
+
+    private static func underItsQuestion(_ draft: Draft, _ text: String) -> String { "\(draft.question ?? "")\n\(text)" }
+
+    /// The day has these words: the app stopped before it let go of the draft.
+    func isFinished(_ draft: Draft) -> Bool {
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let answers = store.answers(for: server, date: draft.date) else { return false }
+        if answers["line"]?.lines?.contains(where: { $0.id == draft.line && $0.text == text }) == true { return true }
+        guard draft.page != .close, let there = Self.words(on: draft.page, in: answers) else { return false }
+        if there == text { return true }
+        // Beside others. An edit that takes a paragraph out leaves the rest there too, and isn't done.
+        guard draft.original?.isBlank != false else { return false }
+        return [text, Self.underItsQuestion(draft, text)].contains { "\n\n\(there)\n\n".contains("\n\n\($0)\n\n") }
     }
 }

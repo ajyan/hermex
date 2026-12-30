@@ -131,6 +131,36 @@ final class GoalsHerPauseTests: XCTestCase {
         XCTAssertTrue(isSaved)
     }
 
+    /// A note about her hides alone: its commitment keeps its count and its +1, and what he can't see can't be taken off.
+    func testANoteAboutHerHidesAlone() throws {
+        var outreach = row("outreach", "Outreach")
+        outreach.merge(["unit": "item", "done": 3, "target": 5, "items": [
+            ["date": "2030-01-14", "note": "Acme"], ["date": "2030-01-14"], ["date": "2030-01-14", "note": "Her school", "about_her": true],
+        ]]) { $1 }
+        var goal = try decode(GoalSummary.self, ["slug": "home", "week": ["commitments": [outreach]]])
+        func shown() throws -> GoalCommitmentProgress { try XCTUnwrap(goal.week.commitments.first) }
+        XCTAssertEqual(GoalItemCopy.noteLine(try shown()), "Acme")
+        XCTAssertEqual(try shown().done, 3)
+        XCTAssertFalse(try shown().canRemoveLast)
+        GoalCheckInEdit.addItem(1, note: "Pond", to: "outreach", on: "2030-01-14", in: &goal)
+        XCTAssertEqual(try shown().done, 4)
+        XCTAssertTrue(try shown().canRemoveLast)
+        GoalCheckInEdit.addItem(-1, note: nil, to: "outreach", on: "2030-01-14", in: &goal)
+        XCTAssertEqual(try shown().done, 3)
+        XCTAssertFalse(try shown().canRemoveLast)
+    }
+
+    func testAMarkedHeadlineIsLeftOut() throws {
+        let plain: [String: Any] = ["value": "40", "label": "letters to her"]
+        let marked = plain.merging(["about_her": true]) { $1 }
+        for (headline, isShown) in [(plain, true), (marked, false)] {
+            let row = try decode(GoalFinishedSummary.self, ["slug": "old", "title": "Write more", "headline": headline])
+            XCTAssertEqual(row.title, "Write more")
+            XCTAssertEqual(row.headline != nil, isShown)
+            XCTAssertEqual(try decode(GoalRecord.self, ["slug": "old", "headline": headline]).headline != nil, isShown)
+        }
+    }
+
     /// Each save made from a reading of a paused server says so, though he may have resumed since.
     func testEachSaveSaysItsReadingWasPaused() async throws {
         for paused in [true, false] {

@@ -91,7 +91,7 @@ struct GoalFinishedSummary: Decodable, Hashable, Sendable, Identifiable {
         finished = c.string(.finished)
         days = c.int(.days)
         shown = c.int(.shown)
-        headline = c.optional(GoalHeadline.self, .headline)
+        headline = c.optional(GoalUnmarked<GoalHeadline>.self, .headline)?.value
         milestones = c.int(.milestones)
         milestonesOnTime = c.int(.milestonesOnTime)
         race = c.optional(GoalFinishedRace.self, .race)
@@ -367,7 +367,7 @@ struct GoalRecord: Decodable, Hashable, Sendable {
         checks = c.lossy(GoalCheckTally.self, .checks)
         runs = c.optional(GoalRuns.self, .runs)
         heatmap = c.lossy(GoalHeatDay.self, .heatmap)
-        headline = c.optional(GoalHeadline.self, .headline)
+        headline = c.optional(GoalUnmarked<GoalHeadline>.self, .headline)?.value
         story = c.lossy(GoalStoryMoment.self, .story)
     }
 }

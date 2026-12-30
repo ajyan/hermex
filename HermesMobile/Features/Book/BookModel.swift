@@ -44,7 +44,7 @@ final class BookModel {
     @ObservationIgnored let store: BookStore
     @ObservationIgnored private let settings: BookSettings
     @ObservationIgnored private let calendar: Calendar
-    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let now: () -> Date
     @ObservationIgnored let wait: (Duration) async throws -> Void
 
     init(
@@ -232,7 +232,7 @@ final class BookModel {
     /// What he has saved on a page today.
     func words(on page: BookPageKind) -> String { Self.words(on: page, in: day.answers) ?? "" }
 
-    private static func words(on page: BookPageKind, in answers: BookAnswers?) -> String? {
+    static func words(on page: BookPageKind, in answers: BookAnswers?) -> String? {
         guard let answer = page.card.flatMap({ answers?[$0] }) else { return nil }
         return page == .followUp ? answer.followUp?.text : answer.text
     }
@@ -327,6 +327,7 @@ final class BookModel {
     }
 
     func stopWriting(on page: BookPageKind) {
+        if let draft = drafts[page] { dropCopies(of: [draft]) }
         drafts[page] = nil
         try? store.save(nil, on: page, for: server)
         offerFields()
@@ -340,19 +341,7 @@ final class BookModel {
         let isFirstAnswer = draft.page == .question && draft.date == date && !text.isBlank && questionStage == .asking
         let kept = keep(on: draft.date) { answers in
             guard draft.page == .close else {
-                guard let card = draft.page.card else { return }
-                answers.change(card) {
-                    guard draft.page != .followUp else {
-                        var followUp = $0.followUp ?? .init()
-                        followUp.text = BookMerge.text(mine: text, saved: followUp.text, confirmed: original)
-                        followUp.question = draft.question ?? followUp.question
-                        $0.followUp = followUp
-                        return
-                    }
-                    $0.text = BookMerge.text(mine: text, saved: $0.text, confirmed: original)
-                    $0.question = draft.question ?? $0.question
-                }
-                return
+                return file(draft, text, in: &answers)
             }
             answers.change("line") { answer in
                 var lines = answer.lines ?? []
@@ -384,6 +373,8 @@ final class BookModel {
             for (page, draft) in drafts {
                 try store.save(draft.hasChanges && !draft.text.isBlank ? draft.saved : nil, on: page, for: server)
             }
+            // One that is back on its page and couldn't be removed then.
+            if isOpen { dropCopies(of: Array(drafts.values)) }
             couldNotKeep = !isKept
         } catch {
             couldNotKeep = true
@@ -425,10 +416,12 @@ final class BookModel {
             guard let page = BookPageKind(rawValue: name), drafts[page] == nil else { continue }
             let draft = restored(saved, on: page)
             // The app may have stopped between keeping the words and clearing the draft.
-            let there = store.answers(for: server, date: draft.date)
-            let isKept = page == .close ? there?["line"]?.lines?.contains { $0.id == draft.line && $0.text == draft.text } == true
-                : Self.words(on: page, in: there) == draft.text
-            if isKept { try? store.save(nil, on: page, for: server) } else { drafts[page] = draft }
+            if isFinished(draft) {
+                try? store.save(nil, on: page, for: server)
+                dropCopies(of: [draft])
+            } else {
+                drafts[page] = draft
+            }
         }
         restorePutAway()
     }
@@ -476,7 +469,7 @@ final class BookModel {
         if !line.isBlank, let draft, draft.original == "", !draft.isWriting { drafts[.oneLine] = nil }
     }
 
-    private func minute(of moment: Date) -> String {
+    func minute(of moment: Date) -> String {
         let time = calendar.dateComponents([.hour, .minute], from: moment)
         return String(format: "%02d:%02d", time.hour ?? 0, time.minute ?? 0)
     }

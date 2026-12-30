@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import HermesMobile
 
@@ -96,6 +97,121 @@ final class DeckPauseTests: XCTestCase {
             XCTAssertEqual(sent(resumed), ["her": "The first snow.", "a": "The walk held."], kind)
             XCTAssertEqual(store.answers(for: server, date: day, kind: kind), [:], "\(kind): now the Mac has them")
         }
+    }
+
+    // MARK: Habit reminders
+
+    private func habitDeck(_ habits: [String]?, _ day: String? = nil) -> String {
+        let rows = (habits ?? []).map { #"{"id":"\#($0)","label":"\#($0)","remind":"19:00"}"# }.joined(separator: ",")
+        let ask = habits.flatMap(\.first).map { #","ask_habit":"\#($0)""# } ?? ""
+        let card = habits == nil ? "" : #"{"id":"habits","type":"habits","habits":[\#(rows)]\#(ask)},"#
+        return #"{"version":1,"date":"\#(day ?? self.day)","kind":"morning","cards":[\#(card){"id":"a","type":"reflect","question":"What held?"}]}"#
+    }
+
+    private var nineAM: Date { Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 4, hour: 9))! }
+
+    /// Pausing takes every habit reminder at once, wherever he is; the ones that aren't about her come back once the Mac
+    /// serves a card without her, and all of them when he resumes.
+    @MainActor
+    func testHabitRemindersFollowThePause() async {
+        let center = FakeReminderCenter(["habits.remind.read", "habits.remind.walk", "habits.start.later", "dailyBrief"])
+        let client = mac(paused: false), path = DailyDeckPaths.deck(date: day, kind: "morning")
+        client.files[path] = habitDeck(["read", "walk"])
+        store.setSession("s1", for: server, date: day)
+        var answer = DeckAnswer(card: "habits")
+        answer.time = "18:00"
+        store.setAnswers(["habits": answer], for: server, date: day, kind: "morning")
+        let keeper = HabitHerPause(server: server, client: client, store: store, defaults: defaults, center: center, now: { self.nineAM })
+
+        await keeper.follow(isPaused: false, isHeard: true)
+        XCTAssertEqual(center.ids.count, 4, "not paused, nothing changes")
+        XCTAssertTrue(client.readPaths.isEmpty)
+
+        await keeper.follow(isPaused: true, isHeard: false)
+        XCTAssertEqual(center.ids, ["dailyBrief"], "at once, before the Mac has heard")
+        client.files[path] = habitDeck(["walk"])
+        await keeper.follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(center.ids, ["dailyBrief", "habits.remind.walk", "habits.start.\(day)"])
+        let reads = client.readPaths.count
+        await keeper.follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(client.readPaths.count, reads, "once")
+
+        client.files[path] = habitDeck(["read", "walk"])
+        await keeper.follow(isPaused: false, isHeard: false)
+        XCTAssertEqual(client.readPaths.count, reads, "the Mac still serves the card without her")
+        await keeper.follow(isPaused: false, isHeard: true)
+        XCTAssertEqual(center.ids, ["dailyBrief", "habits.remind.read", "habits.remind.walk", "habits.start.\(day)"])
+
+        await keeper.follow(isPaused: true, isHeard: false)
+        XCTAssertEqual(center.ids, ["dailyBrief"], "and again")
+        for habits in [[], nil] as [[String]?] {
+            client.files[path] = habitDeck(habits)
+            await center.schedule(UNNotificationRequest(identifier: "habits.remind.read", content: .init(), trigger: nil))
+            await keeper.follow(isPaused: true, isHeard: true)
+            XCTAssertEqual(center.ids, ["dailyBrief"], "no habits, or no card")
+            await keeper.follow(isPaused: false, isHeard: false)
+            await keeper.follow(isPaused: true, isHeard: false)
+        }
+    }
+
+    /// Out of reach, they stay away until the card can be read. Another server's choice is its own.
+    @MainActor
+    func testHabitRemindersWaitForTheCard() async {
+        let center = FakeReminderCenter(["habits.remind.read"])
+        let client = mac(paused: true)
+        store.setSession("s1", for: server, date: day)
+        client.vanished = ["s1"]
+        client.files[DailyDeckPaths.deck(date: day, kind: "morning")] = habitDeck(["walk"])
+        func keeper(_ server: URL) -> HabitHerPause {
+            HabitHerPause(server: server, client: client, store: store, defaults: defaults, center: center, now: { self.nineAM })
+        }
+        await keeper(server).follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(center.ids, [])
+        client.vanished = []
+        await keeper(server).follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(center.ids, ["habits.remind.walk"])
+
+        await keeper(otherServer).follow(isPaused: false, isHeard: true)
+        await center.schedule(UNNotificationRequest(identifier: "habits.remind.read", content: .init(), trigger: nil))
+        await keeper(server).follow(isPaused: true, isHeard: true)
+        XCTAssertEqual(center.ids, ["habits.remind.walk"], "set on the other server, where nothing is paused")
+    }
+
+    /// The deck on screen sets them only from a card the Mac served without her, also when that card is empty or gone.
+    @MainActor
+    func testTheDeckOnScreenSetsNoneAboutHer() async throws {
+        let path = DailyDeckPaths.deck(date: day, kind: "morning")
+        let client = mac(paused: false)
+        client.files[path] = habitDeck(["read", "walk"])
+        let model = await open(client)
+        XCTAssertTrue(model.setsHabitReminders)
+        let center = FakeReminderCenter(["habits.remind.read"])
+        await model.setPausedReminders(center: center)
+        XCTAssertEqual(center.ids, ["habits.remind.read"], "not paused, only the card sets them")
+
+        model.pauseHer(true)
+        XCTAssertFalse(model.setsHabitReminders, "this card may have hers")
+        await model.reload()
+        XCTAssertFalse(model.setsHabitReminders, "and so may one from before the Mac had heard")
+        model.isHerPauseServed = true
+        client.files[path] = habitDeck([])
+        await model.reload()
+        XCTAssertTrue(model.setsHabitReminders)
+        XCTAssertFalse(model.visiblePages.contains { $0.id.contains("habits") }, "nothing on it to show")
+        await model.setPausedReminders(center: center)
+        XCTAssertEqual(center.ids, [])
+
+        client.files[path] = habitDeck(["walk"])
+        await model.reload()
+        XCTAssertTrue(model.visiblePages.contains { $0.id.contains("habits") })
+        await model.setPausedReminders(center: center)
+        XCTAssertEqual(center.ids, ["habits.remind.walk"])
+        client.files[path] = habitDeck(nil)
+        await model.reload()
+        await model.setPausedReminders(center: center)
+        XCTAssertEqual(center.ids, [], "no card at all")
+        model.pauseHer(false)
+        XCTAssertTrue(model.setsHabitReminders)
     }
 
     /// The same in one sitting: the deck is read again once the Mac has the pause, and again when he resumes.
@@ -311,4 +427,16 @@ final class DeckPauseTests: XCTestCase {
         _ = await model.file()
         XCTAssertEqual(sent(client), ["her": "The first snow.", "a": "The long walk held."])
     }
+}
+
+/// Holds what is pending, by id.
+private final class FakeReminderCenter: HabitReminderCenter {
+    private var pending: Set<String>
+    var ids: [String] { pending.sorted() }
+
+    init(_ ids: [String]) { pending = Set(ids) }
+
+    func pendingIDs() async -> [String] { ids }
+    func remove(_ ids: [String]) { pending.subtract(ids) }
+    func schedule(_ request: UNNotificationRequest) async { pending.insert(request.identifier) }
 }
