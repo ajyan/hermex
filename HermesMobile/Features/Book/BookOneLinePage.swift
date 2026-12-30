@@ -44,7 +44,7 @@ struct BookOneLinePage: View {
     private func kept(_ moment: BookMoment) -> some View {
         VStack(alignment: .leading, spacing: HXSpace.sm) {
             BookKeptWords(
-                text: model.line, isFirst: true, palette: moment.palette, wasLeftAsItIs: model.wasLeftAsItIs("line"),
+                text: model.line, isFirst: true, palette: moment.palette, leftAsItIs: model.leftAsItIs("line"),
                 talk: { talk(model.line) },
                 edit: { model.write(on: .oneLine) }, delete: { Task { await model.finish(.oneLine, text: "") } }
             )

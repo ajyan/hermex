@@ -152,9 +152,10 @@ enum GoalIntentCheckIns {
                 ? .item(slug: slug, date: home.today, asOf: home.today, id: commitment, n: 1, note: nil)
                 : .commitment(slug: slug, date: home.today, asOf: home.today, id: commitment, status: status)
             do {
-                let result = try await client.checkIn(request, clientID: UUID().uuidString)
-                home.goals[g] = result.goal
+                let result = try await client.checkIn(request.read(whilePaused: home.isHerPaused), clientID: UUID().uuidString)
+                if result.goal.isAboutHer { home.goals.remove(at: g) } else { home.goals[g] = result.goal }
                 home.streak = result.streak
+                if result.isHerPaused { home.isHerPaused = true }
                 if let onSaved { onSaved(server, home) } else { GoalsWidgetSync.update(server: server, home: home) }
                 return spoken(row, status: status)
             } catch {

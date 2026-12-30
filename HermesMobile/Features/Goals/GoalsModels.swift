@@ -22,8 +22,62 @@ private extension KeyedDecodingContainer {
         try? decodeIfPresent(Value.self, forKey: key)
     }
 
+    /// What there is to show: neither a row that makes no sense, nor one about her (`GoalMark`).
     func lossy<Value: Decodable>(_ type: Value.Type, _ key: Key) -> [Value] {
-        ((try? decodeIfPresent([PrepLossy<Value>].self, forKey: key)) ?? []).compactMap(\.value)
+        ((try? decodeIfPresent([GoalUnmarked<Value>].self, forKey: key)) ?? []).compactMap(\.value)
+    }
+
+    /// The ids of the rows left out for being about her.
+    func hiddenIDs(_ key: Key) -> [String] {
+        ((try? decodeIfPresent([PrepLossy<GoalMark>].self, forKey: key)) ?? []).compactMap(\.value).filter(\.isAboutHer).map(\.id)
+    }
+}
+
+/// An answer read while pages about her are paused says so with `her_paused: true`, and leaves out what is about her. A
+/// save built from one sends that back (`echo`), so the server keeps what this screen never had, though he has resumed.
+enum GoalHerPause {
+    private enum CodingKeys: String, CodingKey { case herPaused = "her_paused" }
+
+    static func wasOn(_ decoder: Decoder) -> Bool {
+        (try? decoder.container(keyedBy: CodingKeys.self))?.bool(.herPaused) ?? false
+    }
+
+    /// Nothing when it wasn't, as before.
+    static func echo(_ wasOn: Bool, to encoder: Encoder) throws {
+        guard wasOn else { return }
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(true, forKey: .herPaused)
+    }
+}
+
+/// While pages about her are paused, the server marks what is about her with `about_her`: a goal, whole, or any row in
+/// one (a cue about her marks its commitment). `her_fields` names a goal's prose that is, which reads as empty. None of
+/// it is decoded, so no screen, widget, reminder or Siri has it, nothing counts it as missed, and it is all back with the
+/// first answer after he resumes. Not paused, nothing is marked.
+struct GoalMark: Decodable {
+    let id: String
+    let isAboutHer: Bool
+    let fields: Set<String>
+
+    private enum CodingKeys: String, CodingKey { case id, aboutHer = "about_her", fields = "her_fields" }
+
+    /// The text of a prose field, or nothing when it is about her.
+    func shown(_ field: CodingKey, _ text: String) -> String { fields.contains(field.stringValue) ? "" : text }
+
+    init(from decoder: Decoder) {
+        let c = try? decoder.container(keyedBy: CodingKeys.self)
+        id = c?.string(.id) ?? ""
+        isAboutHer = c?.bool(.aboutHer) ?? false
+        fields = Set(c?.optional([String].self, .fields) ?? [])
+    }
+}
+
+/// One row of a list; nil when it makes no sense or is about her.
+struct GoalUnmarked<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws {
+        value = GoalMark(from: decoder).isAboutHer ? nil : try? Value(from: decoder)
     }
 }
 
@@ -197,6 +251,8 @@ struct GoalWeek: Decodable, Hashable, Sendable {
     var commitments: [GoalCommitmentProgress] = []
     /// Monday to Sunday: each day's best check-in across commitments.
     var days: [GoalHeatDay] = []
+    /// The commitments left out for being about her, by id.
+    fileprivate var hidden: [String] = []
 
     private enum CodingKeys: String, CodingKey { case start, end, commitments, days }
 
@@ -207,6 +263,7 @@ struct GoalWeek: Decodable, Hashable, Sendable {
         start = c.string(.start)
         end = c.string(.end)
         commitments = c.lossy(GoalCommitmentProgress.self, .commitments)
+        hidden = c.hiddenIDs(.commitments)
         days = c.lossy(GoalHeatDay.self, .days)
     }
 }
@@ -275,6 +332,13 @@ struct GoalFlags: Decodable, Hashable, Sendable {
         escalations = c.lossy(GoalEscalation.self, .escalations)
         unlockReady = c.lossy(GoalUnlock.self, .unlockReady)
     }
+
+    /// Says nothing about what is hidden.
+    fileprivate mutating func leaveOut(commitments: [String], checks: [String]) {
+        missTwice.removeAll(where: commitments.contains)
+        escalations.removeAll { checks.contains($0.check) }
+        unlockReady.removeAll { commitments.contains($0.after) || commitments.contains($0.id) }
+    }
 }
 
 /// A personal goal as the Goals home and a check-in response show it.
@@ -301,6 +365,8 @@ struct GoalSummary: Decodable, Hashable, Sendable, Identifiable {
     var sourceErrors: [String]
     /// The last milestone (else the deadline) is due: time to ask "I finished?".
     var finishDue: Bool
+    /// The whole goal is about her, and hides. A list has none; an answer about one goal can.
+    let isAboutHer: Bool
 
     var id: String { slug }
 
@@ -318,17 +384,22 @@ struct GoalSummary: Decodable, Hashable, Sendable, Identifiable {
         status = c.string(.status)
         deadline = c.optional(String.self, .deadline)
         daysLeft = c.optional(Int.self, .daysLeft)
-        identity = c.string(.identity)
+        let mark = GoalMark(from: decoder)
+        isAboutHer = mark.isAboutHer
+        identity = mark.shown(CodingKeys.identity, c.string(.identity))
         color = c.string(.color)
         icon = c.string(.icon)
-        nextMilestone = c.optional(GoalMilestone.self, .nextMilestone)
+        let hidesMilestone = c.optional(GoalMark.self, .nextMilestone)?.isAboutHer == true
+        nextMilestone = hidesMilestone ? nil : c.optional(GoalMilestone.self, .nextMilestone)
         week = c.optional(GoalWeek.self, .week) ?? GoalWeek()
         dailyChecks = c.lossy(GoalDailyCheck.self, .dailyChecks)
         flags = c.optional(GoalFlags.self, .flags) ?? GoalFlags()
+        flags.leaveOut(commitments: week.hidden, checks: c.hiddenIDs(.dailyChecks))
         confirmedStarts = c.optional([String].self, .confirmedStarts) ?? []
         weekPending = c.optional(String.self, .weekPending)
         sourceErrors = c.optional([String].self, .sourceErrors) ?? []
-        finishDue = c.bool(.finishDue)
+        // The question names the milestone.
+        finishDue = c.bool(.finishDue) && !hidesMilestone
     }
 }
 
@@ -375,6 +446,8 @@ struct GoalsHome: Decodable, Hashable, Sendable {
     let errors: [GoalLoadError]
     /// Achieved goals, newest finish first.
     let finished: [GoalFinishedSummary]
+    /// Read while pages about her are paused (`GoalHerPause`).
+    var isHerPaused = false
 
     private enum CodingKeys: String, CodingKey {
         case today, yesterday, streak, goals, errors, finished, agentGoals = "agent_goals"
@@ -389,6 +462,7 @@ struct GoalsHome: Decodable, Hashable, Sendable {
         agentGoals = c.lossy(AgentGoalSummary.self, .agentGoals)
         errors = c.lossy(GoalLoadError.self, .errors)
         finished = c.lossy(GoalFinishedSummary.self, .finished)
+        isHerPaused = GoalHerPause.wasOn(decoder)
     }
 }
 
@@ -475,26 +549,34 @@ struct GoalDetail: Decodable, Hashable, Sendable {
     let today: String
     let yesterday: String
     var streak: GoalStreak
+    /// Read while pages about her are paused (`GoalHerPause`).
+    var isHerPaused = false
 
     private enum CodingKeys: String, CodingKey {
         case why, obstacle, objective, milestones, consistency, heatmap, today, yesterday, streak
-        case notTheGoal = "not_the_goal", doneWhen = "done_when", checkHistory = "check_history"
+        case notTheGoal = "not_the_goal", doneWhen = "done_when", checkHistory = "check_history", dailyChecks = "daily_checks"
     }
 
     init(from decoder: Decoder) throws {
         summary = try GoalSummary(from: decoder)
+        isHerPaused = GoalHerPause.wasOn(decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        why = c.string(.why)
-        notTheGoal = c.string(.notTheGoal)
-        obstacle = c.string(.obstacle)
-        objective = c.string(.objective)
+        let mark = GoalMark(from: decoder)
+        why = mark.shown(CodingKeys.why, c.string(.why))
+        notTheGoal = mark.shown(CodingKeys.notTheGoal, c.string(.notTheGoal))
+        obstacle = mark.shown(CodingKeys.obstacle, c.string(.obstacle))
+        objective = mark.shown(CodingKeys.objective, c.string(.objective))
         doneWhen = c.lossy(GoalDoneWhen.self, .doneWhen)
         milestones = c.lossy(GoalMilestone.self, .milestones)
+        // The question to finish names the last one.
+        if c.optional([GoalMark].self, .milestones)?.last?.isAboutHer == true { summary.finishDue = false }
         consistency = c.optional(GoalConsistency.self, .consistency) ?? GoalConsistency()
         heatmap = c.lossy(GoalHeatDay.self, .heatmap)
         // One bad day (or one bad check's list) drops alone, never the whole history.
+        let hidden = c.hiddenIDs(.dailyChecks)
         checkHistory = (c.optional([String: PrepLossy<[PrepLossy<GoalCheckValue>]>].self, .checkHistory) ?? [:])
             .compactMapValues { $0.value?.compactMap(\.value) }
+            .filter { !hidden.contains($0.key) }
         today = c.string(.today)
         yesterday = c.string(.yesterday)
         streak = c.optional(GoalStreak.self, .streak) ?? GoalStreak()
@@ -506,10 +588,10 @@ struct GoalDetail: Decodable, Hashable, Sendable {
 enum GoalCheckInRequest: Encodable, Equatable, Sendable {
     /// `asOf` is the server's today from the screen's last load; the server answers 409
     /// when its day has moved on, so a stale screen never writes to the wrong day.
-    case commitment(slug: String, date: String, asOf: String, id: String, status: GoalStatus)
-    case check(slug: String, date: String, asOf: String, id: String, value: String)
+    case commitment(slug: String, date: String, asOf: String, id: String, status: GoalStatus, herPaused: Bool = false)
+    case check(slug: String, date: String, asOf: String, id: String, value: String, herPaused: Bool = false)
     /// One +1 or -1 on an item commitment; a nil `note` is left out of the body.
-    case item(slug: String, date: String, asOf: String, id: String, n: Int, note: String?)
+    case item(slug: String, date: String, asOf: String, id: String, n: Int, note: String?, herPaused: Bool = false)
 
     private enum CodingKeys: String, CodingKey {
         case slug, date, commitment, status, check, value, n, note, asOf = "as_of"
@@ -518,19 +600,22 @@ enum GoalCheckInRequest: Encodable, Equatable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case let .commitment(slug, date, asOf, id, status):
+        case let .commitment(slug, date, asOf, id, status, herPaused):
+            try GoalHerPause.echo(herPaused, to: encoder)
             try c.encode(slug, forKey: .slug)
             try c.encode(date, forKey: .date)
             try c.encode(asOf, forKey: .asOf)
             try c.encode(id, forKey: .commitment)
             try c.encode(status.rawValue, forKey: .status)
-        case let .check(slug, date, asOf, id, value):
+        case let .check(slug, date, asOf, id, value, herPaused):
+            try GoalHerPause.echo(herPaused, to: encoder)
             try c.encode(slug, forKey: .slug)
             try c.encode(date, forKey: .date)
             try c.encode(asOf, forKey: .asOf)
             try c.encode(id, forKey: .check)
             try c.encode(value, forKey: .value)
-        case let .item(slug, date, asOf, id, n, note):
+        case let .item(slug, date, asOf, id, n, note, herPaused):
+            try GoalHerPause.echo(herPaused, to: encoder)
             try c.encode(slug, forKey: .slug)
             try c.encode(date, forKey: .date)
             try c.encode(asOf, forKey: .asOf)
@@ -538,6 +623,18 @@ enum GoalCheckInRequest: Encodable, Equatable, Sendable {
             try c.encode("item", forKey: .status)
             try c.encode(n, forKey: .n)
             try c.encodeIfPresent(note, forKey: .note)
+        }
+    }
+
+    /// The same, from a reading of a server that has pages about her paused, or not (`GoalHerPause`).
+    func read(whilePaused herPaused: Bool) -> Self {
+        switch self {
+        case let .commitment(slug, date, asOf, id, status, _):
+            .commitment(slug: slug, date: date, asOf: asOf, id: id, status: status, herPaused: herPaused)
+        case let .check(slug, date, asOf, id, value, _):
+            .check(slug: slug, date: date, asOf: asOf, id: id, value: value, herPaused: herPaused)
+        case let .item(slug, date, asOf, id, n, note, _):
+            .item(slug: slug, date: date, asOf: asOf, id: id, n: n, note: note, herPaused: herPaused)
         }
     }
 }
@@ -564,8 +661,10 @@ struct GoalWeekRequest: Encodable, Equatable, Sendable {
     let start: String
     let asOf: String
     let commitments: [DeckWeekCommitment]
+    /// Of the reading the commitments come from (`GoalHerPause`). Nil otherwise.
+    var herPaused: Bool?
 
-    private enum CodingKeys: String, CodingKey { case slug, start, commitments, asOf = "as_of" }
+    private enum CodingKeys: String, CodingKey { case slug, start, commitments, asOf = "as_of", herPaused = "her_paused" }
 }
 
 struct GoalCheckInResult: Decodable, Hashable, Sendable {
@@ -573,6 +672,8 @@ struct GoalCheckInResult: Decodable, Hashable, Sendable {
     let streak: GoalStreak
     let today: String
     let yesterday: String
+    /// Read while pages about her are paused (`GoalHerPause`).
+    let isHerPaused: Bool
 
     private enum CodingKeys: String, CodingKey { case goal, streak, today, yesterday }
 
@@ -582,5 +683,6 @@ struct GoalCheckInResult: Decodable, Hashable, Sendable {
         streak = c.optional(GoalStreak.self, .streak) ?? GoalStreak()
         today = c.string(.today)
         yesterday = c.string(.yesterday)
+        isHerPaused = GoalHerPause.wasOn(decoder)
     }
 }

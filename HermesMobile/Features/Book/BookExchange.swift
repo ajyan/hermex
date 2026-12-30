@@ -15,8 +15,9 @@ final class BookExchange {
     private(set) var savedCount = 0
     /// Whether the Mac answered the last send, with a refusal.
     private(set) var isRefused = false
-    /// The answers he changed that the Mac left as he had changed them there (`BookByHand.swift`), until he turns their page.
-    var byHand: Set<String> = []
+    /// The answers he changed that the Mac left as he had changed them there (`BookByHand.swift`), and whether his new
+    /// words are there beside them. Until he turns their page, or changes one again.
+    var byHand: [String: Bool] = [:]
     /// Everything about her is paused, by his choice here or on the Mac.
     private(set) var isHerPaused: Bool
     /// Choices of when a letter opens that the Mac hasn't heard, by the letter's day.
@@ -87,7 +88,7 @@ final class BookExchange {
     }
 
     /// The pages are for another day, which the Mac has refused nothing of.
-    func dayTurned() { (isRefused, byHand) = (false, []) }
+    func dayTurned() { (isRefused, byHand) = (false, [:]) }
 
     /// Reads the book, then sends what waits. For launch, coming back to the app, and the network's return.
     func sync() async {
@@ -255,13 +256,15 @@ final class BookExchange {
     /// Finds which of the answers he changed the Mac left as he had changed them there. It counts the lines without
     /// saying which, one he isn't editing each time too, so it is asked once more: one he just changed isn't counted again.
     private func hear(_ revision: BookRevision, of day: BookStore.Day) async {
-        guard let left = revision.byHand else { return }
         let changed = day.answers.changed(since: day.confirmed)
-        byHand.formUnion(changed.pages.intersection(left.pages))
-        guard left.lines > 0, !changed.lines.isEmpty,
+        for id in changed.keys where byHand[id] != nil { byHand[id] = nil }
+        guard let left = revision.byHand else { return }
+        let lines = changed.filter { !BookAnswers.ownFiles.contains($0.key) }
+        for (id, change) in changed where left.pages.contains(id) && change != .gone { byHand[id] = change == .reworded }
+        guard left.lines > 0, !lines.isEmpty,
               let again = try? await client.fileBook(day.answers, base: revision.rev), !isOver, date == day.answers.date,
-              left.lines - (again.byHand?.lines ?? 0) == changed.lines.count else { return }
-        byHand.formUnion(changed.lines)
+              left.lines - (again.byHand?.lines ?? 0) == lines.count else { return }
+        for (id, change) in lines where change != .gone { byHand[id] = change == .reworded }
     }
 
     /// No Mac answered: the network failed, or a tunnel did in its place.

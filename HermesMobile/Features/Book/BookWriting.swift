@@ -193,8 +193,8 @@ struct BookKeptWords: View {
     /// Only this many lines, with "Read it" for the rest.
     var lines: Int?
     var read: (() -> Void)?
-    /// The Mac left the line as he had changed it there (`BookByHand.swift`).
-    var wasLeftAsItIs = false
+    /// What to say when the Mac left the line as he had changed it there (`BookByHand.swift`).
+    var leftAsItIs: String?
     /// Takes it to a chat, where the page offers that.
     var talk: (() -> Void)?
     /// Brings back the question after it, which he let be.
@@ -222,7 +222,7 @@ struct BookKeptWords: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .contentShape(Rectangle())
                     .onTapGesture { read?() }
-                if wasLeftAsItIs { BookByHandNote(palette: palette) }
+                if let leftAsItIs { BookByHandNote(text: leftAsItIs, palette: palette) }
                 if let read { BookQuietButton(name: "Read it", palette: palette, action: read) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -252,7 +252,7 @@ struct BookKeptWords: View {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(warning ?? "It goes from your journal too.")
+            Text(warning ?? "It goes from your journal too, unless you changed it on your Mac.")
         }
     }
 }

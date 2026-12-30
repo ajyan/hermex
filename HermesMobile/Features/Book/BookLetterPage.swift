@@ -124,9 +124,9 @@ struct BookLetterPage: View {
     private func kept(_ words: String, _ palette: BookPalette) -> some View {
         BookKeptWords(
             text: words, name: "letter", isFirst: true, palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
-            wasLeftAsItIs: model.wasLeftAsItIs("letter"), edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
+            leftAsItIs: model.leftAsItIs("letter"), edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
             // One day's letters are one object, and this phone may not know of the others.
-            deleting: { "It goes from your Mac too. What it left in her room goes with the day's last letter." }
+            deleting: { "It goes from your Mac too, unless you changed it there. What it left in her room goes with the day's last letter." }
         )
         BookOpeningChoice(opening: model.opening(ofLetterOf: model.date), palette: palette) { opening in
             Task { await model.choose(opening, forLetterOf: model.date) }

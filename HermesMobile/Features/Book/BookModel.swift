@@ -26,11 +26,15 @@ final class BookModel {
     var places: [String: Int] = [:]
     var arrivingLetter: String?
     @ObservationIgnored var hasReadPlaces = false
-    private var drafts: [BookPageKind: Draft] = [:]
+    var drafts: [BookPageKind: Draft] = [:]
+    /// Unfinished words that wait out of sight (`BookPutAway.swift`).
+    var putAway: [Draft] = []
     /// Pages that hold unfinished words, until he turns them.
     var held: Set<BookPageKind> = []
     /// The question's page (`BookQuestion.swift`): the question that follows his answer is on its way.
     var followUpWait: BookFollowUpWait?
+    /// The last one he didn't wait for.
+    @ObservationIgnored var leftWait: BookFollowUpWait?
     @ObservationIgnored private(set) var isOpen = false
     @ObservationIgnored private(set) var draftSave: Task<Void, Never>?
 
@@ -85,7 +89,7 @@ final class BookModel {
     /// The server's screens are gone: the next server's sign-in must never carry this one's requests.
     func stop() {
         keepDrafts()
-        leaveQuestion()
+        stopListening()
         exchange.stop()
     }
 
@@ -116,7 +120,7 @@ final class BookModel {
     func turned(from page: BookPageKind) {
         if held.contains(page), !holdsWords(page) { held.remove(page) }
         if page == .letter { day.restsLetter = store.day(date, for: server)?.restsLetter ?? false }
-        exchange.byHand.subtract(answerIDs(on: page))
+        for id in answerIDs(on: page) { exchange.byHand[id] = nil }
     }
 
     /// What the day's book has for a page. Another day's book has nothing for this one.
@@ -314,7 +318,9 @@ final class BookModel {
             let text = words(on: page), answer = day.answers[card]
             // Words keep the question they answered.
             let answered = text.isBlank ? nil : page == .followUp ? answer?.followUp?.question : answer?.question
-            start(Draft(page: page, date: date, original: text, question: answered ?? question(on: page), text: text))
+            let draft = Draft(page: page, date: date, original: text, question: answered ?? question(on: page), text: text)
+            if page == .question, text.isBlank { draft.lead = servedLead }
+            start(draft)
         } else {
             start(Draft(page: page, date: date, original: nil))
         }
@@ -373,20 +379,24 @@ final class BookModel {
         draftSave?.cancel()
         draftSave = nil
         do {
+            var isKept = true
+            for draft in putAway where !keepPutAway(draft) { isKept = false }
             for (page, draft) in drafts {
-                let isKept = draft.hasChanges && !draft.text.isBlank
-                try store.save(isKept ? BookStore.Draft(
-                    text: draft.text, date: draft.date, at: draft.at, line: draft.line, original: draft.original,
-                    question: draft.question
-                ) : nil, on: page, for: server)
+                try store.save(draft.hasChanges && !draft.text.isBlank ? draft.saved : nil, on: page, for: server)
             }
-            couldNotKeep = false
+            couldNotKeep = !isKept
         } catch {
             couldNotKeep = true
         }
     }
 
     private func start(_ draft: Draft) {
+        follow(draft)
+        drafts[draft.page] = draft
+    }
+
+    /// Writes its words down soon after they change.
+    private func follow(_ draft: Draft) {
         draft.changed = { [weak self, weak draft] before in
             guard let self, let draft else { return }
             // A new quick line begins with its first words. A page's words stay with the page's day, but a one line
@@ -399,7 +409,6 @@ final class BookModel {
             }
             keepDraftsSoon()
         }
-        drafts[draft.page] = draft
     }
 
     /// At most one wait at a time, so words that never stop changing are still written every second.
@@ -414,21 +423,30 @@ final class BookModel {
     private func restoreDrafts() {
         for (name, saved) in store.drafts(for: server) {
             guard let page = BookPageKind(rawValue: name), drafts[page] == nil else { continue }
-            let draft = Draft(
-                page: page, date: saved.date ?? date, at: saved.at, line: saved.line ?? UUID().uuidString,
-                original: saved.original, question: saved.question, text: saved.text
-            )
+            let draft = restored(saved, on: page)
             // The app may have stopped between keeping the words and clearing the draft.
             let there = store.answers(for: server, date: draft.date)
             let isKept = page == .close ? there?["line"]?.lines?.contains { $0.id == draft.line && $0.text == draft.text } == true
                 : Self.words(on: page, in: there) == draft.text
-            if isKept { try? store.save(nil, on: page, for: server) } else { start(draft) }
+            if isKept { try? store.save(nil, on: page, for: server) } else { drafts[page] = draft }
         }
+        restorePutAway()
+    }
+
+    func restored(_ saved: BookStore.Draft, on page: BookPageKind) -> Draft {
+        let draft = Draft(
+            page: page, date: saved.date ?? date, at: saved.at, line: saved.line ?? UUID().uuidString,
+            original: saved.original, question: saved.question, text: saved.text
+        )
+        (draft.lead, draft.heedsPause) = (saved.lead, saved.heedsPause == true)
+        follow(draft)
+        return draft
     }
 
     /// Each page has its field, once the book is open.
     func offerFields() {
         guard isOpen else { return }
+        settlePutAway()
         offerTheLine()
         for page in [BookPageKind.question, .us, .letter] where page != .letter || !isHerPaused {
             if !held.contains(page), holdsWords(page) { held.insert(page) }
@@ -448,6 +466,7 @@ final class BookModel {
         guard isOpen else { return drafts[page] = nil }
         let questions = page == .followUp ? [day.followUp].compactMap { $0 } : questions(on: page)
         if !questions.contains(draft.question ?? "") { draft.question = questions.first }
+        if page == .question, draft.lead != servedLead { draft.lead = servedLead }
     }
 
     /// The one-line page has a field to speak into while the day has no line, and none once it has.
@@ -479,7 +498,7 @@ final class BookModel {
         // It stays under his hands even when the day's book has no question for it.
         held.insert(page == .followUp ? .question : page)
         if page == .question {
-            leaveQuestion()
+            stopListening()
             if drafts[.followUp]?.date == date {
                 drafts[.followUp] = nil
                 try? store.save(nil, on: .followUp, for: server)

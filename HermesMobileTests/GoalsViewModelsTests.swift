@@ -50,7 +50,7 @@ private final class FakeGoalsClient: GoalsDataClient, @unchecked Sendable {
     func confirmWeek(_ r: GoalWeekRequest) async throws -> GoalCheckInResult { throw URLError(.unsupportedURL) }
     func finish(_ r: GoalFinishRequest) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
     func record(slug: String) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
-    func reopen(slug: String) async throws -> GoalDetail { throw URLError(.unsupportedURL) }
+    func reopen(_ r: GoalReopenRequest) async throws -> GoalDetail { throw URLError(.unsupportedURL) }
     func saveReflection(_ r: GoalReflectionRequest) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
 
     /// Per-item gates key commitments by id and daily checks by "check:<id>".
@@ -61,8 +61,8 @@ private final class FakeGoalsClient: GoalsDataClient, @unchecked Sendable {
         }
         let id: String
         switch r {
-        case .commitment(_, _, _, let c, _), .item(_, _, _, let c, _, _): id = c
-        case .check(_, _, _, let c, _): id = "check:\(c)"
+        case .commitment(_, _, _, let c, _, _), .item(_, _, _, let c, _, _, _): id = c
+        case .check(_, _, _, let c, _, _): id = "check:\(c)"
         }
         if let item = lock.withLock({ perItem[id] }) {
             started?.yield(id)

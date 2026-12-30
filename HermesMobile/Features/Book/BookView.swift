@@ -90,6 +90,7 @@ struct BookView: View {
         .onDisappear {
             isShowing = false
             turner.finishNow()
+            model.leftBook()
         }
         .task(id: model.date) { await model.sync() }
         .task(id: PicturesNeeded(pages: beside(kinds), land: land, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }

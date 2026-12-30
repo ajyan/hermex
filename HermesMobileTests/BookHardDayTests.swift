@@ -165,6 +165,60 @@ final class BookHardDayTests: XCTestCase {
         XCTAssertEqual(later.draft(on: .question)?.question, "What waited?", "his answer keeps what it answered")
     }
 
+    /// He turned the page before the reply came. Nothing more is asked, and the day is read again.
+    func testAHardReplyAfterHeLeftStillCounts() async throws {
+        server.followUp = nil
+        let asked = expectation(description: "asked")
+        server.onFollowUp = { asked.fulfill() }
+        let model = await launch()
+        try await answer(.question, "He died on Sunday.", in: model)
+        await fulfillment(of: [asked], timeout: 5)
+        model.leaveQuestion()
+        try serve(usual, restful)
+        let reading = expectation(description: "read again")
+        server.holdRead = { reading.fulfill() }
+        server.letFollowUpGo(BookFollowUp(question: "Who is with you?", hard: true))
+        await fulfillment(of: [reading], timeout: 5)
+        server.holdRead = nil
+        server.letGoOfReads()
+        await model.refresh()
+        XCTAssertTrue(model.isHardDay)
+        XCTAssertEqual(model.letterRest, .offered)
+        XCTAssertNil(model.day.followUp)
+        XCTAssertEqual(model.questionStage, .resting)
+        XCTAssertTrue(open().isHardDay)
+    }
+
+    /// The day can't be read again, so the reply alone lets the letter wait.
+    func testAHardReplyIsEnoughForNotToday() async throws {
+        server.followUp = .success(BookFollowUp(question: "", hard: true))
+        let model = await launch()
+        server.onFollowUp = { self.server.failure = FakeServer.offline }
+        try await answer(.question, "He died on Sunday.", in: model)
+        await until { model.followUpWait == nil }
+        XCTAssertEqual(model.letterRest, .offered)
+        XCTAssertEqual(open().letterRest, .offered)
+    }
+
+    /// The Mac serves another question and no lead while he types. What he answers keeps what led to it.
+    func testTheLeadStaysWithTheQuestionHeIsAnswering() async throws {
+        var model = await launch()
+        let draft = try XCTUnwrap(model.draft(on: .question))
+        XCTAssertEqual(model.lead(over: draft)?.text, "You wrote, “The bus never came.”")
+        draft.text = "The kett"
+        try serve(held)
+        await model.refresh()
+        XCTAssertEqual(model.lead(over: draft)?.text, "You wrote, “The bus never came.”")
+        try serve(#"{"id": "question", "lead": "Another start.", "question": "What else?"}"#)
+        await model.refresh()
+        XCTAssertEqual(model.lead(over: draft)?.text, "You wrote, “The bus never came.”")
+        model.keepDrafts()
+        model = await launch()
+        XCTAssertEqual(try model.lead(over: XCTUnwrap(model.draft(on: .question)))?.text, "You wrote, “The bus never came.”")
+        model.stopWriting(on: .question)
+        XCTAssertEqual(try model.lead(over: XCTUnwrap(model.draft(on: .question)))?.text, "Another start.")
+    }
+
     // MARK: Not today
 
     func testNotTodayIsRememberedForTheDayAndTellsNobody() async throws {
@@ -275,14 +329,14 @@ final class BookHardDayTests: XCTestCase {
         let snow = try XCTUnwrap(model.quickLines.first), tea = try XCTUnwrap(model.quickLines.last)
         server.byHand = [.init(lines: 1), nil]
         await model.change(snow, to: "Sleet.")
-        XCTAssertTrue(model.wasLeftAsItIs(snow.id))
-        XCTAssertFalse(model.wasLeftAsItIs(tea.id))
+        XCTAssertNotNil(model.leftAsItIs(snow.id))
+        XCTAssertNil(model.leftAsItIs(tea.id))
         XCTAssertEqual(model.saving, .saved)
         model.turned(from: .question)
-        XCTAssertTrue(model.wasLeftAsItIs(snow.id), "another page")
+        XCTAssertNotNil(model.leftAsItIs(snow.id), "another page")
         model.turned(from: .close)
-        XCTAssertFalse(model.wasLeftAsItIs(snow.id))
-        XCTAssertFalse(open().wasLeftAsItIs(snow.id))
+        XCTAssertNil(model.leftAsItIs(snow.id))
+        XCTAssertNil(open().leftAsItIs(snow.id))
     }
 
     /// The Mac counts every line changed there, each time. One he isn't editing is never blamed on the one he is.
@@ -293,7 +347,7 @@ final class BookHardDayTests: XCTestCase {
         let tea = try XCTUnwrap(model.quickLines.last)
         server.byHand = [.init(lines: 1), .init(lines: 1)]
         await model.change(tea, to: "Green tea.")
-        XCTAssertFalse(model.wasLeftAsItIs(tea.id))
+        XCTAssertNil(model.leftAsItIs(tea.id))
         server.byHand = [.init(lines: 1)]
         await model.addLine("Bread.")
         XCTAssertTrue(server.byHand.isEmpty, "nothing was edited, so nothing more is asked")
@@ -304,11 +358,47 @@ final class BookHardDayTests: XCTestCase {
         try await answer(.letter, "Go slowly.", in: model)
         server.byHand = [.init(pages: ["letter"])]
         await model.addLine("Tea.")
-        XCTAssertFalse(model.wasLeftAsItIs("letter"), "he isn't editing it")
+        XCTAssertNil(model.leftAsItIs("letter"), "he isn't editing it")
         server.byHand = [.init(pages: ["letter"])]
         try await answer(.letter, "Go very slowly.", in: model)
-        XCTAssertTrue(model.wasLeftAsItIs("letter"))
+        XCTAssertNotNil(model.leftAsItIs("letter"))
         model.turned(from: .letter)
-        XCTAssertFalse(model.wasLeftAsItIs("letter"))
+        XCTAssertNil(model.leftAsItIs("letter"))
+    }
+
+    /// It says only what is true: his new words are there beside the line, or nothing new was added.
+    func testTheNoteSaysWhatIsThereNow() async throws {
+        let model = await launch()
+        await model.addLine("Snow.")
+        await model.addLine("Tea.")
+        let snow = try XCTUnwrap(model.quickLines.first), tea = try XCTUnwrap(model.quickLines.last)
+        server.byHand = [.init(lines: 1), nil]
+        await model.change(snow, to: "Sleet.")
+        XCTAssertEqual(model.leftAsItIs(snow.id), "You'd changed this line on your Mac. Both are in your journal.")
+        server.byHand = [.init(lines: 1), nil]
+        await model.change(tea, to: "Tea. ")
+        XCTAssertEqual(model.leftAsItIs(tea.id), "You changed this line on your Mac, so it was left as it is.")
+        try await answer(.letter, "Go slowly.", in: model)
+        server.byHand = [.init(pages: ["letter"])]
+        try await answer(.letter, "Go very slowly.", in: model)
+        XCTAssertEqual(model.leftAsItIs("letter"), "You'd changed this line on your Mac. Both are there.")
+    }
+
+    func testTheNoteGoesWithTheNextCleanEditOrADelete() async throws {
+        let model = await launch()
+        await model.addLine("Snow.")
+        await model.addLine("Tea.")
+        for line in model.quickLines {
+            server.byHand = [.init(lines: 1), nil]
+            await model.change(line, to: "Sleet.")
+            XCTAssertNotNil(model.leftAsItIs(line.id))
+        }
+        let first = try XCTUnwrap(model.quickLines.first), last = try XCTUnwrap(model.quickLines.last)
+        await model.change(first, to: "Rain.")
+        XCTAssertNil(model.leftAsItIs(first.id))
+        XCTAssertNotNil(model.leftAsItIs(last.id), "the other one's stays")
+        server.byHand = [.init(lines: 1), nil]
+        await model.change(last, to: "")
+        XCTAssertNil(model.leftAsItIs(last.id))
     }
 }

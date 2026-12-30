@@ -22,8 +22,9 @@ private extension KeyedDecodingContainer {
         try? decodeIfPresent(Value.self, forKey: key)
     }
 
+    /// What there is to show: neither a row that makes no sense, nor one about her (`GoalMark`).
     func lossy<Value: Decodable>(_ type: Value.Type, _ key: Key) -> [Value] {
-        ((try? decodeIfPresent([PrepLossy<Value>].self, forKey: key)) ?? []).compactMap(\.value)
+        ((try? decodeIfPresent([GoalUnmarked<Value>].self, forKey: key)) ?? []).compactMap(\.value)
     }
 }
 
@@ -83,7 +84,7 @@ struct GoalFinishedSummary: Decodable, Hashable, Sendable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         slug = c.string(.slug)
         title = c.string(.title)
-        identity = c.string(.identity)
+        identity = GoalMark(from: decoder).shown(CodingKeys.identity, c.string(.identity))
         color = c.string(.color)
         icon = c.string(.icon)
         started = c.string(.started)
@@ -317,6 +318,11 @@ struct GoalRecord: Decodable, Hashable, Sendable {
     let heatmap: [GoalHeatDay]
     let headline: GoalHeadline?
     let story: [GoalStoryMoment]
+    let isAboutHer: Bool
+    /// His reflection is about her while that is paused: it isn't shown, offered or sent, so nothing writes over it.
+    let hidesReflection: Bool
+    /// Read while pages about her are paused (`GoalHerPause`).
+    let isHerPaused: Bool
 
     private enum CodingKeys: String, CodingKey {
         case slug, title, identity, why, color, icon, outcome, reflection, started, finished, days, shown
@@ -330,15 +336,19 @@ struct GoalRecord: Decodable, Hashable, Sendable {
     }
 
     init(from decoder: Decoder) throws {
+        let mark = GoalMark(from: decoder)
+        isAboutHer = mark.isAboutHer
+        isHerPaused = GoalHerPause.wasOn(decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         slug = c.string(.slug)
         title = c.string(.title)
-        identity = c.string(.identity)
-        why = c.string(.why)
+        identity = mark.shown(CodingKeys.identity, c.string(.identity))
+        why = mark.shown(CodingKeys.why, c.string(.why))
         color = c.string(.color)
         icon = c.string(.icon)
         outcome = c.string(.outcome)
-        reflection = c.string(.reflection)
+        reflection = mark.shown(CodingKeys.reflection, c.string(.reflection))
+        hidesReflection = mark.fields.contains(CodingKeys.reflection.stringValue)
         started = c.string(.started)
         finished = c.string(.finished)
         days = c.int(.days)
@@ -372,17 +382,25 @@ extension GoalRecord {
 struct GoalFinishRequest: Encodable, Equatable, Sendable {
     let slug: String
     let asOf: String
+    /// Of the reading he saw (`GoalHerPause`). Nil otherwise, here and below.
+    var herPaused: Bool?
 
-    private enum CodingKeys: String, CodingKey { case slug, asOf = "as_of" }
+    private enum CodingKeys: String, CodingKey { case slug, asOf = "as_of", herPaused = "her_paused" }
 }
 
 /// `POST /api/goals/reopen`: puts a finished goal back among the open ones.
 struct GoalReopenRequest: Encodable, Equatable, Sendable {
     let slug: String
+    var herPaused: Bool?
+
+    private enum CodingKeys: String, CodingKey { case slug, herPaused = "her_paused" }
 }
 
 /// `POST /api/goals/reflection`: his words on a finished goal; empty clears them.
 struct GoalReflectionRequest: Encodable, Equatable, Sendable {
     let slug: String
     let text: String
+    var herPaused: Bool?
+
+    private enum CodingKeys: String, CodingKey { case slug, text, herPaused = "her_paused" }
 }

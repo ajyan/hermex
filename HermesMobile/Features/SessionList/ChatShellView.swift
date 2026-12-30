@@ -209,6 +209,9 @@ struct ChatShellView: View {
             .environment(dailyAsk)
             .environment(book)
             .modifier(BookSync(model: book))
+            .onChange(of: book.book?.herPaused) { before, _ in
+                if before != nil { Task { await GoalsWidgetSync.herPauseChanged(server: server) } }
+            }
             .task { await feedbackAvailability.check() }
             .task { await prefetchBrief() }
             .task { await recoverMockProfileIfNeeded() }

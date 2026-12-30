@@ -138,7 +138,7 @@ final class GoalDetailViewModel {
         setError(nil)
         defer { isFinishing = false }
         do {
-            finished = try await client.finish(GoalFinishRequest(slug: slug, asOf: detail.today))
+            finished = try await client.finish(GoalFinishRequest(slug: slug, asOf: detail.today, herPaused: detail.isHerPaused ? true : nil))
             onChange()
         } catch {
             guard !goalsIsCancellation(error) else { return }
@@ -258,7 +258,7 @@ final class GoalDetailViewModel {
         // The server's dates, never the phone's: the server decides what "today" is.
         let base = pendingEdits.base
         let date = chosenDate ?? (day == .today ? base.today : base.yesterday)
-        let request = makeRequest(date, base.today)
+        let request = makeRequest(date, base.today).read(whilePaused: base.isHerPaused)
         pendingEdits.add(key) { edit(&$0.summary, date, $0.today, $0.yesterday) }
         edits = pendingEdits
         setError(nil)
@@ -270,6 +270,7 @@ final class GoalDetailViewModel {
             edits?.remove(key)
             edits?.base.summary = result.goal
             edits?.base.streak = result.streak
+            if result.isHerPaused { edits?.base.isHerPaused = true }
             savedSinceSettle = true
             saved = true
         } catch {
@@ -302,6 +303,10 @@ final class GoalDetailViewModel {
 
     /// Takes a detail from the server, keeping any taps still in flight on top of it.
     private func show(_ detail: GoalDetail) {
+        guard !detail.summary.isAboutHer else {
+            (edits, state) = (nil, .unavailable)
+            return
+        }
         if edits == nil { edits = GoalPendingEdits(detail) } else { edits?.base = detail }
         publish()
     }
@@ -365,7 +370,7 @@ final class GoalRecordViewModel {
         do {
             let record = try await client.record(slug: slug)
             guard !Task.isCancelled else { return }
-            state = .loaded(record)
+            state = record.isAboutHer ? .unavailable : .loaded(record)
         } catch {
             guard !goalsIsCancellation(error) else { return }
             onAPIError(error)
@@ -377,12 +382,12 @@ final class GoalRecordViewModel {
     /// Reopens the finished goal: its open detail once the server has it, else nil with
     /// `reopenError` saying why.
     func reopen() async -> GoalDetail? {
-        guard case .loaded = state, !isReopening else { return nil }
+        guard case .loaded(let record) = state, !isReopening else { return nil }
         isReopening = true
         reopenError = nil
         defer { isReopening = false }
         do {
-            let detail = try await client.reopen(slug: slug)
+            let detail = try await client.reopen(GoalReopenRequest(slug: slug, herPaused: record.isHerPaused ? true : nil))
             onChange()
             return detail
         } catch {
@@ -402,12 +407,14 @@ final class GoalRecordViewModel {
     /// Saves `text` as his reflection (empty clears it); true once the server has it.
     @discardableResult
     func saveReflection(_ text: String) async -> Bool {
-        guard case .loaded = state, !isSaving else { return false }
+        guard case .loaded(let record) = state, !record.hidesReflection, !isSaving else { return false }
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
-            state = .loaded(try await client.saveReflection(GoalReflectionRequest(slug: slug, text: text)))
+            let request = GoalReflectionRequest(slug: slug, text: text, herPaused: record.isHerPaused ? true : nil)
+            let saved = try await client.saveReflection(request)
+            state = saved.isAboutHer ? .unavailable : .loaded(saved)
             return true
         } catch {
             guard !goalsIsCancellation(error) else { return false }

@@ -175,7 +175,7 @@ final class GoalsAPIClientTests: APIClientTestCase {
             XCTAssertEqual(try apiTestJSONBody(from: request) as? [String: String], ["slug": "nyc-marathon-2026"])
             return apiTestJSONResponse(GoalsModelsTests.detailJSON(), for: request)
         }
-        let detail = try await APIClientGoalsAdapter(apiClient: client).reopen(slug: "nyc-marathon-2026")
+        let detail = try await APIClientGoalsAdapter(apiClient: client).reopen(GoalReopenRequest(slug: "nyc-marathon-2026"))
         XCTAssertEqual(detail.summary.slug, "nyc-marathon-2026")
         XCTAssertEqual(detail.today, "2026-10-13")
     }

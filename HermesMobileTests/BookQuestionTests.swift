@@ -311,6 +311,44 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertNil(model.questionDraft)
     }
 
+    /// Once the page no longer waits, a reply counts only for something hard he said, on the day he said it.
+    func testALateHardReplyCountsForItsDay() async throws {
+        let model = await launch()
+        let wait = try await answerAndWait(model)
+        runOut()
+        await until { model.questionStage != .waiting }
+        server.letFollowUpGo(BookFollowUp(question: "Too late?", hard: true))
+        await wait.finished()
+        XCTAssertTrue(model.isHardDay)
+        XCTAssertEqual(model.questionDraft?.question, "And then?")
+        await model.refresh()
+
+        now += 86400
+        server.book.date = "2030-01-15"
+        model.open()
+        await model.sync()
+        let next = try await answerAndWait(model), asked = model.date
+        now += 86400
+        model.open()
+        server.letFollowUpGo(BookFollowUp(question: "", hard: true))
+        runOut()
+        await next.finished()
+        XCTAssertFalse(model.isHardDay)
+        XCTAssertEqual(store.day(asked, for: home)?.isHard, true)
+    }
+
+    func testAHardReplyAfterSignOutCountsForNothing() async throws {
+        let model = await launch()
+        let wait = try await answerAndWait(model)
+        model.leaveQuestion()
+        model.stop()
+        server.letFollowUpGo(BookFollowUp(question: "", hard: true))
+        runOut()
+        await wait.finished()
+        XCTAssertFalse(model.isHardDay)
+        XCTAssertNotEqual(store.day(today, for: home)?.isHard, true)
+    }
+
     func testSkippingFollowUpKeepsTheAnswer() async throws {
         let model = await launch()
         try await answer(of: model)

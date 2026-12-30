@@ -25,9 +25,9 @@ struct BookUsPage: View {
                 } else {
                     if !words.isBlank {
                         BookKeptWords(
-                            text: words, name: "answer", isFirst: true, palette: palette, wasLeftAsItIs: model.wasLeftAsItIs("us"),
+                            text: words, name: "answer", isFirst: true, palette: palette, leftAsItIs: model.leftAsItIs("us"),
                             edit: { model.write(on: .us) },
-                            delete: { Task { await model.takeBack(.us) } }, deleting: { "It goes from your Mac too." }
+                            delete: { Task { await model.takeBack(.us) } }, deleting: { "It goes from your Mac too, unless you changed it there." }
                         )
                     }
                     BookPlainLine(text: words.isBlank ? "That's all on this page." : "You two, on the way home.", palette: palette)

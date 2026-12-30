@@ -547,6 +547,22 @@ final class WeeklyReviewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.answer(for: intention)?.lists?["accepted"], ["land-ai-role"])
     }
 
+    /// The week he confirms is the deck's, so it counts as read while paused when the deck was, or the goals are.
+    @MainActor
+    func testAWeekFromAPausedReadingSaysSo() async throws {
+        for (goalsPaused, deckPaused, resumed) in [(true, false, false), (false, true, false), (false, true, true), (false, false, false)] {
+            let (viewModel, client) = try await v3ViewModelAndClient()
+            client.servesHerPause = goalsPaused
+            if deckPaused { viewModel.pauseHer(true) }
+            if resumed { viewModel.pauseHer(false) }
+            let intention = try card("intention", in: viewModel)
+            _ = await viewModel.acceptChange(try XCTUnwrap(intention.changes.first), for: intention)
+            let request = try XCTUnwrap(client.weekRequests.last)
+            let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any]
+            XCTAssertEqual(body?["her_paused"] as? Bool, goalsPaused || deckPaused ? true : nil)
+        }
+    }
+
     func testUnknownFieldsAndTypesStillDecode() throws {
         let deck = try DailyDeck.decode(#"""
         {"version": 3, "date": "2026-10-25", "kind": "weekly", "extra": true, "cards": [

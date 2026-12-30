@@ -631,12 +631,15 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             weekRows = ((try? c.decodeIfPresent([Lossy<DeckFrontRow>].self, forKey: .weekRows)) ?? []).compactMap(\.value)
             todayAction = (try? c.decodeIfPresent(String.self, forKey: .todayAction)).flatMap { $0.isEmpty ? nil : $0 }
             yesterdayOne = try? c.decodeIfPresent(DeckYesterdayOne.self, forKey: .yesterdayOne)
-            habits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
+            let allHabits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
+            habits = allHabits.filter { !$0.isAboutHer }
             habitsDay = (try? c.decodeIfPresent(String.self, forKey: .habitsDay)).flatMap { $0.isEmpty ? nil : $0 }
             hardHour = try? c.decodeIfPresent(DeckHardHour.self, forKey: .hardHour)
             habitReasons = ((try? c.decodeIfPresent([String].self, forKey: .habitReasons)) ?? []).filter { !$0.isEmpty }
             startTimes = ((try? c.decodeIfPresent([String].self, forKey: .startTimes)) ?? []).filter { DeckClock.minutes($0) != nil }
-            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { $0.isEmpty ? nil : $0 }
+            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { asked in
+                asked.isEmpty || allHabits.contains { $0.id == asked && $0.isAboutHer } ? nil : asked
+            }
             askMinimum = (try? c.decodeIfPresent(String.self, forKey: .askMinimum)).flatMap { $0.isEmpty ? nil : $0 }
             act = (try? c.decodeIfPresent(String.self, forKey: .act)).flatMap { $0.isEmpty ? nil : $0 }
             headlineTags = ((try? c.decodeIfPresent([Lossy<DeckTag>].self, forKey: .tags)) ?? []).compactMap(\.value)

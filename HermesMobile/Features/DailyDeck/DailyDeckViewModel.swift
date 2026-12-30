@@ -31,8 +31,8 @@ protocol DailyDeckDataClient: Sendable {
     func draftIntention(date: String, answers: DeckAnswersPayload) async throws -> WeekIntentionDraft
     /// The Brain pages an answer touches. Read-only.
     func connections(text: String, date: String) async throws -> [BrainRef]
-    /// The Goals server's today, sent as `as_of` with a week confirm.
-    func goalsToday() async throws -> String
+    /// The Goals server's today, sent as `as_of` with a week confirm, and whether it has pages about her paused.
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool)
     /// Confirms a goal's commitments for a week (`POST /api/goals/week`).
     func confirmWeek(_ request: GoalWeekRequest) async throws
 }
@@ -239,12 +239,36 @@ final class DailyDeckViewModel {
     /// The day's variant card (written two ways), whose faces the close card offers to pick between.
     var variantCard: DeckCard? { cards.first { $0.variant != nil } }
 
-    /// Cards answered (the headline and close cards never count, nor feedback alone).
-    var answeredCount: Int { cards.filter { answers[$0.id]?.isAnswer(for: $0) == true }.count }
+    /// Cards answered (the headline and close cards never count, nor feedback alone, nor what the pause hides).
+    var answeredCount: Int {
+        let hidden = herCards
+        return cards.filter { !hidden.contains($0.id) && answers[$0.id]?.isAnswer(for: $0) == true }.count
+    }
 
-    /// Pages about her are paused, so the deck leaves its own out. Words already on them stay: they are filed while the
-    /// deck still has the card, and otherwise wait in the draft until he resumes (`markFiled`).
+    /// Pages about her are paused, so the deck leaves its own out. Words already on them wait in the draft until he
+    /// resumes: filing sends only what the server has of them (`toSend`, `markFiled`).
     private(set) var isHerPaused = false
+    /// The server knows whether they are, so the decks it serves follow his choice.
+    var isHerPauseHeard = true
+    /// The cards of this deck the pause hides.
+    private var herCards: Set<String> {
+        guard isHerPaused else { return [] }
+        let hidesWeek = cards.contains { $0.type == .section && $0.isAboutHer }
+        return Set(cards.filter { $0.isAboutHer || (hidesWeek && $0.weekVariant != nil) }.map(\.id))
+    }
+
+    /// The answers that may leave the phone: of a hidden card, only the one already filed, since the server would take
+    /// none for one he took out.
+    private var toSend: [String: DeckAnswer] {
+        herCards.reduce(into: answers) { $0[$1] = filedAnswers?[$1] }
+    }
+
+    private var signalsToSend: DeckSignals {
+        herCards.reduce(into: signals) {
+            ($0.style[$1], $0.usage[$1]) = (filedSignals.style[$1], filedSignals.usage[$1])
+            if $0.pick?.card == $1 { $0.pick = filedSignals.pick }
+        }
+    }
     /// The deck on screen may be the one without her cards, though he has resumed: filing it would tell the Mac he
     /// took those answers out, so `file` reads it again first.
     @ObservationIgnored private var mayLackHerCards = false
@@ -278,10 +302,10 @@ final class DailyDeckViewModel {
     /// What the deck shows: every page but cards marked "Not for Me". `index` counts these.
     var visiblePages: [DeckPage] {
         let visibility = visibility
-        let hidesWeek = isHerPaused && cards.contains { $0.type == .section && $0.isAboutHer }
+        let hidden = herCards
         return pages.filter { page in
             guard case .card(let card) = page else { return true }
-            if isHerPaused, card.isAboutHer || (hidesWeek && card.weekVariant != nil) { return false }
+            if hidden.contains(card.id) { return false }
             if Self.isHiddenWeekCard(card, shownVariant: visibility.weekVariant) { return false }
             return !visibility.dismissed.contains(card.id)
         }
@@ -402,7 +426,8 @@ final class DailyDeckViewModel {
     /// Whether the answers differ from what was filed (always true before the first filing).
     var hasChanges: Bool {
         guard isFiled, let filedAnswers else { return true }
-        return meaningful(answers) != meaningful(filedAnswers) || Self.decided(signals) != Self.decided(filedSignals)
+        // What the pause hides isn't his to file now.
+        return meaningful(toSend) != meaningful(filedAnswers) || Self.decided(signalsToSend) != Self.decided(filedSignals)
     }
 
     /// The signals the user chose (chips, pick, undo): reading a filed deck again changes its usage, not this.
@@ -528,6 +553,7 @@ final class DailyDeckViewModel {
             isAwaitingLiveRead = false
         }
         let (date, kind) = (date, kind)
+        let wasHeard = isHerPauseHeard, paused = isHerPaused
         do {
             guard let workspace = try await resolveWorkspace() else {
                 isAwaitingLiveRead = false
@@ -542,7 +568,8 @@ final class DailyDeckViewModel {
             let opened = try await readDeck(names: names ?? [], sessionID: sessionID, date: date, kind: kind)
             // Another deck was opened while this one was read: it owns the screen.
             guard date == self.date, kind == self.kind else { return }
-            mayLackHerCards = false
+            // Read while the server still had the pause, it lacks them yet.
+            if wasHeard, isHerPauseHeard, paused == isHerPaused { mayLackHerCards = false }
             if inPlace, isOfflineCopy == false, let opened, let shownFiles,
                shownFiles.deck == opened.deck, shownFiles.answers == opened.answers {
                 lastRead = now()
@@ -1515,7 +1542,7 @@ final class DailyDeckViewModel {
     func intentionDraft() -> Task<Void, Never>? {
         if isDraftingIntention { return intentionDraftTask }
         guard let deck, let card = cards.first(where: { $0.type == .intention }), !isFiled else { return nil }
-        let payload = DeckAnswersPayload(deck: deck, answers: answers, completedAt: now())
+        let payload = DeckAnswersPayload(deck: deck, answers: toSend, completedAt: now())
         let earlier = Set(deck.cards.prefix { $0.id != card.id }.map(\.id))
         let from = payload.answers.filter { earlier.contains($0.card) }
         if let drafted = intentionDraftedFrom {
@@ -1596,10 +1623,13 @@ final class DailyDeckViewModel {
         acceptingChanges.insert(change.goal)
         defer { acceptingChanges.remove(change.goal) }
         let (date, kind) = (date, kind)
+        // The week is the deck's, which may have been read while pages about her were paused.
+        let lacksHers = isHerPaused || mayLackHerCards
         do {
-            let asOf = try await client.goalsToday()
-            try await client.confirmWeek(GoalWeekRequest(slug: change.goal, start: change.start, asOf: asOf,
-                                                         commitments: change.commitments))
+            let today = try await client.goalsToday()
+            try await client.confirmWeek(GoalWeekRequest(slug: change.goal, start: change.start, asOf: today.day,
+                                                         commitments: change.commitments,
+                                                         herPaused: lacksHers || today.isHerPaused ? true : nil))
         } catch {
             return false
         }
@@ -1851,7 +1881,7 @@ final class DailyDeckViewModel {
                 }
             }
         }
-        let (date, kind, sent, sentSignals) = (date, kind, answers, signals)
+        let (date, kind, sent, sentSignals) = (date, kind, toSend, signalsToSend)
         let payload = DeckAnswersPayload(deck: deck, answers: sent, signals: sentSignals, completedAt: now())
         let refiling = isFiled
         let filed: BriefFileResponse?
@@ -2030,8 +2060,9 @@ struct APIClientDailyDeckAdapter: DailyDeckDataClient {
         try await apiClient.briefConnections(text: text, date: date)
     }
 
-    func goalsToday() async throws -> String {
-        try await APIClientGoalsAdapter(apiClient: apiClient).home().today
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool) {
+        let home = try await APIClientGoalsAdapter(apiClient: apiClient).home()
+        return (home.today, home.isHerPaused)
     }
 
     func confirmWeek(_ request: GoalWeekRequest) async throws {

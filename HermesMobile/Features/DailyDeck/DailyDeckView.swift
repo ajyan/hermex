@@ -59,7 +59,7 @@ struct DailyDeckView: View {
             .environment(showsLabels ? labels : nil)
             .environment(showsLabels && viewModel.date == viewModel.today && !viewModel.isReview ? labelQueue : nil)
             .environment(goals)
-            .modifier(DeckHerPause(viewModel: viewModel, book: book))
+            .modifier(DeckHerPause(viewModel: viewModel, goals: goals, book: book))
             .environment(dailyAsk)
             .environment(search)
             .task(id: labelsAvailable) {
@@ -442,14 +442,26 @@ private struct DeckLoadingPlaceholder: View {
 /// Keeps the deck to what he chose about pages about her.
 private struct DeckHerPause: ViewModifier {
     let viewModel: DailyDeckViewModel
+    let goals: GoalsHomeViewModel
     let book: BookModel?
 
     func body(content: Content) -> some View {
         content
             .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
+            // An older Mac says nothing of it, and hides nothing.
+            .onChange(of: book?.book?.herPaused != nil && book?.isHerPauseHeard == false, initial: true) { _, isUnheard in
+                viewModel.isHerPauseHeard = !isUnheard
+            }
             // The Mac may have written the deck anew, with something else in her place.
-            .onChange(of: book?.isHerPauseHeard) { before, isHeard in
-                if before == false, isHeard == true { Task { await viewModel.herPauseWasHeard() } }
+            .onChange(of: book?.book?.herPaused) { before, _ in
+                guard before != nil else { return }
+                Task {
+                    await viewModel.herPauseWasHeard()
+                    // Otherwise they change when the habit card is next on screen.
+                    guard let card = viewModel.cards.first(where: { $0.type == .habits }) else { return }
+                    await HabitReminders.refresh(card: card, answer: viewModel.answer(for: card), deckDate: viewModel.date)
+                }
+                Task { await goals.load() }
             }
     }
 }

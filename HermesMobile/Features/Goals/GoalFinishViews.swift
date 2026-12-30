@@ -114,7 +114,7 @@ struct GoalCelebrationView: View {
                     Text(verbatim: record.why).font(AppFont.serif()).foregroundStyle(Color.hxTextPrimary)
                 } footer: { EmptyView() }
             }
-            reflection(record, paper: paper)
+            if !record.hidesReflection { reflection(record, paper: paper) }
         }
         .padding(HXSpace.lg)
         .environment(\.hxPaper, paper)

@@ -21,7 +21,7 @@ private final class IntentGoalsClient: GoalsDataClient, @unchecked Sendable {
     func confirmWeek(_ r: GoalWeekRequest) async throws -> GoalCheckInResult { throw URLError(.unsupportedURL) }
     func finish(_ r: GoalFinishRequest) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
     func record(slug: String) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
-    func reopen(slug: String) async throws -> GoalDetail { throw URLError(.unsupportedURL) }
+    func reopen(_ r: GoalReopenRequest) async throws -> GoalDetail { throw URLError(.unsupportedURL) }
     func saveReflection(_ r: GoalReflectionRequest) async throws -> GoalRecord { throw URLError(.unsupportedURL) }
 }
 

@@ -16,7 +16,11 @@ extension BookModel {
         /// The words they change, nil for a new quick line.
         let original: String?
         /// The question they answer.
-        var question: String?
+        var question: String? { didSet { if question != oldValue { (heedsPause, lead) = (false, nil) } } }
+        /// What stood above it (`BookModel.lead(over:)`).
+        var lead: Lead?
+        /// The Mac asked it while pages about her were paused, so it isn't about her.
+        var heedsPause = false
         var text: String { didSet { if text != oldValue { changed(oldValue) } } }
         /// The field has the keyboard or the microphone, so it must not go away.
         @ObservationIgnored var isInHand = false
@@ -33,6 +37,14 @@ extension BookModel {
         /// He wrote something here that isn't saved.
         var hasChanges: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines) != (original ?? "") }
         var isWriting: Bool { isInHand || (hasChanges && !text.isBlank) }
+
+        /// As it is written down.
+        var saved: BookStore.Draft {
+            .init(
+                text: text, date: date, at: at, line: line, original: original, question: question, lead: lead,
+                heedsPause: heedsPause ? true : nil
+            )
+        }
 
         /// "From yesterday, 11:50 PM" on a later day's page, else nil.
         func label(on today: String, locale: Locale = .current) -> String? {

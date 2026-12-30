@@ -24,10 +24,30 @@ extension BookModel {
     /// about her, and stays away until he resumes.
     private var openFollowUp: String? { isHerPaused && !day.followUpHeedsPause ? nil : day.followUp }
 
-    /// The one field the question's page shows: words from an earlier day first, then his answer, then the follow-up.
+    /// The one field the question's page shows: words from an earlier day first, then any he has begun, then his answer,
+    /// then the follow-up.
     var questionDraft: Draft? {
         let open = [draft(on: .question), draft(on: .followUp)].compactMap { $0 }.filter { !isPutAway($0) }
-        return open.first { $0.date < date } ?? open.first
+        return open.first { $0.date < date } ?? open.first { $0.isWriting } ?? open.first
+    }
+
+    /// The words above a question: the book's own sentence, and what it quotes from him.
+    struct Lead: Codable, Equatable {
+        var text: String
+        var said: [String]
+    }
+
+    /// What stands above the question he is answering. It stays when the book turns to another question meanwhile. While
+    /// paused, only one that isn't about her.
+    func lead(over draft: Draft) -> Lead? {
+        if isHerPaused, !draft.heedsPause { return questions(on: .question).contains(draft.question ?? "") ? servedLead : nil }
+        return draft.lead ?? (questions(on: .question).contains(draft.question ?? "") ? servedLead : nil)
+    }
+
+    /// The one in the day's book now.
+    var servedLead: Lead? {
+        guard let card = card(on: .question), let text = card.lead, !text.isBlank else { return nil }
+        return Lead(text: text, said: (card.said ?? []).compactMap(\.quote))
     }
 
     /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
@@ -48,6 +68,7 @@ extension BookModel {
         let questions = questions(on: .question)
         let next = (questions.firstIndex { $0 == draft.question } ?? -1) + 1
         draft.question = questions[next % questions.count]
+        draft.lead = servedLead
     }
 
     /// The question is on a theme, which he can keep or leave. One for a hard morning isn't, whatever else is served.
@@ -69,12 +90,15 @@ extension BookModel {
 
     /// Asks the Mac for the one question that follows `answer`, which is already on the phone.
     func askFollowUp(_ question: String, _ answer: String) {
-        followUpWait?.stop()
+        stopListening()
         let heedsPause = isHerPaused && isHerPauseHeard
         let wait = BookFollowUpWait(clock: wait) { [client, date] in
             try await client.bookFollowUp(date: date, question: question, answer: answer)
         } heard: { [weak self] reply in
             self?.hear(reply, heedsPause: heedsPause)
+        } heardHard: { [weak self, date] in
+            guard let self, !exchange.isOver else { return }
+            heardHard(on: date)
         }
         followUpWait = wait
     }
@@ -82,18 +106,27 @@ extension BookModel {
     /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests, and so it
     /// does after something hard when the Mac has nothing to ask: the morning's own was written before it.
     private func hear(_ reply: BookFollowUp?, heedsPause: Bool) {
-        followUpWait = nil
+        (leftWait, followUpWait) = (followUpWait, nil)
         guard !exchange.isOver else { return }
         let isHard = reply?.hard == true
-        if isHard { heardHard() }
+        if isHard { heardHard(on: date) }
         let question = [reply?.question, isHard ? nil : card(on: .question)?.followUp].compactMap { $0 }.first { !$0.isBlank }
         if let question { setFollowUp(question, isLeft: false, heedsPause: heedsPause) }
     }
 
-    /// He turned away from the question's page. A follow-up still on its way is not waited for.
+    /// He turned away from the question's page. A follow-up still on its way is not waited for, or shown. Whether the Mac
+    /// heard something hard still counts.
     func leaveQuestion() {
+        guard let wait = followUpWait else { return }
+        wait.leave()
+        (leftWait, followUpWait) = (wait, nil)
+    }
+
+    /// Nothing that may come yet counts: the answer is gone, or the screens are.
+    func stopListening() {
         followUpWait?.stop()
-        followUpWait = nil
+        leftWait?.stop()
+        (followUpWait, leftWait) = (nil, nil)
     }
 
     /// He has begun to answer the follow-up.
@@ -118,7 +151,8 @@ extension BookModel {
         offerFields()
     }
 
-    /// Both questions and both answers, as the draft of a chat. Nothing from any other page.
+    /// Both questions and both answers, as the draft of a chat. Nothing from any other page, and while pages about her are
+    /// paused no follow-up that may be.
     var keepGoing: String {
         guard let answer = day.answers["question"] else { return "" }
         func said(_ asked: String, _ question: String?, _ text: String?) -> String? {
@@ -126,9 +160,10 @@ extension BookModel {
             guard let question, !question.isBlank else { return text }
             return "\(asked): “\(question)”\nI said: \(text)"
         }
+        let followUp = isHerPaused && !isFollowUpHeeding(answer.followUp?.question, on: date) ? nil : answer.followUp
         return [
             said("You asked", answer.question, answer.text),
-            said("Then you asked", answer.followUp?.question, answer.followUp?.text),
+            said("Then you asked", followUp?.question, followUp?.text),
         ].compactMap { $0 }.joined(separator: "\n\n")
     }
 }

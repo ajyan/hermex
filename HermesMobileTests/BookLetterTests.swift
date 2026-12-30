@@ -615,6 +615,121 @@ final class BookLetterTests: XCTestCase {
         XCTAssertEqual(model.questionDraft?.text, "She would")
     }
 
+    /// Last night's follow-up is put away. Today's has a field of its own, and both keep their words.
+    func testAPutAwayFollowUpLeavesRoomForTheNext() async throws {
+        server.followUp = .success(BookFollowUp(question: "Would she like that?"))
+        var model = await launch()
+        let first = try XCTUnwrap(model.draft(on: .question))
+        first.text = "The kettle."
+        await model.finish(first)
+        await until { model.questionStage == .followUp }
+        try XCTUnwrap(model.draft(on: .followUp)).text = "She would"
+        await model.pauseHer(true)
+
+        now += 86400
+        server.book.date = "2030-01-15"
+        model = await launch()
+        server.followUp = .success(BookFollowUp(question: "What did it sound like?"))
+        let second = try XCTUnwrap(model.questionDraft)
+        XCTAssertEqual(second.page, .question)
+        second.text = "The rain."
+        await model.finish(second)
+        await until { model.questionStage == .followUp }
+        XCTAssertEqual(model.questionDraft?.question, "What did it sound like?")
+        try XCTUnwrap(model.questionDraft).text = "Like a drum"
+        model.keepDrafts()
+
+        model = await launch()
+        XCTAssertEqual(model.questionDraft?.text, "Like a drum")
+        await model.pauseHer(false)
+        XCTAssertEqual(model.questionDraft?.text, "Like a drum", "it stays while he writes on it")
+        await model.finish(try XCTUnwrap(model.questionDraft))
+        XCTAssertEqual(model.questionDraft?.text, "She would", "and then the older one is back")
+        XCTAssertEqual(model.questionDraft?.date, today)
+        await model.finish(try XCTUnwrap(model.questionDraft))
+        XCTAssertEqual(server.stored[today]?.answers.first { $0.card == "question" }?.followUp?.text, "She would")
+        XCTAssertEqual(server.stored["2030-01-15"]?.answers.first { $0.card == "question" }?.followUp?.text, "Like a drum")
+    }
+
+    /// Words on a question are put away until the Mac says it isn't about her, and for good when it takes it out.
+    func testWordsOnAQuestionThatMayBeAboutHerArePutAway() async throws {
+        let cards = server.book.cards
+        var model = await launch()
+        try XCTUnwrap(model.draft(on: .question)).text = "I told"
+        try XCTUnwrap(model.draft(on: .us)).text = "On the"
+        server.failure = FakeServer.offline
+        await model.pauseHer(true)
+        XCTAssertEqual(model.pages, [.opening, .close])
+        XCTAssertNil(model.questionDraft)
+        XCTAssertNil(model.draft(on: .us))
+        XCTAssertFalse(model.isWriting)
+        model.keepDrafts()
+
+        model = open()
+        XCTAssertNil(model.questionDraft, "after a relaunch too")
+        XCTAssertEqual(model.putAway.count, 2)
+        XCTAssertTrue(open(at: away).putAway.isEmpty, "another server has none")
+        // The Mac keeps the Us question, and asks another in place of the first.
+        server.failure = nil
+        server.book.cards?[0].question = "What waited outside?"
+        server.book.cards?[0].altQuestions = nil
+        await model.sync()
+        XCTAssertEqual(model.draft(on: .us)?.text, "On the")
+        XCTAssertEqual(model.questionDraft?.question, "What waited outside?")
+        XCTAssertEqual(model.questionDraft?.text, "")
+
+        server.book.cards = cards
+        await model.pauseHer(false)
+        XCTAssertEqual(model.questionDraft?.text, "I told")
+        XCTAssertEqual(model.draft(on: .us)?.text, "On the")
+    }
+
+    /// Paused on the Mac while the field is in his hands: it is never taken from under them.
+    func testAFieldInHisHandsStaysThroughThePause() async throws {
+        let model = await launch()
+        let draft = try XCTUnwrap(model.draft(on: .question))
+        draft.isInHand = true
+        draft.text = "The kett"
+        server.book.herPaused = true
+        server.book.cards?[0].question = "What waited outside?"
+        await model.sync()
+        XCTAssertTrue(model.isHerPaused)
+        XCTAssertTrue(model.questionDraft === draft)
+    }
+
+    /// Deleting his answer while paused doesn't take along words he can't see.
+    func testDeletingWhilePausedKeepsWhatIsPutAway() async throws {
+        server.followUp = .success(BookFollowUp(question: "Would she like that?"))
+        let model = await launch()
+        let first = try XCTUnwrap(model.draft(on: .question))
+        first.text = "The kettle."
+        await model.finish(first)
+        await until { model.questionStage == .followUp }
+        try XCTUnwrap(model.draft(on: .followUp)).text = "She would"
+        await model.pauseHer(true)
+        XCTAssertFalse(model.hasBegunFollowUp)
+        await model.takeBack(.question)
+        await model.pauseHer(false)
+        XCTAssertEqual(model.draft(on: .followUp)?.text, "She would")
+        XCTAssertEqual(model.questionDraft?.text, "She would")
+    }
+
+    func testKeepGoingLeavesOutAHiddenFollowUp() async throws {
+        server.followUp = .success(BookFollowUp(question: "Would she like that?"))
+        let model = await launch()
+        let first = try XCTUnwrap(model.draft(on: .question))
+        first.text = "The kettle."
+        await model.finish(first)
+        await until { model.questionStage == .followUp }
+        let second = try XCTUnwrap(model.draft(on: .followUp))
+        second.text = "She would."
+        await model.finish(second)
+        XCTAssertTrue(model.keepGoing.contains("She would."))
+        await model.pauseHer(true)
+        XCTAssertTrue(model.keepGoing.contains("The kettle."))
+        XCTAssertFalse(model.keepGoing.contains("She would.") || model.keepGoing.contains("Would she"))
+    }
+
     func testResumingBringsItAllBack() async throws {
         server.book.room = letters(3)
         let model = await launch()

@@ -3519,6 +3519,7 @@ final class ScriptedDailyDeckClient: DailyDeckDataClient, @unchecked Sendable {
     private(set) var intentionRequests: [(date: String, answers: DeckAnswersPayload)] = []
     /// The Goals server's today, sent back as `as_of`.
     var serverToday: Result<String, Error> = .success("2026-10-25")
+    var servesHerPause = false
     /// What `confirmWeek` does; succeeds by default.
     var weekConfirm: Result<Void, Error> = .success(())
     /// Runs inside `confirmWeek` before it answers, to hold a confirm in flight.
@@ -3616,7 +3617,7 @@ final class ScriptedDailyDeckClient: DailyDeckDataClient, @unchecked Sendable {
         return try intentionDraft.get()
     }
 
-    func goalsToday() async throws -> String { try serverToday.get() }
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool) { (try serverToday.get(), servesHerPause) }
 
     /// The connects route's answer; a 404 (the default) is a server without it.
     var connectionsAnswer: Result<[BrainRef], Error> = .failure(APIError.http(statusCode: 404, body: nil))

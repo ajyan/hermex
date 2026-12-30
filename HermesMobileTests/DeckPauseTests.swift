@@ -257,4 +257,58 @@ final class DeckPauseTests: XCTestCase {
         XCTAssertEqual(store.answers(for: server, date: day, kind: "morning").mapValues(\.text),
                        ["her": "The first snow.", "a": "The walk held."])
     }
+
+    /// Paused with the deck still up, her card and all: what he typed on it stays here, unsent, however it is filed.
+    @MainActor
+    func testUnsentWordsAboutHerStayWhenTheDeckStillHasTheCard() async {
+        let client = mac(paused: false)
+        let model = await open(client)
+        write("The first snow.", on: "her", in: model)
+        write("The walk held.", on: "a", in: model)
+        XCTAssertEqual(model.answeredCount, 2)
+        model.pauseHer(true)
+        XCTAssertEqual(model.answeredCount, 1, "nothing counts what he can't see")
+        _ = await model.file()
+        XCTAssertEqual(sent(client), ["a": "The walk held."])
+        XCTAssertFalse(model.hasChanges, "nothing he can see is unsent")
+        XCTAssertEqual(store.answers(for: server, date: day, kind: "morning")["her"]?.text, "The first snow.")
+        model.pauseHer(false)
+        XCTAssertEqual(model.answers["her"]?.text, "The first snow.")
+        XCTAssertTrue(model.hasChanges)
+    }
+
+    /// An answer the Mac has goes along as it was filed, or the Mac would take it for one he took out.
+    @MainActor
+    func testAFiledAnswerAboutHerGoesAsItWasFiled() async {
+        for edit in ["The first snow, and the quiet.", ""] {
+            let client = mac(paused: false, filed: ["her": "The first snow.", "a": "The walk held."])
+            let model = await open(client)
+            write(edit, on: "her", in: model)
+            write("The long walk held.", on: "a", in: model)
+            model.pauseHer(true)
+            _ = await model.file()
+            XCTAssertEqual(sent(client), ["her": "The first snow.", "a": "The long walk held."])
+            model.pauseHer(false)
+            XCTAssertEqual(model.answers["her"]?.text ?? "", edit)
+            XCTAssertTrue(model.hasChanges)
+            store.setAnswers([:], for: server, date: day, kind: "morning")
+        }
+    }
+
+    /// He resumed, and the Mac hasn't heard yet: the deck it still serves lacks her card, however often it is read.
+    @MainActor
+    func testADeckReadBeforeTheMacHeardHeResumedIsNotFiled() async {
+        let client = mac(paused: true, filed: ["her": "The first snow.", "a": "The walk held."])
+        let model = await open(client, paused: true)
+        write("The long walk held.", on: "a", in: model)
+        model.pauseHer(false)
+        model.isHerPauseHeard = false
+        await model.reload()
+        _ = await model.file()
+        XCTAssertTrue(client.fileRequests.isEmpty)
+        model.isHerPauseHeard = true
+        client.files[DailyDeckPaths.deck(date: day, kind: "morning")] = deck(day, paused: false)
+        _ = await model.file()
+        XCTAssertEqual(sent(client), ["her": "The first snow.", "a": "The long walk held."])
+    }
 }

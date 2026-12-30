@@ -71,8 +71,8 @@ struct BookQuestionPage: View {
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            if isToday, isNew, draft.page == .question, let card = model.card(on: .question), let lead = card.lead, !lead.isBlank {
-                BookLead(text: lead, said: (card.said ?? []).compactMap(\.quote), palette: palette)
+            if isToday, isNew, draft.page == .question, let lead = model.lead(over: draft) {
+                BookLead(text: lead.text, said: lead.said, palette: palette)
             }
             field(draft, palette)
             if isToday, isNew {
@@ -112,17 +112,18 @@ struct BookQuestionPage: View {
         if !first.isBlank {
             BookKeptWords(
                 text: first, name: "answer", isFirst: model.questionDraft == nil, palette: palette,
-                wasLeftAsItIs: model.wasLeftAsItIs("question"), again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
+                leftAsItIs: model.leftAsItIs("question"), again: model.leftFollowUp == nil ? nil : { model.letFollowUpBe(false) },
                 edit: { model.write(on: .question) }, delete: { Task { await model.takeBack(.question) } },
                 deleting: {
-                    if model.hasBegunFollowUp { return "It goes from your journal too, with what you've begun after it." }
-                    return second.isBlank ? nil : "It goes from your journal too, with the answer after it."
+                    let gone = "It goes from your journal too, unless you changed it on your Mac."
+                    if model.hasBegunFollowUp { return "\(gone) What you've begun after it goes with it." }
+                    return second.isBlank ? nil : "\(gone) The answer after it goes the same way."
                 }
             )
         }
         if !second.isBlank {
             BookKeptWords(
-                text: second, name: "answer", palette: palette, wasLeftAsItIs: model.wasLeftAsItIs("followUp"),
+                text: second, name: "answer", palette: palette, leftAsItIs: model.leftAsItIs("followUp"),
                 edit: { model.write(on: .followUp) },
                 delete: { Task { await model.takeBack(.followUp) } }
             )

@@ -65,6 +65,15 @@ struct BookStore {
         /// The words they change. Nil for a new quick line.
         var original: String?
         var question: String?
+        /// Files from before they were kept have neither.
+        var lead: BookModel.Lead?
+        var heedsPause: Bool?
+    }
+
+    /// Words that wait out of sight while pages about her are paused (`BookPutAway.swift`).
+    struct PutAway: Codable, Equatable {
+        var page: String
+        var draft: Draft
     }
 
     /// Something is there and can't be read now, so it must not be written over.
@@ -189,6 +198,15 @@ struct BookStore {
         try write(drafts, to: draftsFile(server))
     }
 
+    func putAway(for server: URL) -> [PutAway] { (try? read(putAwayFile(server))) ?? [] }
+
+    func changePutAway(for server: URL, _ change: (inout [PutAway]) -> Void) throws {
+        let old: [PutAway] = try read(putAwayFile(server)) ?? []
+        var all = old
+        change(&all)
+        if all != old { try write(all, to: putAwayFile(server)) }
+    }
+
     // MARK: Her room
 
     /// A choice of when a letter opens, on its way to the Mac.
@@ -231,6 +249,7 @@ struct BookStore {
     }
 
     private func draftsFile(_ server: URL) -> URL { folder(server).appending(path: "drafts.json") }
+    private func putAwayFile(_ server: URL) -> URL { folder(server).appending(path: "putaway.json") }
     private func bookFile(_ server: URL) -> URL { folder(server).appending(path: "book.json") }
     private func openingsFile(_ server: URL) -> URL { folder(server).appending(path: "openings.json") }
     private func placesFile(_ server: URL) -> URL { folder(server).appending(path: "room.json") }
