@@ -11,9 +11,11 @@ struct BookStore {
         /// The answers the server and this phone last agreed on, and the server's name for them.
         var confirmed: BookAnswers?
         var rev: String?
-        /// What was sent since then. The server may have it: an answer can be lost on its way back.
+        /// What was sent over `rev`. The server may have it, or get it yet: an answer can be lost on its way back.
         var sent: [BookAnswers] = []
-        /// The server stored all of `confirmed` where it belongs.
+        /// Something was sent, and nothing has been heard of the day since.
+        var isUnheard = false
+        /// All of `confirmed` reached the journal. The server stores before it files, so stored alone isn't enough.
         var isFiled = false
         /// The server has confirmed something he wrote this day, so its lantern is lit. An edit doesn't put it out.
         var isLit = false
@@ -24,9 +26,15 @@ struct BookStore {
         init(answers: BookAnswers) { self.answers = answers }
 
         /// The server has exactly these answers.
-        var isSent: Bool { isFiled && answers.isSame(as: confirmed) }
+        var isSent: Bool { isFiled && !isUnheard && answers.isSame(as: confirmed) }
         /// He wrote something the server doesn't have, or took back something it may have.
         var needsSending: Bool { !isSent && (answers.hasContent || confirmed != nil || !sent.isEmpty) }
+
+        /// Sends over an older revision are refused from now on. Over the same one, a slow one may still land.
+        fileprivate mutating func serverIs(at rev: String?) {
+            if rev == nil || rev != self.rev { sent = [] }
+            self.rev = rev
+        }
     }
 
     /// Words not finished yet, with the day and the line they belong to.
@@ -68,21 +76,24 @@ struct BookStore {
     /// `answers` are about to leave the phone. If no answer comes, this is how a later one knows his own words.
     func willSend(_ answers: BookAnswers, for server: URL) {
         _ = try? update(answers.date, server) {
+            $0.isUnheard = true
             guard !answers.isSame(as: $0.sent.last) else { return }
             $0.sent = ($0.sent + [answers]).suffix(8)
         }
     }
 
-    /// The server stored `answers`. If he changed the day meanwhile, it stays to be sent.
+    /// The server answered for `answers`. If he changed the day meanwhile, it stays to be sent.
     /// - Parameter isFiled: false when some of them have no page there yet, so they are sent again.
     func confirm(_ answers: BookAnswers, rev: String?, isFiled: Bool, for server: URL) {
         _ = try? update(answers.date, server) {
-            ($0.confirmed, $0.rev, $0.sent, $0.isFiled) = (answers, rev, [], isFiled)
+            $0.serverIs(at: rev)
+            ($0.confirmed, $0.isFiled, $0.isUnheard) = (answers, isFiled, false)
             if isFiled { $0.isLit = $0.isLit || answers.hasWords }
         }
     }
 
-    /// Brings a day together with what the server has of it, nil when it has nothing.
+    /// Brings a day together with what the server has of it, nil when it has nothing. The day is done only when the
+    /// server filed exactly what is here.
     func adopt(_ saved: BookToday.Saved?, on date: String, for server: URL) throws {
         guard let saved else {
             // It had them once. They are his, so they go again.
@@ -94,11 +105,19 @@ struct BookStore {
             return
         }
         try update(date, server) { day in
-            guard day.rev != saved.rev || day.confirmed == nil else { return }
-            day.answers = BookMerge.answers(mine: day.answers, saved: saved.answers, confirmed: day.confirmed, sent: day.sent)
-            day.confirmed = BookAnswers(date: date, answers: saved.answers)
-            (day.rev, day.isFiled) = (saved.rev, true)
-            day.isLit = day.isLit || day.confirmed?.hasWords == true
+            let isKnown = day.rev == saved.rev && day.confirmed != nil
+            if !isKnown {
+                day.answers = BookMerge.answers(mine: day.answers, saved: saved.answers, confirmed: day.confirmed, sent: day.sent)
+                day.confirmed = BookAnswers(date: date, answers: saved.answers)
+                day.serverIs(at: saved.rev)
+                day.isUnheard = false
+            }
+            // A server that doesn't say never undoes the answer this phone had for the same words.
+            day.isFiled = saved.filed ?? (isKnown && day.isFiled)
+            if day.isFiled {
+                day.isLit = day.isLit || day.confirmed?.hasWords == true
+                if day.answers.isSame(as: day.confirmed) { day.isUnheard = false }
+            }
         }
     }
 
@@ -224,10 +243,11 @@ extension BookStore.Day: Codable {
         confirmed = try c.decodeIfPresent(BookAnswers.self, forKey: "confirmed")
         rev = try c.decodeIfPresent(String.self, forKey: "rev")
         sent = try c.decodeIfPresent([BookAnswers].self, forKey: "sent") ?? []
+        isUnheard = try c.decodeIfPresent(Bool.self, forKey: "isUnheard") ?? false
         isFiled = try c.decodeIfPresent(Bool.self, forKey: "isFiled") ?? false
         isLit = try c.decodeIfPresent(Bool.self, forKey: "isLit") ?? false
         reachedClose = try c.decodeIfPresent(Bool.self, forKey: "reachedClose") ?? false
-        extra = try c.unknown(besides: ["answers", "confirmed", "rev", "sent", "isFiled", "isLit", "reachedClose"])
+        extra = try c.unknown(besides: ["answers", "confirmed", "rev", "sent", "isUnheard", "isFiled", "isLit", "reachedClose"])
     }
 
     func encode(to encoder: Encoder) throws {
@@ -236,6 +256,7 @@ extension BookStore.Day: Codable {
         try c.encodeIfPresent(confirmed, forKey: "confirmed")
         try c.encodeIfPresent(rev, forKey: "rev")
         try c.encode(sent, forKey: "sent")
+        try c.encode(isUnheard, forKey: "isUnheard")
         try c.encode(isFiled, forKey: "isFiled")
         try c.encode(isLit, forKey: "isLit")
         try c.encode(reachedClose, forKey: "reachedClose")

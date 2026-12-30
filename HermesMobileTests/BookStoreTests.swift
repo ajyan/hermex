@@ -79,6 +79,40 @@ final class BookStoreTests: XCTestCase {
         XCTAssertEqual(kept, ["2030-01-02", "2030-01-07", "2030-01-13", "2030-01-14"])
     }
 
+    // MARK: Joining
+
+    private func join(_ mine: String, _ saved: String, _ confirmed: String) throws -> BookAnswer {
+        func read(_ fields: String) throws -> BookAnswers {
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            let answer = try decoder.decode(BookAnswer.self, from: Data(#"{"card": "letter", "text": "Dear you."\#(fields)}"#.utf8))
+            return BookAnswers(date: "2030-01-14", answers: [answer])
+        }
+        let joined = BookMerge.answers(
+            mine: try read(mine), saved: try read(saved).answers, confirmed: try read(confirmed), sent: []
+        )
+        return try XCTUnwrap(joined["letter"])
+    }
+
+    func testAFollowUpIsJoinedLikeAnyWords() throws {
+        func said(_ text: String) -> String { #", "follow_up": {"question": "Why?", "text": "\#(text)"}"# }
+        XCTAssertEqual(try join(said("Rain."), said("Wind."), "").followUp, .init(question: "Why?", text: "Wind.\n\nRain."))
+        XCTAssertEqual(try join(said("Rain."), "", "").followUp?.text, "Rain.")
+        XCTAssertEqual(try join("", said("Wind."), "").followUp?.text, "Wind.")
+        XCTAssertEqual(try join(said("Rain."), said("Wind."), said("Wind.")).followUp?.text, "Rain.")
+        XCTAssertNil(try join("", "", "").followUp)
+    }
+
+    func testAChoiceMadeInThisEditWinsAndOnlyThen() throws {
+        let stay = #", "steer": "stay""#, other = #", "steer": "else""#
+        XCTAssertEqual(try join(stay, other, "").extra["steer"], .string("stay"), "he chose it just now")
+        XCTAssertEqual(try join(stay, other, stay).extra["steer"], .string("else"), "he didn't")
+        XCTAssertEqual(try join(stay, "", "").extra["steer"], .string("stay"))
+        XCTAssertNil(try join("", stay, stay).extra["steer"], "he took it back")
+        let grown = #", "opens": {"kind": "age", "value": 18}"#, wed = #", "opens": {"kind": "moment", "value": "marries"}"#
+        XCTAssertEqual(try join(wed, grown, grown).extra["opens"], .object(["kind": .string("moment"), "value": .string("marries")]))
+    }
+
     // MARK: Files as they were found
 
     private func dayFile(_ date: String = "2030-01-14") throws -> URL {
@@ -182,7 +216,7 @@ final class BookStoreTests: XCTestCase {
         let client = APIClient(baseURL: home, session: URLSession(configuration: configuration))
         var answers = day("2030-01-14", "Snow.")
         answers.change("line") { $0.lines = [BookLine(id: "L1", at: "21:14", text: "More snow.")] }
-        answers.change("question") { ($0.text, $0.question, $0.extra) = ("The bus.", "What waited?", ["followUp": .object(["asked_at": .string("9")])]) }
+        answers.change("question") { ($0.text, $0.question, $0.followUp, $0.extra) = ("The bus.", "What waited?", .init(question: "Why?", text: "Rain."), ["steer": .string("stay")]) }
         nonisolated(unsafe) var sent: [String: Any] = [:]
         nonisolated(unsafe) var reply = (200, #"{"ok": true, "summary": "Saved.", "rev": "r8"}"#)
         MockURLProtocol.requestHandler = { request in
@@ -200,7 +234,7 @@ final class BookStoreTests: XCTestCase {
         let expected: [String: Any] = ["date": "2030-01-14", "kind": "book", "answers": [
             "version": 1, "date": "2030-01-14", "kind": "book", "answers": [
                 ["card": "line", "text": "Snow.", "lines": [["id": "L1", "at": "21:14", "text": "More snow."]]],
-                ["card": "question", "text": "The bus.", "question": "What waited?", "follow_up": ["asked_at": "9"]],
+                ["card": "question", "text": "The bus.", "question": "What waited?", "follow_up": ["question": "Why?", "text": "Rain."], "steer": "stay"],
             ],
         ], "base": "r7"]
         XCTAssertEqual(sent as NSDictionary, expected as NSDictionary)
@@ -219,7 +253,8 @@ final class BookStoreTests: XCTestCase {
             XCTFail("a refusal")
         } catch BookFileError.changed(let saved) {
             XCTAssertEqual(saved?.rev, "r9")
-            XCTAssertEqual(saved?.answers.first?.extra, ["followUp": .object(["asked_at": .string("9")])])
+            XCTAssertEqual(saved?.answers.first?.followUp?.extra, ["askedAt": .string("9")])
+            XCTAssertNil(saved?.filed)
         }
         reply = (409, #"{"error": "no such page", "unfiled": ["us"], "rev": "r10"}"#)
         do {

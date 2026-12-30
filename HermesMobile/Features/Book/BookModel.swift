@@ -78,8 +78,11 @@ final class BookModel {
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored private var refreshing: (date: String, task: Task<Void, Never>)?
-    /// Goes up as the server takes something: a book read before that is out of date.
-    @ObservationIgnored private var confirms = 0
+    /// Goes up as a filing leaves and as it ends, however it ends, and as a read is taken in. A read counts only if this
+    /// stood still from its leaving to its answer, so an older state of the server never lands after a newer one.
+    @ObservationIgnored private var exchanges = 0
+    /// The Mac has said where its switch is since the app opened.
+    @ObservationIgnored private var hasHeardSwitch = false
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var sendAgain = false
     @ObservationIgnored private var isSendingSwitch = false
@@ -137,7 +140,14 @@ final class BookModel {
             isRefused = false
             reload()
             store.clean(before: BookStore.weekBefore(today), for: server)
-            for (page, draft) in drafts where !draft.isWriting { drafts[page] = nil }
+            for (page, draft) in drafts {
+                // An empty field belongs to the day it is used, not the day it was opened.
+                if draft.isInHand, draft.text.isBlank, draft.original?.isEmpty != false, page != .question {
+                    draft.date = today
+                } else if !(draft.isInHand && draft.original?.isEmpty == false) && (draft.text.isBlank || !draft.hasChanges) {
+                    drafts[page] = nil
+                }
+            }
         }
         if !isOpen {
             isOpen = true
@@ -339,10 +349,12 @@ final class BookModel {
     private func start(_ draft: Draft) {
         draft.changed = { [weak self, weak draft] before in
             guard let self, let draft else { return }
-            // A new quick line begins with its first words. A page's words stay with the page's day.
+            // A new quick line begins with its first words. A page's words stay with the page's day, but a one line
+            // begun in the morning on last night's page is the morning's.
             if before.isBlank, !draft.text.isBlank, draft.original?.isEmpty != false {
                 let moment = now(), today = Self.day(of: moment, in: calendar)
-                if draft.page == .close { draft.date = today }
+                let isMorning = draft.date < today && calendar.component(.hour, from: moment) >= 4
+                if draft.page == .close || (draft.page == .oneLine && isMorning) { draft.date = today }
                 draft.at = draft.date == today ? minute(of: moment) : nil
             }
             keepDraftsSoon()
@@ -411,16 +423,19 @@ final class BookModel {
     }
 
     private func read(_ date: String) async {
-        let confirms = confirms, wasSending = isSending
+        let leaving = exchanges
         do {
             var book = try await client.bookToday(date: date)
             guard !Task.isCancelled, !isOver, date == self.date else { return }
+            let isCurrent = leaving == exchanges && !isSending
+            guard isCurrent || self.book == nil else { return }
             book.date = date
             self.book = book
             store.save(book, for: server)
-            if book.on == true { settings.macIsOn(for: server) }
-            // An answer from before a send may be older than what the phone already knows.
-            if case .known(let saved) = book.saved, !wasSending, !isSending, confirms == self.confirms {
+            hasHeardSwitch = true
+            if book.on != nil { settings.macIsSet(for: server) }
+            if isCurrent, case .known(let saved) = book.saved {
+                exchanges += 1
                 try store.adopt(saved, on: date, for: server)
                 reload()
                 offerTheLine()
@@ -482,11 +497,12 @@ final class BookModel {
         for _ in 0..<3 {
             guard let day = store.day(date, for: server), day.needsSending else { return }
             store.willSend(day.answers, for: server)
+            exchanges += 1
+            defer { exchanges += 1 }
             do {
                 let rev = try await client.fileBook(day.answers, base: day.rev)
                 guard !isOver else { return }
                 store.confirm(day.answers, rev: rev, isFiled: true, for: server)
-                confirms += 1
                 savedCount += 1
                 if date == self.date { reload() }
                 return
@@ -500,7 +516,6 @@ final class BookModel {
             } catch BookFileError.unfiled(let rev) {
                 guard !isOver else { return }
                 store.confirm(day.answers, rev: rev, isFiled: false, for: server)
-                confirms += 1
                 if date == self.date { reload() }
                 throw BookFileError.unfiled(rev: rev)
             }
@@ -522,7 +537,7 @@ final class BookModel {
         guard hasPages, !isSendingSwitch else { return }
         isSendingSwitch = true
         defer { isSendingSwitch = false }
-        while !isOver, let isOn = settings.switchToSend(for: server) {
+        while !isOver, let isOn = settings.switchToSend(for: server, hasHeard: hasHeardSwitch) {
             guard (try? await client.setBookOn(isOn)) != nil else { return }
             guard !isOver else { return }
             settings.macHas(isOn, for: server)

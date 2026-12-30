@@ -8,8 +8,8 @@ struct BookSettings {
     static func oneLineKey(for server: URL) -> String { "book.oneLine|\(server.absoluteString)" }
     /// The on or off the Mac has yet to hear.
     static func toSendKey(for server: URL) -> String { "book.switchToSend|\(server.absoluteString)" }
-    /// The Mac has been on once, from here or there.
-    static func toldKey(for server: URL) -> String { "book.macWasOn|\(server.absoluteString)" }
+    /// The Mac's switch has been set, from here or there, so an untouched default has nothing more to say.
+    static func isSetKey(for server: URL) -> String { "book.macIsSet|\(server.absoluteString)" }
 
     /// Whether the app opens on the book for this server. On until he turns it off.
     func opensOnBook(for server: URL) -> Bool {
@@ -26,29 +26,37 @@ struct BookSettings {
         defaults.set(isOn, forKey: Self.toSendKey(for: server))
     }
 
-    /// He used the book's pages. With the switch untouched, the Mac hears "on" once, unless it was on already, so
-    /// that turning it off there holds.
+    private func isUntouched(for server: URL) -> Bool { defaults.object(forKey: Self.opensOnBookKey(for: server)) == nil }
+
+    /// He used the book's pages. With the switch untouched, the Mac hears "on" once, and only if it was never set.
     func usedPages(for server: URL) {
-        guard defaults.object(forKey: Self.opensOnBookKey(for: server)) == nil, !defaults.bool(forKey: Self.toldKey(for: server))
+        guard isUntouched(for: server), !defaults.bool(forKey: Self.isSetKey(for: server))
         else { return }
-        defaults.set(true, forKey: Self.toldKey(for: server))
+        defaults.set(true, forKey: Self.isSetKey(for: server))
         defaults.set(true, forKey: Self.toSendKey(for: server))
     }
 
-    /// The Mac says the book is on there.
-    func macIsOn(for server: URL) { defaults.set(true, forKey: Self.toldKey(for: server)) }
+    /// The Mac's switch is set, on or off. That stands over a default still waiting to go, never over his own choice.
+    func macIsSet(for server: URL) {
+        defaults.set(true, forKey: Self.isSetKey(for: server))
+        if isUntouched(for: server) { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
+    }
 
     /// What the Mac has yet to hear, nil when that is nothing.
-    func switchToSend(for server: URL) -> Bool? { defaults.object(forKey: Self.toSendKey(for: server)) as? Bool }
+    /// - Parameter hasHeard: the Mac has said where its switch is since the app opened. A default waits for that.
+    func switchToSend(for server: URL, hasHeard: Bool) -> Bool? {
+        guard hasHeard || !isUntouched(for: server) else { return nil }
+        return defaults.object(forKey: Self.toSendKey(for: server)) as? Bool
+    }
 
     func macHas(_ isOn: Bool, for server: URL) {
-        defaults.set(true, forKey: Self.toldKey(for: server))
-        if switchToSend(for: server) == isOn { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
+        defaults.set(true, forKey: Self.isSetKey(for: server))
+        if switchToSend(for: server, hasHeard: true) == isOn { defaults.removeObject(forKey: Self.toSendKey(for: server)) }
     }
 
     /// Removing the server drops its choices.
     func remove(for server: URL) {
-        for key in [Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server), Self.toldKey(for: server)] {
+        for key in [Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server), Self.isSetKey(for: server)] {
             defaults.removeObject(forKey: key)
         }
     }

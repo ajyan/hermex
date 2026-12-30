@@ -74,7 +74,7 @@ final class BookModelTests: XCTestCase {
         model = await launch()
         XCTAssertNil(store.answers(for: home, date: "2030-01-14"), "cleaned by then")
         now = at(14, 9, 0)
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         model = await launch()
         await model.addLine("Then sun.")
         server.failure = nil
@@ -87,7 +87,7 @@ final class BookModelTests: XCTestCase {
     func testAPhoneReinstalledOfflineJoinsItsWordsToTheServers() async {
         let earlier = BookLine(at: "06:50", text: "The kettle.")
         server.has([BookAnswer(card: "line", text: "Snow.", lines: [earlier]), BookAnswer(card: "us", text: "Tea.")], on: "2030-01-14")
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         let model = await launch()
         await model.finish(.oneLine, text: "Sun.")
         await model.addLine("Bread.")
@@ -116,7 +116,7 @@ final class BookModelTests: XCTestCase {
 
     func testAnAnswerThatNeverCameBackIsNotADouble() async {
         let model = await launch()
-        server.losesNextReply = true
+        server.fates = [.lost]
         await model.finish(.oneLine, text: "Snow.")
         XCTAssertEqual(model.saving, .waiting)
         await model.sync()
@@ -126,9 +126,9 @@ final class BookModelTests: XCTestCase {
 
     func testAnEditAfterALostAnswerReplacesIt() async {
         var model = await launch()
-        server.losesNextReply = true
+        server.fates = [.lost]
         await model.finish(.oneLine, text: "Snow.")
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         await model.finish(.oneLine, text: "Snow, then sun.")
         server.failure = nil
         model = await launch()
@@ -211,7 +211,7 @@ final class BookModelTests: XCTestCase {
 
     func testUnsentAnswersGoOnceWhenBack() async {
         let model = await launch()
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         await model.finish(.oneLine, text: "Snow all day.")
         await model.sendWaiting()
         XCTAssertEqual(model.saving, .waiting)
@@ -289,7 +289,7 @@ final class BookModelTests: XCTestCase {
 
     func testWaitingSaysWhy() async {
         let model = await launch()
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         await model.finish(.oneLine, text: "Snow.")
         XCTAssertEqual(BookSavingWords.line(model.saving), "Saved on your phone. It will reach your Mac when it's back.")
         server.failure = APIError.http(statusCode: 500, body: nil)
@@ -303,17 +303,255 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(model.saving, .saved)
     }
 
-    func testAnUnfiledDayStaysUnsentOnTheNewRevision() async {
+    func testAnUnfiledDayIsSentAgain() async {
         let model = await launch()
-        server.has([], on: "2030-01-14")
-        server.refusals["2030-01-14"] = BookFileError.unfiled(rev: server.stored["2030-01-14"]!.rev)
+        server.fates = [.unfiled]
         await model.finish(.oneLine, text: "Snow.")
+        XCTAssertEqual(server.words(), ["Snow."], "stored")
         XCTAssertEqual(model.saving, .refused)
         XCTAssertFalse(model.isLit)
-        server.refusals = [:]
         await model.sync()
-        XCTAssertEqual(server.words(), ["Snow."])
+        XCTAssertEqual(server.filed.count, 1)
         XCTAssertEqual(model.saving, .saved)
+        XCTAssertTrue(model.isLit)
+    }
+
+    // MARK: Stored is not saved
+
+    /// Saves a line that is stored and never filed, syncs once with the Mac still failing, then with it well.
+    private func assertItIsFiledInTheEnd(after fate: FakeServer.Fate, line: UInt = #line) async {
+        let model = await launch()
+        server.fates = [fate, .failsFiling]
+        await model.finish(.oneLine, text: "Snow.")
+        XCTAssertFalse(model.isLit, line: line)
+        await model.sync()
+        XCTAssertEqual(server.stored["2030-01-14"]?.filed, false, line: line)
+        XCTAssertNotEqual(model.saving, .saved, line: line)
+        XCTAssertFalse(model.isLit, line: line)
+        await model.sync()
+        XCTAssertEqual(server.filed.count, 1, line: line)
+        XCTAssertEqual(model.saving, .saved, line: line)
+        XCTAssertTrue(model.isLit, line: line)
+    }
+
+    func testADayStoredBeforeAnErrorIsSentAgain() async { await assertItIsFiledInTheEnd(after: .failsFiling) }
+
+    func testADayWhoseRefusalWasLostIsSentAgain() async { await assertItIsFiledInTheEnd(after: .unfiledAndLost) }
+
+    func testAPhoneThatFindsAnUnfiledDaySendsIt() async {
+        for filed in [false, nil] {
+            server.filed = []
+            server.has([BookAnswer(card: "line", text: "Snow.")], on: "2030-01-14", filed: filed)
+            server.failure = nil
+            let model = closedBook()
+            model.open()
+            server.fates = [.unreachable]
+            await model.sync()
+            XCTAssertEqual(model.line, "Snow.")
+            XCTAssertFalse(model.isLit)
+            XCTAssertEqual(model.saving, .waiting)
+            await model.sync()
+            XCTAssertEqual(server.filed.count, 1)
+            XCTAssertTrue(model.isLit)
+            XCTAssertEqual(model.saving, .saved)
+            try? FileManager.default.removeItem(at: store.root)
+        }
+    }
+
+    func testAnOlderMacGetsADayOnceNotAtEveryReturn() async {
+        server.saysFiled = false
+        let model = await launch()
+        await model.finish(.oneLine, text: "Snow.")
+        await model.sync()
+        await model.sync()
+        XCTAssertEqual(server.filed.count, 1, "its own 200 is enough")
+        XCTAssertEqual(model.saving, .saved)
+    }
+
+    // MARK: Late answers
+
+    func testALateReadNeverTakesAnotherPhonesLine() async throws {
+        let model = await launch()
+        await model.addLine("Mine.")
+        let asked = expectation(description: "a read left, and has its answer")
+        server.holdRead = { asked.fulfill() }
+        let read = Task { await model.sync() }
+        await fulfillment(of: [asked])
+        server.holdRead = nil
+
+        var there = server.stored["2030-01-14"]!.answers
+        there[0].lines?.append(BookLine(at: "08:00", text: "Theirs."))
+        server.has(there, on: "2030-01-14")
+        server.fates = [.answered, .unreachable]
+        await model.addLine("Mine too.")
+        XCTAssertEqual(Set(model.quickLines.map(\.text)), ["Mine.", "Theirs.", "Mine too."])
+
+        server.fates = [.unreachable]
+        server.letGoOfReads()
+        await read.value
+        XCTAssertEqual(Set(model.quickLines.map(\.text)), ["Mine.", "Theirs.", "Mine too."])
+        await model.sync()
+        XCTAssertEqual(Set(server.words()), ["Mine.", "Theirs.", "Mine too."])
+        XCTAssertEqual(Set(model.quickLines.map(\.text)), ["Mine.", "Theirs.", "Mine too."])
+    }
+
+    func testAReadFromBeforeALostSendDoesNotBringBackADeletedLine() async {
+        let model = await launch()
+        await model.addLine("Stays.")
+        let asked = expectation(description: "a read left, and has its answer")
+        server.holdRead = { asked.fulfill() }
+        let read = Task { await model.sync() }
+        await fulfillment(of: [asked])
+        server.holdRead = nil
+        server.fates = [.lost, .unreachable, .unreachable]
+        await model.addLine("Goes.")
+        await model.change(model.quickLines[1], to: "")
+        XCTAssertNotEqual(model.saving, .saved, "the Mac may have the line he took out")
+        server.letGoOfReads()
+        await read.value
+        await model.sync()
+        XCTAssertEqual(server.words(), ["Stays."])
+        XCTAssertEqual(model.quickLines.map(\.text), ["Stays."])
+    }
+
+    func testAReadThatLeftDuringALostSendIsNotBelieved() async {
+        let model = await launch()
+        await model.addLine("Stays.")
+        let arrived = expectation(description: "a filing is under way")
+        var answer: (() -> Void)?
+        server.delay = {
+            await withCheckedContinuation { waiting in
+                answer = { waiting.resume() }
+                arrived.fulfill()
+            }
+        }
+        server.fates = [.lost, .unreachable]
+        let add = Task { await model.addLine("Goes.") }
+        await fulfillment(of: [arrived])
+        server.delay = nil
+        let asked = expectation(description: "a read left, and has its answer")
+        server.holdRead = { asked.fulfill() }
+        let read = Task { await model.refresh() }
+        await fulfillment(of: [asked])
+        server.holdRead = nil
+        answer?()
+        await add.value
+        await model.change(model.quickLines[1], to: "")
+        server.letGoOfReads()
+        await read.value
+        XCTAssertNotEqual(model.saving, .saved, "the Mac has the line he took out")
+        await model.sync()
+        XCTAssertEqual(server.words(), ["Stays."])
+        XCTAssertEqual(model.quickLines.map(\.text), ["Stays."])
+    }
+
+    func testTwoReadsAnsweredOutOfOrderLeaveTheNewer() async {
+        now = at(14, 23, 0)
+        let model = await launch()
+        var answers: [() -> Void] = []
+        let left = expectation(description: "both left")
+        left.expectedFulfillmentCount = 2
+        server.delay = {
+            await withCheckedContinuation { answer in
+                answers.append { answer.resume() }
+                left.fulfill()
+            }
+        }
+        // The day turns and turns back, as when a clock is corrected, so two reads of one day are under way.
+        let first = Task { await model.refresh() }
+        while answers.isEmpty { await Task.yield() }
+        server.has([BookAnswer(card: "line", text: "Newer.")], on: "2030-01-14")
+        now = at(15, 0, 0)
+        model.open()
+        now = at(14, 23, 1)
+        model.open()
+        model.stop()
+        let second = Task { await model.sync() }
+        await fulfillment(of: [left])
+        server.delay = nil
+        answers[1]()
+        await second.value
+        answers[0]()
+        await first.value
+        XCTAssertEqual(model.line, "Newer.")
+        XCTAssertEqual(server.words(), ["Newer."])
+    }
+
+    // MARK: Anything at all
+
+    func testTwoPhonesSettleOnEveryWordNobodyDeleted() async throws {
+        for seed in 1...80 { try await settle(seed: UInt64(seed)) }
+    }
+
+    /// Two phones write, change and delete on one day over a bad line. Every text typed is a word of its own, so it
+    /// can be followed. A person takes a word out by deleting or rewriting text that shows it.
+    private func settle(seed: UInt64) async throws {
+        var dice = Dice(state: seed)
+        let server = FakeServer()
+        let folder = store.root.appending(path: "seed-\(seed)")
+        let stores = [BookStore(root: folder.appending(path: "a")), BookStore(root: folder.appending(path: "b"))]
+        func phone(_ index: Int) -> BookModel {
+            let model = BookModel(
+                server: home, client: server, store: stores[index], settings: settings, calendar: calendar, now: { self.now },
+                wait: { _ in }
+            )
+            model.open()
+            return model
+        }
+        var phones = [phone(0), phone(1)], typed = 0, alive: Set<String> = [], running: [Task<Void, Never>] = []
+        func words(_ text: String) -> [String] { text.components(separatedBy: "\n\n").filter { !$0.isEmpty } }
+        func type(over old: String) -> String {
+            typed += 1
+            alive.subtract(words(old))
+            alive.insert("word\(typed)")
+            return "word\(typed)"
+        }
+        server.delay = { for _ in 0..<dice.roll(12) { await Task.yield() } }
+
+        for _ in 0..<40 {
+            server.fates = (0..<8).map { _ in dice.roll(2) == 0 ? .answered : FakeServer.Fate.allCases[dice.roll(6)] }
+            let index = dice.roll(2), action = dice.roll(8), pick = dice.roll(100)
+            if action == 7 {
+                phones[index].stop()
+                phones[index] = phone(index)
+            }
+            running.append(Task {
+                // What he sees and what he does to it happen together, on the phone as it is then: nobody can touch
+                // the pages of an app that has been closed.
+                let model = phones[index]
+                let line = model.quickLines.isEmpty ? nil : model.quickLines[pick % model.quickLines.count]
+                switch (action, line) {
+                case (0, _), (1, _): await model.addLine(type(over: ""))
+                case (2, let line?): await model.change(line, to: type(over: line.text))
+                case (3, let line?):
+                    alive.subtract(words(line.text))
+                    await model.change(line, to: "")
+                case (4, _): await model.finish(.oneLine, text: type(over: model.line))
+                case (5, _) where pick < 30:
+                    alive.subtract(words(model.line))
+                    await model.finish(.oneLine, text: "")
+                default: await model.sync()
+                }
+            })
+            if dice.roll(3) == 0 { await running.removeLast().value }
+            for _ in 0..<dice.roll(6) { await Task.yield() }
+        }
+        for task in running { await task.value }
+        server.fates = []
+        server.delay = nil
+        for _ in 0..<3 { for model in phones { await model.sync() } }
+
+        let there = BookAnswers(date: "2030-01-14", answers: server.stored["2030-01-14"]?.answers ?? [])
+        let onServer = Set(server.words().flatMap(words))
+        XCTAssertEqual(alive.subtracting(onServer), [], "lost, seed \(seed)")
+        XCTAssertEqual(server.stored["2030-01-14"]?.filed ?? true, true, "not filed, seed \(seed)")
+        for (model, store) in zip(phones, stores) {
+            let here = store.answers(for: home, date: "2030-01-14") ?? BookAnswers(date: "2030-01-14")
+            XCTAssertTrue(here.isSame(as: there), "a phone differs, seed \(seed)")
+            XCTAssertEqual(store.unsent(for: home), [], "seed \(seed)")
+            XCTAssertTrue([.saved, .nothing].contains(model.saving), "seed \(seed)")
+            model.stop()
+        }
     }
 
     // MARK: The day
@@ -335,6 +573,33 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(model.line, "")
         XCTAssertEqual(model.draft(on: .oneLine)?.text, "", "and today's line has its field")
         XCTAssertNil(model.draft(on: .oneLine)?.label(on: model.date))
+    }
+
+    func testAnEmptyFieldInHandBelongsToTheMorningItIsUsed() async throws {
+        now = at(14, 23, 50)
+        let model = await launch()
+        model.write(on: .close)
+        model.draft(on: .oneLine)?.isInHand = true
+        model.draft(on: .close)?.isInHand = true
+        now = at(15, 7, 0)
+        model.open()
+        model.draft(on: .oneLine)?.text = "Morning."
+        XCTAssertNil(model.draft(on: .oneLine)?.label(on: model.date))
+        await model.finish(try XCTUnwrap(model.draft(on: .oneLine)))
+        XCTAssertEqual(server.words(on: "2030-01-14"), [])
+        XCTAssertEqual(server.words(on: "2030-01-15"), ["Morning."])
+    }
+
+    func testFirstWordsInTheMorningOnLastNightsPageAreTheMornings() async throws {
+        now = at(14, 23, 50)
+        let model = await launch()
+        now = at(15, 7, 0)
+        model.draft(on: .oneLine)?.text = "Morning."
+        await model.finish(try XCTUnwrap(model.draft(on: .oneLine)))
+        XCTAssertEqual(server.words(on: "2030-01-14"), [])
+        XCTAssertEqual(server.words(on: "2030-01-15"), ["Morning."])
+        XCTAssertEqual(model.date, "2030-01-15")
+        XCTAssertEqual(model.line, "Morning.")
     }
 
     func testAQuickLineBelongsToWhenHeBeganIt() async throws {
@@ -455,7 +720,7 @@ final class BookModelTests: XCTestCase {
         server.book.lanterns = 12
         let model = await launch()
         XCTAssertEqual(model.lanterns, 12)
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         await model.finish(.oneLine, text: "Snow.")
         XCTAssertEqual(model.lanterns, 12)
         XCTAssertFalse(model.isLit)
@@ -478,7 +743,7 @@ final class BookModelTests: XCTestCase {
         server.book.lanterns = 12
         server.book.lit = true
         _ = await launch()
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         now = at(15, 7, 0)
         let model = await launch()
         XCTAssertEqual(model.pages, [.opening, .close])
@@ -614,6 +879,32 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(server.switches, [])
     }
 
+    func testAnOffSetOnTheMacCancelsAWaitingDefault() async {
+        var model = await launch()
+        server.failure = FakeServer.offline
+        await model.finish(.oneLine, text: "Snow.")
+        server.failure = nil
+        server.book.on = false
+        await model.sync()
+        XCTAssertEqual(server.switches, [])
+        await model.usedPages()
+        model = await launch()
+        await model.usedPages()
+        XCTAssertEqual(server.switches, [], "nor later")
+    }
+
+    func testADefaultWaitsToHearTheMacFirst() async {
+        _ = await launch()
+        server.book.on = false
+        let model = closedBook()
+        model.open()
+        XCTAssertTrue(model.hasPages, "from the kept book")
+        await model.usedPages()
+        XCTAssertEqual(server.switches, [])
+        await model.sync()
+        XCTAssertEqual(server.switches, [])
+    }
+
     func testHisOwnChoiceIsAlwaysSent() async {
         let model = await launch()
         await model.usedPages()
@@ -625,7 +916,7 @@ final class BookModelTests: XCTestCase {
         await model.sync()
         XCTAssertEqual(server.switches, [true])
 
-        server.failure = Self.offline
+        server.failure = FakeServer.offline
         settings.choose(false, for: home)
         await model.sendSwitch()
         server.failure = nil
@@ -663,25 +954,45 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(pager.current, .close)
     }
 
-    private static let offline = APIError.network(underlying: URLError(.notConnectedToInternet))
 }
 
-/// The Mac's side of saving: it keeps a day's answers under a revision, and refuses to write over words the phone
-/// hasn't seen. It fails as told.
+/// The Mac's side of saving, as the real one does it: it refuses to write over words the phone hasn't seen, stores
+/// a day, then files it, and can fail at any point between. It fails as told.
 @MainActor
 private final class FakeServer: BookServing {
+    /// What becomes of a request.
+    enum Fate: CaseIterable {
+        case answered
+        /// It never arrives.
+        case unreachable
+        /// Stored, then an error before the journal.
+        case failsFiling
+        /// Stored, but a page isn't in that day's book.
+        case unfiled
+        case unfiledAndLost
+        /// Done, but the answer never arrives.
+        case lost
+    }
+
     var book = BookToday(date: "2030-01-14", lanterns: 0)
     /// What it has of each day.
     var stored: [String: BookToday.Saved] = [:]
-    /// Every request fails with this.
+    /// Every request fails with this, before anything is stored.
     var failure: Error?
-    /// Filing these days fails with this.
+    /// Filing these days fails with this, after they are stored.
     var refusals: [String: Error] = [:]
-    /// The next filing is stored, but its answer never arrives.
-    var losesNextReply = false
+    /// The next filings, in order.
+    var fates: [Fate] = []
+    /// An older Mac, that doesn't say what is filed.
+    var saysFiled = true
     /// Called while a filing waits for `letGo()`, after it is stored.
     var hold: (() -> Void)?
+    /// Called as a read has its answer, which then waits for `letGoOfReads()`.
+    var holdRead: (() -> Void)?
+    /// Holds every reply for a while, to change their order.
+    var delay: (() async -> Void)?
     var onFile: ((BookAnswers) -> Void)?
+    /// The filings that reached the journal.
     var filed: [BookAnswers] = []
     var switches: [Bool] = []
     var asked = 0
@@ -689,16 +1000,24 @@ private final class FakeServer: BookServing {
     private var atOnce = 0
     private var revisions = 0
     private var held: CheckedContinuation<Void, Never>?
+    private var heldReads: [CheckedContinuation<Void, Never>] = []
+
+    static let offline = APIError.network(underlying: URLError(.notConnectedToInternet))
 
     func letGo() {
         held?.resume()
         held = nil
     }
 
+    func letGoOfReads() {
+        heldReads.forEach { $0.resume() }
+        heldReads = []
+    }
+
     /// Another phone, or this one before it forgot.
-    func has(_ answers: [BookAnswer], on date: String) {
+    func has(_ answers: [BookAnswer], on date: String, filed: Bool? = true) {
         revisions += 1
-        stored[date] = BookToday.Saved(rev: "r\(revisions)", answers: answers)
+        stored[date] = BookToday.Saved(rev: "r\(revisions)", answers: answers, filed: filed)
     }
 
     func words(on date: String = "2030-01-14") -> [String] {
@@ -710,6 +1029,13 @@ private final class FakeServer: BookServing {
         if let failure { throw failure }
         var book = book
         book.saved = .known(stored[date])
+        await delay?()
+        if let holdRead {
+            await withCheckedContinuation {
+                heldReads.append($0)
+                holdRead()
+            }
+        }
         return book
     }
 
@@ -717,24 +1043,33 @@ private final class FakeServer: BookServing {
         atOnce += 1
         defer { atOnce -= 1 }
         mostAtOnce = max(mostAtOnce, atOnce)
-        if let failure = failure ?? refusals[answers.date] { throw failure }
+        let fate = fates.isEmpty ? .answered : fates.removeFirst()
+        if let failure { throw failure }
+        if fate == .unreachable { throw Self.offline }
+        await delay?()
         onFile?(answers)
-        let old = stored[answers.date]
-        let isSame = old.map { answers.isSame(as: BookAnswers(date: answers.date, answers: $0.answers)) } ?? false
-        if !isSame, base != old?.rev { throw BookFileError.changed(old) }
-        if !isSame { has(answers.answers, on: answers.date) }
+        let date = answers.date, old = stored[date]
+        let isSame = old.map { answers.isSame(as: BookAnswers(date: date, answers: $0.answers)) } ?? false
+        if !isSame, base != old?.rev {
+            await delay?()
+            throw BookFileError.changed(old)
+        }
+        if !isSame { has(answers.answers, on: date, filed: saysFiled ? false : nil) }
+        let rev = stored[date]!.rev
+        if fate == .failsFiling { throw APIError.http(statusCode: 500, body: nil) }
+        if let refusal = refusals[date] { throw refusal }
+        if fate == .unfiled { throw BookFileError.unfiled(rev: rev) }
+        if fate == .unfiledAndLost { throw Self.offline }
         filed.append(answers)
-        let rev = stored[answers.date]?.rev
+        if saysFiled { stored[date]?.filed = true }
         if let hold {
             await withCheckedContinuation {
                 held = $0
                 hold()
             }
         }
-        if losesNextReply {
-            losesNextReply = false
-            throw APIError.network(underlying: URLError(.networkConnectionLost))
-        }
+        await delay?()
+        if fate == .lost { throw Self.offline }
         return rev
     }
 
@@ -743,4 +1078,19 @@ private final class FakeServer: BookServing {
         switches.append(isOn)
         book.on = isOn
     }
+}
+
+/// The same numbers every run.
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    mutating func roll(_ sides: Int) -> Int { Int.random(in: 0..<sides, using: &self) }
 }

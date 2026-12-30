@@ -8,7 +8,7 @@ struct BookToday: Codable, Equatable {
     var date: String?
     /// Whether that day's book was built. The opening, the one line and the close need none.
     var ready: Bool?
-    /// The Mac's own switch: whether its pages leave the morning deck.
+    /// The Mac's own switch: whether its pages leave the morning deck. Nil until it has been set.
     var on: Bool?
     /// Days before `date` with something saved in the book.
     var lanterns: Int
@@ -26,6 +26,9 @@ struct BookToday: Codable, Equatable {
         /// Changes whenever they do.
         let rev: String
         let answers: [BookAnswer]
+        /// All of them reached the journal. The server stores before it files, so stored alone is not saved. An
+        /// older server doesn't say.
+        var filed: Bool?
     }
 
     enum ServerCopy: Equatable {
@@ -139,9 +142,33 @@ struct BookAnswer: Codable, Equatable {
     var question: String?
     /// The day's quick lines, on the `line` card.
     var lines: [BookLine]?
+    var followUp: FollowUp?
     var extra: [String: JSONValue] = [:]
 
-    var hasWords: Bool { !text.isBlank || lines?.contains { !$0.text.isBlank } == true }
+    /// What he said to the question that came after his answer.
+    struct FollowUp: Codable, Equatable {
+        var question: String?
+        var text = ""
+        var extra: [String: JSONValue] = [:]
+
+        init(question: String? = nil, text: String = "") { (self.question, self.text) = (question, text) }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: BookKey.self)
+            question = try c.decodeIfPresent(String.self, forKey: "question")
+            text = try c.decodeIfPresent(String.self, forKey: "text") ?? ""
+            extra = try c.unknown(besides: ["question", "text"])
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: BookKey.self)
+            try c.encodeIfPresent(question, forKey: "question")
+            try c.encode(text, forKey: "text")
+            for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
+        }
+    }
+
+    var hasWords: Bool { !text.isBlank || followUp?.text.isBlank == false || lines?.contains { !$0.text.isBlank } == true }
 
     init(card: String, text: String = "", question: String? = nil, lines: [BookLine]? = nil) {
         (self.card, self.text, self.question, self.lines) = (card, text, question, lines)
@@ -152,7 +179,8 @@ struct BookAnswer: Codable, Equatable {
         card = try c.decode(String.self, forKey: "card")
         text = try c.decodeIfPresent(String.self, forKey: "text") ?? ""
         question = try c.decodeIfPresent(String.self, forKey: "question")
-        extra = try c.unknown(besides: ["card", "text", "question", "lines"])
+        followUp = try c.decodeIfPresent(FollowUp.self, forKey: "followUp")
+        extra = try c.unknown(besides: ["card", "text", "question", "lines", "followUp"])
         lines = try c.decodeIfPresent([BookLine].self, forKey: "lines").map { lines in
             if lines.contains(where: \.id.isEmpty) { (decoder.userInfo[.bookMadeIDs] as? BookMadeIDs)?.any = true }
             return BookLine.identified(lines)
@@ -165,6 +193,7 @@ struct BookAnswer: Codable, Equatable {
         try c.encode(text, forKey: "text")
         try c.encodeIfPresent(question, forKey: "question")
         try c.encodeIfPresent(lines, forKey: "lines")
+        try c.encodeIfPresent(followUp, forKey: "followUp")
         for (key, value) in extra { try c.encode(value, forKey: BookKey(key)) }
     }
 }
