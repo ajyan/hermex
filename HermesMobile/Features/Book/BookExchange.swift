@@ -15,6 +15,15 @@ final class BookExchange {
     private(set) var savedCount = 0
     /// Whether the Mac answered the last send, with a refusal.
     private(set) var isRefused = false
+    /// Everything about her is paused, by his choice here or on the Mac.
+    private(set) var isHerPaused: Bool
+    /// Choices of when a letter opens that the Mac hasn't heard, by the letter's day.
+    private var choices: [String: BookStore.Choice] = [:]
+    /// Ones it has heard since it last sent her room.
+    private var heardChoices: [String: BookStore.Choice] = [:]
+    @ObservationIgnored private var hasReadChoices = false
+    @ObservationIgnored private var isSendingChoices = false
+    @ObservationIgnored private var isSendingPause = false
     /// The days the Mac answered with a refusal since the app opened, as they were, and when.
     @ObservationIgnored private var refusals: [String: (answers: BookAnswers?, at: Date)] = [:]
     /// The server has no book, so there is nothing to send to. Every sync asks again.
@@ -52,6 +61,7 @@ final class BookExchange {
 
     init(server: URL, client: any BookServing, store: BookStore, settings: BookSettings, now: @escaping () -> Date) {
         (self.server, self.client, self.store, self.settings, self.now) = (server, client, store, settings, now)
+        isHerPaused = settings.isHerPaused(for: server)
         session = Self.signOuts[server, default: 0]
     }
 
@@ -66,6 +76,10 @@ final class BookExchange {
     /// The book as it was kept, until the server answers.
     func open() {
         if book == nil, !isMissing { book = store.book(for: server) }
+        if !hasReadChoices {
+            hasReadChoices = true
+            choices = store.openings(for: server)
+        }
     }
 
     /// The pages are for another day, which the Mac has refused nothing of.
@@ -75,8 +89,11 @@ final class BookExchange {
     func sync() async {
         isStopped = false
         isMissing = false
+        open()
         await refresh()
         await sendWaiting()
+        await sendChoices()
+        await sendHerPause()
         await sendSwitch()
     }
 
@@ -100,10 +117,17 @@ final class BookExchange {
             let isCurrent = leaving == exchanges && !isSending
             guard isCurrent || self.book == nil else { return }
             book.date = date
+            // Her room is only put away. It is there again the moment he resumes, with the Mac or without.
+            if book.herPaused == true { book.room = self.book?.room }
+            for letter in book.room ?? [] where isCurrent && book.herPaused != true { heardChoices[letter.date ?? ""] = nil }
             self.book = book
             store.save(book, for: server)
             hasHeardSwitch = true
             if book.on != nil { settings.macIsSet(for: server) }
+            if isCurrent, let isPaused = book.herPaused {
+                settings.macSaysHerPaused(isPaused, for: server)
+                isHerPaused = settings.isHerPaused(for: server)
+            }
             if isCurrent, case .known(let saved) = book.saved {
                 exchanges += 1
                 try store.adopt(saved, on: date, for: server)
@@ -224,6 +248,95 @@ final class BookExchange {
             guard !isOver else { return }
             settings.macHas(isOn, for: server)
         }
+    }
+
+    // MARK: Her letters
+
+    /// What he last chose for a letter, until a book from the Mac says it too.
+    func choice(for date: String) -> BookStore.Choice? { choices[date] ?? heardChoices[date] }
+
+    /// Keeps a choice for a letter the Mac has, and sends it.
+    func choose(_ opens: BookOpening?, for date: String) async {
+        open()
+        choices[date] = .init(opens: opens)
+        try? store.save(openings: choices, for: server)
+        await sendChoices()
+    }
+
+    /// He took a day's letter back.
+    func letterTakenBack(on date: String) {
+        guard book?.room?.contains(where: { $0.date == date }) == true else { return }
+        book?.room?.removeAll { $0.date == date }
+        store.save(book, for: server)
+    }
+
+    /// Sends the choices the Mac hasn't heard, each once. One that fails waits for the next sync.
+    private func sendChoices() async {
+        guard book != nil, !isMissing, !isSendingChoices else { return }
+        isSendingChoices = true
+        defer { isSendingChoices = false }
+        var tried: [String: BookStore.Choice] = [:], hasSent = false
+        while !isOver, let (date, choice) = choices.filter({ tried[$0.key] != $0.value }).max(by: { $0.key < $1.key }) {
+            tried[date] = choice
+            exchanges += 1
+            do {
+                defer { exchanges += 1 }
+                let revision = try await client.setLetterOpening(date: date, opens: choice.opens)
+                guard !isOver else { return }
+                hasSent = true
+                heardChoices[date] = choice
+                drop(choice, for: date)
+                if let rev = revision.rev, let day = store.day(date, for: server), day.rev != rev { await readBack(date) }
+            } catch APIError.http(statusCode: 404, _) {
+                // There is no such letter any more.
+                guard !isOver else { return }
+                drop(choice, for: date)
+            } catch {
+                if Self.isAway(error) { break }
+            }
+        }
+        if hasSent, !isOver { await refresh() }
+    }
+
+    /// A choice made meanwhile stays, to be sent.
+    private func drop(_ choice: BookStore.Choice, for date: String) {
+        guard choices[date] == choice else { return }
+        choices[date] = nil
+        try? store.save(openings: choices, for: server)
+    }
+
+    /// The Mac gave a day this phone holds a new revision. It is taken with the day's words, never alone: another phone
+    /// may have written some since, and the bare revision would let the next filing go over them.
+    private func readBack(_ date: String) async {
+        guard let book = try? await client.bookToday(date: date), !isOver, !isSending, case .known(let saved?) = book.saved else { return }
+        try? store.adopt(saved, on: date, for: server)
+        if date == self.date { dayChanged() }
+    }
+
+    /// He paused or resumed the pages about her, which holds here from now on.
+    func pauseHer(_ isPaused: Bool) {
+        settings.pauseHer(isPaused, for: server)
+        isHerPaused = isPaused
+    }
+
+    /// Tells the Mac about the pause, until it has heard the latest, and reads what it leaves.
+    func sendHerPause() async {
+        guard book != nil, !isMissing, !isSendingPause else { return }
+        isSendingPause = true
+        defer { isSendingPause = false }
+        var hasSent = false
+        while !isOver, let isPaused = settings.herPausedToSend(for: server) {
+            exchanges += 1
+            let isHeard = (try? await client.setHerPaused(isPaused)) != nil
+            exchanges += 1
+            guard isHeard, !isOver else { break }
+            settings.macHasHerPaused(isPaused, for: server)
+            hasSent = true
+        }
+        guard hasSent, !isOver else { return }
+        await refresh()
+        // A read already under way was from before.
+        if book?.herPaused != isHerPaused, !isOver { await refresh() }
     }
 
     func stop() {

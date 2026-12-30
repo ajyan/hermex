@@ -2,6 +2,9 @@ import SwiftUI
 
 /// One server's book preferences, on this phone.
 struct BookSettings {
+    /// What pausing does.
+    static let pauseWords = "Stops the letters, her room and questions about her. Everything you've written stays."
+
     var defaults: UserDefaults = .standard
 
     static func opensOnBookKey(for server: URL) -> String { "book.opensOnBook|\(server.absoluteString)" }
@@ -10,6 +13,30 @@ struct BookSettings {
     static func toSendKey(for server: URL) -> String { "book.switchToSend|\(server.absoluteString)" }
     /// The Mac's switch has been set, from here or there, so an untouched default has nothing more to say.
     static func isSetKey(for server: URL) -> String { "book.macIsSet|\(server.absoluteString)" }
+
+    static func herPausedKey(for server: URL) -> String { "book.herPaused|\(server.absoluteString)" }
+    /// The pause the Mac has yet to hear.
+    static func herPausedToSendKey(for server: URL) -> String { "book.herPausedToSend|\(server.absoluteString)" }
+
+    /// Whether everything about her is paused. Off until he or the Mac says so.
+    func isHerPaused(for server: URL) -> Bool { defaults.bool(forKey: Self.herPausedKey(for: server)) }
+
+    /// He set it here, which stands until the Mac has heard it.
+    func pauseHer(_ isPaused: Bool, for server: URL) {
+        defaults.set(isPaused, forKey: Self.herPausedKey(for: server))
+        defaults.set(isPaused, forKey: Self.herPausedToSendKey(for: server))
+    }
+
+    /// The Mac says where it is. A choice made here that it hasn't heard stays.
+    func macSaysHerPaused(_ isPaused: Bool, for server: URL) {
+        if herPausedToSend(for: server) == nil { defaults.set(isPaused, forKey: Self.herPausedKey(for: server)) }
+    }
+
+    func herPausedToSend(for server: URL) -> Bool? { defaults.object(forKey: Self.herPausedToSendKey(for: server)) as? Bool }
+
+    func macHasHerPaused(_ isPaused: Bool, for server: URL) {
+        if herPausedToSend(for: server) == isPaused { defaults.removeObject(forKey: Self.herPausedToSendKey(for: server)) }
+    }
 
     /// Whether the app opens on the book for this server. On until he turns it off.
     func opensOnBook(for server: URL) -> Bool {
@@ -56,7 +83,10 @@ struct BookSettings {
 
     /// Removing the server drops its choices.
     func remove(for server: URL) {
-        for key in [Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server), Self.isSetKey(for: server)] {
+        for key in [
+            Self.opensOnBookKey(for: server), Self.oneLineKey(for: server), Self.toSendKey(for: server), Self.isSetKey(for: server),
+            Self.herPausedKey(for: server), Self.herPausedToSendKey(for: server),
+        ] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -86,6 +116,11 @@ struct BookSettingsSection: View {
             SettingsDivider()
             SettingsToggleRow(title: "One line a day", systemImage: "mic", isOn: $book.oneLineMode)
             SettingsFootnote("The book opens on one large microphone, with your day a turn away. Off, it opens on the weather.")
+            SettingsDivider()
+            SettingsToggleRow(title: "Pause pages about her", systemImage: "pause.circle", isOn: Binding(
+                get: { book.isHerPaused }, set: { isPaused in Task { await book.pauseHer(isPaused) } }
+            ))
+            SettingsFootnote(BookSettings.pauseWords)
         }
     }
 }

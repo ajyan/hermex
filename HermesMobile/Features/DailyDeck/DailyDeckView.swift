@@ -26,6 +26,7 @@ struct DailyDeckView: View {
     @State private var dailyAsk: DailyAskModel
     /// The search card's interviews and numbers, read once per screen from /api/jobs/pipeline.
     @State private var search: JobPipelineModel
+    @Environment(BookModel.self) private var book: BookModel?
     @Environment(FeedbackAvailability.self) private var availability: FeedbackAvailability?
     private let openSession: (String) -> Void
 
@@ -58,6 +59,7 @@ struct DailyDeckView: View {
             .environment(showsLabels ? labels : nil)
             .environment(showsLabels && viewModel.date == viewModel.today && !viewModel.isReview ? labelQueue : nil)
             .environment(goals)
+            .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
             .environment(dailyAsk)
             .environment(search)
             .task(id: labelsAvailable) {

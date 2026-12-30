@@ -183,6 +183,9 @@ struct BookKeptWords: View {
     /// What to call it.
     var name = "line"
     let palette: BookPalette
+    /// Only this many lines, where the rest is a tap away with `read`.
+    var lines: Int?
+    var read: (() -> Void)?
     /// Takes it to a chat, where the page offers that.
     var talk: (() -> Void)?
     /// Brings back the question after it, which he let be.
@@ -206,12 +209,16 @@ struct BookKeptWords: View {
                 Text(text)
                     .bookHisWords()
                     .foregroundStyle(palette.text.color())
+                    .lineLimit(lines)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, HXSpace.sm)
+            .contentShape(Rectangle())
+            .onTapGesture { read?() }
             .accessibilityElement(children: .combine)
             Menu {
+                if let read { Button("Read it", systemImage: "text.alignleft", action: read) }
                 if let talk { Button("Talk it through", systemImage: "bubble.left", action: talk) }
                 if let again { Button("Answer the next question", systemImage: "text.bubble", action: again) }
                 Button("Edit", systemImage: "pencil", action: edit)

@@ -96,6 +96,17 @@ final class BookQuestionTests: XCTestCase {
 
     private var filed: BookAnswer? { server.stored[today]?.answers.first { $0.card == "question" } }
 
+    // MARK: What VoiceOver says
+
+    func testOnlyAFollowUpOnScreenIsSaid() async throws {
+        let model = await launch()
+        XCTAssertNil(model.followUpToSay)
+        try await answer(of: model)
+        XCTAssertEqual(model.followUpToSay, "And then?")
+        model.write(on: .question)
+        XCTAssertNil(model.followUpToSay, "his answer's own field is up")
+    }
+
     // MARK: Pages
 
     func testAPageShowsOnlyWithItsCard() async throws {
@@ -460,9 +471,9 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertNotNil(model.draft(on: .us))
     }
 
-    func testOnlyTheirPageIsPrivate() {
+    func testTheirPageAndHerLetterArePrivate() {
         let pages: [BookPageKind] = [.opening, .question, .followUp, .us, .letter, .close, .oneLine]
-        XCTAssertEqual(pages.filter(\.isPrivate), [.us])
+        XCTAssertEqual(pages.filter(\.isPrivate), [.us, .letter])
     }
 
     func testFootprintsInSnowAndShoesWithoutIt() {

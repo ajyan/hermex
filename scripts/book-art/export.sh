@@ -18,13 +18,18 @@ render() { # job
         sed -n 's/.*<pre id="out">\([^<]*\)<\/pre>.*/\1/p'
 }
 
+# Set ONLY to a few names, such as "room-day room-night", to make just those.
 names=(room-day room-night)
+for keepsake in star book flower globe heart moon; do
+    names+=("keepsake-$keepsake-day" "keepsake-$keepsake-night")
+done
 for scene in wide tree door yard; do
     for land in winterBare winterSnow spring summer autumn; do
         names+=("$scene-$land-day" "$scene-$land-night")
     done
 done
 
+[ -z "${ONLY:-}" ] || read -ra names <<< "$ONLY"
 for name in "${names[@]}"; do
     render "$name" | sed 's/^data:image\/png;base64,//' | base64 -D > "$png/$name.png"
     sips -s format heic -s formatOptions "$quality" "$png/$name.png" --out "$art/$name.heic" >/dev/null

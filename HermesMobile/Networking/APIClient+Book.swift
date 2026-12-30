@@ -11,6 +11,12 @@ protocol BookServing: Sendable {
     func setBookOn(_ isOn: Bool) async throws
     /// One question that follows from his answer. Nothing is stored for it.
     func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp
+    /// One of his letters to her, whole. 404 when that day has none.
+    func bookLetter(date: String) async throws -> BookLetter
+    /// Changes when a letter opens and nothing else. The revision is empty unless that day's answers changed with it.
+    func setLetterOpening(date: String, opens: BookOpening?) async throws -> BookRevision
+    /// Leaves everything about her out of the book and the morning deck, or brings it back.
+    func setHerPaused(_ isPaused: Bool) async throws
 }
 
 /// What the server calls a day's answers as it stored them. An older server leaves out what it doesn't have.
@@ -71,6 +77,16 @@ private struct BookFileReply: Decodable {
     var revision: BookRevision { BookRevision(rev: rev, epoch: epoch) }
 }
 
+private struct BookPauseBody: Encodable {
+    let herPaused: Bool
+}
+
+private struct BookOpeningBody: Encodable {
+    let date: String
+    /// Sent as null for "decide later".
+    let opens: JSONValue
+}
+
 private struct BookSwitchBody: Codable {
     let on: Bool
 }
@@ -100,6 +116,22 @@ extension APIClient: BookServing {
 
     func setBookOn(_ isOn: Bool) async throws {
         let _: BookSwitchBody = try await send(endpoint: .bookSettings, method: "POST", body: BookSwitchBody(on: isOn))
+    }
+
+    func bookLetter(date: String) async throws -> BookLetter {
+        try await send(endpoint: .bookLetter(date: date), method: "GET")
+    }
+
+    func setLetterOpening(date: String, opens: BookOpening?) async throws -> BookRevision {
+        let body = BookOpeningBody(date: date, opens: opens?.value ?? .null)
+        let data = try await sendData(endpoint: .bookLetterOpening, method: "POST", body: body)
+        let reply = try decode(BookFileReply.self, from: data)
+        guard reply.ok != false else { throw BriefFileError(message: reply.error ?? "The choice wasn't saved.") }
+        return reply.revision
+    }
+
+    func setHerPaused(_ isPaused: Bool) async throws {
+        _ = try await sendData(endpoint: .bookSettings, method: "POST", body: BookPauseBody(herPaused: isPaused))
     }
 
     func bookFollowUp(date: String, question: String, answer: String) async throws -> BookFollowUp {

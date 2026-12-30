@@ -15,6 +15,31 @@ final class BookArtTests: XCTestCase {
         assertFullSize(try XCTUnwrap(room), "room")
     }
 
+    /// Her room asks for all its pictures at once, on two pages. Decoded side by side, they once locked each other out.
+    @MainActor func testEveryPictureLoadsWhenAllAreAskedForAtOnce() async {
+        let keepsakes: [BookKeepsake] = [.star, .book, .flower, .globe, .heart, .moon]
+        let loads = (0..<4).flatMap { _ in
+            keepsakes.map { keepsake in Task { @MainActor in await BookArt.pictures(of: keepsake) } }
+                + BookScene.allCases.map { scene in Task { @MainActor in await BookArt.pictures(scene, .winterSnow) } }
+        }
+        var pictures: [BookPictures?] = []
+        for load in loads { pictures.append(await load.value) }
+        XCTAssertFalse(pictures.contains { $0 == nil })
+        XCTAssertEqual(Set(pictures.compactMap { $0 }.map(ObjectIdentifier.init)).count, keepsakes.count + BookScene.allCases.count)
+    }
+
+    func testEveryKeepsakeStandsInDayAndNight() async throws {
+        for keepsake in BookKeepsake.allCases {
+            let loaded = await BookArt.pictures(of: keepsake)
+            let pictures = try XCTUnwrap(loaded, keepsake.rawValue)
+            for picture in [pictures.day, pictures.night] {
+                XCTAssertEqual(picture.size, CGSize(width: 120, height: 120))
+                XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 2, y: 2), width: 120), 0, "nothing round it")
+                XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 56, y: 90), width: 120), 255, keepsake.rawValue)
+            }
+        }
+    }
+
     func testSkyAndRoomWindowAreClear() async throws {
         let sky = CGPoint(x: 370, y: 20)
         let loadedLand = await BookArt.pictures(.wide, .winterSnow)
@@ -44,7 +69,7 @@ final class BookArtTests: XCTestCase {
     func testArtStaysUnder25MB() throws {
         let folder = try XCTUnwrap(Bundle.main.url(forResource: "BookArt", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
-        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 42)
+        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 54)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
     }
@@ -85,9 +110,9 @@ final class BookArtTests: XCTestCase {
         }
     }
 
-    private func alpha(of image: UIImage, at point: CGPoint) throws -> UInt8 {
+    private func alpha(of image: UIImage, at point: CGPoint, width: CGFloat = BookArt.size.width) throws -> UInt8 {
         let picture = try XCTUnwrap(image.cgImage)
-        let scale = CGFloat(picture.width) / BookArt.size.width
+        let scale = CGFloat(picture.width) / width
         let pixel = try XCTUnwrap(picture.cropping(to: CGRect(x: point.x * scale, y: point.y * scale, width: 1, height: 1)))
         var rgba = [UInt8](repeating: 0, count: 4)
         let context = try XCTUnwrap(CGContext(

@@ -46,6 +46,15 @@ final class FakeServer: BookServing {
     var followUp: Result<BookFollowUp, Error>? = .success(BookFollowUp(question: ""))
     var onFollowUp: (() -> Void)?
     private var heldFollowUp: CheckedContinuation<BookFollowUp, Error>?
+    /// The letters it can be asked for, and the choices it was told, in order.
+    var letters: [String: BookLetter] = [:]
+    var openings: [(date: String, opens: BookOpening?)] = []
+    var openingFailures: [String: Error] = [:]
+    /// Called after a choice is taken, before its answer.
+    var onOpening: (() async -> Void)?
+    var herPauses: [Bool] = []
+    var pauseFailure: Error?
+    var onPause: (() -> Void)?
     var asked = 0
     var mostAtOnce = 0
     private var atOnce = 0
@@ -91,6 +100,10 @@ final class FakeServer: BookServing {
         asked += 1
         if let failure { throw failure }
         var book = book
+        if book.herPaused == true {
+            book.room = []
+            book.cards?.removeAll { $0.id == "letter" }
+        }
         book.saved = .known(stored[date])
         await delay?()
         if let holdRead {
@@ -151,6 +164,33 @@ final class FakeServer: BookServing {
             heldFollowUp = $0
             onFollowUp?()
         }
+    }
+
+    func bookLetter(date: String) async throws -> BookLetter {
+        if let failure { throw failure }
+        guard let letter = letters[date] else { throw APIError.http(statusCode: 404, body: nil) }
+        return letter
+    }
+
+    func setLetterOpening(date: String, opens: BookOpening?) async throws -> BookRevision {
+        if let failure = failure ?? openingFailures[date] { throw failure }
+        openings.append((date, opens))
+        if let index = book.room?.firstIndex(where: { $0.date == date }) { book.room?[index].opens = opens }
+        var revision = BookRevision()
+        if var answers = stored[date]?.answers, let index = answers.firstIndex(where: { $0.card == "letter" }) {
+            answers[index].opens = opens
+            has(answers, on: date)
+            revision = BookRevision(rev: stored[date]?.rev, epoch: stored[date]?.epoch)
+        }
+        await onOpening?()
+        return revision
+    }
+
+    func setHerPaused(_ isPaused: Bool) async throws {
+        if let failure = failure ?? pauseFailure { throw failure }
+        herPauses.append(isPaused)
+        book.herPaused = isPaused
+        onPause?()
     }
 
     func setBookOn(_ isOn: Bool) async throws {

@@ -22,6 +22,7 @@ private struct BookHisWords: ViewModifier {
 struct BookPageLabels: View {
     let words: BookDayWords
     var temperature: String?
+    var top = BookPageTop()
     let openMenu: () -> Void
 
     var body: some View {
@@ -47,27 +48,23 @@ struct BookPageLabels: View {
 
     private var menuButton: some View {
         Button(action: openMenu) {
-            Image(systemName: "line.3.horizontal")
-                .font(AppFont.body(weight: .semibold))
-                // The circle is a fixed size, so its mark stops growing with it.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
-                .bookPill()
+            BookPillSymbol(name: top.closes ? "xmark" : "line.3.horizontal")
         }
         .buttonStyle(.hxPress(.icon))
-        .accessibilityLabel("Open menu")
+        .accessibilityLabel(top.closes ? "Close" : "Open menu")
         .accessibilitySortPriority(2)
     }
 
     /// VoiceOver reads the date and the weather now as one.
     private var dateLabel: some View {
-        label(words.dateLine)
-            .accessibilityLabel(temperature == nil ? words.dateLine : words.spokenNow)
+        label(top.title ?? words.dateLine)
+            .accessibilityLabel(top.title ?? (temperature == nil ? words.dateLine : words.spokenNow))
             .accessibilitySortPriority(5)
     }
 
     @ViewBuilder
     private var degrees: some View {
+        if let more = top.more { more }
         if let temperature { label(temperature).fixedSize().accessibilityHidden(true) }
     }
 
@@ -76,6 +73,20 @@ struct BookPageLabels: View {
             .font(AppFont.display(style: .subheadline))
             .padding(.horizontal, HXSpace.md)
             .padding(.vertical, HXSpace.xs)
+            .bookPill()
+    }
+}
+
+/// A round button's mark over a picture.
+struct BookPillSymbol: View {
+    let name: String
+
+    var body: some View {
+        Image(systemName: name)
+            .font(AppFont.body(weight: .semibold))
+            // The circle is a fixed size, so its mark stops growing with it.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
             .bookPill()
     }
 }

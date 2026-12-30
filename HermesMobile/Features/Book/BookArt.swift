@@ -46,6 +46,17 @@ enum BookArt {
         await pictures(named: roomName)
     }
 
+    /// One of her keepsakes, by day and night: 120 points square, on its own contact shadow. Held the same way.
+    @MainActor static func pictures(of keepsake: BookKeepsake) async -> BookPictures? {
+        await pictures(named: "keepsake-\(keepsake.rawValue)")
+    }
+
+    @MainActor static func heldPictures(of keepsake: BookKeepsake) -> BookPictures? {
+        held["keepsake-\(keepsake.rawValue)"]?.pictures
+    }
+
+    @MainActor static var heldRoomPictures: BookPictures? { held[roomName]?.pictures }
+
     /// The pictures of a scene if someone already holds them, so a prepared page draws whole at once.
     @MainActor static func heldPictures(_ scene: BookScene, _ land: BookLand) -> BookPictures? {
         held[name(scene, land)]?.pictures
@@ -85,6 +96,12 @@ enum BookArt {
         /// Where the whole `yard` scene goes, clipped to `window`.
         let yard: CGRect
         let lamp: Glow
+        /// The foot of each place a keepsake stands, in the order they fill.
+        let places: [CGPoint]
+        /// The box by the crib, painted into the room.
+        let box: CGRect
+        /// How far down its picture a keepsake's foot is, as a share of the height.
+        let keepsakeFoot: CGFloat
     }
 
     private struct Layout: Decodable {
@@ -109,23 +126,34 @@ enum BookArt {
         "\(scene.rawValue)-\(land.rawValue)"
     }
 
+    /// Loads under way, so everyone who asks for the same pictures meanwhile gets the same ones.
+    @MainActor private static var loading: [String: Task<BookPictures?, Never>] = [:]
+
     @MainActor private static func pictures(named name: String) async -> BookPictures? {
         if let pictures = held[name]?.pictures { return pictures }
-        async let day = decoded(name, "day")
-        async let night = decoded(name, "night")
-        guard let day = await day, let night = await night else { return nil }
-        // Another page may have finished the same pictures while these decoded.
-        if let pictures = held[name]?.pictures { return pictures }
-        let pictures = BookPictures(day: day, night: night)
-        held[name] = Held(pictures: pictures)
-        return pictures
+        if let load = loading[name] { return await load.value }
+        let load = Task { @MainActor () -> BookPictures? in
+            defer { loading[name] = nil }
+            guard let day = await decoded(name, "day"), let night = await decoded(name, "night") else { return nil }
+            let pictures = BookPictures(day: day, night: night)
+            held[name] = Held(pictures: pictures)
+            return pictures
+        }
+        loading[name] = load
+        return await load.value
     }
 
+    /// One picture decodes at a time, off Swift's own threads. A HEIC decode blocks its thread until the system's
+    /// decoder finds threads of its own, so a room's worth at once would leave none, and nothing would ever load.
+    private static let decoder = DispatchQueue(label: "BookArt.decoder", qos: .userInitiated)
+
     private static func decoded(_ name: String, _ time: String) async -> UIImage? {
-        await Task.detached(priority: .userInitiated) {
-            guard let url = url("\(name)-\(time)", "heic"), let data = try? Data(contentsOf: url) else { return nil }
-            return UIImage(data: data, scale: scale)?.preparingForDisplay()
-        }.value
+        await withCheckedContinuation { continuation in
+            decoder.async {
+                let data = url("\(name)-\(time)", "heic").flatMap { try? Data(contentsOf: $0) }
+                continuation.resume(returning: data.flatMap { UIImage(data: $0, scale: scale)?.preparingForDisplay() })
+            }
+        }
     }
 
     private static func url(_ name: String, _ type: String) -> URL? {
@@ -134,7 +162,7 @@ enum BookArt {
 }
 
 /// One scene painted twice, ready to draw. Night goes down whole and day over it at the hour's strength.
-final class BookPictures {
+final class BookPictures: Sendable {
     let day: UIImage
     let night: UIImage
 

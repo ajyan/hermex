@@ -206,6 +206,8 @@ enum BrainShelfLayout {
         /// Whether this card's chip is where `source` opens from: the first card on the page that
         /// leads there (two takes can answer one idea), so each page has one zoom source.
         var zoomsSource = false
+        /// A letter's day, by which she may open it later. Nil on anything else.
+        var letterDate: String?
         /// A memory about one of his photos: the photo, over his words.
         let photo: DeckPhoto?
 
@@ -253,6 +255,7 @@ enum BrainShelfLayout {
             source: route,
             sourceModule: route == nil ? nil : entry.source?.module,
             sourceLabel: route == nil ? "" : openLabel(entry.source?.module),
+            letterDate: kind == .letters && !entry.date.isEmpty ? entry.date : nil,
             photo: kind == .memories ? entry.photo : nil
         )
     }

@@ -286,7 +286,7 @@ final class BookStoreTests: XCTestCase {
         }
     }
 
-    private nonisolated static func data(from stream: InputStream) -> Data {
+    nonisolated static func data(from stream: InputStream) -> Data {
         stream.open()
         defer { stream.close() }
         var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)

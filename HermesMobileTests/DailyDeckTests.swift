@@ -1011,6 +1011,32 @@ final class DailyDeckTests: XCTestCase {
         XCTAssertEqual(viewModel.answeredCount, 0)
     }
 
+    /// Pausing pages about her while the deck is open: hers go, the card on screen stays, and what he answered is kept.
+    @MainActor
+    func testPausingPagesAboutHerKeepsHisPlaceAndHisAnswers() async throws {
+        let viewModel = try await loadedViewModel(#"""
+        {"date":"2026-10-04","kind":"morning","cards":[
+          {"id":"dad","type":"front","front":"fatherhood"},{"id":"her","type":"prompt","kind":"letter","question":"What waits?"},
+          {"id":"a","type":"reflect"},{"id":"b","type":"reflect"}]}
+        """#)
+        let letter = try XCTUnwrap(viewModel.cards.first { $0.id == "her" })
+        viewModel.setNote("The first snow.", for: letter)
+        let all = viewModel.visiblePages.map(\.id)
+        viewModel.index = try XCTUnwrap(all.firstIndex(of: "a"))
+        viewModel.pauseHer(true)
+        XCTAssertEqual(viewModel.visiblePages.map(\.id), all.filter { $0 != "dad" && $0 != "her" })
+        XCTAssertEqual(viewModel.currentPage?.id, "a")
+        let payload = DeckAnswersPayload(deck: try XCTUnwrap(viewModel.deck), answers: viewModel.answers, completedAt: morning)
+        XCTAssertEqual(payload.answers.map(\.card), ["her"])
+
+        viewModel.pauseHer(false)
+        XCTAssertEqual(viewModel.visiblePages.map(\.id), all)
+        XCTAssertEqual(viewModel.currentPage?.id, "a")
+        viewModel.index = try XCTUnwrap(all.firstIndex(of: "her"))
+        viewModel.pauseHer(true)
+        XCTAssertEqual(viewModel.currentPage?.id, "a", "the next card takes its place")
+    }
+
     @MainActor
     func testDeckWithoutWeekVariantsIsUnchanged() async throws {
         let viewModel = try await loadedViewModel(Self.feedbackDeckJSON)

@@ -1,0 +1,142 @@
+import SwiftUI
+
+/// One letter to read: its day, the question, his words, and when she may open it.
+struct BookLetterSheet: View {
+    let model: BookModel
+    let date: String
+    let palette: BookPalette
+
+    var body: some View {
+        BookLetterStack(palette: palette) { BookLetterReading(model: model, date: date, palette: palette) }
+    }
+}
+
+/// The box by the crib: every letter that has no place in the room, as a plain list.
+struct BookBoxSheet: View {
+    let model: BookModel
+    let palette: BookPalette
+    @State private var path: [String] = []
+
+    var body: some View {
+        BookLetterStack(path: $path, palette: palette) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.room.box, id: \.date) { letter in
+                        Button { if let date = letter.date { path.append(date) } } label: { row(letter) }
+                            .buttonStyle(.hxPress(.row))
+                    }
+                }
+                .padding(.horizontal, BookPageParts.gutter)
+                .padding(.vertical, HXSpace.md)
+            }
+            .hxNavigationTitle("In the box")
+            .navigationDestination(for: String.self) { date in
+                BookLetterReading(model: model, date: date, palette: palette).background(palette.ground.color())
+            }
+        }
+    }
+
+    private func row(_ letter: BookToday.Kept) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.xxs) {
+            Text(letter.name)
+                .font(AppFont.display(style: .body, weight: .medium))
+                .foregroundStyle(palette.text.color())
+            Text(BookLetterDay.words(letter.date))
+                .font(AppFont.display(style: .footnote))
+                .foregroundStyle(palette.quiet.color())
+        }
+        .padding(.vertical, HXSpace.xs)
+        .frame(maxWidth: .infinity, minHeight: HXSpace.row, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A sheet in the page's own light, with Done.
+private struct BookLetterStack<Content: View>: View {
+    var path: Binding<[String]> = .constant([])
+    let palette: BookPalette
+    @ViewBuilder let content: Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack(path: path) {
+            content
+                .background(palette.ground.color())
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .tint(palette.question.color())
+        .environment(\.bookPalette, palette)
+        .environment(\.colorScheme, palette == .night ? .dark : .light)
+        .presentationBackground(palette.ground.color())
+    }
+}
+
+private struct BookLetterReading: View {
+    let model: BookModel
+    let date: String
+    let palette: BookPalette
+    @State private var letter: BookLetter?
+    @State private var isMissing = false
+
+    var body: some View {
+        // This phone's own words show at once. The Mac's copy may hold a second letter of that day.
+        let letter = letter ?? model.ownLetter(of: date)
+        ScrollView {
+            VStack(alignment: .leading, spacing: HXSpace.lg) {
+                if let letter {
+                    if let question = letter.question, !question.isBlank { BookAsk(question: question, palette: palette) }
+                    Text(letter.text ?? "")
+                        .bookHisWords()
+                        .foregroundStyle(palette.text.color())
+                        .fixedSize(horizontal: false, vertical: true)
+                    BookOpeningChoice(opening: model.opening(ofLetterOf: date, read: letter), palette: palette) { opening in
+                        Task { await model.choose(opening, forLetterOf: date) }
+                    }
+                    .padding(.top, HXSpace.sm)
+                    if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
+                } else if isMissing {
+                    BookPlainLine(text: "This letter is on your Mac, which can't be reached now.", palette: palette)
+                    BookQuietButton(name: "Try again", palette: palette) { Task { await read() } }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, BookPageParts.gutter)
+            .padding(.vertical, HXSpace.lg)
+        }
+        .bookCovered(on: .letter)
+        .hxNavigationTitle(BookLetterDay.words(date))
+        .task { await read() }
+    }
+
+    private func read() async {
+        isMissing = false
+        do { letter = try await model.readLetter(of: date) } catch {
+            if !Task.isCancelled { isMissing = true }
+        }
+    }
+}
+
+/// On a letter elsewhere in the app: when she may open it, and the way to change that.
+struct BookOpeningChip: View {
+    let date: String
+    let paper: HermexPaper
+    @Environment(BookModel.self) private var book: BookModel?
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isOpen = false
+
+    var body: some View {
+        if let book, book.hasPages {
+            Button { isOpen = true } label: {
+                HXChip(paper: paper, symbol: "envelope", label: book.opening(ofLetterOf: date)?.words ?? "When can she open it?")
+                    .frame(minHeight: HXSpace.rowCompact)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.hxPress(.capsule))
+            .accessibilityHint("Changes when she can open this letter")
+            .sheet(isPresented: $isOpen) {
+                BookLetterSheet(model: book, date: date, palette: colorScheme == .dark ? .night : .day(.winterBare))
+            }
+        }
+    }
+}

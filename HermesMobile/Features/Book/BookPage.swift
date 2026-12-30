@@ -6,9 +6,9 @@ enum BookPageKind: String {
     /// Not a page: the second field on the question's page.
     case followUp
 
-    /// Its words are for the two of them alone: dictation never leaves the phone to be tidied, and the page covers
+    /// Its words are for the two of them, or for her, alone: dictation never leaves the phone to be tidied, and the page covers
     /// itself while the app isn't in front.
-    var isPrivate: Bool { self == .us }
+    var isPrivate: Bool { self == .us || self == .letter }
 
     /// The server's card for what he writes on the page. Quick lines, on the last page, go with the one line.
     var card: String? {
@@ -43,6 +43,10 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
     var hasField = false
     /// When the words outgrow the page and change, their foot stays where it is instead of their top.
     var keepsFoot = false
+    /// How much of the picture's foot fades into the ground, in the picture's points.
+    var pictureFade: CGFloat = 160
+    /// Few words stand right under the picture, not at the page's foot.
+    var wordsFollowPicture = false
     /// Each part takes the page's points for one of the picture's.
     @ViewBuilder let picture: (_ scale: CGFloat) -> Picture
     @ViewBuilder let top: (_ scale: CGFloat) -> Top
@@ -56,13 +60,14 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             let scale = width / BookArt.size.width
             ZStack(alignment: .top) {
                 picture(scale)
-                    .overlay(alignment: .bottom) { fade(height: 160 * scale) }
+                    .overlay(alignment: .bottom) { fade(height: pictureFade * scale) }
                     .frame(width: width, height: BookArt.size.height * scale)
                 VStack(spacing: 0) {
                     top(scale)
                         .padding(.top, proxy.safeAreaInsets.top)
                     Spacer(minLength: 0)
                     foot(scale)
+                        .frame(minHeight: wordsFollowPicture ? max(0, height - BookArt.size.height * scale - proxy.safeAreaInsets.bottom) : nil, alignment: .top)
                         .layoutPriority(1)
                     .padding(.bottom, proxy.safeAreaInsets.bottom)
                     .background(alignment: .top) {

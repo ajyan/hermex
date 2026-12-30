@@ -1,0 +1,71 @@
+import SwiftUI
+
+/// Her room, to look round in. Each object opens its letter, and the box the older ones. It opens from the letter's
+/// page and from Brain › Letters.
+struct BookRoomView: View {
+    let model: BookModel
+    let weather: BookWeatherModel
+    var time: () -> Date = { Date() }
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown: Shown?
+
+    enum Shown: Identifiable, Hashable {
+        case letter(String), box
+
+        var id: Self { self }
+    }
+
+    var body: some View {
+        let room = model.room
+        BookNowPage(
+            weather: weather, showsTemperature: false,
+            top: .init(title: "Her room", closes: true), pictureFade: 64, wordsFollowPicture: true, time: time, openMenu: { dismiss() }
+        ) { moment, isStirring in
+            BookRoomPicture(
+                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                open: { letter in shown = letter.date.map { .letter($0) } }, openBox: { shown = .box }
+            )
+            .accessibilityElement(children: .contain)
+        } words: { moment in
+            BookPlainLine(
+                text: room.placed.isEmpty ? "Each letter leaves something here." : "Tap something to read its letter.",
+                palette: moment.palette
+            )
+            .padding(.vertical, HXSpace.md)
+            .sheet(item: $shown) { shown in
+                switch shown {
+                case .letter(let date): BookLetterSheet(model: model, date: date, palette: moment.palette)
+                case .box: BookBoxSheet(model: model, palette: moment.palette)
+                }
+            }
+        }
+        // Paused, here or on the Mac.
+        .onChange(of: model.isHerPaused) { _, isPaused in if isPaused { dismiss() } }
+        #if DEBUG
+        .task { if let sample = BookSample.launch?.shown(in: room) { shown = sample } }
+        #endif
+    }
+}
+
+/// The way into her room from a screen outside the book. Nothing while pages about her are paused, or where the server
+/// has no room.
+struct BookRoomLink: View {
+    @State private var weather: BookWeatherModel
+    @Environment(BookModel.self) private var book: BookModel?
+    @State private var isOpen = false
+
+    init(server: URL) {
+        _weather = State(initialValue: BookWeatherModel(server: server))
+    }
+
+    var body: some View {
+        if let book, book.hasRoom {
+            Button { isOpen = true } label: {
+                Label { Text(verbatim: "Her room") } icon: { Image(systemName: "door.left.hand.open") }
+            }
+            .buttonStyle(.hxSecondary)
+            .fullScreenCover(isPresented: $isOpen) { BookRoomView(model: book, weather: weather) }
+        }
+    }
+}

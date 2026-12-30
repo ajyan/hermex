@@ -20,7 +20,12 @@ final class BookModel {
     /// A morning is one line, spoken.
     var oneLineMode: Bool { didSet { settings.setOneLine(oneLineMode, for: server) } }
 
-    private var day: BookStore.Day
+    private(set) var day: BookStore.Day
+    /// Her room (`BookLetters.swift`): the letters only this phone has, where each object stands, and the new one.
+    var ownLetters: [BookToday.Kept] = []
+    var places: [String: Int] = [:]
+    var arrivingLetter: String?
+    @ObservationIgnored var hasReadPlaces = false
     private var drafts: [BookPageKind: Draft] = [:]
     /// Pages that hold unfinished words, until he turns them.
     private var held: Set<BookPageKind> = []
@@ -28,13 +33,13 @@ final class BookModel {
     private(set) var followUpWait: BookFollowUpWait?
     /// The Mac heard something hard in his answer. Nothing reads it yet.
     private(set) var isHardDay = false
-    @ObservationIgnored private var isOpen = false
+    @ObservationIgnored private(set) var isOpen = false
     @ObservationIgnored private(set) var draftSave: Task<Void, Never>?
 
-    @ObservationIgnored private let server: URL
-    @ObservationIgnored private let client: any BookServing
-    @ObservationIgnored private let exchange: BookExchange
-    @ObservationIgnored private let store: BookStore
+    @ObservationIgnored let server: URL
+    @ObservationIgnored let client: any BookServing
+    @ObservationIgnored let exchange: BookExchange
+    @ObservationIgnored let store: BookStore
     @ObservationIgnored private let settings: BookSettings
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: () -> Date
@@ -57,16 +62,24 @@ final class BookModel {
         exchange.pageDate = { [weak self] in self?.date ?? date }
         exchange.isWriting = { [weak self] in self?.isWriting == true }
         exchange.dayChanged = { [weak self] in self?.reload() }
-        exchange.offerFields = { [weak self] in self?.offerFields() }
+        exchange.offerFields = { [weak self] in
+            self?.settleRoom()
+            self?.offerFields()
+        }
     }
 
     // MARK: The server
 
-    private var book: BookToday? { exchange.book }
+    var book: BookToday? { exchange.book }
     var isSending: Bool { exchange.isSending }
     var savedCount: Int { exchange.savedCount }
 
-    func sync() async { await exchange.sync() }
+    func sync() async {
+        // Her room can be up without the book.
+        exchange.open()
+        settleRoom()
+        await exchange.sync()
+    }
     func refresh() async { await exchange.refresh() }
     func sendWaiting() async { await exchange.sendWaiting() }
     func sendSwitch() async { await exchange.sendSwitch() }
@@ -87,12 +100,13 @@ final class BookModel {
     var pages: [BookPageKind] {
         guard hasPages else { return [.opening] }
         guard !oneLineMode else { return [.oneLine, .close] }
-        return [.opening] + [.question, .us].filter(isInBook) + [.close]
+        return [.opening] + [.question, .us, .letter].filter(isInBook) + [.close]
     }
 
     /// A page is there when the day's book has its question, when he has answered it, or when it holds his words.
     private func isInBook(_ page: BookPageKind) -> Bool {
-        !questions(on: page).isEmpty || held.contains(page) || page.card.flatMap { day.answers[$0] }?.hasWords == true
+        if page == .letter, isHerPaused { return false }
+        return !questions(on: page).isEmpty || held.contains(page) || page.card.flatMap { day.answers[$0] }?.hasWords == true
     }
 
     /// Words he hasn't finished wait on a page.
@@ -113,6 +127,8 @@ final class BookModel {
     /// The questions a page may ask, the day's own first.
     private func questions(on page: BookPageKind) -> [String] {
         guard let card = card(on: page) else { return [] }
+        // Until the Mac has heard of the pause its question may be about her, and this phone can't tell.
+        if page == .question, isHerPaused, book?.herPaused == false { return [] }
         return ([card.question] + (page == .question ? card.altQuestions ?? [] : [])).compactMap { $0 }.filter { !$0.isBlank }
     }
 
@@ -161,6 +177,7 @@ final class BookModel {
     /// Shows the day as it is on disk.
     private func reload() {
         day = store.day(date, for: server) ?? BookStore.Day(answers: BookAnswers(date: date))
+        settleRoom()
     }
 
     func reachedClose() {
@@ -239,10 +256,11 @@ final class BookModel {
     }
 
     /// Writes a changed day to the phone. False when it couldn't, and then nothing has changed.
-    private func keep(on date: String, _ change: (inout BookAnswers) -> Void) -> Bool {
+    func keep(on date: String, _ change: (inout BookAnswers) -> Void) -> Bool {
         do {
             let kept = try store.change(date, for: server, change)
             if date == self.date { day = kept }
+            settleRoom()
             couldNotKeep = false
             return true
         } catch {
@@ -252,7 +270,7 @@ final class BookModel {
     }
 
     /// He saved something, so the Mac hears that he uses the book.
-    private func send() async {
+    func send() async {
         settings.usedPages(for: server)
         await sendWaiting()
         await sendSwitch()
@@ -263,7 +281,7 @@ final class BookModel {
     func draft(on page: BookPageKind) -> Draft? { drafts[page] }
 
     /// Words he hasn't finished are on a page, or a field is in his hands.
-    var isWriting: Bool { drafts.values.contains(where: \.isWriting) }
+    var isWriting: Bool { drafts.values.contains { $0.isWriting && !($0.page == .letter && isHerPaused) } }
 
     /// What the last page's field holds: a quick line, or the one line where the one-line page isn't there to.
     var closeDraft: Draft? {
@@ -301,6 +319,7 @@ final class BookModel {
     /// the same place meanwhile stay beside them. His first answer to the question asks for the one that follows it.
     func finish(_ draft: Draft) async {
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines), original = draft.original ?? ""
+        let isNewLetter = draft.page == .letter && !text.isBlank && ownLetter(of: draft.date) == nil
         let isFirstAnswer = draft.page == .question && draft.date == date && !text.isBlank && questionStage == .asking
         let kept = keep(on: draft.date) { answers in
             guard draft.page == .close else {
@@ -330,6 +349,7 @@ final class BookModel {
             }
         }
         guard kept else { return }
+        if isNewLetter { arrivingLetter = draft.date }
         if isFirstAnswer, let question = draft.question, !question.isBlank { askFollowUp(question, text) }
         if drafts[draft.page] == nil || drafts[draft.page] === draft { stopWriting(on: draft.page) }
         // A line begun after midnight on yesterday's page: the page follows, once nothing else is being written.
@@ -396,10 +416,10 @@ final class BookModel {
     }
 
     /// Each page has its field, once the book is open.
-    private func offerFields() {
+    func offerFields() {
         guard isOpen else { return }
         offerTheLine()
-        for page in [BookPageKind.question, .us] {
+        for page in [BookPageKind.question, .us, .letter] where page != .letter || !isHerPaused {
             if !held.contains(page), holdsWords(page) { held.insert(page) }
             offerField(on: page, isOpen: day.answers[page.card ?? ""]?.hasWords != true && !questions(on: page).isEmpty)
         }
@@ -458,6 +478,12 @@ final class BookModel {
     var questionDraft: Draft? {
         let open = [drafts[.question], drafts[.followUp]].compactMap { $0 }
         return open.first { $0.date < date } ?? open.first
+    }
+
+    /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
+    var followUpToSay: String? {
+        guard let draft = draft(on: .followUp), questionDraft === draft, draft.date == date else { return nil }
+        return draft.question
     }
 
     /// There is another question he may have instead, while his field is empty.
@@ -544,9 +570,11 @@ final class BookModel {
             $0.change(card) {
                 if page != .followUp { $0.text = "" }
                 $0.followUp?.text = ""
+                if page == .letter { $0.opens = nil }
             }
         }
         guard kept else { return }
+        if page == .letter { exchange.letterTakenBack(on: date) }
         // It stays under his hands even when the day's book has no question for it.
         held.insert(page == .followUp ? .question : page)
         if page == .question {

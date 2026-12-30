@@ -255,6 +255,12 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// (then her age) in `lines`. Its answer is filed as a letter to her, not into the journal.
     var isLetter: Bool { self.type == .prompt && self.itemKind == "letter" }
 
+    /// Asks for a letter to her or for words said to her, or opens the part of the deck about being her father. None of
+    /// them shows while pages about her are paused (`BookModel.isHerPaused`).
+    var isAboutHer: Bool {
+        isLetter || (isMandarin && self.speaker == "baby") || ([.front, .section].contains(self.type) && self.front == "fatherhood")
+    }
+
     /// The Mandarin practice card: one question from his life to tell out loud, hear retold naturally,
     /// and tell again. Its answer is filed to the vault's Mandarin log.
     var isMandarin: Bool { self.type == .prompt && self.itemKind == "mandarin" }

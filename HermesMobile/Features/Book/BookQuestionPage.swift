@@ -29,7 +29,7 @@ struct BookQuestionPage: View {
         }
         .onDisappear { model.leaveQuestion() }
         .onChange(of: model.questionStage) { before, stage in
-            guard before == .waiting, stage == .followUp, let question = model.questionDraft?.question else { return }
+            guard before == .waiting, stage == .followUp, let question = model.followUpToSay else { return }
             AccessibilityNotification.Announcement("One more question. \(question)").post()
         }
     }
@@ -45,8 +45,9 @@ struct BookQuestionPage: View {
         let stage = model.questionStage
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
             BookUnsentNote(saving: model.saving, palette: palette)
+            // Quieter while the follow-up asks: that has Done. It keeps its size and place.
             Button("Turn the page", action: turn)
-                .buttonStyle(.hxPrimary(.large))
+                .buttonStyle(stage == .followUp ? .hxSecondary(.large) : .hxPrimary(.large))
                 .multilineTextAlignment(.center)
                 .padding(.top, HXSpace.sm)
             if stage != .asking {

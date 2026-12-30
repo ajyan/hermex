@@ -242,11 +242,26 @@ final class DailyDeckViewModel {
     /// Cards answered (the headline and close cards never count, nor feedback alone).
     var answeredCount: Int { cards.filter { answers[$0.id]?.isAnswer(for: $0) == true }.count }
 
+    /// Pages about her are paused, so the deck leaves its own out. Answers already on them stay and are filed.
+    private(set) var isHerPaused = false
+
+    func pauseHer(_ isPaused: Bool) {
+        guard isPaused != isHerPaused else { return }
+        // The card on screen stays, or the one after it takes its place.
+        let onScreen = currentPage?.id, ahead = Set(visiblePages.prefix(index).map(\.id))
+        isHerPaused = isPaused
+        let visible = visiblePages
+        index = visible.firstIndex { $0.id == onScreen }
+            ?? min(visible.filter { ahead.contains($0.id) }.count, max(0, visible.count - 1))
+    }
+
     /// What the deck shows: every page but cards marked "Not for Me". `index` counts these.
     var visiblePages: [DeckPage] {
         let visibility = visibility
+        let hidesWeek = isHerPaused && cards.contains { $0.type == .section && $0.isAboutHer }
         return pages.filter { page in
             guard case .card(let card) = page else { return true }
+            if isHerPaused, card.isAboutHer || (hidesWeek && card.weekVariant != nil) { return false }
             if Self.isHiddenWeekCard(card, shownVariant: visibility.weekVariant) { return false }
             return !visibility.dismissed.contains(card.id)
         }

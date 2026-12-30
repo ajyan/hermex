@@ -74,6 +74,9 @@ struct BookView: View {
             // Half-said words go with him from the one-line page.
             if pager.current == .oneLine, !kinds.contains(.oneLine), model.closeDraft != nil, kinds.contains(.close) {
                 pager.show(.close)
+            } else if pager.current == .letter, !kinds.contains(.letter), kinds.contains(.close) {
+                // Paused from its own menu: the morning goes on from there.
+                pager.show(.close)
             } else {
                 pager.settle(in: kinds)
             }
@@ -120,7 +123,9 @@ struct BookView: View {
             BookQuestionPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) }, talk: talk)
         case .us:
             BookUsPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) })
-        case .opening, .letter, .followUp:
+        case .letter:
+            BookLetterPage(model: model, weather: weather, time: time, openMenu: openMenu, turn: { turn(1) })
+        case .opening, .followUp:
             opening
         }
     }

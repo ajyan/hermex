@@ -172,6 +172,19 @@ struct BookStore {
         try write(drafts, to: draftsFile(server))
     }
 
+    // MARK: Her room
+
+    /// A choice of when a letter opens, on its way to the Mac.
+    struct Choice: Codable, Equatable { var opens: BookOpening? }
+
+    /// The choices for letters that aren't waiting themselves, by their day.
+    func openings(for server: URL) -> [String: Choice] { (try? read(openingsFile(server))) ?? [:] }
+    func save(openings: [String: Choice], for server: URL) throws { try write(openings, to: openingsFile(server)) }
+
+    /// Where each object stands, by its letter's day.
+    func places(for server: URL) -> [String: Int] { (try? read(placesFile(server))) ?? [:] }
+    func save(places: [String: Int], for server: URL) { try? write(places, to: placesFile(server)) }
+
     // MARK: The last book
 
     func book(for server: URL) -> BookToday? { try? read(bookFile(server)) }
@@ -185,6 +198,7 @@ struct BookStore {
     /// got stay, and go out if he signs in to that address again.
     func forget(for server: URL, keepingSince date: String?) {
         remove(bookFile(server))
+        remove(placesFile(server))
         clean(before: date ?? "9999", for: server)
     }
 
@@ -201,6 +215,8 @@ struct BookStore {
 
     private func draftsFile(_ server: URL) -> URL { folder(server).appending(path: "drafts.json") }
     private func bookFile(_ server: URL) -> URL { folder(server).appending(path: "book.json") }
+    private func openingsFile(_ server: URL) -> URL { folder(server).appending(path: "openings.json") }
+    private func placesFile(_ server: URL) -> URL { folder(server).appending(path: "room.json") }
 
     private func days(of server: URL) -> [Day] {
         let folder = folder(server).appending(path: "days", directoryHint: .isDirectory)

@@ -15,8 +15,10 @@ struct BookToday: Codable, Equatable {
     /// Whether `date` itself has something saved.
     var lit: Bool?
     var theme: Theme?
-    /// The letters in her room, newest first.
+    /// The letters in her room, newest first. Empty while pages about her are paused.
     var room: [Kept]?
+    /// The Mac leaves out everything about her. An older one doesn't say.
+    var herPaused: Bool?
     var cards: [Card]?
     /// What the server has of his words for `date`. Kept with the day's own file, never with this.
     var saved = ServerCopy.unknown
@@ -40,7 +42,7 @@ struct BookToday: Codable, Equatable {
         case known(Saved?)
     }
 
-    private enum CodingKeys: String, CodingKey { case date, ready, on, lanterns, lit, theme, room, cards }
+    private enum CodingKeys: String, CodingKey { case date, ready, on, lanterns, lit, theme, room, herPaused, cards }
     private enum SavedKey: String, CodingKey { case saved }
 
     struct Theme: Codable, Equatable {
@@ -52,7 +54,20 @@ struct BookToday: Codable, Equatable {
     }
 
     struct Kept: Codable, Equatable {
-        var date, topic: String?
+        var date, topic, title: String?
+        var opens: BookOpening?
+
+        init(date: String?, topic: String? = nil, title: String? = nil, opens: BookOpening? = nil) {
+            (self.date, self.topic, self.title, self.opens) = (date, topic, title, opens)
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            date = try c.decodeIfPresent(String.self, forKey: .date)
+            topic = try? c.decodeIfPresent(String.self, forKey: .topic)
+            title = try? c.decodeIfPresent(String.self, forKey: .title)
+            opens = try? c.decodeIfPresent(BookOpening.self, forKey: .opens)
+        }
     }
 
     struct Card: Codable, Equatable {
@@ -87,6 +102,7 @@ struct BookToday: Codable, Equatable {
         lit = try? c.decodeIfPresent(Bool.self, forKey: .lit)
         theme = try? c.decodeIfPresent(Theme.self, forKey: .theme)
         room = (try? c.decodeIfPresent([Readable<Kept>].self, forKey: .room))?.compactMap(\.value)
+        herPaused = try? c.decodeIfPresent(Bool.self, forKey: .herPaused)
         cards = (try? c.decodeIfPresent([Readable<Card>].self, forKey: .cards))?.compactMap(\.value)
         let copy = try decoder.container(keyedBy: SavedKey.self)
         if copy.contains(.saved), let known = try? copy.decodeIfPresent(Saved.self, forKey: .saved) {
