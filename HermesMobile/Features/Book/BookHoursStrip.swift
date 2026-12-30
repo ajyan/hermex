@@ -4,6 +4,7 @@ import SwiftUI
 /// At the largest text sizes they stack as rows, which are tapped.
 struct BookHoursStrip: View {
     let day: BookDay
+    let words: BookDayWords
     let hour: Double
     let palette: BookPalette
     /// The page's points for one of the picture's.
@@ -26,21 +27,21 @@ struct BookHoursStrip: View {
         .accessibilityValue(day.spoken(at: hour))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: clock.step(1, on: day)
-            case .decrement: clock.step(-1, on: day)
+            case .increment: clock.step(1, in: words)
+            case .decrement: clock.step(-1, in: words)
             @unknown default: break
             }
         }
     }
 
     /// The stop nearest the hour shown.
-    private var chosenStop: Double? { day.stops.min { abs($0 - hour) < abs($1 - hour) } }
+    private var chosenStop: Double? { words.stops.map(\.hour).min { abs($0 - hour) < abs($1 - hour) } }
 
     // MARK: Columns
 
     private var columns: some View {
-        BookHoursLayout(centers: day.stops.map { Self.x(of: $0) * scale }) {
-            ForEach(day.stops, id: \.self) { stop in
+        BookHoursLayout(centers: words.stops.map { Self.x(of: $0.hour) * scale }) {
+            ForEach(words.stops) { stop in
                 VStack(spacing: 1) {
                     mark(stop)
                     temperature(stop)
@@ -61,17 +62,28 @@ struct BookHoursStrip: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($isTouched) { _, isTouched, _ in isTouched = true }
-                .onChanged { value in
-                    // A drag from the page's left edge opens the menu, so here it is only a tap.
-                    let isMenus = value.startLocation.x <= DrawerSettle.bookEdgeWidth
-                    clock.slide(to: Self.hour(at: (isMenus ? value.startLocation : value.location).x / scale))
+                .onChanged { move($0, hasEnded: false) }
+                .onEnded { value in
+                    move(value, hasEnded: true)
+                    clock.release(reduceMotion: reduceMotion)
                 }
-                .onEnded { _ in clock.release(reduceMotion: reduceMotion) }
         )
         .onChange(of: isTouched) { _, isTouched in
             // The gesture state also clears when the system takes the touch away.
-            if !isTouched { clock.release(reduceMotion: reduceMotion) }
+            if isTouched { clock.touch() } else { clock.release(reduceMotion: reduceMotion) }
         }
+    }
+
+    private func move(_ value: DragGesture.Value, hasEnded: Bool) {
+        let x = Self.touchedX(from: value.startLocation, to: value.location, hasEnded: hasEnded)
+        if let x { clock.slide(to: Self.hour(at: x / scale)) }
+    }
+
+    /// Where on the strip a touch chooses its hour. A touch that starts at the page's left edge may be opening
+    /// the menu, so it chooses nothing until it ends as a tap.
+    static func touchedX(from start: CGPoint, to end: CGPoint, hasEnded: Bool) -> CGFloat? {
+        guard start.x <= DrawerSettle.bookEdgeWidth else { return end.x }
+        return hasEnded && hypot(end.x - start.x, end.y - start.y) < 10 ? start.x : nil
     }
 
     /// Where an hour stands in the picture, and the hour at a place in it.
@@ -87,9 +99,9 @@ struct BookHoursStrip: View {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            ForEach(day.stops, id: \.self) { stop in
+            ForEach(words.stops) { stop in
                 Button {
-                    clock.slide(to: stop)
+                    clock.slide(to: stop.hour)
                     clock.release(reduceMotion: reduceMotion)
                 } label: {
                     HStack(spacing: HXSpace.md) {
@@ -101,7 +113,7 @@ struct BookHoursStrip: View {
                     .padding(.horizontal, HXSpace.md)
                     .frame(minHeight: HXSpace.rowCompact)
                     .background {
-                        if stop == chosenStop {
+                        if stop.hour == chosenStop {
                             RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous).fill(palette.field.color())
                         }
                     }
@@ -116,26 +128,26 @@ struct BookHoursStrip: View {
     // MARK: Parts
 
     @ViewBuilder
-    private func mark(_ stop: Double) -> some View {
-        if let kind = day.mark(at: stop) {
-            BookSkyMark(kind: kind, isSunUp: day.light(at: stop).isSunUp, palette: palette)
+    private func mark(_ stop: BookDayWords.Stop) -> some View {
+        if let kind = stop.mark {
+            BookSkyMark(kind: kind, isSunUp: stop.isSunUp, palette: palette)
         }
     }
 
     @ViewBuilder
-    private func temperature(_ stop: Double) -> some View {
-        if let temperature = day.temperature(at: stop) {
+    private func temperature(_ stop: BookDayWords.Stop) -> some View {
+        if let temperature = stop.temperature {
             Text(temperature)
-                .font(AppFont.display(style: .callout, weight: .bold))
+                .font(AppFont.display(style: .callout))
                 .foregroundStyle(palette.text.color())
                 .fixedSize()
         }
     }
 
-    private func name(_ stop: Double) -> some View {
-        Text(day.clock(at: stop))
+    private func name(_ stop: BookDayWords.Stop) -> some View {
+        Text(stop.name)
             .font(AppFont.display(style: .footnote))
-            .foregroundStyle((stop == chosenStop ? palette.text : palette.quiet).color())
+            .foregroundStyle((stop.hour == chosenStop ? palette.text : palette.quiet).color())
             .fixedSize()
     }
 }

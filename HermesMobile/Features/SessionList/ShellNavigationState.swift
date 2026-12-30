@@ -62,6 +62,23 @@ enum ShellPushDestination: Hashable {
     #endif
 }
 
+/// Whether a server's screens are the app's launch or came from switching servers. It is a launch for the first
+/// server the app shows, of either kind, until that server's screens have been up.
+struct ShellLaunch {
+    private var firstServer: URL?
+    private var isOver = false
+
+    func isLaunch(on server: URL) -> Bool { !isOver && (firstServer ?? server) == server }
+
+    /// Call after each change of sign-in state.
+    mutating func showed(_ state: AuthManager.State) {
+        guard let server = state.server else { return }
+        if case .loggedIn = state { isOver = true }
+        if firstServer != nil, firstServer != server { isOver = true }
+        firstServer = firstServer ?? server
+    }
+}
+
 /// Navigation for the chat-first shell: one chat root, the book over it, a push path over both, and
 /// whether the drawer is open. Every launch and server switch starts on a new chat.
 struct ShellNavigationState: Equatable {

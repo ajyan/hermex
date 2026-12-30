@@ -213,62 +213,142 @@ private extension BookAir {
     }
 }
 
-/// The hour the page shows. The strip and the sun move the same one. Let go, and 1.6 s later it goes back to now.
+/// What a day says whatever hour the page shows, worked out once so that a drag only draws.
+struct BookDayWords {
+    /// One of the strip's hours.
+    struct Stop: Identifiable {
+        let hour: Double
+        let name: String
+        let temperature: String?
+        let mark: BookSkyKind?
+        let isSunUp: Bool
+
+        var id: Double { hour }
+    }
+
+    let nowHour: Double
+    let land: BookLand
+    let greeting, advice, dateLine: String
+    /// "January 14. Now, clear, 30 degrees", for VoiceOver.
+    let spokenNow: String
+    let stops: [Stop]
+
+    init(_ day: BookDay) {
+        nowHour = day.nowHour
+        land = day.land
+        greeting = day.greeting
+        advice = day.advice
+        dateLine = day.dateLine
+        spokenNow = "\(day.dateLine). \(day.spoken(at: day.nowHour))"
+        stops = day.stops.map {
+            Stop(
+                hour: $0, name: day.clock(at: $0), temperature: day.temperature(at: $0), mark: day.mark(at: $0),
+                isSunUp: day.light(at: $0).isSunUp
+            )
+        }
+    }
+}
+
+/// The time now, and the hour the page shows. The strip and the sun move the same one. Let go, and 1.6 s
+/// later it goes back to now.
 @MainActor @Observable
 final class BookClock {
     static let restBeforeReturn = Duration.seconds(1.6)
+    /// How long the air stirs for a VoiceOver step, before it settles.
+    static let stirForStep = Duration.milliseconds(300)
+    /// A touch brings `now` up to date once it is this old. Nothing ticks between touches.
+    static let staleAfter: TimeInterval = 60
 
+    private(set) var now: Date
     /// The hour he chose. Nil is now.
     private(set) var chosen: Double?
     /// From the first move until the page is back at now, for the sun's label.
     private(set) var isAway = false
+    /// The hour is moving: under his finger, on its way back, or just stepped.
+    private(set) var isStirring = false
+    /// The wait and return under way, or a step settling.
+    @ObservationIgnored private(set) var pending: Task<Void, Never>?
 
+    private let time: () -> Date
     private let wait: (Duration) async throws -> Void
-    private var returning: Task<Void, Never>?
+    /// Under his finger, so there is something to let go of.
+    @ObservationIgnored private var isHeld = false
     /// Counts his moves, so a return he interrupts doesn't finish.
-    private var moves = 0
+    @ObservationIgnored private var moves = 0
 
-    init(wait: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+    init(
+        time: @escaping () -> Date = { Date() },
+        wait: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.time = time
         self.wait = wait
+        now = time()
+    }
+
+    /// The page was touched, anywhere.
+    func touch() {
+        if abs(time().timeIntervalSince(now)) >= Self.staleAfter { now = time() }
     }
 
     /// Under his finger.
     func slide(to hour: Double) {
-        returning?.cancel()
-        moves += 1
+        if !isHeld { touch() }
+        hold(at: hour)
+        isHeld = true
+        isStirring = true
+    }
+
+    /// Shows an hour until something else moves it.
+    func hold(at hour: Double) {
+        stop()
         chosen = min(BookDay.path.upperBound, max(BookDay.path.lowerBound, hour))
         isAway = true
     }
 
-    /// He let go.
+    /// He let go. Without a slide before it, this does nothing.
     func release(reduceMotion: Bool) {
-        guard chosen != nil else { return }
-        returning?.cancel()
-        returning = Task { [wait] in
+        guard isHeld else { return }
+        isHeld = false
+        isStirring = false
+        pending = Task { [wait] in
             guard (try? await wait(Self.restBeforeReturn)) != nil, !Task.isCancelled else { return }
             let move = moves
+            isStirring = true
             withAnimation(HXMotion.drift(reduceMotion: reduceMotion)) {
                 chosen = nil
             } completion: {
-                if move == self.moves { self.isAway = false }
+                if move == self.moves { self.reset() }
             }
         }
     }
 
     /// One stop later or earlier, for VoiceOver. It stays there: speech outlasts the wait, and stepping back to
     /// now is one of the stops.
-    func step(_ direction: Int, on day: BookDay) {
-        let stops = day.stops, current = chosen ?? day.nowHour
-        let index = stops.indices.min { abs(stops[$0] - current) < abs(stops[$1] - current) } ?? 0
-        let next = stops[min(stops.count - 1, max(0, index + direction))]
-        day.isNow(next) ? reset() : slide(to: next)
+    func step(_ direction: Int, in day: BookDayWords) {
+        let hours = day.stops.map(\.hour), current = chosen ?? day.nowHour
+        let index = hours.indices.min { abs(hours[$0] - current) < abs(hours[$1] - current) } ?? 0
+        let next = hours[min(hours.count - 1, max(0, index + direction))]
+        next == day.nowHour ? reset() : hold(at: next)
+        isStirring = true
+        pending = Task { [wait] in
+            guard (try? await wait(Self.stirForStep)) != nil, !Task.isCancelled else { return }
+            isStirring = false
+        }
     }
 
     /// Back to now at once.
     func reset() {
-        returning?.cancel()
-        moves += 1
+        stop()
         chosen = nil
         isAway = false
+        now = time()
+    }
+
+    private func stop() {
+        pending?.cancel()
+        pending = nil
+        moves += 1
+        isHeld = false
+        isStirring = false
     }
 }

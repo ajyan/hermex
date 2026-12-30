@@ -436,6 +436,29 @@ final class ShellNavigationStateTests: XCTestCase {
         }
     }
 
+    func testOnlyTheFirstServerShownIsALaunch() {
+        let bots = URL(string: "https://bots.example.test")!, web = URL(string: "https://web.example.test")!
+
+        var fresh = ShellLaunch()
+        fresh.showed(.unconfigured)
+        XCTAssertTrue(fresh.isLaunch(on: web), "signing in for the first time")
+        fresh.showed(.loggedIn(server: web))
+        XCTAssertFalse(fresh.isLaunch(on: web))
+
+        var signedOut = ShellLaunch()
+        signedOut.showed(.loggedOut(server: web))
+        XCTAssertTrue(signedOut.isLaunch(on: web), "signing back in to the same server")
+
+        // The app launched on a Hermes server, signed in or not, and he switches to a webui one.
+        for state in [AuthManager.State.loggedIn(server: bots), .loggedOut(server: bots)] {
+            var switched = ShellLaunch()
+            switched.showed(state)
+            XCTAssertFalse(switched.isLaunch(on: web))
+            switched.showed(.loggedIn(server: web))
+            XCTAssertFalse(switched.isLaunch(on: bots))
+        }
+    }
+
     func testClosingTheMenuReturnsToTheBook() {
         var state = onTheBook()
         state.isDrawerOpen = true

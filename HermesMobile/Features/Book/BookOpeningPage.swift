@@ -5,35 +5,43 @@ struct BookOpeningPage: View {
     let weather: BookWeatherModel
     /// Days he has written, each a light on the tree.
     var lanterns = 0
-    /// The time now. A test launch can give another.
-    var time: () -> Date = { Date() }
     /// The hour the page starts on, for a picture of it. Nil is now.
-    var startingHour: Double?
+    let startingHour: Double?
     let openMenu: () -> Void
     let openToday: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var now: Date?
-    @State private var clock = BookClock()
+    @State private var clock: BookClock
 
-    private var day: BookDay {
+    /// `time` gives the time now. A test launch has its own.
+    init(
+        weather: BookWeatherModel, lanterns: Int = 0, time: @escaping () -> Date = { Date() }, startingHour: Double? = nil,
+        openMenu: @escaping () -> Void, openToday: @escaping () -> Void
+    ) {
+        self.weather = weather
+        self.lanterns = lanterns
+        self.startingHour = startingHour
+        self.openMenu = openMenu
+        self.openToday = openToday
+        _clock = State(initialValue: BookClock(time: time))
+    }
+
+    /// This reads nothing that moves with the hour, so the day is worked out only when it changes.
+    var body: some View {
         let forecast: BookForecast? = switch weather.state {
         case .none: nil
         case .live(let forecast), .old(let forecast): forecast
         }
-        return BookDay(now: now ?? time(), forecast: forecast, hemisphere: weather.hemisphere)
-    }
-
-    var body: some View {
-        let day = day
-        BookOpeningScene(
-            hour: clock.chosen ?? day.nowHour, day: day, clock: clock, weather: weather, lanterns: lanterns,
+        let day = BookDay(now: clock.now, forecast: forecast, hemisphere: weather.hemisphere)
+        BookOpeningHour(
+            day: day, words: BookDayWords(day), clock: clock, weather: weather, lanterns: lanterns,
             openMenu: openMenu, openToday: openToday
         )
         .task {
             returnToNow()
             await weather.refresh()
         }
+        .onDisappear { clock.reset() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             returnToNow()
@@ -42,9 +50,26 @@ struct BookOpeningPage: View {
     }
 
     private func returnToNow() {
-        now = time()
         clock.reset()
-        if let startingHour { clock.slide(to: startingHour) }
+        if let startingHour { clock.hold(at: startingHour) }
+    }
+}
+
+/// Follows the clock's hour, so only the scene is drawn again as it moves.
+private struct BookOpeningHour: View {
+    let day: BookDay
+    let words: BookDayWords
+    let clock: BookClock
+    let weather: BookWeatherModel
+    let lanterns: Int
+    let openMenu: () -> Void
+    let openToday: () -> Void
+
+    var body: some View {
+        BookOpeningScene(
+            hour: clock.chosen ?? words.nowHour, day: day, dayWords: words, clock: clock, weather: weather,
+            lanterns: lanterns, openMenu: openMenu, openToday: openToday
+        )
     }
 }
 
@@ -53,6 +78,7 @@ struct BookOpeningPage: View {
 private struct BookOpeningScene: View, Animatable {
     var hour: Double
     let day: BookDay
+    let dayWords: BookDayWords
     let clock: BookClock
     let weather: BookWeatherModel
     let lanterns: Int
@@ -79,7 +105,7 @@ private struct BookOpeningScene: View, Animatable {
     }
 
     var body: some View {
-        let light = day.light(at: hour), land = day.land
+        let light = day.light(at: hour), land = dayWords.land
         let palette = BookPalette(light: light, land: land)
         BookPageLayout(palette: palette) { scale in
             picture(light, land, scale)
@@ -103,7 +129,7 @@ private struct BookOpeningScene: View, Animatable {
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
         BookWorldView(
             scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
-            isStirring: isTouched || clock.isAway || !hasArrived
+            isStirring: isTouched || clock.isStirring || !hasArrived
         )
         .overlay {
             if clock.isAway { sunLabel(scale) }
@@ -116,7 +142,7 @@ private struct BookOpeningScene: View, Animatable {
         )
         .onChange(of: isTouched) { _, isTouched in
             // Also when the system takes the touch away.
-            guard !isTouched else { return }
+            guard !isTouched else { return clock.touch() }
             if case .sun = hold { clock.release(reduceMotion: reduceMotion) }
             hold = nil
         }
@@ -140,7 +166,7 @@ private struct BookOpeningScene: View, Animatable {
     private func sunLabel(_ scale: CGFloat) -> some View {
         let sun = BookLight.sunPosition(hourFraction: hour)
         return Text([day.clock(at: hour), day.temperature(at: hour)].compactMap { $0 }.joined(separator: ", "))
-            .font(AppFont.display(style: .subheadline, weight: .bold))
+            .font(AppFont.display(style: .subheadline))
             .fixedSize()
             .padding(.horizontal, HXSpace.md)
             .padding(.vertical, HXSpace.xs)
@@ -150,50 +176,61 @@ private struct BookOpeningScene: View, Animatable {
             .accessibilityHidden(true)
     }
 
+    /// Over the picture. At large text sizes the date goes under the menu button, where it has the whole width.
     private var labels: some View {
-        HStack(spacing: HXSpace.sm) {
-            Button(action: openMenu) {
-                Image(systemName: "line.3.horizontal")
-                    .font(AppFont.body(weight: .semibold))
-                    // The circle is a fixed size, so its mark stops growing with it.
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
-                    .bookPill()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: HXSpace.sm) {
+                menuButton
+                dateLabel.fixedSize()
+                Spacer(minLength: 0)
+                temperature
             }
-            .buttonStyle(.hxPress(.icon))
-            .accessibilityLabel("Open menu")
-            .accessibilitySortPriority(2)
-
-            ViewThatFits(in: .horizontal) {
+            VStack(alignment: .leading, spacing: HXSpace.sm) {
                 HStack(spacing: 0) {
-                    label(day.dateLine)
+                    menuButton
                     Spacer(minLength: HXSpace.sm)
                     temperature
                 }
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    temperature
-                }
+                dateLabel.fixedSize(horizontal: false, vertical: true)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(day.dateLine). \(day.spoken(at: day.nowHour))")
-            .accessibilitySortPriority(5)
         }
         .padding(.horizontal, HXSpace.lg)
         .padding(.top, HXSpace.xs)
     }
 
+    private var menuButton: some View {
+        Button(action: openMenu) {
+            Image(systemName: "line.3.horizontal")
+                .font(AppFont.body(weight: .semibold))
+                // The circle is a fixed size, so its mark stops growing with it.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
+                .bookPill()
+        }
+        .buttonStyle(.hxPress(.icon))
+        .accessibilityLabel("Open menu")
+        .accessibilitySortPriority(2)
+    }
+
+    /// VoiceOver reads the date and the weather now as one.
+    private var dateLabel: some View {
+        label(dayWords.dateLine)
+            .accessibilityLabel(dayWords.spokenNow)
+            .accessibilitySortPriority(5)
+    }
+
     @ViewBuilder
     private var temperature: some View {
-        if let temperature = day.temperature(at: hour) { label(temperature) }
+        if let temperature = day.temperature(at: hour) {
+            label(temperature).fixedSize().accessibilityHidden(true)
+        }
     }
 
     private func label(_ text: String) -> some View {
         Text(text)
-            .font(AppFont.display(style: .subheadline, weight: .bold))
-            .fixedSize()
+            .font(AppFont.display(style: .subheadline))
             .padding(.horizontal, HXSpace.md)
-            .padding(.vertical, 5)
+            .padding(.vertical, HXSpace.xs)
             .bookPill()
     }
 
@@ -202,9 +239,9 @@ private struct BookOpeningScene: View, Animatable {
     private func words(_ palette: BookPalette, isDay: Bool, _ scale: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
-                Text(day.greeting)
+                Text(dayWords.greeting)
                     .font(AppFont.display(style: .largeTitle, weight: .bold))
-                Text(day.isNow(hour) ? day.advice : day.reading(at: hour))
+                Text(day.isNow(hour) ? dayWords.advice : day.reading(at: hour))
                     .font(AppFont.display(style: .body, weight: .medium))
             }
             .foregroundStyle(palette.text.color())
@@ -212,10 +249,10 @@ private struct BookOpeningScene: View, Animatable {
             .padding(.horizontal, Self.gutter)
             .accessibilityElement(children: .ignore)
             // VoiceOver keeps the line that matters. The hours speak for themselves.
-            .accessibilityLabel("\(day.greeting). \(day.advice)")
+            .accessibilityLabel("\(dayWords.greeting). \(dayWords.advice)")
             .accessibilitySortPriority(6)
 
-            BookHoursStrip(day: day, hour: hour, palette: palette, scale: scale, clock: clock)
+            BookHoursStrip(day: day, words: dayWords, hour: hour, palette: palette, scale: scale, clock: clock)
                 .padding(.top, HXSpace.sm)
                 .accessibilitySortPriority(4)
 

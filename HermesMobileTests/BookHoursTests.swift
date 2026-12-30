@@ -104,19 +104,26 @@ final class BookHoursTests: XCTestCase {
 
     func testLettingGoReturnsToNowAfterTheWait() async {
         let gate = WaitGate()
-        let clock = BookClock(wait: gate.wait)
+        var time = date(7.4)
+        let clock = BookClock(time: { time }, wait: gate.wait)
         clock.slide(to: 16)
         XCTAssertEqual(clock.chosen, 16)
         XCTAssertTrue(clock.isAway)
+        XCTAssertTrue(clock.isStirring)
 
         clock.release(reduceMotion: true)
         let waited = await gate.started()
         XCTAssertEqual(waited, .seconds(1.6))
         XCTAssertEqual(clock.chosen, 16, "it stays while he looks")
+        XCTAssertFalse(clock.isStirring, "the air settles while he looks")
 
+        time = date(7.4) + 5
         gate.finish()
-        await change(of: { clock.chosen })
+        if clock.isAway { await change(of: { clock.isAway }) }
         XCTAssertNil(clock.chosen)
+        XCTAssertFalse(clock.isAway)
+        XCTAssertFalse(clock.isStirring)
+        XCTAssertEqual(clock.now, time, "back at the time it is, not the time it was")
     }
 
     func testTouchingAgainKeepsTheHour() async {
@@ -124,25 +131,80 @@ final class BookHoursTests: XCTestCase {
         let clock = BookClock(wait: gate.wait)
         clock.slide(to: 16)
         clock.release(reduceMotion: true)
+        let interrupted = clock.pending
         _ = await gate.started()
         clock.slide(to: 19)
         gate.finish()
-        for _ in 0..<5 { await Task.yield() }
+        await interrupted?.value
         XCTAssertEqual(clock.chosen, 19)
+        XCTAssertTrue(clock.isAway)
     }
 
-    func testVoiceOverStepsThroughTheHoursAndStays() {
-        let clock = BookClock(wait: { _ in XCTFail("a step must not go back by itself") })
-        let day = day(now: 7.4)
-        clock.step(1, on: day)
-        XCTAssertEqual(clock.chosen, 10)
-        clock.step(1, on: day)
-        XCTAssertEqual(clock.chosen, 13)
-        clock.step(-1, on: day)
-        clock.step(-1, on: day)
-        XCTAssertNil(clock.chosen, "the first stop is now")
-        clock.step(-1, on: day)
+    func testLeavingThePageEndsTheWait() async {
+        let gate = WaitGate()
+        let clock = BookClock(wait: gate.wait)
+        clock.slide(to: 16)
+        clock.release(reduceMotion: true)
+        let waiting = clock.pending
+        _ = await gate.started()
+        clock.reset()
         XCTAssertNil(clock.chosen)
+        gate.finish()
+        await waiting?.value
+        XCTAssertFalse(clock.isStirring)
+        XCTAssertFalse(clock.isAway)
+    }
+
+    func testATouchBringsAnOldNowUpToDate() {
+        var time = date(7)
+        let clock = BookClock(time: { time })
+        time = date(7) + 59
+        clock.touch()
+        XCTAssertEqual(clock.now, date(7))
+        time = date(7) + 60
+        clock.touch()
+        XCTAssertEqual(clock.now, time)
+
+        time = date(9)
+        clock.slide(to: 16)
+        XCTAssertEqual(clock.now, date(9))
+        time = date(10)
+        clock.slide(to: 17)
+        XCTAssertEqual(clock.now, date(9), "the day holds still under his finger")
+    }
+
+    func testVoiceOverStepsThroughTheHoursAndStays() async {
+        let gate = WaitGate()
+        let clock = BookClock(wait: gate.wait)
+        let day = BookDayWords(day(now: 7.4))
+        clock.step(1, in: day)
+        XCTAssertEqual(clock.chosen, 10)
+        XCTAssertTrue(clock.isStirring)
+
+        let settling = clock.pending
+        let waited = await gate.started()
+        XCTAssertEqual(waited, BookClock.stirForStep)
+        gate.finish()
+        await settling?.value
+        XCTAssertFalse(clock.isStirring, "one step stirs the air once")
+        XCTAssertEqual(clock.chosen, 10, "a step doesn't go back by itself")
+
+        clock.release(reduceMotion: true)
+        XCTAssertEqual(clock.chosen, 10, "nothing is under a finger")
+    }
+
+    func testStepsStopAtTheEndsAndNowIsOneOfThem() {
+        let clock = BookClock(wait: { _ in })
+        let day = BookDayWords(day(now: 7.4))
+        for expected in [10.0, 13, 16, 19, 22, 22] {
+            clock.step(1, in: day)
+            XCTAssertEqual(clock.chosen, expected)
+        }
+        for expected in [19.0, 16, 13, 10, nil, nil] {
+            clock.step(-1, in: day)
+            XCTAssertEqual(clock.chosen, expected)
+        }
+        XCTAssertFalse(clock.isAway)
     }
 
     func testAnHourStaysOnThePath() {
@@ -151,9 +213,19 @@ final class BookHoursTests: XCTestCase {
         XCTAssertEqual(clock.chosen, 6)
         clock.slide(to: 30)
         XCTAssertEqual(clock.chosen, 23)
-        clock.reset()
-        XCTAssertNil(clock.chosen)
-        XCTAssertFalse(clock.isAway)
+    }
+
+    func testATouchAtThePagesEdgeChoosesAnHourOnlyAsATap() {
+        func touched(_ start: CGFloat, _ end: CGFloat, dy: CGFloat = 0, hasEnded: Bool) -> CGFloat? {
+            BookHoursStrip.touchedX(from: CGPoint(x: start, y: 40), to: CGPoint(x: end, y: 40 + dy), hasEnded: hasEnded)
+        }
+        XCTAssertNil(touched(24, 24, hasEnded: false), "it may be the menu opening")
+        XCTAssertNil(touched(10, 200, hasEnded: false))
+        XCTAssertNil(touched(10, 200, hasEnded: true))
+        XCTAssertNil(touched(20, 20, dy: 30, hasEnded: true))
+        XCTAssertEqual(touched(20, 24, hasEnded: true), 20)
+        XCTAssertEqual(touched(25, 200, hasEnded: false), 200)
+        XCTAssertEqual(touched(200, 5, hasEnded: false), 5)
     }
 
     // MARK: Helpers
