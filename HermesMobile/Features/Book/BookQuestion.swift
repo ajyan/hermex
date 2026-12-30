@@ -1,0 +1,126 @@
+import Foundation
+
+/// The question's page: one question, his answer, one follow-up, and the theme they are on.
+extension BookModel {
+    /// Where the question's page is. After one follow-up it rests.
+    enum QuestionStage {
+        /// He hasn't answered.
+        case asking
+        /// He has, and a question that follows may come.
+        case waiting
+        /// It came, and waits for him.
+        case followUp
+        case resting
+    }
+
+    var questionStage: QuestionStage {
+        guard let answer = day.answers["question"], answer.hasWords else { return .asking }
+        if followUpWait != nil { return .waiting }
+        let isOpen = !mayBeAboutHer && day.followUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
+        return isOpen ? .followUp : .resting
+    }
+
+    /// The one field the question's page shows: words from an earlier day first, then his answer, then the follow-up.
+    var questionDraft: Draft? {
+        let open = [draft(on: .question), draft(on: .followUp)].compactMap { $0 }
+        return open.first { $0.date < date } ?? open.first
+    }
+
+    /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
+    var followUpToSay: String? {
+        guard let draft = draft(on: .followUp), questionDraft === draft, draft.date == date else { return nil }
+        return draft.question
+    }
+
+    /// There is another question he may have instead, while his field is empty.
+    var hasAnotherQuestion: Bool {
+        guard let draft = draft(on: .question) else { return false }
+        return draft.date == date && draft.original == "" && draft.text.isBlank && questions(on: .question).count > 1
+    }
+
+    /// Swaps the question for the next one there is, and after the last for the first.
+    func askAnother() {
+        guard hasAnotherQuestion, let draft = draft(on: .question) else { return }
+        let questions = questions(on: .question)
+        let next = (questions.firstIndex { $0 == draft.question } ?? -1) + 1
+        draft.question = questions[next % questions.count]
+    }
+
+    /// The question is on a theme, which he can keep or leave.
+    var hasTheme: Bool { book?.date == date && book?.theme?.title?.isBlank == false }
+    /// Staying can be asked for from the theme's fourth day.
+    var canStay: Bool { hasTheme && (book?.theme?.day ?? 0) >= 4 }
+    var steer: BookSteer? { day.answers["question"]?.steer }
+
+    /// Keeps the theme or leaves it from tomorrow on. It needs no answer, and the last choice of the day counts.
+    func steer(_ choice: BookSteer) async {
+        let shown = draft(on: .question).flatMap { $0.date == date ? $0.question : nil } ?? question(on: .question)
+        let kept = keep(on: date) {
+            $0.change("question") { ($0.steer, $0.question) = (choice, $0.question ?? shown) }
+        }
+        if kept { await send() }
+    }
+
+    /// Asks the Mac for the one question that follows `answer`, which is already on the phone.
+    func askFollowUp(_ question: String, _ answer: String) {
+        followUpWait?.stop()
+        let wait = BookFollowUpWait(clock: wait) { [client, date] in
+            try await client.bookFollowUp(date: date, question: question, answer: answer)
+        } heard: { [weak self] reply in
+            self?.hear(reply)
+        }
+        followUpWait = wait
+    }
+
+    /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests.
+    private func hear(_ reply: BookFollowUp?) {
+        followUpWait = nil
+        guard !exchange.isOver else { return }
+        isHardDay = isHardDay || reply?.hard == true
+        let prepared = mayBeAboutHer ? nil : card(on: .question)?.followUp
+        let question = [reply?.question, prepared].compactMap { $0 }.first { !$0.isBlank }
+        if let question { setFollowUp(question, isLeft: false) }
+    }
+
+    /// He turned away from the question's page. A follow-up still on its way is not waited for.
+    func leaveQuestion() {
+        followUpWait?.stop()
+        followUpWait = nil
+    }
+
+    /// He has begun to answer the follow-up.
+    var hasBegunFollowUp: Bool {
+        draft(on: .followUp).map { $0.date == date && $0.hasChanges && !$0.text.isBlank } ?? false
+    }
+
+    /// A follow-up he let be, which he can still answer.
+    var leftFollowUp: String? {
+        !mayBeAboutHer && day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
+    }
+
+    func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft) }
+
+    func setFollowUp(_ question: String?, isLeft: Bool) {
+        do {
+            day = try store.setFollowUp(question, isLeft: isLeft, on: date, for: server)
+            couldNotKeep = false
+        } catch {
+            couldNotKeep = true
+        }
+        offerFields()
+    }
+
+    /// Both questions and both answers, as the draft of a chat. Nothing from any other page.
+    var keepGoing: String {
+        guard let answer = day.answers["question"] else { return "" }
+        func said(_ asked: String, _ question: String?, _ text: String?) -> String? {
+            guard let text, !text.isBlank else { return nil }
+            guard let question, !question.isBlank else { return text }
+            return "\(asked): “\(question)”\nI said: \(text)"
+        }
+        return [
+            said("You asked", answer.question, answer.text),
+            said("Then you asked", answer.followUp?.question, answer.followUp?.text),
+        ].compactMap { $0 }.joined(separator: "\n\n")
+    }
+}

@@ -20,7 +20,7 @@ final class BookModel {
     /// A morning is one line, spoken.
     var oneLineMode: Bool { didSet { settings.setOneLine(oneLineMode, for: server) } }
 
-    private(set) var day: BookStore.Day
+    var day: BookStore.Day
     /// Her room (`BookLetters.swift`): the letters only this phone has, where each object stands, and the new one.
     var ownLetters: [BookToday.Kept] = []
     var places: [String: Int] = [:]
@@ -29,10 +29,10 @@ final class BookModel {
     private var drafts: [BookPageKind: Draft] = [:]
     /// Pages that hold unfinished words, until he turns them.
     private var held: Set<BookPageKind> = []
-    /// The question that follows his answer is on its way.
-    private(set) var followUpWait: BookFollowUpWait?
+    /// The question's page (`BookQuestion.swift`): the question that follows his answer is on its way.
+    var followUpWait: BookFollowUpWait?
     /// The Mac heard something hard in his answer. Nothing reads it yet.
-    private(set) var isHardDay = false
+    var isHardDay = false
     @ObservationIgnored private(set) var isOpen = false
     @ObservationIgnored private(set) var draftSave: Task<Void, Never>?
 
@@ -43,7 +43,7 @@ final class BookModel {
     @ObservationIgnored private let settings: BookSettings
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private let wait: (Duration) async throws -> Void
+    @ObservationIgnored let wait: (Duration) async throws -> Void
 
     init(
         server: URL, client: (any BookServing)? = nil, store: BookStore = BookStore(), settings: BookSettings = BookSettings(),
@@ -125,10 +125,10 @@ final class BookModel {
     }
 
     /// Until the Mac has heard of the pause, any question it wrote may be about her, and this phone can't tell.
-    private var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
+    var mayBeAboutHer: Bool { isHerPaused && book?.herPaused == false }
 
     /// The questions a page may ask, the day's own first.
-    private func questions(on page: BookPageKind) -> [String] {
+    func questions(on page: BookPageKind) -> [String] {
         guard let card = card(on: page) else { return [] }
         if [.question, .us].contains(page), mayBeAboutHer { return [] }
         return ([card.question] + (page == .question ? card.altQuestions ?? [] : [])).compactMap { $0 }.filter { !$0.isBlank }
@@ -253,7 +253,7 @@ final class BookModel {
         if kept { await send() }
     }
 
-    private func question(on page: BookPageKind) -> String? {
+    func question(on page: BookPageKind) -> String? {
         page == .followUp ? day.followUp : questions(on: page).first
     }
 
@@ -456,115 +456,7 @@ final class BookModel {
         return String(format: "%02d:%02d", time.hour ?? 0, time.minute ?? 0)
     }
 
-    // MARK: The question
-
-    /// Where the question's page is. After one follow-up it rests.
-    enum QuestionStage {
-        /// He hasn't answered.
-        case asking
-        /// He has, and a question that follows may come.
-        case waiting
-        /// It came, and waits for him.
-        case followUp
-        case resting
-    }
-
-    var questionStage: QuestionStage {
-        guard let answer = day.answers["question"], answer.hasWords else { return .asking }
-        if followUpWait != nil { return .waiting }
-        let isOpen = !mayBeAboutHer && day.followUp != nil && !day.leavesFollowUp && answer.followUp?.text.isBlank != false
-        return isOpen ? .followUp : .resting
-    }
-
-    /// The one field the question's page shows: words from an earlier day first, then his answer, then the follow-up.
-    var questionDraft: Draft? {
-        let open = [drafts[.question], drafts[.followUp]].compactMap { $0 }
-        return open.first { $0.date < date } ?? open.first
-    }
-
-    /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
-    var followUpToSay: String? {
-        guard let draft = draft(on: .followUp), questionDraft === draft, draft.date == date else { return nil }
-        return draft.question
-    }
-
-    /// There is another question he may have instead, while his field is empty.
-    var hasAnotherQuestion: Bool {
-        guard let draft = drafts[.question] else { return false }
-        return draft.date == date && draft.original == "" && draft.text.isBlank && questions(on: .question).count > 1
-    }
-
-    /// Swaps the question for the next one there is, and after the last for the first.
-    func askAnother() {
-        guard hasAnotherQuestion, let draft = drafts[.question] else { return }
-        let questions = questions(on: .question)
-        let next = (questions.firstIndex { $0 == draft.question } ?? -1) + 1
-        draft.question = questions[next % questions.count]
-    }
-
-    /// The question is on a theme, which he can keep or leave.
-    var hasTheme: Bool { book?.date == date && book?.theme?.title?.isBlank == false }
-    /// Staying can be asked for from the theme's fourth day.
-    var canStay: Bool { hasTheme && (book?.theme?.day ?? 0) >= 4 }
-    var steer: BookSteer? { day.answers["question"]?.steer }
-
-    /// Keeps the theme or leaves it from tomorrow on. It needs no answer, and the last choice of the day counts.
-    func steer(_ choice: BookSteer) async {
-        let shown = drafts[.question].flatMap { $0.date == date ? $0.question : nil } ?? question(on: .question)
-        let kept = keep(on: date) {
-            $0.change("question") { ($0.steer, $0.question) = (choice, $0.question ?? shown) }
-        }
-        if kept { await send() }
-    }
-
-    /// Asks the Mac for the one question that follows `answer`, which is already on the phone.
-    private func askFollowUp(_ question: String, _ answer: String) {
-        followUpWait?.stop()
-        let wait = BookFollowUpWait(clock: wait) { [client, date] in
-            try await client.bookFollowUp(date: date, question: question, answer: answer)
-        } heard: { [weak self] reply in
-            self?.hear(reply)
-        }
-        followUpWait = wait
-    }
-
-    /// The Mac's follow-up, or the one written that morning when there is none. With neither, the page rests.
-    private func hear(_ reply: BookFollowUp?) {
-        followUpWait = nil
-        guard !exchange.isOver else { return }
-        isHardDay = isHardDay || reply?.hard == true
-        let prepared = mayBeAboutHer ? nil : card(on: .question)?.followUp
-        let question = [reply?.question, prepared].compactMap { $0 }.first { !$0.isBlank }
-        if let question { setFollowUp(question, isLeft: false) }
-    }
-
-    /// He turned away from the question's page. A follow-up still on its way is not waited for.
-    func leaveQuestion() {
-        followUpWait?.stop()
-        followUpWait = nil
-    }
-
-    /// He has begun to answer the follow-up.
-    var hasBegunFollowUp: Bool {
-        drafts[.followUp].map { $0.date == date && $0.hasChanges && !$0.text.isBlank } ?? false
-    }
-
-    /// A follow-up he let be, which he can still answer.
-    var leftFollowUp: String? {
-        !mayBeAboutHer && day.leavesFollowUp && day.answers["question"]?.followUp?.text.isBlank != false ? day.followUp : nil
-    }
-
-    func letFollowUpBe(_ isLeft: Bool) { setFollowUp(day.followUp, isLeft: isLeft) }
-
-    private func setFollowUp(_ question: String?, isLeft: Bool) {
-        do {
-            day = try store.setFollowUp(question, isLeft: isLeft, on: date, for: server)
-            couldNotKeep = false
-        } catch {
-            couldNotKeep = true
-        }
-        offerFields()
-    }
+    // MARK: Taking back
 
     /// Takes a page's words back, here and in the journal. His answer takes the one after it along, finished or not.
     func takeBack(_ page: BookPageKind) async {
@@ -590,20 +482,6 @@ final class BookModel {
         }
         offerFields()
         await send()
-    }
-
-    /// Both questions and both answers, as the draft of a chat. Nothing from any other page.
-    var keepGoing: String {
-        guard let answer = day.answers["question"] else { return "" }
-        func said(_ asked: String, _ question: String?, _ text: String?) -> String? {
-            guard let text, !text.isBlank else { return nil }
-            guard let question, !question.isBlank else { return text }
-            return "\(asked): “\(question)”\nI said: \(text)"
-        }
-        return [
-            said("You asked", answer.question, answer.text),
-            said("Then you asked", answer.followUp?.question, answer.followUp?.text),
-        ].compactMap { $0 }.joined(separator: "\n\n")
     }
 
     private static func day(of date: Date, in calendar: Calendar) -> String {
