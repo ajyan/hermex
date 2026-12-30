@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><title>Book art exporter</title>
+<body><pre id="out"></pre>
+<script src="world.js"></script><script src="nature.js"></script>
+<script>
+// export.html?wide-spring-night   one picture, as a PNG data URL in #out
+// export.html?spots               lanterns.json in #out
+const LANDS = {
+  winterBare: ['winter', false], winterSnow: ['winter', true],
+  spring: ['spring', false], summer: ['summer', false], autumn: ['autumn', false],
+};
+const SCENES = ['wide', 'tree', 'door', 'yard'];
+// Points are [x, y] and rectangles [[x, y], [width, height]], as CGPoint and CGRect decode them.
+const round = v => Math.round(v * 100) / 100;
+
+function picture(name) {
+  const [scene, second, third] = name.split('-');
+  if (scene === 'room') {
+    // room() paints its two layers into the shared cache, window left clear, then uses them.
+    const scratch = cv(W, H).getContext('2d');
+    room(scratch, W, H, { se: 'winter', h: 12, cloud: 0, cover: true }, 0, false);
+    return cache.get('room0' + (second === 'night'));
+  }
+  const [season, cover] = LANDS[second];
+  return land(season, cover, third === 'night', scene);
+}
+
+function spots() {
+  const scenes = {};
+  for (const scene of SCENES) {
+    const [cx, cy, zoom] = CAM[scene];
+    const point = (x, y) => [round((x - cx) * zoom), round((y - cy) * zoom)];
+    const house = (x, y) => [214 + x * 1.05, 398 + y * 1.05]; // where land() stands the house
+    const rect = ([x, y, w, h]) => [point(...house(x, y)), [round(w * 1.05 * zoom), round(h * 1.05 * zoom)]];
+    const hasHouse = scene !== 'yard';
+    scenes[scene] = {
+      zoom,
+      lanterns: hang().map(([x, y]) => point(x, y)),
+      windows: hasHouse ? [...LIGHTS, [25.3, -31.7, 10.4, 10.9]].map(rect) : [],
+      // The glows outdoors() adds: one for each house window, then the lamp by the door.
+      glows: hasHouse ? [
+        ...LIGHTS.map(([x, y, w, h]) => ({ center: point(...house(x + w / 2, y + h / 2)), radius: round(42 * zoom) })),
+        { center: point(262, 371), radius: round(30 * zoom) },
+      ] : [],
+    };
+  }
+  return JSON.stringify({
+    size: [W, H],
+    scenes,
+    room: {
+      window: [[98, 104], [194, 214]],
+      yard: [[98, 42], [194, round(194 * H / W)]],
+      lamp: { center: [352, 334], radius: 210 },
+    },
+  });
+}
+
+const job = decodeURIComponent(location.search.slice(1));
+document.getElementById('out').textContent = job === 'spots' ? spots() : picture(job).toDataURL('image/png');
+</script>
+</body></html>

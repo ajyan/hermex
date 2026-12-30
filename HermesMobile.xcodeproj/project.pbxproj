@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B00CA2700000000000000002 /* BookArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000001 /* BookArt.swift */; };
+		B00CA2700000000000000004 /* BookArt in Resources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000003 /* BookArt */; };
+		B00CA2700000000000000006 /* BookArtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000005 /* BookArtTests.swift */; };
 		A1A700000000000000000110 /* AtlasAlarmMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000001 /* AtlasAlarmMetadata.swift */; };
 		A1A700000000000000000111 /* AtlasAlarmMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000001 /* AtlasAlarmMetadata.swift */; };
 		A1A700000000000000000120 /* PhoneRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A700000000000000000002 /* PhoneRequest.swift */; };
@@ -1031,6 +1034,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B00CA2700000000000000001 /* BookArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookArt.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000003 /* BookArt */ = {isa = PBXFileReference; lastKnownFileType = folder; path = BookArt; sourceTree = "<group>"; };
+		B00CA2700000000000000005 /* BookArtTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookArtTests.swift; sourceTree = "<group>"; };
 		A1A700000000000000000001 /* AtlasAlarmMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasAlarmMetadata.swift; sourceTree = "<group>"; };
 		A1A700000000000000000002 /* PhoneRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRequest.swift; sourceTree = "<group>"; };
 		A1A700000000000000000003 /* PhoneAlarms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAlarms.swift; sourceTree = "<group>"; };
@@ -2281,6 +2287,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B5A100000000000000000015 /* HermesMobile.entitlements */,
 				1A2B3C4D5E6F70000000301 /* PrivacyInfo.xcprivacy */,
 				CD1A60000000000000000001 /* CueDiagrams.json */,
+				B00CA2700000000000000003 /* BookArt */,
 				488791F556304AD2AC59BC5D /* ThirdPartyNotices */,
 			);
 			path = Resources;
@@ -2294,6 +2301,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				AEA15000000000000000002C /* MealsRecipeTests.swift */,
 				AEA150000000000000000012 /* MealsTests.swift */,
 				B0D700000000000000000006 /* BodyModelsTests.swift */,
+				B00CA2700000000000000005 /* BookArtTests.swift */,
 				B0D70000000000000000000F /* BodyHomeViewModelTests.swift */,
 				B0D700000000000000000017 /* WorkoutViewModelTests.swift */,
 				B0D700000000000000000028 /* PlanEditViewModelTests.swift */,
@@ -2703,6 +2711,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				C0FFEE500000000000000001 /* Money */,
 				12A06408B1B8DA1A340CBD38 /* DailyDeck */,
 				C11A0C0DE0000000000F0601 /* Weeks */,
+				B00CA2700000000000000007 /* Book */,
 				9BAF7D8BBF390913B4F060B0 /* VoiceCall */,
 				AA0200000000000000000006 /* Activity */,
 				B48200000000000000000001 /* BotProfileAppearance.swift */,
@@ -3256,6 +3265,14 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 			path = Insights;
 			sourceTree = "<group>";
 		};
+		B00CA2700000000000000007 /* Book */ = {
+			isa = PBXGroup;
+			children = (
+				B00CA2700000000000000001 /* BookArt.swift */,
+			);
+			path = Book;
+			sourceTree = "<group>";
+		};
 		C11A0C0DE0000000000F0601 /* Weeks */ = {
 			isa = PBXGroup;
 			children = (
@@ -3572,6 +3589,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				10CA110C0DE000000000B004 /* AppShortcuts.xcstrings in Resources */,
 				1A2B3C4D5E6F70000000300 /* PrivacyInfo.xcprivacy in Resources */,
 				CD1A60000000000000000002 /* CueDiagrams.json in Resources */,
+				B00CA2700000000000000004 /* BookArt in Resources */,
 				9E2A653D968A4ACDA19A8142 /* ThirdPartyNotices in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -3692,6 +3710,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D7000000000000000001A0 /* MonthlyReviewModels.swift in Sources */,
 				C11A0C0DE0000000000F0B01 /* WeekPhoto.swift in Sources */,
 				C11A0C0DE0000000000F0B02 /* WeeksModel.swift in Sources */,
+				B00CA2700000000000000002 /* BookArt.swift in Sources */,
 				C11A0C0DE0000000000F0B03 /* WeekPageView.swift in Sources */,
 				C11A0C0DE0000000000F0B5A /* WeekPageView+Moments.swift in Sources */,
 				C11A0C0DE0000000000F0B04 /* YearOfWeeksView.swift in Sources */,
@@ -4263,6 +4282,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				AEA15000000000000000002D /* MealsRecipeTests.swift in Sources */,
 				AEA150000000000000000013 /* MealsTests.swift in Sources */,
 				B0D700000000000000000007 /* BodyModelsTests.swift in Sources */,
+				B00CA2700000000000000006 /* BookArtTests.swift in Sources */,
 				B0D70000000000000000000E /* BodyHomeViewModelTests.swift in Sources */,
 				B0D700000000000000000016 /* WorkoutViewModelTests.swift in Sources */,
 				B0D700000000000000000029 /* PlanEditViewModelTests.swift in Sources */,

@@ -1,0 +1,22 @@
+# Book art
+
+Draws the 42 pictures of the book and the light positions that go with them, and writes both to `HermesMobile/Resources/BookArt`. Needs Google Chrome and macOS (`sips`).
+
+```bash
+scripts/book-art/export.sh             # add a folder to also keep the lossless PNGs
+```
+
+- `world.js` and `nature.js` are the approved prototype's drawing code. `nature.js` differs in two places: siding continues behind the gable trim so no sky shows through the wall, and the eave's shadow stops at the wall. `world.js` differs only in `Q`, the pixels per point.
+- `export.html` asks them for one picture, or for the positions. `export.sh` runs it for each one and converts to HEIC.
+
+## Pictures
+
+`<scene>-<land>-<day|night>.heic` and `room-<day|night>.heic`, each 390 x 560 pt at 3x (1170 x 1680 px). `BookArt.size` is that point size.
+
+- Scenes keep the prototype's cameras (`CAM` in `world.js`): `wide`, `tree`, `door`, and `yard`, which is `wide` without the house and path.
+- The sky is transparent, and so is the window in the room. The app draws the sky, sun, moon, stars, clouds, rain, snow, lanterns, footprints, shoes and the glow around lit windows.
+- Night is its own painting in moonlit colors, with the window panes already lit. Draw night at full strength and day over it at the hour's opacity.
+
+## Positions
+
+`lanterns.json` holds, for each scene in its own points, the lantern spots in lighting order, the window panes and the glows; and for the room, the window, where the yard goes behind it, and the lamp. `BookArt.swift` documents each one. The lantern order depends on Chrome's sort, so check that existing lanterns stayed put after exporting with a new Chrome.
