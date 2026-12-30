@@ -1,0 +1,235 @@
+import Foundation
+import Observation
+
+/// What passes between one server and this phone's days: it reads the book, sends the days that wait, and tells the
+/// Mac where its switch is. The days themselves are in `BookStore`.
+@MainActor @Observable
+final class BookExchange {
+    /// A day the Mac refused is left alone this long, unless he changes it.
+    static let refusalRest: TimeInterval = 3600
+
+    /// The last book it sent, or the one kept from before.
+    private(set) var book: BookToday?
+    private(set) var isSending = false
+    /// Goes up each time the server takes something, for the haptic.
+    private(set) var savedCount = 0
+    /// Whether the Mac answered the last send, with a refusal.
+    private(set) var isRefused = false
+    /// The days the Mac answered with a refusal since the app opened, as they were, and when.
+    @ObservationIgnored private var refusals: [String: (answers: BookAnswers?, at: Date)] = [:]
+    /// The server has no book, so there is nothing to send to. Every sync asks again.
+    @ObservationIgnored private var isMissing = false
+    /// Its screens are gone, perhaps for another server's: nothing more is asked for.
+    @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var refreshing: (date: String, task: Task<Void, Never>)?
+    /// Goes up as a filing leaves and as it ends, however it ends, and as a read is taken in. A read counts only if this
+    /// stood still from its leaving to its answer, so an older state of the server never lands after a newer one.
+    @ObservationIgnored private var exchanges = 0
+    /// The Mac has said where its switch is since the app opened.
+    @ObservationIgnored private var hasHeardSwitch = false
+    @ObservationIgnored private var sending: Task<Void, Never>?
+    @ObservationIgnored private var sendAgain = false
+    @ObservationIgnored private var isSendingSwitch = false
+
+    /// The day the pages belong to.
+    @ObservationIgnored var pageDate: () -> String = { "" }
+    /// Words are being written, so their page must stay.
+    @ObservationIgnored var isWriting: () -> Bool = { false }
+    /// The page's day changed on disk.
+    @ObservationIgnored var dayChanged: () -> Void = {}
+    /// The book or the day may ask for something else now.
+    @ObservationIgnored var offerFields: () -> Void = {}
+
+    @ObservationIgnored private let server: URL
+    @ObservationIgnored private let client: any BookServing
+    @ObservationIgnored private let store: BookStore
+    @ObservationIgnored private let settings: BookSettings
+    @ObservationIgnored private let now: () -> Date
+    /// The sign-in this book belongs to.
+    @ObservationIgnored private let session: Int
+    /// Counts the times each server was signed out of, so that nothing still under way writes for it afterwards.
+    private static var signOuts: [URL: Int] = [:]
+
+    init(server: URL, client: any BookServing, store: BookStore, settings: BookSettings, now: @escaping () -> Date) {
+        (self.server, self.client, self.store, self.settings, self.now) = (server, client, store, settings, now)
+        session = Self.signOuts[server, default: 0]
+    }
+
+    private var date: String { pageDate() }
+
+    /// Its screens are gone, or he signed out: nothing more is sent, and no late answer is written down.
+    var isOver: Bool { isStopped || session != Self.signOuts[server, default: 0] }
+
+    /// Nothing still under way writes for this server any more.
+    static func signedOut(of server: URL) { signOuts[server, default: 0] += 1 }
+
+    /// The book as it was kept, until the server answers.
+    func open() {
+        if book == nil, !isMissing { book = store.book(for: server) }
+    }
+
+    /// The pages are for another day, which the Mac has refused nothing of.
+    func dayTurned() { isRefused = false }
+
+    /// Reads the book, then sends what waits. For launch, coming back to the app, and the network's return.
+    func sync() async {
+        isStopped = false
+        isMissing = false
+        await refresh()
+        await sendWaiting()
+        await sendSwitch()
+    }
+
+    /// Reads the day's book, once however many ask, and joins what the server has of it with what is here.
+    func refresh() async {
+        let date = date
+        if let refreshing, refreshing.date == date { return await refreshing.task.value }
+        guard !isMissing, !isOver else { return }
+        refreshing?.task.cancel()
+        let task = Task { await read(date) }
+        refreshing = (date, task)
+        await task.value
+        if refreshing?.task == task { refreshing = nil }
+    }
+
+    private func read(_ date: String) async {
+        let leaving = exchanges
+        do {
+            var book = try await client.bookToday(date: date)
+            guard !Task.isCancelled, !isOver, date == self.date else { return }
+            let isCurrent = leaving == exchanges && !isSending
+            guard isCurrent || self.book == nil else { return }
+            book.date = date
+            self.book = book
+            store.save(book, for: server)
+            hasHeardSwitch = true
+            if book.on != nil { settings.macIsSet(for: server) }
+            if isCurrent, case .known(let saved) = book.saved {
+                exchanges += 1
+                try store.adopt(saved, on: date, for: server)
+                dayChanged()
+            }
+            offerFields()
+        } catch APIError.http(statusCode: 404, _) {
+            guard !Task.isCancelled, !isOver else { return }
+            isMissing = true
+            isRefused = true
+            // The page he is writing on stays until he is done.
+            guard !isWriting() else { return }
+            book = nil
+            store.save(nil, for: server)
+        } catch {}
+    }
+
+    /// The days to send now, the newest first, so that today never waits behind one that is stuck. A day the Mac
+    /// refused rests for an hour. One that found no Mac goes at every return.
+    private var due: [String] {
+        store.unsent(for: server).reversed().filter { day in
+            guard let refusal = refusals[day.date], day.isSame(as: refusal.answers) else { return true }
+            return !(0..<Self.refusalRest).contains(now().timeIntervalSince(refusal.at))
+        }.map(\.date)
+    }
+
+    /// Sends the days that are due, one at a time. Words changed during a send go after it.
+    func sendWaiting() async {
+        guard !isMissing, !isOver else { return }
+        while let sending {
+            guard sending.isCancelled else {
+                sendAgain = true
+                return await sending.value
+            }
+            // Left over from screens that went away and are back.
+            await sending.value
+        }
+        guard !due.isEmpty else { return }
+        isSending = true
+        let task = Task { await sendAll() }
+        sending = task
+        await task.value
+    }
+
+    private func sendAll() async {
+        let before = savedCount
+        repeat {
+            sendAgain = false
+            for date in due where !isOver {
+                let answers = store.answers(for: server, date: date)
+                do {
+                    refusals[date] = nil
+                    try await send(date)
+                    if date == self.date { isRefused = false }
+                } catch let error where Self.isAway(error) {
+                    if date == self.date { isRefused = false }
+                    break
+                } catch {
+                    // This day waits; another may still go.
+                    refusals[date] = (answers, now())
+                    if date == self.date { isRefused = true }
+                }
+            }
+        } while sendAgain && !isOver
+        sending = nil
+        isSending = false
+        // A day that waited has its lantern now.
+        if savedCount > before, !isOver { await refresh() }
+    }
+
+    /// Sends one day, joining it with the server's words first when those are new here.
+    private func send(_ date: String) async throws {
+        for _ in 0..<3 {
+            guard let day = store.day(date, for: server), day.needsSending else { return }
+            store.willSend(day.answers, for: server)
+            exchanges += 1
+            defer { exchanges += 1 }
+            do {
+                let revision = try await client.fileBook(day.answers, base: day.rev)
+                guard !isOver else { return }
+                store.confirm(day.answers, as: revision, isFiled: true, for: server)
+                savedCount += 1
+                if date == self.date { dayChanged() }
+                return
+            } catch BookFileError.changed(let saved) {
+                guard !isOver else { return }
+                try store.adopt(saved, on: date, for: server)
+                if date == self.date {
+                    dayChanged()
+                    offerFields()
+                }
+            } catch BookFileError.unfiled(let revision) {
+                guard !isOver else { return }
+                store.confirm(day.answers, as: revision, isFiled: false, for: server)
+                if date == self.date { dayChanged() }
+                throw BookFileError.unfiled(revision)
+            }
+        }
+        throw BookFileError.changed(nil)
+    }
+
+    /// No Mac answered: the network failed, or a tunnel did in its place.
+    private static func isAway(_ error: Error) -> Bool {
+        switch error {
+        case APIError.network: true
+        case APIError.http(let status, _): status == 502 || (520...530).contains(status)
+        default: false
+        }
+    }
+
+    /// Tells the Mac whether the app opens on the book, until it has heard the latest.
+    func sendSwitch() async {
+        guard book != nil, !isSendingSwitch else { return }
+        isSendingSwitch = true
+        defer { isSendingSwitch = false }
+        while !isOver, let isOn = settings.switchToSend(for: server, hasHeard: hasHeardSwitch) {
+            guard (try? await client.setBookOn(isOn)) != nil else { return }
+            guard !isOver else { return }
+            settings.macHas(isOn, for: server)
+        }
+    }
+
+    func stop() {
+        isStopped = true
+        sending?.cancel()
+        refreshing?.task.cancel()
+        refreshing = nil
+    }
+}
