@@ -26,7 +26,26 @@ enum BookLand: String, CaseIterable {
 
 /// Where the reader stands. `yard` is what her window looks out on: the same place without the house.
 enum BookScene: String, CaseIterable {
-    case wide, tree, door, yard
+    case wide, far, tree, door, yard
+}
+
+/// How a page shows the tree in the room above its words, in the picture's points: close, or from further back where
+/// that would cut it off.
+struct BookFraming: Equatable {
+    var scene: BookScene
+    /// How far down the page the land stands. The sky stays.
+    var lift: CGFloat
+
+    /// The least room in which the close tree still shows its trunk and the snow or grass around it.
+    static let closeRoom: CGFloat = 360
+
+    init(scene: BookScene, lift: CGFloat) { (self.scene, self.lift) = (scene, lift) }
+
+    init(room: CGFloat) {
+        // From far back the tree's foot is at 112 with the crown at the page's top. With more room it stands lower, on
+        // some ground above the words.
+        self = room >= Self.closeRoom ? .init(scene: .tree, lift: 0) : .init(scene: .far, lift: min(max(0, room - 38 - 112), 140))
+    }
 }
 
 /// The book's painted pictures, and the places in them where the app draws light.

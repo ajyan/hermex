@@ -8,6 +8,8 @@ import SwiftUI
 /// To have the land there from the first frame, hold `BookArt.pictures(scene, land)` before showing this.
 struct BookWorldView: View {
     let scene: BookScene
+    /// How far down the page the land stands (`BookFraming`).
+    var lift: CGFloat = 0
     let land: BookLand
     let light: BookLight
     let air: BookAir
@@ -62,7 +64,7 @@ struct BookWorldView: View {
     /// Only the part that arrives gets its `share`, so the other isn't drawn again.
     private func still(_ part: BookStillView.Part, share: Double) -> some View {
         BookStillView(
-            part: part, scene: scene, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
+            part: part, scene: scene, lift: lift, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
             hasTraces: hasTraces, pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded),
             entrance: entrance, share: share
         )
@@ -94,6 +96,7 @@ private struct BookStillView: View, Equatable {
 
     let part: Part
     let scene: BookScene
+    let lift: CGFloat
     let land: BookLand
     let light: BookLight
     let air: BookAir
@@ -106,7 +109,7 @@ private struct BookStillView: View, Equatable {
     let share: Double
 
     static func == (a: Self, b: Self) -> Bool {
-        a.part == b.part && a.scene == b.scene && a.land == b.land && a.light == b.light && a.air == b.air
+        a.part == b.part && a.scene == b.scene && a.lift == b.lift && a.land == b.land && a.light == b.light && a.air == b.air
             && a.lanterns == b.lanterns && a.isTodayLit == b.isTodayLit && a.hasTraces == b.hasTraces
             && a.pictures === b.pictures && a.entrance == b.entrance && a.share == b.share
     }
@@ -116,24 +119,27 @@ private struct BookStillView: View, Equatable {
             context.scaleBy(x: size.width / BookArt.size.width, y: size.width / BookArt.size.width)
             // The whole scene's points, seen through this scene's camera.
             let camera = BookArt.spots(in: scene)
-            var world = context
+            var page = context
+            page.translateBy(x: 0, y: lift)
+            var world = page
             world.scaleBy(x: camera.zoom, y: camera.zoom)
             world.translateBy(x: -camera.origin.x, y: -camera.origin.y)
             switch part {
-            case .ground: drawGround(in: context, world)
-            case .marks: drawMarks(in: context, world)
+            case .ground: drawGround(in: context, page, world)
+            case .marks: drawMarks(in: context, page, world)
             }
         }
     }
 
     private var dark: Double { 1 - light.day }
-    private let everywhere = CGRect(x: -20, y: -20, width: 440, height: 660)
+    private let everywhere = CGRect(x: -450, y: -400, width: 900, height: 1300)
 
-    private func drawGround(in context: GraphicsContext, _ world: GraphicsContext) {
+    private func drawGround(in context: GraphicsContext, _ page: GraphicsContext, _ world: GraphicsContext) {
         let sky = BookSky(light: light, air: air)
         sky.drawColors(in: context)
-        sky.drawContents(in: world, scene: scene, sun: entrance == .sun ? BookLight.eased(share) : 1)
-        drawLand(in: context)
+        // From far back the sky is as wide as the page, not as the world.
+        sky.drawContents(in: scene == .far ? context : world, scene: scene, sun: entrance == .sun ? BookLight.eased(share) : 1)
+        drawLand(in: page)
         drawLowSun(in: world)
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
@@ -141,11 +147,11 @@ private struct BookStillView: View, Equatable {
         sky.drawLightning(in: world)
     }
 
-    private func drawMarks(in context: GraphicsContext, _ world: GraphicsContext) {
+    private func drawMarks(in context: GraphicsContext, _ page: GraphicsContext, _ world: GraphicsContext) {
         if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5, share: entrance == .footprints ? share : 1) }
         drawLanterns(in: world)
         if land == .summer, dark > 0.6, air.rain == 0 { drawFireflies(in: world) }
-        if air.fog > 0 { drawFog(in: context) }
+        if air.fog > 0 { drawFog(in: context, page) }
     }
 
     private func drawLand(in context: GraphicsContext) {
@@ -162,7 +168,7 @@ private struct BookStillView: View, Equatable {
         var context = context
         context.blendMode = .softLight
         let tint = BookTint(255, 170, 110)
-        context.fill(Path(CGRect(x: -20, y: 180, width: 440, height: 500)), with: .linearGradient(
+        context.fill(Path(CGRect(x: -450, y: 180, width: 900, height: 500)), with: .linearGradient(
             Gradient(colors: [tint.color(0), tint.color(light.gold * 0.5 * (1 - air.cloud * 0.6))]),
             startPoint: CGPoint(x: 0, y: 180), endPoint: CGPoint(x: 0, y: 350)
         ))
@@ -285,17 +291,20 @@ private struct BookStillView: View, Equatable {
 
     private func drawFireflies(in context: GraphicsContext) {
         var random = BookRandom(seed: 9)
+        let field = scene == .far ? -430.0...418 : 0...BookArt.size.width
         for _ in 0..<30 {
-            let center = CGPoint(x: random.next() * BookArt.size.width, y: 380 + random.next() * 130)
+            let center = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * 130)
             context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9)
             context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194))
         }
     }
 
-    private func drawFog(in context: GraphicsContext) {
+    private func drawFog(in context: GraphicsContext, _ page: GraphicsContext) {
         let bank = BookTint(104, 104, 152).mixed(with: BookTint(240, 242, 244), light.day)
         for (y, strength) in [(300.0, 0.7), (370, 0.85), (440, 0.8)] {
-            context.fill(Path(CGRect(x: 0, y: y - 80, width: BookArt.size.width, height: 160)), with: .linearGradient(
+            // It lies about the tree's foot, which stands 300 higher from far back.
+            let y = scene == .far ? y - 300 : y
+            page.fill(Path(CGRect(x: 0, y: y - 80, width: BookArt.size.width, height: 160)), with: .linearGradient(
                 Gradient(colors: [bank.color(0), bank.color(air.fog * strength), bank.color(0)]),
                 startPoint: CGPoint(x: 0, y: y - 80), endPoint: CGPoint(x: 0, y: y + 80)
             ))

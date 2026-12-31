@@ -66,6 +66,26 @@ extension BookModel {
         return draft.lead?.question ?? served ?? draft.question ?? ""
     }
 
+    /// A question as the page may show it, with what stands above it.
+    struct Asking: Equatable {
+        var lead: Lead?
+        var question: String
+    }
+
+    /// Every question the page may ask today: the day's own, the others, and the one he has begun to answer when the book
+    /// has turned from it.
+    var askings: [Asking] {
+        let served = questions(on: .question)
+        var askings = served.map { question in
+            let lead = servedLead(over: question)
+            return Asking(lead: lead, question: lead?.question ?? question)
+        }
+        if let draft = draft(on: .question), draft.date == date, draft.original == "", !served.contains(draft.question ?? "") {
+            askings.append(Asking(lead: lead(over: draft), question: asks(draft)))
+        }
+        return askings
+    }
+
     /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
     var followUpToSay: String? {
         guard let draft = draft(on: .followUp), questionDraft === draft, draft.date == date else { return nil }

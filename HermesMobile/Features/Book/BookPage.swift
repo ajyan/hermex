@@ -51,6 +51,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
             let scale = width / BookArt.size.width
             ZStack(alignment: .top) {
                 picture(scale)
+                    .environment(\.bookPageHeight, height)
                     .overlay { BookVeil() }
                     .overlay(alignment: .bottom) { fade(height: pictureFade * scale) }
                     .frame(width: width, height: BookArt.size.height * scale)
@@ -115,6 +116,11 @@ struct BookPageLayout<Picture: View, Top: View, Words: View>: View {
         .frame(height: height)
         .allowsHitTesting(false)
     }
+}
+
+extension EnvironmentValues {
+    /// The whole page's height for its picture. The keyboard doesn't change it.
+    @Entry var bookPageHeight: CGFloat = 0
 }
 
 /// Gives a scroll view its content's height, or all there is when that is less.

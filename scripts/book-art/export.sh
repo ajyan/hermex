@@ -23,7 +23,7 @@ names=(room-day room-night)
 for keepsake in star book flower globe heart moon; do
     names+=("keepsake-$keepsake-day" "keepsake-$keepsake-night")
 done
-for scene in wide tree door yard; do
+for scene in wide far tree door yard; do
     for land in winterBare winterSnow spring summer autumn; do
         names+=("$scene-$land-day" "$scene-$land-night")
     done

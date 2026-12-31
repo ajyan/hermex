@@ -35,6 +35,7 @@ Every page is a picture above and words below, on one 390 by 800 pt layout that 
 - The main action is one full-width capsule, 50 pt, at the foot of every page. Quieter choices are plain text beside or under it.
 - Once he has answered, the field becomes his words in serif. The question leaves; the words stay.
 - A page that needs scrolling scrolls its words, never the picture.
+- The tree is never cut off. Where the words leave too little room for it, the question page stands further back, so crown, trunk, ground and house are all there. It chooses once, by the longest question it may ask, and the picture stays that size through the page.
 
 ### Who is speaking
 
@@ -52,7 +53,7 @@ Sizes are the default setting's; every one is Dynamic Type through `AppFont`.
 
 - **Crisp, and whole.** Clean edges, layered depth, real detail: bark that follows the limb, leaves shaped like leaves, snow that settles unevenly. Nothing may look like shapes stuck together. A new picture is held up beside the approved ones before it ships.
 - **One light**, from the upper left by day and from the windows by night. Every object in a scene shares it.
-- **It is the same place.** The house, tree, path, pines and village never move. A scene is a closer look at the same world, and a window shows what is really outside it. The house is not visible from inside itself.
+- **It is the same place.** The house, tree, path, pines and village never move. A scene is a closer look at the same world, or one from further back, and a window shows what is really outside it. The house is not visible from inside itself.
 - **Traces, never people.** Footprints in snow, shoes by the door, a lit window, a second mug. No drawn person, face or silhouette. A photo he adds may show anyone.
 - **It keeps what he did.** A day he wrote lights one lantern. A letter leaves one object in her room, by its subject. Nothing dims, wilts or disappears because he didn't.
 - **Her room is made ready.** It never says she is born or how old she is. The eight newest letters stand on the sill and the bookcase; each keeps its place until a newer one needs it, and older ones go in the box by the crib. The object follows the letter's subject: a star (advice, being her father), a book (a story, or a subject the app does not know), a flower (her mother), a globe (the world), a heart (love), a moon (thinking). Under the room its letters are listed too, newest first. Nothing counts them, and nothing in the bed may look like someone lying there.

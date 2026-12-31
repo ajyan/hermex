@@ -35,7 +35,7 @@ function meadow(c,k,n,top,bot){const {se,cover,C}=k,r=rng(71+n*9),items=[],away=
  if(n===2)for(const[x,y,s]of[[78,506,5],[86,508,3],[322,528,6],[314,531,3.4],[150,590,8],[161,593,4.6]]){oval(c,x+s*.5,y+s*.12,s*1.2,s*.26,C('#2E4030',.22));shape(c,`M${x-s} ${y}C${x-s*1.05} ${y-s*.6} ${x-s*.4} ${y-s*.85} ${x+s*.1} ${y-s*.8}S${x+s*1.1} ${y-s*.4} ${x+s} ${y}Q${x} ${y+s*.2} ${x-s} ${y}Z`,C('#8E8486'));shape(c,`M${x-s*.9} ${y-s*.2}C${x-s} ${y-s*.6} ${x-s*.4} ${y-s*.85} ${x+s*.1} ${y-s*.8}S${x+s*.5} ${y-s*.6} ${x+s*.35} ${y-s*.5}S${x-s*.4} ${y-s*.5} ${x-s*.9} ${y-s*.2}Z`,C('#C2B8B2'));blades(c,k,x-s*.8,y+.6,s*.7,4,g,r);blades(c,k,x+s*.9,y+.6,s*.6,3,g,r)}}
 
 function hill(c,k,d,top,bot,n){const {C,se,cover}=k,col=cover?SNOW[n]:LAND[se][n],r=rng(top*3+n);
- c.save();c.clip(new Path2D(d));c.fillStyle=lg(c,0,top,0,bot,col.map(x=>C(x)));c.fillRect(-20,top-70,440,700);ROLLS[n].forEach((q,i)=>roll(c,k,n,q,i));
+ c.save();c.clip(new Path2D(d));c.fillStyle=lg(c,0,top,0,bot,col.map(x=>C(x)));c.fillRect(-20,top-70,440,700);ROLLS[n].forEach((q,i)=>{if(!k.whole||k.whole(q))roll(c,k,n,q,i)});
  if(cover)for(let i=0;i<46*n;i++){const y=top+r()*(bot-top),x=r()*430-20;oval(c,x,y,.4+r()*.4,.3,C(i%3?'#FFFFFF':'#A9BAE0',.8))}
  // The crest of the hill, a clean lit edge.
  const e=d.split('V')[0];line(c,e,3.2,C(cover?'#FFFFFF':col[0],.55));line(c,e,1.3,C(cover?'#FFFFFF':col[0],.95));c.restore()}

@@ -55,7 +55,7 @@ extension BookPageKind {
     var scenes: [BookScene] {
         switch self {
         case .opening, .oneLine, .close: [.wide]
-        case .question, .followUp: [.tree]
+        case .question, .followUp: [.tree, .far]
         case .us: [.door]
         case .letter: [.yard]
         }

@@ -69,7 +69,7 @@ final class BookArtTests: XCTestCase {
     func testArtStaysUnder25MB() throws {
         let folder = try XCTUnwrap(Bundle.main.url(forResource: "BookArt", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
-        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 54)
+        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 64)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
     }
@@ -92,8 +92,35 @@ final class BookArtTests: XCTestCase {
         }
     }
 
+    // MARK: How far back a page stands from the tree
+
+    func testAPageWithRoomForTheTreeStandsClose() {
+        XCTAssertEqual(BookFraming(room: 560), BookFraming(scene: .tree, lift: 0))
+        XCTAssertEqual(BookFraming(room: BookFraming.closeRoom), BookFraming(scene: .tree, lift: 0), "exactly enough")
+        XCTAssertEqual(BookFraming(room: BookFraming.closeRoom - 0.5).scene, .far, "a little less")
+    }
+
+    /// The crown, the trunk and some ground under it, and the whole house.
+    func testAPageWithLessRoomShowsTheWholeTreeAndHouse() {
+        let far = BookArt.spots(in: .far), page = CGRect(origin: .zero, size: BookArt.size)
+        for room in stride(from: 150.0, to: BookFraming.closeRoom, by: 5) {
+            let framing = BookFraming(room: room)
+            XCTAssertEqual(framing.scene, .far)
+            let foot = (412 - far.origin.y) * far.zoom + framing.lift, top = (172 - far.origin.y) * far.zoom + framing.lift
+            XCTAssertGreaterThanOrEqual(top, 0, "\(room)")
+            XCTAssertLessThanOrEqual(foot, room - 28, "clear of the fade over the words, \(room)")
+            for spot in far.lanterns.map({ CGRect(origin: $0, size: .zero) }) + far.windows {
+                XCTAssertTrue(page.contains(spot.offsetBy(dx: 0, dy: framing.lift)), "\(room)")
+            }
+        }
+    }
+
+    func testAPageWithNoRoomKeepsTheTreeWhole() {
+        for room in [0.0, 60, 140] { XCTAssertEqual(BookFraming(room: room), BookFraming(scene: .far, lift: 0)) }
+    }
+
     func testHouseLightsAreOnlyWhereTheHouseIs() {
-        for scene in [BookScene.wide, .tree, .door] {
+        for scene in [BookScene.wide, .far, .tree, .door] {
             XCTAssertEqual(BookArt.spots(in: scene).windows.count, 5)
             XCTAssertEqual(BookArt.spots(in: scene).glows.count, 5)
         }

@@ -674,6 +674,24 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertTrue(BookModel.Draft(page: .question, date: today, text: "The kett").hasBegun)
     }
 
+    /// The picture's size goes by all of them, so it is the same whatever he does on the page.
+    func testThePageKnowsEveryQuestionItMayAskFromTheStart() async throws {
+        let whole = "May 2, you wrote, “It rained.” Who waited?"
+        try open(cards: question(#"""
+            , "quotes": \#(lines), "alt_questions": ["\#(whole)", "Who left?"],
+            "alts": [{"text": "\#(whole)", "question": "Who waited?", "quotes": [{"when": "May 2", "text": "It rained."}]}]
+            """#))
+        let model = await launch(), asked = model.askings
+        XCTAssertEqual(asked.map(\.question), ["What waited?", "Who waited?", "Who left?"])
+        XCTAssertEqual(asked.map { $0.lead?.quotes?.all.count }, [2, 1, nil])
+        model.askAnother()
+        XCTAssertEqual(model.askings, asked)
+        try XCTUnwrap(model.draft(on: .question)).text = "The kettle."
+        XCTAssertEqual(model.askings, asked)
+        try await answer(of: model)
+        XCTAssertEqual(model.askings, asked, "also with the answer and the follow-up")
+    }
+
     /// Words begun before this version were kept with the lead alone.
     func testAnOlderKeptLeadStillOpens() throws {
         let old = #"{"text": "The kett", "date": "2030-01-14", "question": "What waited?", "lead": {"text": "You wrote.", "said": ["The bus."]}}"#

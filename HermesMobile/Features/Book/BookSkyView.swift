@@ -29,7 +29,7 @@ struct BookSky {
         )
     }
 
-    /// The sun and moon are only in `wide` and `yard`: the closer scenes look below them.
+    /// The sun and moon are only in `wide` and `yard`: the closer scenes look below them, and `far` has no room.
     /// - Parameter sun: how far the sun or moon has come out.
     func drawContents(in context: GraphicsContext, scene: BookScene, sun: Double = 1) {
         drawStars(in: context)

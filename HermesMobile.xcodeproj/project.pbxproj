@@ -27,6 +27,7 @@
 		B00CA2700000000000000095 /* BookTurnGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000094 /* BookTurnGesture.swift */; };
 		B00CA2700000000000000093 /* BookPageCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000092 /* BookPageCapture.swift */; };
 		B00CA2700000000000000091 /* BookPageTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000090 /* BookPageTurn.swift */; };
+		B00CA27000000000000001F1 /* BookTreePicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA27000000000000001F0 /* BookTreePicture.swift */; };
 		B00CA270000000000000008F /* BookTurner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000008E /* BookTurner.swift */; };
 		B00CA2700000000000000049 /* BookWriting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000048 /* BookWriting.swift */; };
 		B00CA2700000000000000047 /* BookNowPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000046 /* BookNowPage.swift */; };
@@ -1116,6 +1117,7 @@
 		B00CA2700000000000000094 /* BookTurnGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTurnGesture.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000092 /* BookPageCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageCapture.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000090 /* BookPageTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageTurn.swift; sourceTree = "<group>"; };
+		B00CA27000000000000001F0 /* BookTreePicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTreePicture.swift; sourceTree = "<group>"; };
 		B00CA270000000000000008E /* BookTurner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTurner.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000048 /* BookWriting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookWriting.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000046 /* BookNowPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookNowPage.swift; sourceTree = "<group>"; };
@@ -3421,6 +3423,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000094 /* BookTurnGesture.swift */,
 				B00CA2700000000000000092 /* BookPageCapture.swift */,
 				B00CA2700000000000000090 /* BookPageTurn.swift */,
+				B00CA27000000000000001F0 /* BookTreePicture.swift */,
 				B00CA270000000000000008E /* BookTurner.swift */,
 				B00CA2700000000000000048 /* BookWriting.swift */,
 				B00CA2700000000000000046 /* BookNowPage.swift */,
@@ -3909,6 +3912,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000095 /* BookTurnGesture.swift in Sources */,
 				B00CA2700000000000000093 /* BookPageCapture.swift in Sources */,
 				B00CA2700000000000000091 /* BookPageTurn.swift in Sources */,
+				B00CA27000000000000001F1 /* BookTreePicture.swift in Sources */,
 				B00CA270000000000000008F /* BookTurner.swift in Sources */,
 				B00CA2700000000000000049 /* BookWriting.swift in Sources */,
 				B00CA2700000000000000047 /* BookNowPage.swift in Sources */,

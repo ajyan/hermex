@@ -10,12 +10,15 @@ struct BookQuestionPage: View {
     let turn: () -> Void
     let talk: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.bookArrival) private var arrival
+    @State private var heldAskings: [BookModel.Asking]?
 
     var body: some View {
-        BookNowPage(
-            weather: weather, scene: .tree, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false,
-            keepsFoot: keepsFoot, time: time, openMenu: openMenu
-        ) { moment in
+        BookNowPage(weather: weather, showsTemperature: false, keepsFoot: keepsFoot, time: time, openMenu: openMenu) { moment, isStirring in
+            BookTreePicture(
+                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring
+            )
+        } words: { moment in
             let palette = moment.palette, draft = model.questionDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 if let draft, !isNewFollowUp(draft) {
@@ -28,6 +31,9 @@ struct BookQuestionPage: View {
                 }
             }
         }
+        // From here on the picture keeps its size, whatever the Mac serves or he answers.
+        .onChange(of: arrival.isUp, initial: true) { _, isUp in heldAskings = isUp ? model.askings : nil }
+        .onChange(of: model.date) { heldAskings = model.askings }
         .onDisappear { model.leaveQuestion() }
         .onChange(of: model.questionStage) { before, stage in
             guard before == .waiting, stage == .followUp, let question = model.followUpToSay else { return }
@@ -74,15 +80,10 @@ struct BookQuestionPage: View {
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
         let lead = isToday && isNew && draft.page == .question ? model.lead(over: draft) : nil
-        let quotes = lead?.quotes?.all ?? []
+        let startsWithQuotes = lead?.quotes?.all.isEmpty == false
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            if !quotes.isEmpty {
-                BookQuotes(quotes: quotes, palette: palette)
-                    .padding(.bottom, HXSpace.lg)
-            } else if let lead {
-                BookLead(text: lead.text, said: lead.said, palette: palette)
-            }
-            field(draft, palette, isFirst: quotes.isEmpty)
+            if let lead { BookBefore(lead: lead, palette: palette) }
+            field(draft, palette, isFirst: !startsWithQuotes)
             if isToday, isNew {
                 BookWhileEmpty(draft: draft) {
                     BookQuietRow {
@@ -206,10 +207,28 @@ struct BookAsk: View {
     }
 }
 
+/// What stands above the question: his own lines, or else the book's sentence.
+struct BookBefore: View {
+    let lead: BookModel.Lead
+    let palette: BookPalette
+    var isFirst = true
+
+    var body: some View {
+        if let quotes = lead.quotes?.all, !quotes.isEmpty {
+            BookQuotes(quotes: quotes, palette: palette, isFirst: isFirst)
+                .padding(.bottom, HXSpace.lg)
+        } else {
+            BookLead(text: lead.text, said: lead.said, palette: palette)
+        }
+    }
+}
+
 /// What the question starts from: his own lines, oldest first, each under its day. VoiceOver reads a day with its line.
 struct BookQuotes: View {
     let quotes: [BookToday.Card.Quote]
     let palette: BookPalette
+    /// VoiceOver starts on the first line.
+    var isFirst = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.lg) {
@@ -226,7 +245,7 @@ struct BookQuotes: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-                .bookFirst(place == 0)
+                .bookFirst(isFirst && place == 0)
             }
         }
     }
