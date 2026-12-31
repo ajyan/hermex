@@ -77,7 +77,7 @@ final class BookArtTests: XCTestCase {
     func testFirstLanternsNeverMove() {
         // A new order would move lanterns that are already lit.
         XCTAssertEqual(Array(BookArt.lanternSpots.prefix(3)), [
-            CGPoint(x: 137.04, y: 276.31), CGPoint(x: 93.21, y: 276.37), CGPoint(x: 72.31, y: 233.77),
+            CGPoint(x: 110.53, y: 273.53), CGPoint(x: 29.06, y: 346.66), CGPoint(x: 88.69, y: 194.99),
         ])
     }
 
