@@ -183,26 +183,59 @@ private struct BookStillView: View, Equatable {
         }
     }
 
-    /// Water in the hollows: an uneven edge, the bank's shade along the top, and the sky in the rest.
+    /// Water lying in the hollows of the grass, clear of the path: the sky in it, a soft uneven edge, and blades in front.
     private func drawPuddles(in context: GraphicsContext, reflecting sky: BookTint) {
-        let white = BookTint(255, 255, 255), bank = BookTint(58, 62, 78)
-        for (x, y, width) in [(220.0, 457.0, 7.5), (249, 505, 10.5), (150, 440, 21), (318, 450, 25)] {
-            func pool(_ share: Double, dropping: Double) -> Path {
-                var edge = Path()
-                edge.addLines((0..<48).map { step in
-                    let angle = Double(step) / 48 * 2 * .pi
-                    let reach = width * share * (1 + 0.12 * sin(angle * 2 + x) + 0.08 * sin(angle * 3 + y))
-                    return CGPoint(x: x + cos(angle) * reach, y: y + sin(angle) * reach * 0.2 + dropping)
+        let white = BookTint(255, 255, 255)
+        let blue = sky.mixed(with: BookTint(122, 164, 208), 0.45 * light.day)
+        for (x, y, width, turn) in [(146.0, 443.0, 17.0, 0.4), (322, 456, 22, 2.9), (172, 504, 14, 4.6)] {
+            func pool(_ share: Double) -> Path {
+                Path.throughMidpoints((0...26).map { step in
+                    let angle = Double(step % 24) / 24 * 2 * .pi
+                    let reach = width * share * (1 + 0.09 * sin(angle * 2 + turn) + 0.08 * sin(angle * 3 + turn * 2) + 0.05 * sin(angle * 5 + turn))
+                    // Blunt at the ends, so that it is a pool and not a leaf.
+                    let depth = sin(angle) < 0 ? -pow(-sin(angle), 0.75) : pow(sin(angle), 0.75)
+                    return CGPoint(x: x + cos(angle) * reach, y: y + depth * reach * 0.17)
                 })
-                edge.closeSubpath()
-                return edge
             }
-            context.fill(pool(1.05, dropping: -0.4), with: .color(bank.color(air.rain * 0.4)))
-            context.fill(pool(1, dropping: 0.4), with: .linearGradient(
-                Gradient(colors: [sky.mixed(with: bank, 0.35).color(air.rain * 0.95), sky.mixed(with: white, 0.45).color(air.rain * 0.95)]),
-                startPoint: CGPoint(x: x, y: y - width * 0.2), endPoint: CGPoint(x: x, y: y + width * 0.2)
+            var water = context
+            water.opacity = air.rain
+            var damp = water
+            damp.addFilter(.blur(radius: 1.4))
+            damp.fill(pool(1.12), with: .color(BookTint(44, 56, 52).color(0.3)))
+            water.fill(pool(1), with: .linearGradient(
+                Gradient(colors: [blue.mixed(with: BookTint(52, 78, 104), 0.25 * light.day).color(0.9), blue.mixed(with: white, 0.25 * light.day).color(0.9)]),
+                startPoint: CGPoint(x: x, y: y - width * 0.16), endPoint: CGPoint(x: x, y: y + width * 0.16)
             ))
-            context.fillOval(at: CGPoint(x: x - width * 0.3, y: y + width * 0.05), radii: CGSize(width: width * 0.32, height: width * 0.022), white, air.rain * 0.7)
+            // A cloud lies in it, upside down.
+            water.clip(to: pool(0.94))
+            water.addFilter(.blur(radius: 0.7))
+            for (side, reach) in [(-0.35, 0.34), (-0.05, 0.24)] {
+                water.fillOval(at: CGPoint(x: x + width * side, y: y - width * 0.03), radii: CGSize(width: width * reach, height: width * 0.045), white, 0.45)
+            }
+            drawBlades(in: context, along: x, y + width * 0.15, width)
+        }
+    }
+
+    /// A few blades of the land's grass along the near edge of a puddle.
+    private func drawBlades(in context: GraphicsContext, along x: Double, _ y: Double, _ width: Double) {
+        let day: [BookTint] = switch land {
+        case .spring: [BookTint(95, 158, 90), BookTint(125, 181, 108)]
+        case .summer: [BookTint(63, 124, 65), BookTint(92, 150, 80)]
+        case .autumn: [BookTint(143, 107, 52), BookTint(181, 135, 63)]
+        case .winterBare: [BookTint(124, 112, 92), BookTint(151, 138, 114)]
+        case .winterSnow: []
+        }
+        guard !day.isEmpty else { return }
+        var random = BookRandom(seed: UInt32(x))
+        for index in 0..<11 {
+            let foot = x + (random.next() - 0.5) * width * 1.7, height = 2.4 + random.next() * 2.4, lean = (random.next() - 0.5) * 2.6
+            let base = y + 0.6 - pow((foot - x) / width, 2) * width * 0.13
+            var blade = Path()
+            blade.move(to: CGPoint(x: foot - 0.45, y: base))
+            blade.addQuadCurve(to: CGPoint(x: foot + lean, y: base - height), control: CGPoint(x: foot - 0.2, y: base - height * 0.6))
+            blade.addQuadCurve(to: CGPoint(x: foot + 0.45, y: base), control: CGPoint(x: foot + 0.5, y: base - height * 0.5))
+            let tint = day[index % day.count]
+            context.fill(blade, with: .color(tint.moonlit.mixed(with: tint, light.day).color(min(1, air.rain * 1.4))))
         }
     }
 

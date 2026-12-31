@@ -7,7 +7,7 @@ scripts/book-art/export.sh             # add a folder to also keep the lossless 
 ```
 
 - `world.js` puts a scene together: cameras (`CAM`), seasons, colors, the room's walls and window. It leaves the room's furniture to `furniture.js` and the mobile over the crib to the app (`BookMobile.swift`), where it stirs. `Q` is the pixels per point.
-- `tree.js` draws the old tree. The main limbs are drawn by hand (`LIMBS`) and smaller branches grow from them without crossing. All of it becomes one body of wood, so forks blend; light, bark, limb snow, leaf masses (`CLUMPS`, with sky in the `GAPS`) and lantern spots (`hang`) follow from that body. Every season shares one tree.
+- `tree.js` draws the old tree. The main limbs are drawn by hand (`LIMBS`) and smaller branches grow from them without crossing. All of it becomes one body of wood, so forks blend; light, bark, limb snow, leaf masses (`CLUMPS`, with sky in the `GAPS`) and lantern spots (`hang`) follow from that body. Every season shares one tree; each leafy one has its own outline (`DIPS`) and its own gaps, never two alike on one level, which would look like eyes. Moving a limb, a gap or a dip moves lanterns that are already lit.
 - `ground.js` draws the hills with their rolls or drifts, the path, grass and flowers, the village and the pines. The app's footprints follow the path's middle (`PATH`, `BookTraces.swift`), so move both together.
 - `nature.js` has the shared drawing helpers and the house.
 - `solids.js` paints a solid the way everything in her room is painted: soft steps of three colors, a shadow side, the dark where things meet, and a shadow on the floor. The light is the window's by day and the lamp's by night.

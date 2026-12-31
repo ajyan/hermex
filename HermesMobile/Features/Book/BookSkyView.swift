@@ -297,7 +297,7 @@ extension GraphicsContext {
     }
 }
 
-private extension Path {
+extension Path {
     /// A smooth line that starts and ends on the outer points and bends toward the ones between.
     static func throughMidpoints(_ points: [CGPoint]) -> Path {
         Path { path in

@@ -1,14 +1,15 @@
 // The ground and what stands on it far away and near: hills with soft rolls or drifts, the path, grass and flowers,
 // the houses across the valley and the pines. One light from the upper left.
 
-// Each roll or drift, back to front: [left, right, height on the page, rise, how far it reaches down].
+// Each roll or drift, back to front: [left, right, height on the page, rise, how far it reaches down, slope].
+// No two alike and none level with the next, so that they never stack like steps.
 const ROLLS=[
- [[-60,150,352,5,26],[150,430,338,6,30],[230,460,366,5,24]],
- [[-50,120,428,5,22],[110,400,424,5,24],[-20,230,442,6,24],[180,450,447,6,22]],
- [[-90,190,492,7,34],[170,470,496,8,36],[-40,300,528,9,40],[210,480,548,9,40],[-90,250,574,10,44],[120,440,600,10,44]]];
+ [[-60,150,352,5,26,3],[170,430,341,8,34,-6]],
+ [[-60,120,433,8,22,-7],[150,440,424,4,34,9],[250,450,452,12,26,-8]],
+ [[-80,150,504,15,36,14],[200,480,512,5,60,-16],[-90,215,566,11,50,-22],[205,480,588,24,60,18]]];
 
 /// One rise of the ground: its crest catches the light, and the hollow behind it lies in shade. Both fade away.
-function roll(c,k,n,[x0,x1,y,h,d],i){const col=k.cover?SNOW[n]:LAND[k.se][n],crest=[],m=16;for(let j=0;j<=m;j++){const u=j/m;crest.push([x0+u*(x1-x0),y-h*Math.sin(Math.PI*u)+Math.sin(u*7+i*2+n)*h*.16])}const s=smooth(crest);
+function roll(c,k,n,[x0,x1,y,h,d,tilt],i){const col=k.cover?SNOW[n]:LAND[k.se][n],crest=[],m=16;for(let j=0;j<=m;j++){const u=j/m;crest.push([x0+u*(x1-x0),y+tilt*(u-.5)-h*Math.pow(Math.sin(Math.PI*u),1.3)+Math.sin(u*7+i*2+n)*h*.16])}const s=smooth(crest);
  faded(c,x0,x1,g=>{g.fillStyle=lg(g,0,y-h-d*.55,0,y,[k.C(k.cover?'#94A9D8':col[2],0),k.C(k.cover?'#94A9D8':col[2],k.cover?.68:.62)]);g.fill(new Path2D(s+`V${y-h-d*.6}H${x0}Z`));
   g.globalCompositeOperation='destination-out';g.fill(new Path2D(s+`V${y+d}H${x0}Z`));g.globalCompositeOperation='source-over';
   g.fillStyle=lg(g,0,y-h,0,y+d,[k.C(k.cover?'#FFFFFF':col[0],k.cover?.95:.7),k.C(k.cover?'#FFFFFF':col[0],k.cover?.5:.25),k.C(k.cover?'#FFFFFF':col[0],0)]);g.fill(new Path2D(s+`V${y+d}H${x0}Z`))},.45)}
@@ -46,21 +47,22 @@ const pathAt=y=>{let best=PATHLINE()[0];for(const p of PATHLINE())if(Math.abs(p[
 function pathway(c,k,y0,y1){const {C,cover,se}=k,r=rng(44),p=PATHLINE().filter(q=>q[1]>=y0-3&&q[1]<=y1+3),side=(u,w=0)=>p.map(([x,y,h],i)=>[x+u*(h+w)+Math.sin(y*.31+u)*.35*h/9+Math.sin(y*.83+u*3)*.2*h/9,y+u*h*.04]);
  const fill=(a,b,f)=>{c.fillStyle=f;c.fill(new Path2D(band(a,b)))};
  if(cover){// Trodden snow: a shallow trough with a bank on either side.
-  fill(side(-1,1.6),side(1,1.6),C('#FFFFFF',.85));fill(side(-1),side(1),C('#A9BADF'));fill(side(-.78),side(1),C('#C6D2EC'));fill(side(-.5),side(.88),C('#DDE5F6'));fill(side(.88),side(1),C('#F4F7FE'));
-  for(const[x,y,h]of p)for(let j=0;j<1.2;j++){const u=(r()-.5)*1.5;if(r()<.35)oval(c,x+u*h,y+r()*2,h*(.09+r()*.1),h*.03,C(r()<.5?'#B4C3E5':'#F6F8FE',.8))}}
+  const soft=(w,a,b,col,o)=>{c.save();c.filter=`blur(${w*c.getTransform().a}px)`;fill(a,b,C(col,o));c.restore()};
+  soft(1.3,side(-1),side(1),'#D3DCEF',.8);soft(1.4,side(-1),side(-.68),'#BECBE6',.4);soft(1.8,side(-.6),side(.9),'#F6F6FB',.8);soft(1,side(.95),side(1.1),'#FFFFFF',.8);
+  for(const[x,y,h]of p){if(r()>.16)continue;const u=(r()-.5)*1.25,s=h*(.13+r()*.09),px=x+u*h,a=r()*.5-.25;for(const[dy,col,o]of[[s*.1,'#FFFFFF',.8],[0,'#C3CEE8',.6]]){c.save();c.translate(px,y+dy);c.rotate(a);c.beginPath();c.ellipse(0,0,s,s*.46,0,0,7);c.fillStyle=C(col,o);c.fill();c.restore()}}}
  else{const[a,b,d]=se==='winter'?['#8A7D68','#ABA08A','#C4BBA6']:se==='autumn'?['#94703F','#CBA672','#E0C292']:['#A58A66','#D6C09A','#E8D8B6'];
   fill(side(-1,.7),side(1,.7),C(LAND[se][1][2]));fill(side(-1),side(1),C(a));fill(side(-.86),side(1),C(b));fill(side(-.45),side(.72),C(d));
   for(const[x,y,h]of p)for(let j=0;j<3;j++){const u=(r()-.5)*1.7,s=h*(.035+r()*.05);if(r()<.55)continue;oval(c,x+u*h+s*.3,y+r()*2+s*.25,s*1.1,s*.5,C(a,.55));oval(c,x+u*h,y+r()*2,s,s*.5,C(r()<.5?a:'#F1E6CC',.75))}
   for(const u of[-1,1])side(u,.4).forEach(([x,y],i)=>{const h=p[i][2];if(r()<.62)blades(c,k,x+u*r()*h*.08,y+h*.06,h*(.22+r()*.2),3,GRASS[se],r)})}}
 
-function village(c,k){const {C,se,cover,night}=k,r=rng(4),yy=x=>343-(x>200?(x-200)*.13:x<60?(60-x)*-.05:0);
+function village(c,k){const {C,se,cover,night}=k,r=rng(4),ground=new Path2D(FAR),shade=(...a)=>{c.save();c.clip(ground);softOval(...a);c.restore()},yy=x=>343-(x>200?(x-200)*.13:x<60?(60-x)*-.05:0);
  // Trees and bushes in groups, each standing on the hill with its shade beside it.
- const bush=(x,y,s,seed)=>{const q=rng(seed);softOval(c,x+s*.35,y+.2,s*1.1,s*.2,C,cover?'#7F95CB':'#3E5240',.55);
+ const bush=(x,y,s,seed)=>{const q=rng(seed);shade(c,x+s*.35,y+.2,s*1.1,s*.2,C,cover?'#7F95CB':'#3E5240',.55);
   if(se==='winter'){line(c,`M${x} ${y}V${y-s*.5}`,s*.09,C('#7A6E78',.9));const arm=(x,y,a,l,w)=>{if(l<s*.13)return;const ex=x+Math.cos(a)*l,ey=y+Math.sin(a)*l;line(c,`M${x} ${y}Q${x+Math.cos(a)*l*.5+(q()-.5)*l*.2} ${y+Math.sin(a)*l*.5} ${ex} ${ey}`,w,C('#857883',.85));arm(ex,ey,a-.42-q()*.2,l*.68,w*.68);arm(ex,ey,a+.38+q()*.2,l*.66,w*.68)};softOval(c,x,y-s*.75,s*.75,s*.7,C,'#9A8E9C',.42);arm(x,y-s*.3,-1.87,s*.4,s*.06);arm(x,y-s*.35,-1.25,s*.4,s*.06);arm(x,y-s*.45,-1.57,s*.42,s*.06);return}
   const f=FOLIAGE[se],haze=h=>{const a=mix(hex(h),[214,226,214],.24);return night?css(moonlit(a)):css(a)};line(c,`M${x} ${y}V${y-s*.5}`,s*.13,C('#6B5142',.9));
   const puffs=[[-.36,-.5,.36],[.36,-.48,.36],[0,-.82,.42],[.02,-.46,.4]];for(const[a,b,w]of puffs)for(const[t,dx,dy,z]of[[1,0,0,1],[2,-.05,-.06,.82],[4,-.12,-.15,.5]]){c.beginPath();const px=x+(a+dx)*s,py=y+(b+dy)*s,R=w*s*z;c.ellipse(px,py,R*.86,R*.78,0,0,7);for(let j=0;j<12;j++){const e=j*.524;plump(c,px+Math.cos(e)*R*.82,py+Math.sin(e)*R*.74,s*.2,e+(q()-.5))}c.fillStyle=haze(f[t]);c.fill()}};
- [[-8,9],[22,8],[52,11],[60,7],[92,9],[101,12],[126,8],[134,10],[168,9],[196,10],[232,12],[241,8],[262,9],[276,12],[285,9],[300,8],[345,11],[374,9],[381,12]].forEach(([x,s],i)=>bush(x,yy(x)-1.2,s,i+3));
- [4,31,66,207,324,353,384].forEach((a,i)=>{const x=a+r()*4,w=11+r()*5,g=6+r()*2,h=7+r()*2,y=yy(x)+1,rf=cover?['#FFFFFF','#D9E0F0']:['#8E8194','#6E647A'],f=i%2?1:-1;softOval(c,x+w*.68,y+.3,w*1.25,2.4,C,cover?'#7F95CB':'#3E5240',.7);c.save();c.translate(x+w/2,y);c.scale(f,1);
+ [[22,8],[52,11],[60,7],[92,9],[101,12],[126,8],[134,10],[168,9],[196,10],[232,12],[241,8],[262,9],[276,12],[285,9],[300,8],[345,11],[374,9],[381,12]].forEach(([x,s],i)=>bush(x,yy(x)-1.2,s,i+3));
+ [4,31,66,207,324,353,384].forEach((a,i)=>{const x=a+r()*4,w=11+r()*5,g=6+r()*2,h=7+r()*2,y=yy(x)+1,rf=cover?['#FFFFFF','#D9E0F0']:['#8E8194','#6E647A'],f=i%2?1:-1;shade(c,x+w*.68,y+.3,w*1.25,2.4,C,cover?'#7F95CB':'#3E5240',.7);c.save();c.translate(x+w/2,y);c.scale(f,1);
   poly(c,C('#E2C0AC'),[-w*.7,0],[-w*.7,-h],[-w*.7+g/2,-h-g*.62],[-w*.7+g,-h],[-w*.7+g,0]);poly(c,C('#BF9C94'),[-w*.7+g,0],[-w*.7+g,-h],[w*.7,-h],[w*.7,0]);poly(c,lg(c,0,-h-g*.7,0,-h,rf.map(q=>C(q))),[-w*.7+g/2-.3,-h-g*.74],[w*.7-g*.35,-h-g*.74],[w*.7+.9,-h+.4],[-w*.7+g+.6,-h+.4]);line(c,`M${-w*.7-.8} ${-h+.3}L${-w*.7+g/2} ${-h-g*.72}L${-w*.7+g+.7} ${-h+.3}`,.9,C(rf[0]));
   box(c,w*.25,-h-g*1.05,1.7,g*.55,C('#A77768'));if(cover)box(c,w*.25-.2,-h-g*1.05-.6,2.1,.9,C('#FFFFFF'),.4);const lit=night?'#FFC777':C('#7F8FA6');box(c,-w*.7+g/2-.8,-h*.62,1.7,2.1,lit);box(c,-w*.7+g+1.5,-h*.66,1.9,2.2,lit);box(c,-w*.7+g+5,-h*.66,1.9,2.2,lit);c.restore();
   // Snow or grass closes over its foot.
