@@ -50,7 +50,7 @@ extension BookModel {
             where !draft.heedsPause && questions(on: page).contains(draft.question ?? "") {
                 draft.heedsPause = true
                 // The one from before may have quoted something about her.
-                if page == .question { draft.lead = servedLead }
+                if page == .question { draft.lead = servedLead(over: draft.question) }
             }
         }
     }

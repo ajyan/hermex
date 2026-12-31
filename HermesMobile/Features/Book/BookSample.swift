@@ -64,7 +64,7 @@ struct BookSample {
         )
         model = arguments.contains("--book-live") ? nil : Self.model(
             page: value("--book-page").flatMap(BookPageKind.init) ?? .opening, state: value("--book-state") ?? "",
-            letters: value("--book-letters").flatMap(Int.init) ?? 0,
+            letters: value("--book-letters").flatMap(Int.init) ?? 0, quotes: value("--book-quotes").flatMap(Int.init) ?? 0,
             settings: BookSettings(defaults: defaults), now: now
         )
     }
@@ -74,14 +74,14 @@ struct BookSample {
     /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
     /// another theme chosen) and `plain` (at rest, with no theme).
     /// `morning` has every page answered, and `hard` is that on a hard morning.
-    private static func model(page: BookPageKind, state: String, letters: Int, settings: BookSettings, now: Date) -> BookModel {
+    private static func model(page: BookPageKind, state: String, letters: Int, quotes: Int, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
         let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: "book-sample"))
         try? FileManager.default.removeItem(at: store.root)
         settings.setOneLine(page == .oneLine, for: server)
         let model = BookModel(server: server, client: Server(isAway: state == "waiting"), store: store, settings: settings, now: { now })
         if [.question, .us, .letter].contains(page) || ["morning", "hard"].contains(state) {
-            openMorning(model, page: page, state: state, letters: letters, store: store, server: server)
+            openMorning(model, page: page, state: state, letters: letters, quotes: quotes, store: store, server: server)
             return model
         }
         store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
@@ -111,7 +111,9 @@ struct BookSample {
     }
 
     /// The question's page and the one about the two of them, on a day whose book has both.
-    private static func openMorning(_ model: BookModel, page: BookPageKind, state: String, letters: Int, store: BookStore, server: URL) {
+    private static func openMorning(
+        _ model: BookModel, page: BookPageKind, state: String, letters: Int, quotes: Int, store: BookStore, server: URL
+    ) {
         var book = BookToday(date: model.date, lanterns: 29)
         // Some days in, staying with it is offered too.
         if state != "plain" { book.theme = .init(title: "Room to try", day: state == "else" ? 5 : 2) }
@@ -119,6 +121,7 @@ struct BookSample {
         question.lead = "Yesterday you wrote, “I gave the new cook the whole kitchen and went for a walk.”"
         question.said = [.init(date: nil, quote: "I gave the new cook the whole kitchen and went for a walk.")]
         (question.question, question.altQuestions) = ("When did someone give you room?", ["What did the walk feel like?"])
+        if quotes > 0 { Self.quote(quotes, in: &question) }
         question.followUp = "How did it feel to be trusted like that?"
         (us.title, us.question) = ("Small things", "What did you two laugh about yesterday?")
         var letter = BookToday.Card(id: "letter")
@@ -160,6 +163,20 @@ struct BookSample {
         guard ["writing", "asking", "arriving"].contains(state), let draft = model.draft(on: page) else { return }
         draft.text = state != "writing" ? words : String(words.prefix(48))
         if state != "writing" { Task { await model.finish(draft) } }
+    }
+
+    /// Has the question start from up to three of his lines (`--book-quotes`). Three are as long as they come.
+    private static func quote(_ count: Int, in card: inout BookToday.Card) {
+        let lines = [
+            ("October 22, 2029", false, "The new cook burned the first two trays and I said nothing, and by Friday the bread was better than anything I ever made in that kitchen."),
+            ("December 3", true, "When you learn to ride the green bicycle I will want to hold the seat the whole way, and I hope somebody tells me to let go."),
+            ("January 9", false, "I gave the new cook the whole kitchen and went for a long walk, and not one person called to ask me where anything was kept."),
+        ].suffix(count)
+        card.lead = lines.map { "\($0.0)\($0.1 ? ", to your daughter" : ""), you wrote, “\($0.2)”" }.joined(separator: " ")
+        card.said = lines.map { .init(date: nil, quote: $0.2) }
+        card.quotes = .init(lines.map { .init(when: $0.0, toHer: $0.1 ? true : nil, text: $0.2) })
+        card.question = count == 1 ? "What do you do with your hands when someone else is in charge?"
+            : "The next time someone slower than you is learning something you love, what will you do with your hands while you wait for them to finish it?"
     }
 
     /// The invented letters, newest first: a day, a topic, and when it opens.

@@ -31,23 +31,37 @@ extension BookModel {
         return open.first { $0.date < date } ?? open.first { $0.isWriting } ?? open.first
     }
 
-    /// The words above a question: the book's own sentence, and what it quotes from him.
+    /// The words above a question: his own lines, or else the book's sentence and what it quotes from him.
     struct Lead: Codable, Equatable {
         var text: String
         var said: [String]
+        /// Shown instead of `text`. Files from before there were any have none.
+        var quotes: BookToday.Card.Quotes?
+        /// What the page asks under them, where the question itself also holds the prose.
+        var question: String?
     }
 
     /// What stands above the question he is answering. It stays when the book turns to another question meanwhile. While
     /// paused, only one that isn't about her.
     func lead(over draft: Draft) -> Lead? {
-        if isHerPaused, !draft.heedsPause { return questions(on: .question).contains(draft.question ?? "") ? servedLead : nil }
-        return draft.lead ?? (questions(on: .question).contains(draft.question ?? "") ? servedLead : nil)
+        if isHerPaused, !draft.heedsPause { return questions(on: .question).contains(draft.question ?? "") ? servedLead(over: draft.question) : nil }
+        return draft.lead ?? (questions(on: .question).contains(draft.question ?? "") ? servedLead(over: draft.question) : nil)
     }
 
-    /// The one in the day's book now.
-    var servedLead: Lead? {
-        guard let card = card(on: .question), let text = card.lead, !text.isBlank else { return nil }
-        return Lead(text: text, said: (card.said ?? []).compactMap(\.quote))
+    /// The one in the day's book now. Another question may have its own lines.
+    func servedLead(over question: String?) -> Lead? {
+        guard let card = card(on: .question) else { return nil }
+        if question != card.question, let other = card.alternate(question) { return Lead(text: "", said: [], quotes: other.quotes, question: other.question) }
+        let text = card.lead ?? "", quotes = card.quotes.flatMap { $0.all.isEmpty ? nil : $0 }
+        guard !text.isBlank || quotes != nil else { return nil }
+        return Lead(text: text, said: (card.said ?? []).compactMap(\.quote), quotes: quotes)
+    }
+
+    /// A question as the page asks it. His answer goes out with the whole of it.
+    func asks(_ draft: Draft) -> String {
+        guard draft.page == .question else { return draft.question ?? "" }
+        let served = draft.date == date ? card(on: .question)?.alternate(draft.question)?.question : nil
+        return draft.lead?.question ?? served ?? draft.question ?? ""
     }
 
     /// The follow-up, once it is what the page shows. Another field on it keeps VoiceOver quiet.
@@ -68,7 +82,7 @@ extension BookModel {
         let questions = questions(on: .question)
         let next = (questions.firstIndex { $0 == draft.question } ?? -1) + 1
         draft.question = questions[next % questions.count]
-        draft.lead = servedLead
+        draft.lead = servedLead(over: draft.question)
     }
 
     /// The question is on a theme, which he can keep or leave. One for a hard morning isn't, whatever else is served.

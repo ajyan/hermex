@@ -70,11 +70,16 @@ struct BookQuestionPage: View {
     /// A question with its field. The day's own question comes after where he left off.
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
+        let lead = isToday && isNew && draft.page == .question ? model.lead(over: draft) : nil
+        let quotes = lead?.quotes?.all ?? []
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            if isToday, isNew, draft.page == .question, let lead = model.lead(over: draft) {
+            if !quotes.isEmpty {
+                BookQuotes(quotes: quotes, palette: palette)
+                    .padding(.bottom, HXSpace.lg)
+            } else if let lead {
                 BookLead(text: lead.text, said: lead.said, palette: palette)
             }
-            field(draft, palette)
+            field(draft, palette, isFirst: quotes.isEmpty)
             if isToday, isNew {
                 BookWhileEmpty(draft: draft) {
                     BookQuietRow {
@@ -92,9 +97,9 @@ struct BookQuestionPage: View {
     }
 
     @ViewBuilder
-    private func field(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
+    private func field(_ draft: BookModel.Draft, _ palette: BookPalette, isFirst: Bool = true) -> some View {
         let isPlain = draft.date == model.date && draft.original == ""
-        BookAsk(question: draft.question ?? "", palette: palette)
+        BookAsk(question: model.asks(draft), palette: palette, isFirst: isFirst)
             .id(draft.question)
             .transition(.opacity)
         BookWriting(
@@ -185,6 +190,8 @@ struct BookPlainLine: View {
 struct BookAsk: View {
     let question: String
     let palette: BookPalette
+    /// VoiceOver starts here. Not where his lines come before it.
+    var isFirst = true
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 19
 
     var body: some View {
@@ -193,7 +200,33 @@ struct BookAsk: View {
             .foregroundStyle(palette.question.color())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
-            .bookFirst()
+            .bookFirst(isFirst)
+    }
+}
+
+/// What the question starts from: his own lines, oldest first, each under its day. VoiceOver reads a day with its line.
+struct BookQuotes: View {
+    let quotes: [BookToday.Card.Quote]
+    let palette: BookPalette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            ForEach(Array(quotes.enumerated()), id: \.offset) { place, quote in
+                VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                    if let label = quote.label {
+                        Text(label)
+                            .font(AppFont.display(style: .footnote))
+                            .foregroundStyle(palette.quiet.color())
+                    }
+                    Text(quote.text)
+                        .bookHisWords()
+                        .foregroundStyle(palette.text.color())
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .bookFirst(place == 0)
+            }
+        }
     }
 }
 

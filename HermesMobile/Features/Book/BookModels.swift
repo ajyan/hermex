@@ -79,6 +79,11 @@ struct BookToday: Codable, Equatable {
         /// On a hard morning the page may be left for another day.
         var offerRest: Bool?
         var said: [Said]?
+        /// The lines of his the question starts from, oldest first. The page shows them instead of `lead`, which says the
+        /// same in prose.
+        var quotes: Quotes?
+        /// Some of `altQuestions` again, taken apart.
+        var alts: Alternates?
         var ref: Ref?
 
         struct Said: Codable, Equatable {
@@ -87,6 +92,66 @@ struct BookToday: Codable, Equatable {
 
         struct Ref: Codable, Equatable {
             var topic, stage: String?
+        }
+
+        /// One line of his, with its day as the page says it.
+        struct Quote: Codable, Equatable {
+            var when: String?
+            /// He wrote it to his daughter.
+            var toHer: Bool?
+            var text: String
+
+            init(when: String?, toHer: Bool? = nil, text: String) {
+                (self.when, self.toHer, self.text) = (when, toHer, text)
+            }
+
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                when = try? c.decodeIfPresent(String.self, forKey: .when)
+                toHer = try? c.decodeIfPresent(Bool.self, forKey: .toHer)
+                text = try c.decode(String.self, forKey: .text)
+                guard !text.isBlank else {
+                    throw DecodingError.dataCorruptedError(forKey: .text, in: c, debugDescription: "No words")
+                }
+            }
+
+            /// "October 17, to your daughter"
+            var label: String? {
+                let day = when.flatMap { $0.isBlank ? nil : $0 }
+                guard toHer == true else { return day }
+                return day.map { "\($0), to your daughter" } ?? "To your daughter"
+            }
+        }
+
+        /// All of the lines, or none where one can't be read: the question may lean on the one that is missing, and the
+        /// prose has them all.
+        struct Quotes: Codable, Equatable {
+            var all: [Quote]
+
+            init(_ all: [Quote]) { self.all = all }
+            init(from decoder: Decoder) throws { all = (try? [Quote](from: decoder)) ?? [] }
+            func encode(to encoder: Encoder) throws { try all.encode(to: encoder) }
+        }
+
+        /// Another question: `text` is the whole of it, as it is in `altQuestions` and in his answer.
+        struct Alternate: Codable, Equatable {
+            var text, question: String
+            var quotes: Quotes
+        }
+
+        struct Alternates: Codable, Equatable {
+            var all: [Alternate]
+
+            init(_ all: [Alternate]) { self.all = all }
+            init(from decoder: Decoder) throws {
+                all = ((try? [Readable<Alternate>](from: decoder)) ?? []).compactMap(\.value)
+            }
+            func encode(to encoder: Encoder) throws { try all.encode(to: encoder) }
+        }
+
+        /// That question's own lines and what it asks, when the page can show them apart.
+        func alternate(_ text: String?) -> Alternate? {
+            alts?.all.first { $0.text == text && !$0.question.isBlank && !$0.quotes.all.isEmpty }
         }
     }
 

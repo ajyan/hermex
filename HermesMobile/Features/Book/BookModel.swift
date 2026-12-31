@@ -333,7 +333,7 @@ final class BookModel {
             // Words keep the question they answered.
             let answered = text.isBlank ? nil : page == .followUp ? answer?.followUp?.question : answer?.question
             let draft = Draft(page: page, date: date, original: text, question: answered ?? question(on: page), text: text)
-            if page == .question, text.isBlank { draft.lead = servedLead }
+            if page == .question, text.isBlank { draft.lead = servedLead(over: draft.question) }
             start(draft)
         } else {
             start(Draft(page: page, date: date, original: nil))
@@ -473,7 +473,9 @@ final class BookModel {
         guard isOpen else { return drafts[page] = nil }
         let questions = page == .followUp ? [day.followUp].compactMap { $0 } : questions(on: page)
         if !questions.contains(draft.question ?? "") { draft.question = questions.first }
-        if page == .question, draft.lead != servedLead { draft.lead = servedLead }
+        guard page == .question else { return }
+        let lead = servedLead(over: draft.question)
+        if draft.lead != lead { draft.lead = lead }
     }
 
     /// The one-line page has a field to speak into while the day has no line, and none once it has.

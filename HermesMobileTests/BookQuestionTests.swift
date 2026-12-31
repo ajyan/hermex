@@ -564,6 +564,96 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertEqual(BookLead.hisWords(in: lead, said: []), [])
     }
 
+    // MARK: His lines above the question
+
+    private let lead = "October 17, you wrote, “The kettle sang.” December 3, you told your daughter, “Hold the seat.”"
+    private let lines = #"[{"when": "October 17", "text": "The kettle sang."}, {"when": "December 3", "to_her": true, "text": "Hold the seat."}]"#
+
+    private func question(_ more: String) -> String {
+        #"[{"id": "question", "lead": "\#(lead)", "question": "What waited?"\#(more)}]"#
+    }
+
+    private func leadShown() async throws -> BookModel.Lead? {
+        let model = await launch()
+        return try model.lead(over: XCTUnwrap(model.draft(on: .question)))
+    }
+
+    func testHisLinesAreShownInsteadOfTheLead() async throws {
+        try open(cards: question(#", "quotes": \#(lines)"#))
+        for away in [false, true] {
+            // The second time from the book this phone kept.
+            server.failure = away ? FakeServer.offline : nil
+            let shown = try await leadShown()
+            XCTAssertEqual(shown?.quotes?.all.map(\.text), ["The kettle sang.", "Hold the seat."])
+            XCTAssertEqual(shown?.quotes?.all.map(\.label), ["October 17", "December 3, to your daughter"])
+            XCTAssertEqual(shown?.text, lead)
+        }
+    }
+
+    func testTheLeadIsShownWithoutLinesOrWithAnyThatCantBeRead() async throws {
+        let first = #"{"when": "October 17", "text": "The kettle sang."}"#
+        for quotes in ["", "null", "[]", "7", #""words""#, "{}", "[\(first), 7]", #"[\#(first), {"when": "December 3"}]"#, #"[{"text": " "}]"#] {
+            try open(cards: question(quotes.isEmpty ? "" : #", "quotes": \#(quotes)"#))
+            let shown = try await leadShown()
+            XCTAssertEqual(shown?.text, lead, quotes)
+            XCTAssertNil(shown?.quotes, quotes)
+        }
+    }
+
+    func testALineKeepsItsWordsWhenItsDayCantBeRead() async throws {
+        try open(cards: question(#", "quotes": [{"when": 7, "to_her": "yes", "text": "The kettle sang."}, {"to_her": true, "text": "Hold the seat."}]"#))
+        let shown = try await leadShown()
+        XCTAssertEqual(shown?.quotes?.all.map(\.label), [nil, "To your daughter"])
+    }
+
+    func testLinesNeedNoLead() async throws {
+        try open(cards: #"[{"id": "question", "question": "What waited?", "quotes": \#(lines)}]"#)
+        let shown = try await leadShown()
+        XCTAssertEqual(shown?.quotes?.all.count, 2)
+    }
+
+    /// The other question holds its prose, and goes out whole with his answer.
+    func testAnotherQuestionHasItsOwnLines() async throws {
+        let whole = "May 2, you wrote, “It rained.” Who waited?"
+        try open(cards: question(#"""
+            , "quotes": \#(lines), "alt_questions": ["\#(whole)", "Who left?"],
+            "alts": [7, {"text": "Who left?", "question": "Left?", "quotes": [7]},
+                     {"text": "\#(whole)", "question": "Who waited?", "quotes": [{"when": "May 2", "text": "It rained."}]}]
+            """#))
+        var model = await launch()
+        var draft = try XCTUnwrap(model.draft(on: .question))
+        XCTAssertEqual(model.asks(draft), "What waited?")
+        model.askAnother()
+        XCTAssertEqual(draft.question, whole)
+        XCTAssertEqual(model.asks(draft), "Who waited?")
+        XCTAssertEqual(model.lead(over: draft)?.quotes?.all.map(\.text), ["It rained."])
+        draft.text = "The kett"
+        model.keepDrafts()
+        try open(cards: #"[{"id": "question", "question": "What else?"}]"#)
+        model = await launch()
+        draft = try XCTUnwrap(model.draft(on: .question))
+        XCTAssertEqual(model.asks(draft), "Who waited?", "also once the book has turned to another")
+        XCTAssertEqual(model.lead(over: draft)?.quotes?.all.map(\.text), ["It rained."])
+        draft.text = "The kettle."
+        await model.finish(draft)
+        XCTAssertEqual(store.answers(for: home, date: today)?.answers.first { $0.card == "question" }?.question, whole)
+    }
+
+    func testAnotherQuestionWithNoLinesOfItsOwnIsAskedWhole() async throws {
+        try open(cards: question(#", "alt_questions": ["Who left?"], "alts": [{"text": "Who left?", "question": "Left?", "quotes": [7]}]"#))
+        let model = await launch(), draft = try XCTUnwrap(model.draft(on: .question))
+        model.askAnother()
+        XCTAssertEqual(model.asks(draft), "Who left?")
+        XCTAssertEqual(model.lead(over: draft)?.text, lead)
+    }
+
+    /// Words begun before this version were kept with the lead alone.
+    func testAnOlderKeptLeadStillOpens() throws {
+        let old = #"{"text": "The kett", "date": "2030-01-14", "question": "What waited?", "lead": {"text": "You wrote.", "said": ["The bus."]}}"#
+        let draft = try JSONDecoder().decode(BookStore.Draft.self, from: Data(old.utf8))
+        XCTAssertEqual(draft.lead, .init(text: "You wrote.", said: ["The bus."]))
+    }
+
     // MARK: Sending
 
     func testTodayGoesBeforeOlderDays() async throws {
