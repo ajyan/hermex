@@ -14,7 +14,7 @@ struct BookQuestionPage: View {
     var body: some View {
         BookNowPage(
             weather: weather, scene: .tree, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false,
-            keepsFoot: true, time: time, openMenu: openMenu
+            keepsFoot: keepsFoot, time: time, openMenu: openMenu
         ) { moment in
             let palette = moment.palette, draft = model.questionDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
@@ -34,6 +34,9 @@ struct BookQuestionPage: View {
             AccessibilityNotification.Announcement("One more question. \(question)").post()
         }
     }
+
+    /// A long question opens at its first line. Once he has begun, what is under his thumb stays there.
+    private var keepsFoot: Bool { model.questionStage != .asking || model.questionDraft?.hasBegun == true }
 
     /// The follow-up, not answered yet.
     private func isNewFollowUp(_ draft: BookModel.Draft) -> Bool {
@@ -192,11 +195,10 @@ struct BookAsk: View {
     let palette: BookPalette
     /// VoiceOver starts here. Not where his lines come before it.
     var isFirst = true
-    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 19
 
     var body: some View {
         Text(question)
-            .font(AppFont.display(points: size, weight: .bold))
+            .font(AppFont.bookQuestion)
             .foregroundStyle(palette.question.color())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)

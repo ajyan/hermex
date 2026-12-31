@@ -48,11 +48,13 @@ extension BookModel {
         return draft.lead ?? (questions(on: .question).contains(draft.question ?? "") ? servedLead(over: draft.question) : nil)
     }
 
-    /// The one in the day's book now. Another question may have its own lines.
+    /// The one in the day's book now. Another question has its own lines, or stands alone: its text says what it starts
+    /// from, and the first one's lines don't.
     func servedLead(over question: String?) -> Lead? {
         guard let card = card(on: .question) else { return nil }
         if question != card.question, let other = card.alternate(question) { return Lead(text: "", said: [], quotes: other.quotes, question: other.question) }
         let text = card.lead ?? "", quotes = card.quotes.flatMap { $0.all.isEmpty ? nil : $0 }
+        if question != card.question, quotes != nil { return nil }
         guard !text.isBlank || quotes != nil else { return nil }
         return Lead(text: text, said: (card.said ?? []).compactMap(\.quote), quotes: quotes)
     }

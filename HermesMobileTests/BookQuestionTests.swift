@@ -647,6 +647,33 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertEqual(model.lead(over: draft)?.text, lead)
     }
 
+    /// The first question's lines say nothing about it, and its own text has what it starts from.
+    func testAnotherQuestionNeverStandsUnderTheFirstOnesLines() async throws {
+        let whole = "May 2, you wrote, “It rained.” Who waited?"
+        for alts in ["", #", "alts": [{"text": "Who left?", "question": "Left?", "quotes": \#(lines)}]"#,
+                     #", "alts": [{"text": "\#(whole)", "question": "Who waited?", "quotes": [7]}]"#] {
+            try open(cards: question(#", "quotes": \#(lines), "alt_questions": ["\#(whole)"]\#(alts)"#))
+            let model = await launch(), draft = try XCTUnwrap(model.draft(on: .question))
+            XCTAssertNotNil(model.lead(over: draft)?.quotes, alts)
+            model.askAnother()
+            XCTAssertEqual(model.asks(draft), whole, alts)
+            XCTAssertNil(model.lead(over: draft), alts)
+            model.askAnother()
+            XCTAssertNotNil(model.lead(over: draft)?.quotes, "back on the first, \(alts)")
+        }
+    }
+
+    /// The page keeps its foot in place from here on, and opens at its first line before.
+    func testAFieldHasBegunWhileItHasWords() {
+        let draft = BookModel.Draft(page: .question, date: today)
+        XCTAssertFalse(draft.hasBegun)
+        for (text, hasBegun) in [("The", true), ("The kettle", true), (" ", false), ("", false), ("A", true)] {
+            draft.text = text
+            XCTAssertEqual(draft.hasBegun, hasBegun, text)
+        }
+        XCTAssertTrue(BookModel.Draft(page: .question, date: today, text: "The kett").hasBegun)
+    }
+
     /// Words begun before this version were kept with the lead alone.
     func testAnOlderKeptLeadStillOpens() throws {
         let old = #"{"text": "The kett", "date": "2030-01-14", "question": "What waited?", "lead": {"text": "You wrote.", "said": ["The bus."]}}"#

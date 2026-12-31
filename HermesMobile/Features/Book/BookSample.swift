@@ -71,8 +71,8 @@ struct BookSample {
 
     /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
     /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
-    /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
-    /// another theme chosen) and `plain` (at rest, with no theme).
+    /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered), `else` (at rest, with
+    /// another theme chosen), `plain` (at rest, with no theme) and `another` (the other question, asked for).
     /// `morning` has every page answered, and `hard` is that on a hard morning.
     private static func model(page: BookPageKind, state: String, letters: Int, quotes: Int, settings: BookSettings, now: Date) -> BookModel {
         let server = URL(filePath: "/sample")
@@ -146,7 +146,7 @@ struct BookSample {
                 $0.change("letter") { $0.text = "Someone once handed me his keys and trusted me. I want to hand you yours." }
             }
             if let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
-        } else if !["", "writing", "asking", "arriving"].contains(state) {
+        } else if !["", "another", "writing", "asking", "arriving"].contains(state) {
             let isResting = page == .question && ["rest", "else", "plain", "waiting"].contains(state)
             let kept = try? store.change(model.date, for: server) {
                 $0.change(page.card ?? "") {
@@ -160,6 +160,7 @@ struct BookSample {
             if state != "waiting", let kept { store.confirm(kept.answers, as: BookRevision(), isFiled: true, for: server) }
         }
         model.open()
+        if state == "another" { model.askAnother() }
         guard ["writing", "asking", "arriving"].contains(state), let draft = model.draft(on: page) else { return }
         draft.text = state != "writing" ? words : String(words.prefix(48))
         if state != "writing" { Task { await model.finish(draft) } }
@@ -175,6 +176,10 @@ struct BookSample {
         card.lead = lines.map { "\($0.0)\($0.1 ? ", to your daughter" : ""), you wrote, “\($0.2)”" }.joined(separator: " ")
         card.said = lines.map { .init(date: nil, quote: $0.2) }
         card.quotes = .init(lines.map { .init(when: $0.0, toHer: $0.1 ? true : nil, text: $0.2) })
+        let other = "What did you learn from someone who let you get it wrong?", line = "My uncle watched me cut the shelf too short and only handed me another board."
+        let whole = "November 6, you wrote, “\(line)” \(other)"
+        card.altQuestions = [whole]
+        card.alts = .init([.init(text: whole, question: other, quotes: .init([.init(when: "November 6", text: line)]))])
         card.question = count == 1 ? "What do you do with your hands when someone else is in charge?"
             : "The next time someone slower than you is learning something you love, what will you do with your hands while you wait for them to finish it?"
     }

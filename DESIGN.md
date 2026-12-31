@@ -42,7 +42,7 @@ Every page is a picture above and words below, on one 390 by 800 pt layout that 
 |---|---|
 | His words, and a line of his that comes back | New York, 18 pt, regular |
 | Atlas's sentence | SF Pro Rounded, 17 pt, medium |
-| Atlas's question | SF Pro Rounded, 19 pt, bold, in the ask color |
+| Atlas's question | SF Pro Rounded, 22 pt, bold, in the ask color |
 | A page's greeting | SF Pro Rounded, 32 pt, bold |
 | Dates, hours, notes | SF Pro Rounded, 13 to 15 pt, semibold |
 

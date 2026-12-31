@@ -21,7 +21,14 @@ extension BookModel {
         var lead: Lead?
         /// The Mac asked it while pages about her were paused, so it isn't about her.
         var heedsPause = false
-        var text: String { didSet { if text != oldValue { changed(oldValue) } } }
+        var text: String {
+            didSet {
+                if text.isBlank == hasBegun { hasBegun = !text.isBlank }
+                if text != oldValue { changed(oldValue) }
+            }
+        }
+        /// It has words. Unlike `text`, a page may follow it without redrawing at every letter.
+        private(set) var hasBegun: Bool
         /// The field has the keyboard or the microphone, so it must not go away.
         @ObservationIgnored var isInHand = false
         @ObservationIgnored var changed: (String) -> Void = { _ in }
@@ -31,7 +38,7 @@ extension BookModel {
             question: String? = nil, text: String = ""
         ) {
             (self.page, self.date, self.at, self.line) = (page, date, at, line)
-            (self.original, self.question, self.text) = (original, question, text)
+            (self.original, self.question, self.text, hasBegun) = (original, question, text, !text.isBlank)
         }
 
         /// He wrote something here that isn't saved.

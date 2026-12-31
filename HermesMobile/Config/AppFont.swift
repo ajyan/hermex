@@ -55,8 +55,8 @@ enum AppFont {
     /// New York at a size of its own, for his words in the book. Pass a `ScaledMetric`, so it follows Dynamic Type.
     static func serif(points: CGFloat) -> Font { .system(size: points, design: .serif) } // design-drift: allow scaled by the caller, 18 pt in DESIGN.md § Who is speaking
 
-    /// SF Pro Rounded at a size of its own, for the book's question. Pass a `ScaledMetric`, so it follows Dynamic Type.
-    static func display(points: CGFloat, weight: Font.Weight) -> Font { .system(size: points, weight: weight, design: .rounded) } // design-drift: allow scaled by the caller, 19 pt in DESIGN.md § Who is speaking
+    /// What the book asks him, 22 pt (DESIGN.md § Who is speaking).
+    static let bookQuestion: Font = display(style: .title2, weight: .bold)
 
     /// Saved words set as a block: serif with loose leading.
     static let quote: Font = serif().leading(.loose)
