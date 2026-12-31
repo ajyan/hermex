@@ -183,7 +183,7 @@ function litter(c,k,r,n){for(let i=0;i<n;i++){const a=r()*6.3,d=Math.sqrt(r()),x
 /// Places under the boughs where a lantern can hang, in the order they light. Every one is on wood that shows in winter
 /// and inside the leaves the rest of the year; the first are on the stronger branches, and any number of them is spread out.
 const hang=(()=>{let m;return()=>{if(m)return m;const r=rng(77),f=WOOD(),all=[];
- CHAINS().forEach(l=>{if(l.root||l.limb===0)return;l.p.forEach((z,i)=>{const s=z[3]>0?1:-1,x=z[0]-z[4]*s*z[2]*.85,y=z[1]+z[3]*s*z[2]*.85;if(i<3||Math.abs(z[3])<(z[2]>1.5?.42:.3)||x<5||y>353||y<181||f.d[woodAt(f,x,y)]<-.7)return;
+ CHAINS().forEach(l=>{if(l.root||l.limb===0)return;l.p.forEach((z,i)=>{const s=z[3]>0?1:-1,x=z[0]-z[4]*s*z[2]*.85,y=z[1]+z[3]*s*z[2]*.85;if(i<3||Math.abs(z[3])<(z[2]>1.5?.42:.3)||x<5||y>353||y<181||f.d[woodAt(f,x,y)]<-.7||x>78&&x<117&&y>326)return;// None hangs from the trunk itself.
   if(CLUMPS().some(q=>N2((q.x-x)/1.05,(q.y-y)/.82)<q.R)||GAPS.some(g=>N2(g[0]-x,g[1]-y)<g[2]+2)||z[2]>1.2)all.push([x,y,z[2]])})});
  const strong=all.filter(z=>z[2]>.42),out=[];while(out.length<380){const from=out.length<150?strong:all;let best=null,far=-1;for(let i=0;i<30;i++){const z=from[r()*from.length|0];let d=99;for(const q of out)d=Math.min(d,N2(q[0]-z[0],q[1]-z[1]));if(d>far)far=d,best=z}out.push(best)}
  return m=out}})();

@@ -69,7 +69,13 @@ struct BookSample {
         )
     }
 
-    /// A book with 29 days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
+    /// The days before this one, a lantern each (`--book-lanterns <count>`).
+    private static let lanterns = {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "--book-lanterns").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 29
+    }()
+
+    /// A book with some days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
     /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
     /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered) and `else` (at rest, with
     /// another theme chosen) and `plain` (at rest, with no theme).
@@ -84,7 +90,7 @@ struct BookSample {
             openMorning(model, page: page, state: state, letters: letters, quotes: quotes, store: store, server: server)
             return model
         }
-        store.save(BookToday(date: "2030-01-01", lanterns: 29), for: server)
+        store.save(BookToday(date: "2030-01-01", lanterns: lanterns), for: server)
         if state == "waiting" || state == "lit" || page == .close && ["writing", "yesterday"].contains(state) {
             let kept = try? store.change(model.date, for: server) {
                 $0.change("line") {
@@ -114,7 +120,7 @@ struct BookSample {
     private static func openMorning(
         _ model: BookModel, page: BookPageKind, state: String, letters: Int, quotes: Int, store: BookStore, server: URL
     ) {
-        var book = BookToday(date: model.date, lanterns: 29)
+        var book = BookToday(date: model.date, lanterns: lanterns)
         // Some days in, staying with it is offered too.
         if state != "plain" { book.theme = .init(title: "Room to try", day: state == "else" ? 5 : 2) }
         var question = BookToday.Card(id: "question"), us = BookToday.Card(id: "us")

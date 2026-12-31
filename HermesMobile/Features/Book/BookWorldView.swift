@@ -138,6 +138,7 @@ private struct BookStillView: View, Equatable {
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
         if air.cloud > 0.4 { drawCloudShade(in: world) }
+        sky.drawLightning(in: world)
     }
 
     private func drawMarks(in context: GraphicsContext, _ world: GraphicsContext) {
@@ -182,14 +183,26 @@ private struct BookStillView: View, Equatable {
         }
     }
 
+    /// Water in the hollows: an uneven edge, the bank's shade along the top, and the sky in the rest.
     private func drawPuddles(in context: GraphicsContext, reflecting sky: BookTint) {
-        let water = sky.mixed(with: BookTint(255, 255, 255), 0.12)
-        for (x, y, width) in [(214.0, 452.0, 26.0), (252, 486, 34), (150, 440, 22), (312, 448, 28)] {
-            context.fillOval(at: CGPoint(x: x, y: y), radii: CGSize(width: width, height: width * 0.17), water, air.rain * 0.75)
-            var shine = Path()
-            shine.move(to: CGPoint(x: x - width * 0.5, y: y))
-            shine.addLine(to: CGPoint(x: x + width * 0.2, y: y))
-            context.stroke(shine, with: .color(BookTint(255, 255, 255).color(air.rain * 0.5)), lineWidth: 0.9)
+        let white = BookTint(255, 255, 255), bank = BookTint(58, 62, 78)
+        for (x, y, width) in [(220.0, 457.0, 7.5), (249, 505, 10.5), (150, 440, 21), (318, 450, 25)] {
+            func pool(_ share: Double, dropping: Double) -> Path {
+                var edge = Path()
+                edge.addLines((0..<48).map { step in
+                    let angle = Double(step) / 48 * 2 * .pi
+                    let reach = width * share * (1 + 0.12 * sin(angle * 2 + x) + 0.08 * sin(angle * 3 + y))
+                    return CGPoint(x: x + cos(angle) * reach, y: y + sin(angle) * reach * 0.2 + dropping)
+                })
+                edge.closeSubpath()
+                return edge
+            }
+            context.fill(pool(1.05, dropping: -0.4), with: .color(bank.color(air.rain * 0.4)))
+            context.fill(pool(1, dropping: 0.4), with: .linearGradient(
+                Gradient(colors: [sky.mixed(with: bank, 0.35).color(air.rain * 0.95), sky.mixed(with: white, 0.45).color(air.rain * 0.95)]),
+                startPoint: CGPoint(x: x, y: y - width * 0.2), endPoint: CGPoint(x: x, y: y + width * 0.2)
+            ))
+            context.fillOval(at: CGPoint(x: x - width * 0.3, y: y + width * 0.05), radii: CGSize(width: width * 0.32, height: width * 0.022), white, air.rain * 0.7)
         }
     }
 

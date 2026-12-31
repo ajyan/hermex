@@ -35,12 +35,15 @@ struct BookSky {
         drawStars(in: context)
         if scene == .wide || scene == .yard { drawSunOrMoon(in: context, out: sun) }
         drawClouds(in: context)
+        if scene == .wide || scene == .yard, !light.isSunUp, air.cloud <= 0.55 {
+            // Its light on the clouds that pass before it.
+            context.fillGlow(at: sunOrMoon, radius: 58, BookTint(255, 232, 196), 0.55 * sun)
+        }
         if scene == .wide, air.cloud > 0.55 {
             // The brighter patch where the sun or moon is behind the cloud.
             let tint = light.day > 0.4 ? BookTint(255, 250, 230) : BookTint(220, 214, 240)
             context.fillGlow(at: sunOrMoon, radius: 70 * (0.4 + 0.6 * sun), tint, 0.75 * sun)
         }
-        if air.storm > 0.5 { drawLightning(in: context) }
     }
 
     private var sunOrMoon: CGPoint { BookLight.sunPosition(hourFraction: light.hour) }
@@ -52,8 +55,11 @@ struct BookSky {
         let strength = (dark - 0.35) * 1.5 * (1 - air.cloud)
         for _ in 0..<46 {
             let center = CGPoint(x: random.next() * BookArt.size.width, y: 20 + random.next() * 250)
-            context.fillGlow(at: center, radius: 5 + random.next() * 7, BookTint(255, 236, 200), strength * 0.6)
+            let glow = 5 + random.next() * 7
             let radii = CGSize(width: 0.7 + random.next(), height: 0.7 + random.next())
+            // None shines through the moon.
+            guard hypot(center.x - sunOrMoon.x, center.y - sunOrMoon.y) > 30 else { continue }
+            context.fillGlow(at: center, radius: glow, BookTint(255, 236, 200), strength * 0.6)
             context.fillOval(at: center, radii: radii, BookTint(255, 246, 220), strength)
         }
     }
@@ -89,11 +95,27 @@ struct BookSky {
         }
     }
 
-    private func drawLightning(in context: GraphicsContext) {
+    /// One bolt from the cloud to the far hill, narrow at both ends, with two short forks, in its own light.
+    /// Drawn over the storm's shade, which would gray it.
+    func drawLightning(in context: GraphicsContext) {
+        guard air.storm > 0.5 else { return }
+        let strike: [(x: Double, y: Double, half: Double)] = [
+            (322, 128, 0.2), (312, 160, 1.9), (320, 168, 2), (303, 208, 1.9), (311, 215, 1.7), (294, 262, 1.3), (300, 268, 1), (290, 330, 0.1),
+        ]
+        let forks: [[(x: Double, y: Double, half: Double)]] = [
+            [(304, 207, 1.3), (288, 220, 0.9), (290, 227, 0.7), (272, 246, 0.1)],
+            [(311, 215, 1.1), (322, 232, 0.8), (319, 238, 0.6), (330, 257, 0.1)],
+        ]
+        context.fillGlow(at: CGPoint(x: 314, y: 168), radius: 96, BookTint(226, 224, 255), 0.7)
         var bolt = Path()
-        bolt.addLines([(300, 150), (282, 206), (298, 204), (274, 270), (290, 266), (270, 318)].map { CGPoint(x: $0.0, y: $0.1) })
-        context.stroke(bolt, with: .color(BookTint(255, 246, 210).color(0.25)), lineWidth: 5)
-        context.stroke(bolt, with: .color(BookTint(255, 248, 220).color()), lineWidth: 1.8)
+        for branch in [strike] + forks {
+            bolt.addLines(branch.map { CGPoint(x: $0.x - $0.half, y: $0.y) } + branch.reversed().map { CGPoint(x: $0.x + $0.half, y: $0.y) })
+            bolt.closeSubpath()
+        }
+        var halo = context
+        halo.addFilter(.blur(radius: 5))
+        halo.stroke(bolt, with: .color(BookTint(214, 210, 255).color(0.8)), lineWidth: 4)
+        context.fill(bolt, with: .color(BookTint(255, 250, 230).color()))
     }
 
     // MARK: Clouds
@@ -125,7 +147,7 @@ struct BookSky {
         }
     }
 
-    /// One mass with a flat foot, lit from above: the puffs share one outline and one shading, and each
+    /// One mass with a flat, thinning foot, lit from above: the puffs share one outline and one shading, and each
     /// only adds light to its own upper left.
     private static func drawCloud(
         in cg: CGContext, at center: CGPoint, scale: CGFloat, index: Int, top: BookTint, low: BookTint, opacity: Double
@@ -136,7 +158,9 @@ struct BookSky {
         cg.translateBy(x: center.x, y: center.y)
         cg.scaleBy(x: index.isMultiple(of: 2) ? scale : -scale, y: scale * 0.62)
         cg.setAlpha(opacity)
-        cg.clip(to: CGRect(x: -90, y: -40, width: 180, height: 51))
+        cg.beginTransparencyLayer(auxiliaryInfo: nil)
+        defer { cg.endTransparencyLayer() }
+        cg.saveGState()
         for puff in puffs { cg.addEllipse(in: puff.frame) }
         cg.clip()
         if let shading = CGGradient.book([(top, 1), (top.mixed(with: low, 0.45), 1), (low, 1)], at: [0, 0.5, 1]) {
@@ -150,6 +174,14 @@ struct BookSky {
                 [(top, 0.95), (top, 0.35), (top, 0)], at: [0, 0.6, 1],
                 from: CGPoint(x: puff.x - puff.radius * 0.35, y: puff.y - puff.radius * 0.6), puff.radius * 0.05,
                 to: CGPoint(x: puff.x - puff.radius * 0.1, y: puff.y - puff.radius * 0.1), puff.radius
+            )
+        }
+        cg.restoreGState()
+        // The foot thins out, so a cloud over the moon veils it and never cuts it.
+        cg.setBlendMode(.destinationIn)
+        if let foot = CGGradient.book([(top, 1), (top, 0.75), (top, 0)], at: [0, 0.4, 1]) {
+            cg.drawLinearGradient(
+                foot, start: CGPoint(x: 0, y: -1), end: CGPoint(x: 0, y: 13), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
             )
         }
     }
