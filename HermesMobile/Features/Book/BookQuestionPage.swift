@@ -64,7 +64,7 @@ struct BookQuestionPage: View {
                 ZStack(alignment: .top) {
                     BookQuietRow {
                         BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
-                        steering(palette)
+                        BookSteering(model: model, palette: palette)
                     }
                     .bookShown(stage == .resting)
                     BookQuietRow {
@@ -84,17 +84,6 @@ struct BookQuestionPage: View {
         return VStack(alignment: .leading, spacing: HXSpace.sm) {
             if let lead { BookBefore(lead: lead, palette: palette) }
             field(draft, palette, isFirst: !startsWithQuotes)
-            if isToday, isNew {
-                BookWhileEmpty(draft: draft) {
-                    BookQuietRow {
-                        if model.hasAnotherQuestion {
-                            BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
-                        }
-                        BookQuietButton(name: "Turn the page", palette: palette, action: turn)
-                    }
-                    if model.hasTheme { BookQuietRow { steering(palette) } }
-                }
-            }
         }
         // The Mac may serve another question while he looks at this one, after a line about something hard.
         .animation(HXMotion.swap(reduceMotion: reduceMotion), value: model.card(on: .question)?.question)
@@ -102,16 +91,10 @@ struct BookQuestionPage: View {
 
     @ViewBuilder
     private func field(_ draft: BookModel.Draft, _ palette: BookPalette, isFirst: Bool = true) -> some View {
-        let isPlain = draft.date == model.date && draft.original == ""
         BookAsk(question: model.asks(draft), palette: palette, isFirst: isFirst)
             .id(draft.question)
             .transition(.opacity)
-        BookWriting(
-            draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
-            couldNotKeep: model.couldNotKeep, cancel: isPlain ? nil : { model.stopWriting(on: draft.page) },
-            done: { Task { await model.finish(draft) } }
-        )
-        .id(ObjectIdentifier(draft))
+        BookUnderQuestion(model: model, draft: draft, palette: palette, turn: turn)
     }
 
     /// What he said, both parts of it.
@@ -161,9 +144,44 @@ struct BookQuestionPage: View {
         case .somethingElse: "Tomorrow we'll start on something else."
         }
     }
+}
 
-    @ViewBuilder
-    private func steering(_ palette: BookPalette) -> some View {
+/// What stands under a question: the field and, while the day's own question has no answer, what else he can do.
+/// `BookTreePicture.underQuestion` is its height, so that the picture leaves room for it.
+struct BookUnderQuestion: View {
+    let model: BookModel
+    let draft: BookModel.Draft
+    let palette: BookPalette
+    let turn: () -> Void
+
+    var body: some View {
+        let isPlain = draft.date == model.date && draft.original == ""
+        BookWriting(
+            draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
+            couldNotKeep: model.couldNotKeep, cancel: isPlain ? nil : { model.stopWriting(on: draft.page) },
+            done: { Task { await model.finish(draft) } }
+        )
+        .id(ObjectIdentifier(draft))
+        if isPlain, draft.page == .question {
+            BookWhileEmpty(draft: draft) {
+                BookQuietRow {
+                    if model.hasAnotherQuestion {
+                        BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
+                    }
+                    BookQuietButton(name: "Turn the page", palette: palette, action: turn)
+                }
+                if model.hasTheme { BookQuietRow { BookSteering(model: model, palette: palette) } }
+            }
+        }
+    }
+}
+
+/// Whether tomorrow goes on from here.
+private struct BookSteering: View {
+    let model: BookModel
+    let palette: BookPalette
+
+    var body: some View {
         if model.hasTheme {
             if model.canStay {
                 BookQuietButton(name: "Stay with it", palette: palette, isChosen: model.steer == .stay) {

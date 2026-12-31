@@ -35,7 +35,7 @@ Every page is a picture above and words below, on one 390 by 800 pt layout that 
 - The main action is one full-width capsule, 50 pt, at the foot of every page. Quieter choices are plain text beside or under it.
 - Once he has answered, the field becomes his words in serif. The question leaves; the words stay.
 - A page that needs scrolling scrolls its words, never the picture.
-- The tree is never cut off. Where the words leave too little room for it, the question page stands further back, so crown, trunk, ground and house are all there. It chooses once, by the longest question it may ask, and the picture stays that size through the page.
+- Where the words would cover the close tree's crown or trunk, the question page stands further back, so crown, trunk, ground and house are above them, and the meadow or snow runs on down to the words. It chooses once, by the longest question it may ask, and the picture stays that size through the page. At the largest text sizes the date and the words still cover part of it.
 
 ### Who is speaking
 

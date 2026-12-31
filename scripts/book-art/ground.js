@@ -21,10 +21,13 @@ function flower(c,k,x,y,s,kind,r){const {se,C}=k,lean=(r()-.5)*s*1.4,fy=y-s*(4.2
  if(se==='spring'){const f=['#E8607C','#F6C64B','#FFF6F0'][kind%3];c.beginPath();leafAt(c,fx-s*.55,fy-s*.8,s*2.6,-1.85);leafAt(c,fx+s*.55,fy-s*.8,s*2.6,-1.29);c.fillStyle=C(f);c.fill();c.beginPath();leafAt(c,fx,fy-s*.7,s*2.5,-1.57);c.fillStyle=C(css(mix(hex(f),[90,30,60],.16)).replace(/rgba\((\d+),(\d+),(\d+).*/,(_,a,b,d)=>'#'+[a,b,d].map(v=>(+v).toString(16).padStart(2,'0')).join('')));c.fill()}
  else{c.beginPath();for(let j=0;j<9;j++){const a=j*.698;leafAt(c,fx+Math.cos(a)*s*1.05,fy+Math.sin(a)*s*.72,s*1.5,a)}c.fillStyle=C(kind%3?'#FFFDF6':'#F7D24A');c.fill();oval(c,fx,fy,s*.52,s*.4,C(kind%3?'#E8A62C':'#C97F22'))}}
 
+/// Dry stems standing in the snow, which closes over their foot.
+function stems(c,k,x,y,h,r){const {C}=k;for(let i=0;i<4;i++){const l=(r()-.45)*h*.7,t=h*(.6+r()*.5),b=x+(i-1.5)*.9;line(c,`M${b} ${y}Q${b+l*.2} ${y-t*.6} ${b+l} ${y-t}`,.42,C('#A08A78'));c.beginPath();for(let j=0;j<4;j++)leafAt(c,b+l*(1-j*.09),y-t+j*1.1,1.7,-1.2+(j%2)*.9);c.fillStyle=C('#8C7564');c.fill()}
+ faded(c,x-8,x+9,g=>{g.fillStyle=lg(g,0,y-1.4,0,y+3,[C('#FFFFFF'),C('#FFFFFF',0)]);g.fill(new Path2D(`M${x-8} ${y+3}V${y}Q${x} ${y-3} ${x+9} ${y}V${y+3}Z`))})}
+
 /// Grass in drifts of tufts, thicker to the front, and flowers in small groups. In snow, only a few dry stems.
 function meadow(c,k,n,top,bot){const {se,cover,C}=k,r=rng(71+n*9),items=[],away=(x,y)=>k.path&&Math.abs(x-pathAt(y)[0])<pathAt(y)[1]+3;
- if(cover){if(n===2)for(const[x,y,h]of[[60,520,9],[66,523,7],[306,512,8],[352,566,12],[361,570,9],[118,588,13],[127,592,10]]){for(let i=0;i<4;i++){const l=(r()-.45)*h*.7,t=h*(.6+r()*.5),b=x+(i-1.5)*.9;line(c,`M${b} ${y}Q${b+l*.2} ${y-t*.6} ${b+l} ${y-t}`,.42,C('#A08A78'));c.beginPath();for(let j=0;j<4;j++)leafAt(c,b+l*(1-j*.09),y-t+j*1.1,1.7,-1.2+(j%2)*.9);c.fillStyle=C('#8C7564');c.fill()}
-   faded(c,x-8,x+9,g=>{g.fillStyle=lg(g,0,y-1.4,0,y+3,[C('#FFFFFF'),C('#FFFFFF',0)]);g.fill(new Path2D(`M${x-8} ${y+3}V${y}Q${x} ${y-3} ${x+9} ${y}V${y+3}Z`))})}
+ if(cover){if(n===2)for(const[x,y,h]of[[60,520,9],[66,523,7],[306,512,8],[352,566,12],[361,570,9],[118,588,13],[127,592,10]])stems(c,k,x,y,h,r)
   return}
  for(let i=0;i<(n===2?46:24);i++){const x=r()*430-20,y=top+4+Math.pow(r(),.8)*(bot-top),near=(y-380)/200,count=2+r()*4;for(let j=0;j<count;j++)items.push([x+(r()-.5)*26*(.5+near),y+(r()-.5)*7*(.5+near),near])}
  items.sort((a,b)=>a[1]-b[1]);const g=GRASS[se];
@@ -34,17 +37,17 @@ function meadow(c,k,n,top,bot){const {se,cover,C}=k,r=rng(71+n*9),items=[],away=
  // A few stones, half in the ground.
  if(n===2)for(const[x,y,s]of[[78,506,5],[86,508,3],[322,528,6],[314,531,3.4],[150,590,8],[161,593,4.6]]){oval(c,x+s*.5,y+s*.12,s*1.2,s*.26,C('#2E4030',.22));shape(c,`M${x-s} ${y}C${x-s*1.05} ${y-s*.6} ${x-s*.4} ${y-s*.85} ${x+s*.1} ${y-s*.8}S${x+s*1.1} ${y-s*.4} ${x+s} ${y}Q${x} ${y+s*.2} ${x-s} ${y}Z`,C('#8E8486'));shape(c,`M${x-s*.9} ${y-s*.2}C${x-s} ${y-s*.6} ${x-s*.4} ${y-s*.85} ${x+s*.1} ${y-s*.8}S${x+s*.5} ${y-s*.6} ${x+s*.35} ${y-s*.5}S${x-s*.4} ${y-s*.5} ${x-s*.9} ${y-s*.2}Z`,C('#C2B8B2'));blades(c,k,x-s*.8,y+.6,s*.7,4,g,r);blades(c,k,x+s*.9,y+.6,s*.6,3,g,r)}}
 
-function hill(c,k,d,top,bot,n){const {C,se,cover}=k,col=cover?SNOW[n]:LAND[se][n],r=rng(top*3+n);
- c.save();c.clip(new Path2D(d));c.fillStyle=lg(c,0,top,0,bot,col.map(x=>C(x)));c.fillRect(-20,top-70,440,700);ROLLS[n].forEach((q,i)=>{if(!k.whole||k.whole(q))roll(c,k,n,q,i)});
+function hill(c,k,d,top,bot,n,rolls=ROLLS[n]){const {C,se,cover}=k,col=cover?SNOW[n]:LAND[se][n],r=rng(top*3+n);
+ c.save();c.clip(new Path2D(d));c.fillStyle=lg(c,0,top,0,bot,col.map(x=>C(x)));c.fillRect(-20,top-70,440,700);rolls.forEach((q,i)=>{if(!k.whole||k.whole(q))roll(c,k,n,q,i)});
  if(cover)for(let i=0;i<46*n;i++){const y=top+r()*(bot-top),x=r()*430-20;oval(c,x,y,.4+r()*.4,.3,C(i%3?'#FFFFFF':'#A9BAE0',.8))}
  // The crest of the hill, a clean lit edge.
  const e=d.split('V')[0];line(c,e,3.2,C(cover?'#FFFFFF':col[0],.55));line(c,e,1.3,C(cover?'#FFFFFF':col[0],.95));c.restore()}
 
 // The path, from the door over the front rise and out of the picture: [x, y, half width].
 const PATH=[[246,399,6.4],[245,410,7],[238,421,7.6],[226,431,8.1],[218,442,8.5],[218,453,9],[226,465,9.7],[237,478,10.6],[246,492,11.7],[250,508,13],[248,526,14.6],[241,548,16.8],[231,574,19.8],[219,606,24],[208,640,29]];
-const PATHLINE=(()=>{let m;return()=>m||(m=spline(PATH.map(p=>[p[0],p[1]]),2).map(([x,y])=>{let i=1;while(i<PATH.length-1&&PATH[i][1]<y)i++;const a=PATH[i-1],b=PATH[i],u=(y-a[1])/(b[1]-a[1]);return[x,y,a[2]+(b[2]-a[2])*u]}))})();
-const pathAt=y=>{let best=PATHLINE()[0];for(const p of PATHLINE())if(Math.abs(p[1]-y)<Math.abs(best[1]-y))best=p;return[best[0],best[2]]};
-function pathway(c,k,y0,y1){const {C,cover,se}=k,r=rng(44),p=PATHLINE().filter(q=>q[1]>=y0-3&&q[1]<=y1+3),side=(u,w=0)=>p.map(([x,y,h],i)=>[x+u*(h+w)+Math.sin(y*.31+u)*.35*h/9+Math.sin(y*.83+u*3)*.2*h/9,y+u*h*.04]);
+const trail=P=>{let m;return()=>m||(m=spline(P.map(p=>[p[0],p[1]]),2).map(([x,y])=>{let i=1;while(i<P.length-1&&P[i][1]<y)i++;const a=P[i-1],b=P[i],u=(y-a[1])/(b[1]-a[1]);return[x,y,a[2]+(b[2]-a[2])*u]}))},PATHLINE=trail(PATH);
+const pathAt=(y,at=PATHLINE)=>{let best=at()[0];for(const p of at())if(Math.abs(p[1]-y)<Math.abs(best[1]-y))best=p;return[best[0],best[2]]};
+function pathway(c,k,y0,y1,at=PATHLINE){const {C,cover,se}=k,r=rng(44),p=at().filter(q=>q[1]>=y0-3&&q[1]<=y1+3),side=(u,w=0)=>p.map(([x,y,h],i)=>[x+u*(h+w)+Math.sin(y*.31+u)*.35*h/9+Math.sin(y*.83+u*3)*.2*h/9,y+u*h*.04]);
  const fill=(a,b,f)=>{c.fillStyle=f;c.fill(new Path2D(band(a,b)))};
  if(cover){// Trodden snow: a shallow trough with a bank on either side.
   const soft=(w,a,b,col,o)=>{c.save();c.filter=`blur(${w*c.getTransform().a}px)`;fill(a,b,C(col,o));c.restore()};
@@ -54,6 +57,21 @@ function pathway(c,k,y0,y1){const {C,cover,se}=k,r=rng(44),p=PATHLINE().filter(q
   fill(side(-1,.7),side(1,.7),C(LAND[se][1][2]));fill(side(-1),side(1),C(a));fill(side(-.86),side(1),C(b));fill(side(-.45),side(.72),C(d));
   for(const[x,y,h]of p)for(let j=0;j<3;j++){const u=(r()-.5)*1.7,s=h*(.035+r()*.05);if(r()<.55)continue;oval(c,x+u*h+s*.3,y+r()*2+s*.25,s*1.1,s*.5,C(a,.55));oval(c,x+u*h,y+r()*2,s,s*.5,C(r()<.5?a:'#F1E6CC',.75))}
   for(const u of[-1,1])side(u,.4).forEach(([x,y],i)=>{const h=p[i][2];if(r()<.62)blades(c,k,x+u*r()*h*.08,y+h*.06,h*(.22+r()*.2),3,GRASS[se],r)})}}
+
+// Two more rises in front of `far`, down to the picture's foot, with the path running on. All in the picture's own points.
+const FRONT=[
+ ['M-20 238C50 212 120 206 190 216S300 200 410 224V600H-20Z',208,340,[[-60,170,290,8,44,12],[180,440,306,6,40,-10]]],
+ ['M-20 356C70 378 130 368 210 350S340 326 410 346V600H-20Z',344,560,[[-60,210,452,10,60,14],[200,440,486,9,60,-14]]]];
+const FRONTLINE=trail([[301.5,196,10.6],[297,214,11.6],[288,238,12.8],[273,264,14.4],[257,288,16.2],[250,312,17.4],[252,336,18.8],[261,360,20.2],[270,386,22],[272,416,24],[262,452,26.5],[245,492,29.5],[228,530,33],[216,575,37]]);
+/// Calm and sparse, a little larger to the front: a few tufts with flowers or fallen leaves, or stems in the snow.
+function foreground(c,k){const {se,cover,C}=k,r=rng(203),clear=(x,y)=>Math.abs(x-pathAt(y,FRONTLINE)[0])>pathAt(y,FRONTLINE)[1]+5;
+ FRONT.forEach(([d,top,bot,rolls],n)=>{hill(c,{...k,whole:null},d,top,bot,2,rolls);c.save();c.clip(new Path2D(d));pathway(c,k,top-10,n?580:372,FRONTLINE);c.restore();
+  for(const[x,y]of[[[44,252],[128,262],[206,246],[352,250],[22,318],[104,330],[182,300],[330,304],[376,336]],[[58,408],[150,396],[332,384],[206,440],[96,476],[368,452],[24,520],[172,530],[330,528]]][n]){const s=(y-200)/360;
+   if(cover){if((x+y)%3!==1)continue;c.save();c.translate(x,y);c.scale(.62+s*.5,.62+s*.5);stems(c,k,0,0,12,r);stems(c,k,7,3,8,r);c.restore();continue}
+   const near=[];for(let j=0;j<5+r()*3;j++)near.push([x+(r()-.5)*(34+s*30),y+(r()-.5)*(8+s*8)]);near.sort((a,b)=>a[1]-b[1]);
+   for(const[a,b]of near)if(clear(a,b))blades(c,k,a,b,(4.4+s*6)*(.7+r()*.6),3+(r()*3|0),GRASS[se],r);
+   if(se==='spring'||se==='summer'){const kind=r()*3|0;if(r()<.7)for(let j=0;j<2+r()*2;j++){const a=x+(r()-.5)*(24+s*20),b=y+3+(r()-.5)*7;if(clear(a,b))flower(c,k,a,b,.8+s*.8,kind,r)}}
+   if(se==='autumn')for(let j=0;j<9;j++){const a=x+(r()-.5)*(60+s*30),b=y+(r()-.5)*(20+s*16);c.beginPath();plump(c,a,b,(2.2+s*1.8)*(.8+r()*.4),r()*.9-.45);c.fillStyle=C(FOLIAGE.autumn[1+(r()*5|0)]);c.fill()}}})}
 
 function village(c,k){const {C,se,cover,night}=k,r=rng(4),ground=new Path2D(FAR),shade=(...a)=>{c.save();c.clip(ground);softOval(...a);c.restore()},yy=x=>343-(x>200?(x-200)*.13:x<60?(60-x)*-.05:0);
  // Trees and bushes in groups, each standing on the hill with its shade beside it.

@@ -115,6 +115,20 @@ final class BookArtTests: XCTestCase {
         }
     }
 
+    /// A short question after a long one leaves much of the land in view. It is painted to the picture's foot.
+    func testTheLandFromFarBackReachesThePicturesFoot() async throws {
+        for land in BookLand.allCases {
+            let loaded = await BookArt.pictures(.far, land), pictures = try XCTUnwrap(loaded)
+            for picture in [pictures.day, pictures.night] {
+                for x in [1.0, 195, 388] {
+                    for y in [180.0, 300, 420, 558] {
+                        XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: x, y: y)), 255, "\(land) \(x) \(y)")
+                    }
+                }
+            }
+        }
+    }
+
     func testAPageWithNoRoomKeepsTheTreeWhole() {
         for room in [0.0, 60, 140] { XCTAssertEqual(BookFraming(room: room), BookFraming(scene: .far, lift: 0)) }
     }

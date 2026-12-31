@@ -27,7 +27,7 @@ const PATHWAY='M246 400C250 420 214 428 218 450S262 484 236 580';
 
 // The same three rises further to the left, for `far`, 420 points over. Each runs into its own at the seam,
 // and no roll crosses it (`k.whole`).
-const LEFT=['M-20 338C60 320 130 326 200 344S350 380 400 352H402V640H-20Z','M-20 396C70 374 170 382 250 408S350 446 400 418H402V640H-20Z','M-20 470C60 450 170 462 230 482S320 506 400 476H402V640H-20Z'];
+const LEFT=['M-20 338C60 320 130 326 200 344S350 380 400 352H402V900H-20Z','M-20 396C70 374 170 382 250 408S350 446 400 418H402V900H-20Z','M-20 470C60 450 170 462 230 482S320 506 400 476H402V900H-20Z'];
 
 const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-6,172,1.72],door:[128,262,1.56],lights:[108,262,1.95]};
 const cache=new Map();
@@ -37,7 +37,7 @@ function land(se,cover,night,cam,lit){const key=[se,cover,night,cam,lit].join();
  const seen=k.path=cam!=='yard';hill(c,k,FAR,320,420,0);village(c,k);hill(c,k,MID,368,560,1);
  if(seen){c.save();c.clip(new Path2D(MID));pathway(c,k,399,480);c.restore()}
  meadow(c,k,1,408,466);tree(c,k);pine(c,k,304,398,58,5);pine(c,k,338,404,112,2);pine(c,k,368,414,78,3);if(seen)house(c,k,214,398,1.05,lit);
- hill(c,k,NEAR,456,580,2);if(seen){c.save();c.clip(new Path2D(NEAR));pathway(c,k,466,640);c.restore()}meadow(c,k,2,478,620);pine(c,k,14,496,96,7);cache.set(key,o);return o}
+ const near=cam==='far'?NEAR.replace('V640','V900'):NEAR;hill(c,k,near,456,580,2);if(seen){c.save();c.clip(new Path2D(near));pathway(c,k,466,640);c.restore()}meadow(c,k,2,478,620);pine(c,k,14,496,96,7);if(cam==='far'){c.setTransform(Q,0,0,Q,0,0);foreground(c,k)}cache.set(key,o);return o}
 
 // Open land to the left of the tree, with pines across the hollow and no one's house.
 function leftward(c,k){c.save();c.translate(-420,0);hill(c,k,LEFT[0],320,420,0);for(const[x,y,h,s]of[[96,342,26,11],[112,344,34,12],[131,345,24,13],[262,372,20,14],[274,375,27,15]])pine(c,k,x,y,h,s);

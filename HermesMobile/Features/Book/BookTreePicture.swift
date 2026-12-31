@@ -10,14 +10,16 @@ struct BookTreePicture: View {
     let isTodayLit: Bool
     let isStirring: Bool
     @Environment(\.bookPageHeight) private var pageHeight
-    /// From the question to the page's foot: the empty field, the microphone and the quiet words under them.
-    @ScaledMetric(relativeTo: .body) private var underQuestion: CGFloat = 305
+    /// From the question to the page's foot, at the ordinary text size: `BookUnderQuestion` with an empty field, and the room
+    /// under it.
+    static let underQuestion: CGFloat = 305
+    @ScaledMetric(relativeTo: .body) private var underQuestion: CGFloat = Self.underQuestion
 
     var body: some View {
         BookRoomAbove(pageHeight: pageHeight, underQuestion: underQuestion) {
             GeometryReader { proxy in
                 let scale = proxy.size.width / BookArt.size.width
-                picture(BookFraming(room: proxy.size.height / max(scale, 0.01)), scale)
+                picture(BookFraming(room: proxy.size.height / max(scale, 0.01)))
                     .frame(width: proxy.size.width, height: BookArt.size.height * scale, alignment: .top)
             }
             // Only measured, never seen or read. Not `.hidden()`: under it, text that VoiceOver may start on measures as nothing.
@@ -32,24 +34,12 @@ struct BookTreePicture: View {
         }
     }
 
-    private func picture(_ framing: BookFraming, _ scale: CGFloat) -> some View {
+    private func picture(_ framing: BookFraming) -> some View {
         BookWorldView(
             scene: framing.scene, lift: framing.lift, land: moment.words.land, light: moment.light, air: moment.air,
             lanterns: lanterns, isTodayLit: isTodayLit, isStirring: isStirring,
             spoken: moment.day.picture(of: framing.scene, at: moment.day.nowHour, isTodayLit: isTodayLit)
         )
-        .overlay(alignment: .top) {
-            // From far back the land is painted down to 217. A shorter question may leave more than that in view.
-            if framing.scene == .far {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [moment.palette.ground.color(0), moment.palette.ground.color()], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 55 * scale)
-                    moment.palette.ground.color()
-                }
-                .padding(.top, (160 + framing.lift) * scale)
-                .allowsHitTesting(false)
-            }
-        }
     }
 }
 

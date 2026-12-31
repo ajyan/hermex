@@ -21,7 +21,7 @@ scripts/book-art/export.sh             # add a folder to also keep the lossless 
 
 `<scene>-<land>-<day|night>.heic` and `room-<day|night>.heic`, each 390 x 560 pt at 3x (1170 x 1680 px). `BookArt.size` is that point size.
 
-- Scenes keep the prototype's cameras (`CAM` in `world.js`): `wide`, `tree`, `door`, and `yard`, which is `wide` without the house and path. `far` stands further back than `wide`, with open land to the left of the tree (`leftward`), for a page with little room for its picture. It is painted down to 217 pt; the app fades it out above that.
+- Scenes keep the prototype's cameras (`CAM` in `world.js`): `wide`, `tree`, `door`, and `yard`, which is `wide` without the house and path. `far` stands further back than `wide`, with open land to the left of the tree (`leftward`), for a page with little room for its picture. `foreground` paints two more rises down to its foot, where the path runs on.
 - The sky is transparent, and so is the window in the room. The app draws the sky, sun, moon, stars, clouds, rain, snow, lanterns, footprints, shoes, the mobile over the crib and the glow around lit windows.
 - `keepsake-<star|book|flower|globe|heart|moon>-<day|night>.heic` are 120 pt squares at 3x with their own contact shadow. They stand on `keepsakeFoot` of their height, at half size in the room.
 - Night is its own painting in moonlit colors, with the window panes already lit. Draw night at full strength and day over it at the hour's opacity.

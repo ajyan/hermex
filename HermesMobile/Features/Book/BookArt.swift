@@ -36,7 +36,8 @@ struct BookFraming: Equatable {
     /// How far down the page the land stands. The sky stays.
     var lift: CGFloat
 
-    /// The least room in which the close tree still shows its trunk and the snow or grass around it.
+    /// The least room for the close tree: its crown, the upper trunk and the land beside it. Its foot is at 412, so the
+    /// words may still cover that.
     static let closeRoom: CGFloat = 360
 
     init(scene: BookScene, lift: CGFloat) { (self.scene, self.lift) = (scene, lift) }

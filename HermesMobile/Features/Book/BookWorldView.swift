@@ -132,7 +132,7 @@ private struct BookStillView: View, Equatable {
     }
 
     private var dark: Double { 1 - light.day }
-    private let everywhere = CGRect(x: -450, y: -400, width: 900, height: 1300)
+    private let everywhere = CGRect(x: -450, y: -400, width: 900, height: 1900)
 
     private func drawGround(in context: GraphicsContext, _ page: GraphicsContext, _ world: GraphicsContext) {
         let sky = BookSky(light: light, air: air)
@@ -168,7 +168,7 @@ private struct BookStillView: View, Equatable {
         var context = context
         context.blendMode = .softLight
         let tint = BookTint(255, 170, 110)
-        context.fill(Path(CGRect(x: -450, y: 180, width: 900, height: 500)), with: .linearGradient(
+        context.fill(Path(CGRect(x: -450, y: 180, width: 900, height: 1300)), with: .linearGradient(
             Gradient(colors: [tint.color(0), tint.color(light.gold * 0.5 * (1 - air.cloud * 0.6))]),
             startPoint: CGPoint(x: 0, y: 180), endPoint: CGPoint(x: 0, y: 350)
         ))
@@ -292,8 +292,9 @@ private struct BookStillView: View, Equatable {
     private func drawFireflies(in context: GraphicsContext) {
         var random = BookRandom(seed: 9)
         let field = scene == .far ? -430.0...418 : 0...BookArt.size.width
+        let depth: Double = scene == .far ? 560 : 130
         for _ in 0..<30 {
-            let center = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * 130)
+            let center = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * depth)
             context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9)
             context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194))
         }

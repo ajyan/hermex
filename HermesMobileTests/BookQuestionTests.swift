@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import HermesMobile
 
@@ -690,6 +691,21 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertEqual(model.askings, asked)
         try await answer(of: model)
         XCTAssertEqual(model.askings, asked, "also with the answer and the follow-up")
+    }
+
+    /// The picture leaves room for what is under the question by a number. If this fails, measure it again: too little, and
+    /// the words cover the tree's foot.
+    func testThePictureLeavesRoomForEverythingUnderTheQuestion() async throws {
+        try open(cards: question(#", "alt_questions": ["Who left?"]"#), theme: #"{"title": "Patience", "day": 4}"#)
+        let model = await launch(), draft = try XCTUnwrap(model.draft(on: .question))
+        XCTAssertTrue(model.hasAnotherQuestion && model.canStay, "all the choices there can be")
+        let controls = UIHostingController(rootView: VStack(alignment: .leading, spacing: HXSpace.sm) {
+            BookUnderQuestion(model: model, draft: draft, palette: .day(.spring), turn: {})
+        }.dynamicTypeSize(.large))
+        controls.safeAreaRegions = []
+        let height = controls.sizeThatFits(in: CGSize(width: 350, height: CGFloat.greatestFiniteMagnitude)).height
+        let homeIndicator: CGFloat = 34
+        XCTAssertEqual(HXSpace.sm + height + homeIndicator, BookTreePicture.underQuestion, accuracy: 6)
     }
 
     /// Words begun before this version were kept with the lead alone.
