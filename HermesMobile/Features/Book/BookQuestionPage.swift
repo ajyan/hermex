@@ -16,7 +16,7 @@ struct BookQuestionPage: View {
     var body: some View {
         BookNowPage(weather: weather, showsTemperature: false, keepsFoot: keepsFoot, time: time, openMenu: openMenu) { moment, isStirring in
             BookTreePicture(
-                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring
+                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring
             )
         } words: { moment in
             let palette = moment.palette, draft = model.questionDraft
@@ -31,6 +31,9 @@ struct BookQuestionPage: View {
                 }
             }
         }
+        // The whole page moves as one: his answer makes room for the question after it, and a gentler question, which the
+        // Mac may serve after a line about something hard, takes the place of the day's.
+        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: Showing(stage: model.questionStage, question: model.card(on: .question)?.question))
         // From here on the picture keeps its size, whatever the Mac serves or he answers.
         .onChange(of: arrival.isUp, initial: true) { _, isUp in heldAskings = isUp ? model.askings : nil }
         .onChange(of: model.date) { heldAskings = model.askings }
@@ -39,6 +42,11 @@ struct BookQuestionPage: View {
             guard before == .waiting, stage == .followUp, let question = model.followUpToSay else { return }
             AccessibilityNotification.Announcement("One more question. \(question)").post()
         }
+    }
+
+    private struct Showing: Equatable {
+        let stage: BookModel.QuestionStage
+        let question: String?
     }
 
     /// A long question opens at its first line. Once he has begun, what is under his thumb stays there.
@@ -85,16 +93,23 @@ struct BookQuestionPage: View {
             if let lead { BookBefore(lead: lead, palette: palette) }
             field(draft, palette, isFirst: !startsWithQuotes)
         }
-        // The Mac may serve another question while he looks at this one, after a line about something hard.
-        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: model.card(on: .question)?.question)
     }
 
     @ViewBuilder
     private func field(_ draft: BookModel.Draft, _ palette: BookPalette, isFirst: Bool = true) -> some View {
         BookAsk(question: model.asks(draft), palette: palette, isFirst: isFirst)
             .id(draft.question)
-            .transition(.opacity)
+            .transition(comesIn)
         BookUnderQuestion(model: model, draft: draft, palette: palette, turn: turn)
+            .transition(comesIn)
+    }
+
+    /// What is new shows once there is room for it, so that it never passes over what stands there.
+    private var comesIn: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: 0.12)),
+            removal: .opacity.animation(HXMotion.quickState(reduceMotion: reduceMotion))
+        )
     }
 
     /// What he said, both parts of it.
@@ -170,6 +185,9 @@ struct BookUnderQuestion: View {
                     }
                     BookQuietButton(name: "Turn the page", palette: palette, action: turn)
                 }
+                // With one choice less, the row fades into the next instead of sliding one name over the other.
+                .id(model.hasAnotherQuestion)
+                .transition(.opacity)
                 if model.hasTheme { BookQuietRow { BookSteering(model: model, palette: palette) } }
             }
         }
