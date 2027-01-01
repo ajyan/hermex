@@ -23,8 +23,7 @@ enum BookTraces {
     /// Two people side by side, each with a left and a right foot of their own size and stride, smaller as they near
     /// the house.
     private static func drawFootprints(in context: GraphicsContext, isDark: Bool, share: Double) {
-        // They walk side by side, so both have come as far.
-        let reached = share * zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+        let whole = zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
         // Which way the path goes at each of its points.
         let headings = path.indices.map { index in
             let from = path[max(0, index - 1)], to = path[min(path.count - 1, index + 1)]
@@ -35,7 +34,7 @@ enum BookTraces {
             for index in path.indices.dropLast() {
                 let from = path[index], to = path[index + 1]
                 let length = hypot(to.x - from.x, to.y - from.y)
-                while next <= walked + length, next < reached {
+                while next <= walked + length {
                     let part = (next - walked) / length
                     let near = (from.y + (to.y - from.y) * part) / 480
                     var print = context
@@ -44,7 +43,9 @@ enum BookTraces {
                     print.scaleBy(x: near, y: near)
                     print.translateBy(x: beside + (isLeft ? -1.7 : 1.7) * size, y: 0)
                     print.scaleBy(x: size, y: size)
-                    drawFootprint(in: print, isDark: isDark)
+                    // They walk side by side, so both have come as far.
+                    print.opacity = BookEntrance.printed(along: next / whole, at: share)
+                    if print.opacity > 0 { drawFootprint(in: print, isDark: isDark) }
                     isLeft.toggle()
                     next += stride * near
                 }

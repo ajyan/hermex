@@ -106,12 +106,15 @@ final class BookHoursTests: XCTestCase {
         XCTAssertEqual(day.mark(at: 20), .clear)
     }
 
-    func testAnHourKeepsItsSkyUntilTheNextIsNear() {
+    func testAnHoursSkyTurnsIntoTheNextAllAlongIt() {
         let day = day(now: 7.4, airs: [16: BookAir(snow: 0.6)])
-        XCTAssertEqual(day.air(at: 15.5).snow, 0)
-        XCTAssertGreaterThan(day.air(at: 15.9).snow, 0)
-        XCTAssertLessThan(day.air(at: 15.9).snow, 0.6)
-        XCTAssertEqual(day.air(at: 16.1).snow, 0.6)
+        XCTAssertEqual(day.air(at: 15).snow, 0)
+        XCTAssertEqual(day.air(at: 15.5).snow, 0.3, accuracy: 0.001)
+        XCTAssertEqual(day.air(at: 16).snow, 0.6, accuracy: 0.001)
+        for step in 0..<60 {
+            let hour = 15 + Double(step) / 60
+            XCTAssertLessThan(abs(day.air(at: hour + 1.0 / 60).snow - day.air(at: hour).snow), 0.02, "no jump under the finger")
+        }
 
         let lateInTheHour = self.day(now: 15.95, airs: [16: BookAir(snow: 0.6)])
         XCTAssertEqual(lateInTheHour.air(at: lateInTheHour.nowHour).snow, 0, "now is drawn as it is named")

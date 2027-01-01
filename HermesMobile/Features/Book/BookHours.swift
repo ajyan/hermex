@@ -124,13 +124,13 @@ struct BookDay: Equatable {
 
     // MARK: Weather
 
-    /// The sky to draw. It holds through each hour and turns into the next over that hour's last third.
+    /// The sky to draw. It turns from each hour into the next over the whole of it, so that it changes as his finger goes.
     func air(at hour: Double) -> BookAir {
         let date = date(at: hour)
         guard let current = forecast?.hour(covering: date) else { return BookAir() }
         guard let next = forecast?.hour(covering: current.date + 3600) else { return current.air }
         // Now shows its own hour alone, and the next one's sky comes in on the way from it.
-        let amount = BookLight.eased((date.timeIntervalSince(current.date) / 3600 - 2 / 3) * 3) * min(1, abs(hour - nowHour) * 2)
+        let amount = BookLight.eased(date.timeIntervalSince(current.date) / 3600) * min(1, abs(hour - nowHour) * 2)
         return current.air.mixed(with: next.air, amount)
     }
 

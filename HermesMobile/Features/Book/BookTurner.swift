@@ -67,8 +67,10 @@ final class BookTurner: ObservableObject {
         guard pager.turn == nil, let next = page(step) else { return false }
         let isForward = step > 0
         hasTurned = true
+        let paper = reduceMotion ? nil : leaf(isForward ? pager.current : next)
+        if paper == nil, !reduceMotion { BookTurnLog.refusedPicture() }
         pager.begin(BookTurn(
-            from: pager.current, to: next, isForward: isForward, leaf: reduceMotion ? nil : leaf(isForward ? pager.current : next)
+            from: pager.current, to: next, isForward: isForward, leaf: paper
         ))
         return true
     }

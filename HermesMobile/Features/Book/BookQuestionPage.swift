@@ -17,29 +17,34 @@ struct BookQuestionPage: View {
     var body: some View {
         BookNowPage(weather: weather, showsTemperature: false, keepsFoot: keepsFoot, time: time, openMenu: openMenu) { moment, isStirring in
             BookTreePicture(
-                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring
+                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring
             )
         } words: { moment in
             let palette = moment.palette, draft = model.questionDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 if let draft, !isNewFollowUp(draft) {
                     if draft.page == .followUp, draft.date == model.date { answer(palette) }
-                    ask(draft, palette)
+                    ask(draft, palette).transition(.bookInTurn(reduceMotion: reduceMotion))
                 } else {
                     answer(palette)
-                    if let draft { ask(draft, palette) } else { rest(palette) }
+                    Group {
+                        if let draft { ask(draft, palette) } else { rest(palette) }
+                    }
+                    .transition(.bookInTurn(reduceMotion: reduceMotion))
                     BookNoteUntilBegun(draft: draft, saving: model.saving, palette: palette)
                 }
             }
         } main: { _ in
-            if let draft = model.questionDraft {
-                BookWritingMain(pen: pens.pen(for: draft), turn: turn) { Task { await model.finish(draft) } }
-            } else {
-                Button("Turn the page", action: turn).buttonStyle(.hxPrimary(.large))
+            let draft = model.questionDraft
+            BookWritingMain(pen: draft.map(pens.pen), turn: turn) {
+                if let draft { Task { await model.finish(draft) } }
             }
         } choices: { moment in
             BookQuestionChoices(model: model, pens: pens, palette: moment.palette, talk: talk)
         }
+        // The whole page moves as one: his answer makes room for the question after it, and a gentler question, which the
+        // Mac may serve after a line about something hard, takes the place of the day's.
+        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: Showing(stage: model.questionStage, question: model.card(on: .question)?.question))
         // From here on the picture keeps its size, whatever the Mac serves or he answers.
         .onChange(of: arrival.isUp, initial: true) { _, isUp in heldAskings = isUp ? model.askings : nil }
         .onChange(of: model.date) { heldAskings = model.askings }
@@ -48,6 +53,11 @@ struct BookQuestionPage: View {
             guard before == .waiting, stage == .followUp, let question = model.followUpToSay else { return }
             AccessibilityNotification.Announcement("One more question. \(question)").post()
         }
+    }
+
+    private struct Showing: Equatable {
+        let stage: BookModel.QuestionStage
+        let question: String?
     }
 
     /// A long question opens at its first line. Once he has begun, what is under his thumb stays there.
@@ -65,11 +75,9 @@ struct BookQuestionPage: View {
         return VStack(alignment: .leading, spacing: HXSpace.md) {
             BookAsking(lead: lead, question: model.asks(draft), palette: palette)
                 .id(draft.question)
-                .transition(.opacity)
+                .transition(.bookInTurn(reduceMotion: reduceMotion))
             BookUnderQuestion(model: model, pen: pens.pen(for: draft), palette: palette)
         }
-        // The Mac may serve another question while he looks at this one, after a line about something hard.
-        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: model.card(on: .question)?.question)
     }
 
     /// What he said, both parts of it.
@@ -121,6 +129,17 @@ struct BookQuestionPage: View {
     }
 }
 
+private extension AnyTransition {
+    /// What goes is gone before what comes shows, so that one never passes over the other. Under Reduce Motion they crossfade.
+    static func bookInTurn(reduceMotion: Bool) -> AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(HXMotion.panel(reduceMotion: true)) }
+        return .asymmetric(
+            insertion: .opacity.animation(HXMotion.reveal(reduceMotion: false, delay: 0.16)),
+            removal: .opacity.animation(HXMotion.quickState(reduceMotion: false))
+        )
+    }
+}
+
 /// What else he can do on the question's page, under the capsule. The theme is his to change once he has answered. It is a
 /// view of its own so that only it follows the typing.
 private struct BookQuestionChoices: View {
@@ -128,20 +147,38 @@ private struct BookQuestionChoices: View {
     let pens: BookPens
     let palette: BookPalette
     let talk: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // One row makes way for the next instead of sliding one name over the other.
+        ZStack {
+            row
+                .id(offer)
+                .transition(.bookInTurn(reduceMotion: reduceMotion))
+        }
+    }
+
+    /// Which choices there are.
+    private enum Offer: Equatable { case none, cancel, leave, another, rest }
+
+    private var offer: Offer {
+        guard let draft = model.questionDraft else { return model.questionStage == .resting ? .rest : .none }
+        if draft.date != model.date || draft.original != "" { return .cancel }
+        if draft.hasBegun { return .none }
+        return draft.page == .followUp ? .leave : model.hasAnotherQuestion ? .another : .none
+    }
+
+    private var row: some View {
         BookQuietRow {
-            if let draft = model.questionDraft {
-                if draft.date != model.date || draft.original != "" {
+            switch offer {
+            case .none: EmptyView()
+            case .cancel:
+                if let draft = model.questionDraft {
                     BookCancel(pen: pens.pen(for: draft), palette: palette) { model.stopWriting(on: draft.page) }
-                } else if !draft.hasBegun {
-                    if draft.page == .followUp {
-                        BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
-                    } else if model.hasAnotherQuestion {
-                        BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
-                    }
                 }
-            } else if model.questionStage == .resting {
+            case .leave: BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
+            case .another: BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
+            case .rest:
                 BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
                 BookSteering(model: model, palette: palette)
             }

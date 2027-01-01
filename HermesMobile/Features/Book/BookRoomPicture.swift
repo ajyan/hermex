@@ -45,10 +45,21 @@ struct BookRoomPicture: View {
 
     private static let look = BookRoomLook.current
     @State private var pictures: BookPictures?
+    /// Every picture in the room was there once. A new object then brings its own.
+    @State private var isWhole = false
+    @Environment(\.bookArrival) private var arrival
+    @Environment(\.bookOutlook) private var outlook
+
+    /// Everything the room shows is held, so it can be drawn whole.
+    private var isHeld: Bool {
+        Self.look.heldPictures != nil && BookArt.heldPictures(.yard, moment.words.land) != nil
+            && room.placed.allSatisfy { BookArt.heldPictures(of: BookKeepsake(of: $0.letter)) != nil }
+    }
 
     var body: some View {
+        let isShown = outlook.isKnown && (isWhole || isHeld)
         GeometryReader { proxy in
-            if let spots = Self.look.spots {
+            if let spots = Self.look.spots, isShown {
                 let scale = proxy.size.width / BookArt.size.width, light = moment.light
                 ZStack(alignment: .topLeading) {
                     BookWorldView(
@@ -78,11 +89,21 @@ struct BookRoomPicture: View {
                     if light.day < 1 { lamp(spots.lamp, scale: scale, dark: 1 - light.day) }
                     if let open { targets(BookRoomTargets(spots: spots, scale: scale).all, open) }
                 }
+                .transition(.opacity)
             }
         }
+        .animation(HXMotion.panel(reduceMotion: arrival.reduceMotion), value: isShown)
         .aspectRatio(BookArt.size, contentMode: .fit)
         .clipped()
-        .task { pictures = await Self.look.pictures() }
+        .task {
+            pictures = await Self.look.pictures()
+            // They are kept by what draws them, so here only until it does.
+            let yard = await BookArt.pictures(.yard, moment.words.land)
+            var keepsakes: [BookPictures?] = []
+            for keepsake in Set(room.placed.map { BookKeepsake(of: $0.letter) }) { keepsakes.append(await BookArt.pictures(of: keepsake)) }
+            guard !Task.isCancelled else { return }
+            withExtendedLifetime((yard, keepsakes)) { isWhole = true }
+        }
     }
 
     /// Half of a keepsake's own picture.

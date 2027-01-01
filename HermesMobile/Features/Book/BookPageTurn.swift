@@ -16,6 +16,10 @@ struct BookCurl {
     let strips: [Strip]
     /// The leaf's shadow on the page beneath it, 0 to 1.
     let cast: Double
+    /// How far across the page the leaf reaches, as it is seen.
+    let edge: Double
+    /// How far away the eye is.
+    static let eye = 1500 / Double(BookArt.size.width)
 
     /// How far the strips have turned for a share of the turn, so that the leaf's edge goes with the finger: at 30% of
     /// the turn it has crossed 30% of the page. It lifts gently at first, and the last of it leaves the screen at 96%: the
@@ -47,6 +51,8 @@ struct BookCurl {
             return strip
         }
         cast = (1 - turned) * min(1, turned * 8)
+        let points = strips.dropFirst().map { ($0.x, $0.z) } + [(x, z)]
+        edge = points.map { 0.5 + ($0.0 - 0.5) / (1 - $0.1 / Self.eye) }.max() ?? 0
     }
 }
 
@@ -55,9 +61,16 @@ struct BookTurnLayer: View {
     let pager: BookPager
 
     var body: some View {
-        BookTurningLeaf(turn: pager.turn, progress: pager.progress) { pager.shown = $0 }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            // Always there, unlike the leaf: a view that is empty never appears.
+            Color.clear
+                .onAppear { pager.isOnScreen = true }
+                .onDisappear { pager.isOnScreen = false }
+                .onChange(of: pager.turnCount) { pager.turnIsDrawn() }
+            BookTurningLeaf(turn: pager.turn, progress: pager.progress) { pager.drew($0) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -95,7 +108,9 @@ final class BookLeafView: UIView {
     private(set) var backs: [CALayer] = []
     private var frontShades: [CAGradientLayer] = []
     private var backShades: [CAGradientLayer] = []
+    /// The leaf's shadow on the page beneath: a little over all of it, and most beside the leaf's edge.
     private let cast = CALayer()
+    let fall = CAGradientLayer()
     /// Holds the strips, and the eye that looks at them.
     private let stage = CALayer()
     private var leaf: BookLeaf?
@@ -104,6 +119,8 @@ final class BookLeafView: UIView {
 
     /// The dark of every shade here (`#05071A`).
     private static let shadow = BookTint(5, 7, 26)
+    /// How dark the shadow is over the whole page, and how dark at the leaf's edge. It is gone a quarter of the page on.
+    private static let ambient = 0.05, beside = 0.35, reach = 0.25
     /// How far a strip reaches under the next, so no light comes through between them.
     private static let overlap: CGFloat = 1
 
@@ -113,7 +130,12 @@ final class BookLeafView: UIView {
         clipsToBounds = true
         cast.backgroundColor = UIColor(Self.shadow.color()).cgColor
         stage.anchorPoint = CGPoint(x: 0.5, y: 0.45)
+        (fall.startPoint, fall.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
+        // It fades as light does, quickly and then slowly.
+        fall.locations = [0, 0.2, 0.45, 0.7, 1]
+        fall.colors = [1, 0.62, 0.28, 0.08, 0].map { Self.shade($0 * Self.beside) }
         layer.addSublayer(cast)
+        layer.addSublayer(fall)
         layer.addSublayer(stage)
         for _ in 0..<BookCurl.count {
             for isFront in [true, false] {
@@ -168,7 +190,7 @@ final class BookLeafView: UIView {
         stage.bounds = bounds
         stage.position = CGPoint(x: bounds.width * 0.5, y: bounds.height * 0.45)
         var eye = CATransform3DIdentity
-        eye.m34 = -1 / (1500 * bounds.width / BookArt.size.width)
+        eye.m34 = -1 / (BookCurl.eye * bounds.width)
         stage.sublayerTransform = eye
         // Strips begin on whole pixels, so a page lying flat is the page itself, to the pixel.
         let scale = max(1, traitCollection.displayScale), count = CGFloat(BookCurl.count)
@@ -189,7 +211,9 @@ final class BookLeafView: UIView {
     private func bend() {
         guard !widths.isEmpty else { return }
         let curl = BookCurl(turned: turned, widths: widths), width = bounds.width
-        cast.opacity = Float(0.42 * curl.cast)
+        cast.opacity = Float(Self.ambient * curl.cast)
+        fall.opacity = Float(curl.cast)
+        fall.frame = CGRect(x: curl.edge * width, y: 0, width: Self.reach * width, height: bounds.height)
         for (index, strip) in curl.strips.enumerated() {
             let place = CATransform3DRotate(
                 CATransform3DMakeTranslation(strip.x * width, 0, strip.z * width), strip.angle, 0, 1, 0
@@ -198,7 +222,7 @@ final class BookLeafView: UIView {
             fronts[index].transform = place
             backs[index].transform = CATransform3DRotate(CATransform3DTranslate(place, backs[index].bounds.width, 0, 0), .pi, 0, 1, 0)
             frontShades[index].colors = [strip.shade.leading, strip.shade.trailing].map { Self.shade($0 * 0.42) }
-            backShades[index].colors = [strip.shade.trailing, strip.shade.leading].map { Self.shade(0.06 + $0 * 0.3) }
+            backShades[index].colors = [strip.shade.trailing, strip.shade.leading].map { Self.shade(0.04 + $0 * 0.36) }
         }
     }
 

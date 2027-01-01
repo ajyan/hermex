@@ -58,7 +58,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View, Main: View, Choices
             ZStack(alignment: .top) {
                 picture(scale)
                     .environment(\.bookPageHeight, height)
-                    .overlay { BookVeil() }
+                    .overlay { BookArrivalNote() }
                     .overlay(alignment: .bottom) { fade.frame(height: pictureFade * scale) }
                     .frame(width: width, height: BookArt.size.height * scale)
                 BookPageStack(

@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 /// Which page is up, and the turn to the next. `BookTurner` is what turns it.
@@ -12,8 +13,18 @@ final class BookPager {
     /// At the first and the last page, how much the page gives to the finger, as a share of its width.
     private(set) var stretch = 0.0
 
+    /// Goes up as each turn begins, so that `BookTurnLayer` can say once it is drawn.
+    private(set) var turnCount = 0
     /// Where the paper is on screen now, which an animation doesn't say. `BookTurnLayer` writes it as it draws.
     @ObservationIgnored var shown = 0.0
+    /// A view draws the turns. Without one, a turn that moves by itself is over at once.
+    @ObservationIgnored var isOnScreen = false
+    /// How often this turn's paper has been drawn.
+    @ObservationIgnored private var drawings = 0
+    /// What begins is on screen, so an animation has somewhere to start.
+    @ObservationIgnored private var isDrawn = false
+    /// He let go before that. It holds if nothing has moved the paper since.
+    @ObservationIgnored private var waiting: (move: Int, then: (() -> Void)?)?
     /// The turn moves by itself, to the end when true.
     @ObservationIgnored private(set) var headedForEnd: Bool?
     /// Counts what moves the paper, so an animation that was caught doesn't land the page.
@@ -38,8 +49,32 @@ final class BookPager {
     func begin(_ turn: BookTurn) {
         moves += 1
         headedForEnd = nil
-        still { (self.turn, progress) = (turn, 0) }
-        shown = 0
+        still { (self.turn, progress, turnCount) = (turn, 0, turnCount + 1) }
+        (shown, drawings, isDrawn, waiting) = (0, 0, false, nil)
+    }
+
+    /// The turn lies on screen as it began. `BookTurnLayer` says so.
+    func turnIsDrawn() {
+        let count = turnCount
+        Task { [weak self] in
+            // One frame more, so that what the turn needed to be made is not taken from its time.
+            try? await Task.sleep(for: .milliseconds(17))
+            guard let self, turnCount == count else { return }
+            letGo()
+        }
+    }
+
+    /// From here on the turn may move by itself. It does at once if that was asked meanwhile.
+    private func letGo() {
+        isDrawn = true
+        guard let waiting, waiting.move == moves, let headedForEnd else { return }
+        self.waiting = nil
+        settle(finishes: headedForEnd, then: waiting.then)
+    }
+
+    func drew(_ progress: Double) {
+        shown = progress
+        drawings += 1
     }
 
     /// Under his finger.
@@ -56,11 +91,22 @@ final class BookPager {
         moves += 1
         headedForEnd = finishes
         let move = moves
+        // An animation that starts in the pass that first draws the turn is sometimes dropped, and then the page jumps.
+        guard isDrawn || !isOnScreen else {
+            waiting = (move, then)
+            Task { [weak self, turnCount] in
+                // If nothing says that it was drawn, the page still doesn't hang there.
+                try? await Task.sleep(for: .milliseconds(300))
+                if let self, self.turnCount == turnCount, !isDrawn { letGo() }
+            }
+            return
+        }
         withAnimation(turn.leaf == nil ? HXMotion.crossfade : HXMotion.turn(left: abs(end - shown))) {
             progress = end
         } completion: { [weak self] in
-            guard self?.moves == move else { return }
-            self?.land()
+            guard let self, moves == move else { return }
+            if turn.leaf != nil { BookTurnLog.turned(drawings: drawings) }
+            land()
             then?()
         }
     }
@@ -99,6 +145,29 @@ final class BookPager {
         (headedForEnd, self.shown) = (end, shown)
     }
     #endif
+}
+
+/// How turns go, in numbers only: nothing of a page is ever logged.
+@MainActor
+enum BookTurnLog {
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "HermesMobile", category: "BookTurn")
+    private static var turned = 0, jumped = 0, refused = 0
+
+    /// Paper that was drawn only where it began has jumped to its end.
+    static func turned(drawings: Int) {
+        turned += 1
+        if drawings < 3 {
+            jumped += 1
+            logger.notice("\(jumped) of \(turned) turns jumped")
+        }
+        logger.debug("turn \(turned) drew \(drawings) times")
+    }
+
+    /// No picture could be taken of a page, so its turn crossfades.
+    static func refusedPicture() {
+        refused += 1
+        logger.notice("\(refused) page pictures refused")
+    }
 }
 
 /// One turn, from a page to the one beside it.

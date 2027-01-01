@@ -37,9 +37,11 @@ final class BookPens {
     }
 }
 
-/// The page's capsule beside a field: Done once it has words, and the way on until then.
+/// The page's capsule beside a field: Done once it has words, and the way on until then. It is one button throughout, so
+/// that it changes in place.
 struct BookWritingMain: View {
-    let pen: BookPen
+    /// Nil while the page has no field. The way on is then the main thing to do.
+    let pen: BookPen?
     /// Nil on a page that leads nowhere else. Done waits there.
     let turn: (() -> Void)?
     let done: () -> Void
@@ -49,16 +51,14 @@ struct BookWritingMain: View {
     static func slot(hasWords: Bool, canTurn: Bool) -> Slot { hasWords ? .done : canTurn ? .turn : .waiting }
 
     var body: some View {
-        switch Self.slot(hasWords: !pen.draft.text.isBlank, canTurn: turn != nil) {
-        case .turn:
-            Button("Turn the page") { turn?() }.buttonStyle(.hxSecondary(.large))
-        case .waiting:
-            Button("Done") {}.buttonStyle(.hxSecondary(.large)).disabled(true)
-        case .done:
-            Button(pen.isFinishing ? "Tidying your words" : "Done") { pen.finish(done) }
-                .buttonStyle(.hxPrimary(.large))
-                .allowsHitTesting(!pen.isFinishing)
+        let slot = Self.slot(hasWords: pen?.draft.text.isBlank == false, canTurn: turn != nil)
+        let isFinishing = slot == .done && pen?.isFinishing == true
+        Button(slot == .turn ? "Turn the page" : isFinishing ? "Tidying your words" : "Done") {
+            if slot == .done { pen?.finish(done) } else { turn?() }
         }
+        .buttonStyle(slot == .done || pen == nil ? .hxPrimary(.large) : .hxSecondary(.large))
+        .disabled(slot == .waiting)
+        .allowsHitTesting(!isFinishing)
     }
 }
 

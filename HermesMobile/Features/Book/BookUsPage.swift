@@ -16,7 +16,7 @@ struct BookUsPage: View {
     var body: some View {
         let words = model.words(on: .us)
         BookNowPage(
-            weather: weather, scene: .door, lanterns: model.lanterns, isTodayLit: model.isLit, hasTraces: !words.isBlank,
+            weather: weather, scene: .door, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, hasTraces: !words.isBlank,
             showsTemperature: false, time: time, openMenu: openMenu
         ) { moment in
             let palette = moment.palette

@@ -205,9 +205,11 @@ struct BookView: View {
         #if DEBUG
         held = BookSample.launch?.entrance ?? held
         #endif
-        return BookArrival(
+        var arrival = BookArrival(
             page: kind, isUp: isUp, hasPlayed: hasPlayed, isQuiet: model.isHardDay, reduceMotion: reduceMotion, held: held
         )
+        arrival.hasNewObject = model.hasNewObject
+        return arrival
     }
 
     /// Nothing lies over the book, and he is here.
@@ -216,7 +218,8 @@ struct BookView: View {
     /// The page whose entrance is due now, nil when none is.
     private var cue: BookPageKind? {
         let pager = turner.pager, page = pager.current
-        let isUp = pager.turn == nil && isShown
+        // Under a sky that isn't known yet nothing shows, so nothing arrives.
+        let isUp = pager.turn == nil && isShown && weather.isKnown
         let subject = BookEntrance.Subject(
             hasTraces: !model.words(on: .us).isBlank, isTodayLit: model.isLit, hasArrivingLetter: model.arrivingLetter != nil
         )
@@ -248,14 +251,15 @@ struct BookView: View {
 
     private func beside(_ kinds: [BookPageKind]) -> [BookPageKind] {
         guard let index = kinds.firstIndex(of: turner.pager.current) else { return [] }
-        return Array(kinds[max(0, index - 1)...min(kinds.count - 1, index + 1)])
+        // The page he looks at comes first: pictures are decoded one at a time.
+        return [index, index + 1, index - 1].filter(kinds.indices.contains).map { kinds[$0] }
     }
 
     private func holdPictures(_ pages: [BookPageKind]) async {
         guard turner.pager.turn == nil else { return }
         let land = land
         var held: [BookPictures?] = []
-        for scene in Set(pages.flatMap(\.scenes)) { held.append(await BookArt.pictures(scene, land)) }
+        for scene in pages.flatMap(\.scenes) { held.append(await BookArt.pictures(scene, land)) }
         if pages.contains(.letter) {
             held.append(await BookRoomLook.current.pictures())
             for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) { held.append(await BookArt.pictures(of: keepsake)) }

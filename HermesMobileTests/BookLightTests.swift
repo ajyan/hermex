@@ -214,6 +214,23 @@ final class BookLightTests: XCTestCase {
         XCTAssertEqual(field.particles[0].y - before.y, 9 + before.nearness * 9, accuracy: 0.0001)
     }
 
+    func testTheSkyFillsBitByBit() {
+        XCTAssertEqual(BookSky.lightning(storm: 0.5, at: 1), 0)
+        var before = BookSky.lightning(storm: 0.5, at: 1)
+        for step in 0...1000 {
+            let share = Double(step) / 1000
+            let now = BookSky.lightning(storm: 0.5 + share / 2, at: 1)
+            XCTAssertLessThan(abs(now - before), 0.01)
+            before = now
+            for cloud in 0..<9 {
+                XCTAssertLessThan(abs(BookSky.cloudStrength(cloud, at: share) - BookSky.cloudStrength(cloud, at: share + 0.001)), 0.01)
+            }
+        }
+        XCTAssertEqual((0..<9).map { BookSky.cloudStrength($0, at: 0) }, [1, 1, 1, 1, 0, 0, 0, 0, 0])
+        XCTAssertEqual((0..<9).map { BookSky.cloudStrength($0, at: 1) }, Array(repeating: 1, count: 9))
+        XCTAssertEqual([1, 2, 3].map { BookAirField.presence($0, of: 2.25) }, [1, 0.25, 0])
+    }
+
     // MARK: Pictures for review
 
     /// Writes `<name>.png` for every season and weather, only when `BOOK_RENDERS` names a folder

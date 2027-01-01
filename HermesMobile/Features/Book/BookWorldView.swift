@@ -5,7 +5,9 @@ import SwiftUI
 /// so the page around it can switch its colors on `light.isDay` in the same frame.
 ///
 /// Set `isStirring` while the page is touched: rain, snow and leaves move, then settle after it turns false.
-/// To have the land there from the first frame, hold `BookArt.pictures(scene, land)` before showing this.
+/// Nothing of it shows before its pictures are held and the weather is known (`BookOutlook`). Then the finished scene fades
+/// in, and so does a later forecast over an earlier one. To have it there from the first frame, hold
+/// `BookArt.pictures(scene, land)` before showing this.
 struct BookWorldView: View {
     let scene: BookScene
     /// How far down the page the land stands (`BookFraming`).
@@ -23,6 +25,8 @@ struct BookWorldView: View {
     var spoken = ""
 
     @Environment(\.bookArrival) private var arrival
+    @Environment(\.bookOutlook) private var outlook
+    @State private var order = Order()
 
     /// Holding them here is what keeps them in memory.
     @State private var loaded: Loaded?
@@ -40,14 +44,33 @@ struct BookWorldView: View {
         return entrance == .mobile ? .daylight : entrance ?? .daylight
     }
 
-    var body: some View {
-        ZStack {
-            BookArriving(entrance: entrance) { share in
-                still(.ground, share: entrance == .sun ? share : 1)
-                still(.marks, share: [.lanterns, .footprints, .todaysLantern].contains(entrance) ? share : 1)
-            }
-            BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
+    /// One finished scene: its pictures under one forecast.
+    private struct Scene: Hashable {
+        let pictures: ObjectIdentifier
+        let forecast: Date?
+    }
+
+    /// Lays each new scene over the one before it, which stays until it is covered.
+    private final class Order {
+        private var scenes: [Scene: Double] = [:]
+        func place(of scene: Scene) -> Double {
+            if scenes[scene] == nil { scenes[scene] = Double(scenes.count) }
+            return scenes[scene] ?? 0
         }
+    }
+
+    var body: some View {
+        let pictures = Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
+        let shown = outlook.isKnown ? pictures.map { Scene(pictures: ObjectIdentifier($0), forecast: outlook.forecast) } : nil
+        ZStack {
+            if let shown, let pictures {
+                whole(pictures)
+                    .id(shown)
+                    .transition(.asymmetric(insertion: .opacity, removal: HXMotion.coveredTransition))
+                    .zIndex(order.place(of: shown))
+            }
+        }
+        .animation(HXMotion.panel(reduceMotion: arrival.reduceMotion), value: shown)
         .aspectRatio(BookArt.size, contentMode: .fit)
         .clipped()
         .allowsHitTesting(false)
@@ -61,11 +84,34 @@ struct BookWorldView: View {
         }
     }
 
+    private func whole(_ pictures: BookPictures) -> some View {
+        ZStack {
+            BookArriving(entrance: entrance) { share in
+                still(.ground, pictures, share: entrance == .sun ? share : 1)
+            }
+            if air.storm > 0.5 {
+                BookLanding { share in
+                    BookStirred(scene: scene, lift: lift) { BookSky.drawLightning(in: $0, strength: BookSky.lightning(storm: air.storm, at: share)) }
+                }
+            }
+            BookArriving(entrance: entrance) { share in
+                still(.marks, pictures, share: [.lanterns, .footprints, .todaysLantern].contains(entrance) ? share : 1)
+            }
+            if land == .summer, light.day < 0.4, air.rain == 0 {
+                BookLanding { share in
+                    BookStirred(scene: scene, lift: lift) { BookFireflies.draw(in: $0, isFar: scene == .far, share: share) }
+                }
+            }
+            BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
+            BookVeil()
+        }
+    }
+
     /// Only the part that arrives gets its `share`, so the other isn't drawn again.
-    private func still(_ part: BookStillView.Part, share: Double) -> some View {
+    private func still(_ part: BookStillView.Part, _ pictures: BookPictures, share: Double) -> some View {
         BookStillView(
             part: part, scene: scene, lift: lift, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
-            hasTraces: hasTraces, pictures: Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded),
+            hasTraces: hasTraces, pictures: pictures,
             entrance: entrance, share: share
         )
         .equatable()
@@ -90,7 +136,7 @@ private struct BookStillView: View, Equatable {
     enum Part {
         /// The sky, the land and the light on it.
         case ground
-        /// What stands on it: footprints or boots, the lanterns, fireflies, and the fog over them.
+        /// What stands on it: footprints or boots, the lanterns, and the fog over them.
         case marks
     }
 
@@ -116,14 +162,7 @@ private struct BookStillView: View, Equatable {
 
     var body: some View {
         Canvas(opaque: part == .ground) { context, size in
-            context.scaleBy(x: size.width / BookArt.size.width, y: size.width / BookArt.size.width)
-            // The whole scene's points, seen through this scene's camera.
-            let camera = BookArt.spots(in: scene)
-            var page = context
-            page.translateBy(x: 0, y: lift)
-            var world = page
-            world.scaleBy(x: camera.zoom, y: camera.zoom)
-            world.translateBy(x: -camera.origin.x, y: -camera.origin.y)
+            let (page, world) = context.look(at: scene, lift: lift, width: size.width)
             switch part {
             case .ground: drawGround(in: context, page, world)
             case .marks: drawMarks(in: context, page, world)
@@ -144,13 +183,11 @@ private struct BookStillView: View, Equatable {
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
         if air.cloud > 0.4 { drawCloudShade(in: world) }
-        sky.drawLightning(in: world)
     }
 
     private func drawMarks(in context: GraphicsContext, _ page: GraphicsContext, _ world: GraphicsContext) {
         if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5, share: entrance == .footprints ? share : 1) }
         drawLanterns(in: world)
-        if land == .summer, dark > 0.6, air.rain == 0 { drawFireflies(in: world) }
         if air.fog > 0 { drawFog(in: context, page) }
     }
 
@@ -257,7 +294,7 @@ private struct BookStillView: View, Equatable {
         let spots = BookArt.lanternSpots.prefix(max(0, lanterns)), small = lanterns > 60, unlit = BookTint(110, 78, 56)
         if entrance == .todaysLantern, isTodayLit, let spot = spots.last {
             context.fillGlow(
-                at: CGPoint(x: spot.x, y: spot.y + 8), radius: 84, BookTint(255, 184, 84), (1.45 - dark * 0.85) * BookEntrance.flare(share)
+                at: CGPoint(x: spot.x, y: spot.y + 8), radius: 44 + 40 * dark, BookTint(255, 184, 84), 0.6 * BookEntrance.flare(share)
             )
         }
         for (index, spot) in spots.enumerated() {
@@ -289,17 +326,6 @@ private struct BookStillView: View, Equatable {
         }
     }
 
-    private func drawFireflies(in context: GraphicsContext) {
-        var random = BookRandom(seed: 9)
-        let field = scene == .far ? -430.0...418 : 0...BookArt.size.width
-        let depth: Double = scene == .far ? 560 : 130
-        for _ in 0..<30 {
-            let center = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * depth)
-            context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9)
-            context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194))
-        }
-    }
-
     private func drawFog(in context: GraphicsContext, _ page: GraphicsContext) {
         let bank = BookTint(104, 104, 152).mixed(with: BookTint(240, 242, 244), light.day)
         for (y, strength) in [(300.0, 0.7), (370, 0.85), (440, 0.8)] {
@@ -312,5 +338,54 @@ private struct BookStillView: View, Equatable {
         }
         let veil = BookTint(104, 104, 152).mixed(with: BookTint(236, 239, 243), light.day)
         context.fill(Path(everywhere), with: .color(veil.color(air.fog * 0.25)))
+    }
+}
+
+private extension GraphicsContext {
+    /// Sets up the page's points, and gives the land's, `lift` further down, and the whole scene's as seen through the
+    /// scene's own camera.
+    mutating func look(at scene: BookScene, lift: CGFloat, width: CGFloat) -> (page: GraphicsContext, world: GraphicsContext) {
+        scaleBy(x: width / BookArt.size.width, y: width / BookArt.size.width)
+        let camera = BookArt.spots(in: scene)
+        var page = self
+        page.translateBy(x: 0, y: lift)
+        var world = page
+        world.scaleBy(x: camera.zoom, y: camera.zoom)
+        world.translateBy(x: -camera.origin.x, y: -camera.origin.y)
+        return (page, world)
+    }
+}
+
+/// A part of the scene that stirs by itself as the page lands, drawn in the whole scene's points.
+private struct BookStirred: View {
+    let scene: BookScene
+    let lift: CGFloat
+    let draw: (GraphicsContext) -> Void
+
+    var body: some View {
+        Canvas { context, size in draw(context.look(at: scene, lift: lift, width: size.width).world) }
+    }
+}
+
+/// Fireflies over the grass on a dry summer night. Each drifts round once, slowly, as the page lands, and ends where it was.
+enum BookFireflies {
+    /// How far one is from its place, and how brightly it glows.
+    static func drift(turn: Double, at share: Double) -> (offset: CGSize, glow: Double) {
+        let way = BookLight.eased(share) * 2 * .pi, side = turn < 0.5 ? 1.0 : -1
+        let reach = 4 + turn * 5
+        let blink = sin(way / 2) * sin(way / 2) * (0.5 + 0.5 * sin(turn * 40 + way))
+        return (CGSize(width: side * sin(way) * reach, height: (cos(way) - 1) * reach * 0.5), 1 - 0.7 * blink)
+    }
+
+    static func draw(in context: GraphicsContext, isFar: Bool, share: Double) {
+        var random = BookRandom(seed: 9), turns = BookRandom(seed: 41)
+        let field = isFar ? -430.0...418 : 0...BookArt.size.width, depth: Double = isFar ? 560 : 130
+        for _ in 0..<30 {
+            let place = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * depth)
+            let (offset, glow) = drift(turn: turns.next(), at: share)
+            let center = CGPoint(x: place.x + offset.width, y: place.y + offset.height)
+            context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9 * glow)
+            context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194), glow)
+        }
     }
 }
