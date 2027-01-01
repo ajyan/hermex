@@ -99,17 +99,9 @@ struct BookQuestionPage: View {
     private func field(_ draft: BookModel.Draft, _ palette: BookPalette, isFirst: Bool = true) -> some View {
         BookAsk(question: model.asks(draft), palette: palette, isFirst: isFirst)
             .id(draft.question)
-            .transition(comesIn)
+            .transition(.bookInTurn(reduceMotion: reduceMotion))
         BookUnderQuestion(model: model, draft: draft, palette: palette, turn: turn)
-            .transition(comesIn)
-    }
-
-    /// What is new shows once there is room for it, so that it never passes over what stands there.
-    private var comesIn: AnyTransition {
-        .asymmetric(
-            insertion: .opacity.animation(HXMotion.reveal(reduceMotion: reduceMotion, delay: 0.12)),
-            removal: .opacity.animation(HXMotion.quickState(reduceMotion: reduceMotion))
-        )
+            .transition(.bookInTurn(reduceMotion: reduceMotion))
     }
 
     /// What he said, both parts of it.
@@ -161,6 +153,17 @@ struct BookQuestionPage: View {
     }
 }
 
+private extension AnyTransition {
+    /// What goes is gone before what comes shows, so that one never passes over the other. Under Reduce Motion they crossfade.
+    static func bookInTurn(reduceMotion: Bool) -> AnyTransition {
+        guard !reduceMotion else { return .opacity.animation(HXMotion.panel(reduceMotion: true)) }
+        return .asymmetric(
+            insertion: .opacity.animation(HXMotion.reveal(reduceMotion: false, delay: 0.16)),
+            removal: .opacity.animation(HXMotion.quickState(reduceMotion: false))
+        )
+    }
+}
+
 /// What stands under a question: the field and, while the day's own question has no answer, what else he can do.
 /// `BookTreePicture.underQuestion` is its height, so that the picture leaves room for it.
 struct BookUnderQuestion: View {
@@ -168,6 +171,7 @@ struct BookUnderQuestion: View {
     let draft: BookModel.Draft
     let palette: BookPalette
     let turn: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isPlain = draft.date == model.date && draft.original == ""
@@ -185,9 +189,9 @@ struct BookUnderQuestion: View {
                     }
                     BookQuietButton(name: "Turn the page", palette: palette, action: turn)
                 }
-                // With one choice less, the row fades into the next instead of sliding one name over the other.
+                // With one choice less, the row makes way for the next instead of sliding one name over the other.
                 .id(model.hasAnotherQuestion)
-                .transition(.opacity)
+                .transition(.bookInTurn(reduceMotion: reduceMotion))
                 if model.hasTheme { BookQuietRow { BookSteering(model: model, palette: palette) } }
             }
         }
