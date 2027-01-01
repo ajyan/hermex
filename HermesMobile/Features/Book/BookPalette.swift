@@ -24,7 +24,7 @@ struct BookPalette: Equatable {
         question: BookTint(255, 217, 160), action: BookTint(255, 217, 160), onAction: BookTint(42, 28, 16),
         field: BookTint(44, 48, 96),
         cloud: BookTint(185, 180, 218), sun: BookTint(255, 210, 122), drop: BookTint(169, 208, 255),
-        leaf: BookTint(216, 203, 208)
+        leaf: BookTint(90, 86, 128)
     )
 
     static func day(_ land: BookLand) -> BookPalette {

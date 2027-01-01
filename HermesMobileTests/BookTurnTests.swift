@@ -92,6 +92,22 @@ final class BookTurnTests: XCTestCase {
         XCTAssertLessThanOrEqual(edge(0.96), 0.0001)
     }
 
+    func testTheShadowFollowsTheLeafsEdge() {
+        XCTAssertEqual(BookCurl(turned: 0).edge, 1, accuracy: 0.0001)
+        for step in 1..<20 {
+            let turned = Double(step) / 20
+            XCTAssertEqual(BookCurl(turned: turned).edge, edge(turned), accuracy: 0.0001)
+        }
+        let view = BookLeafView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        view.show(BookLeaf(picture: UIImage(), back: BookPalette.night.leaf), turned: 0.5)
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.fall.frame.minX, edge(0.5) * 400, accuracy: 1)
+        XCTAssertEqual(view.fall.frame.width, 100, accuracy: 0.1, "gone within a quarter of the page")
+        XCTAssertLessThan(view.fall.opacity, 1)
+        view.show(BookLeaf(picture: UIImage(), back: BookPalette.night.leaf), turned: 1)
+        XCTAssertEqual(view.fall.opacity, 0)
+    }
+
     func testBackIsTheSameMovementReversed() {
         let forward = BookTurn(from: .us, to: .letter, isForward: true, leaf: nil)
         let back = BookTurn(from: .letter, to: .us, isForward: false, leaf: nil)
