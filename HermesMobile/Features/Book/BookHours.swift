@@ -199,7 +199,7 @@ struct BookDay: Equatable {
             case .shoes: picture += ", with two pairs of shoes by the door"
             }
         } else if isTodayLit, scene != .door {
-            picture += ", with today’s lantern lit"
+            picture += ", with today's lantern lit"
         }
         return picture + "."
     }

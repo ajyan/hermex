@@ -802,7 +802,7 @@ final class BookModelTests: XCTestCase {
             now: day.now, forecast: BookForecast(hours: [hour], sunrise: at(14, 7, 0), sunset: at(14, 17, 0), fetchedAt: day.now, timeZoneID: "Asia/Tokyo", snowOnGround: true),
             locale: day.locale
         )
-        XCTAssertEqual(day.picture(at: 16, isTodayLit: true), "Snow over the house and the tree at 4\u{202F}PM, with today’s lantern lit.")
+        XCTAssertEqual(day.picture(at: 16, isTodayLit: true), "Snow over the house and the tree at 4\u{202F}PM, with today's lantern lit.")
         XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 90, isTodays: true), 34)
     }
 
