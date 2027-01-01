@@ -323,6 +323,16 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(server.filed, [])
     }
 
+    func testTheLineSaysTheLanternIsLitOnlyWhereTheTreeShowsIt() async {
+        let model = await launch()
+        await model.finish(.oneLine, text: "Snow.")
+        XCTAssertEqual(model.saving, .saved)
+        XCTAssertFalse(model.hangsTodaysLantern)
+        XCTAssertEqual(BookSavingWords.line(model.saving, showsLantern: model.hangsTodaysLantern), "Saved.")
+        model.entered(.close)
+        XCTAssertEqual(BookSavingWords.line(model.saving, showsLantern: model.hangsTodaysLantern), "Your lantern is lit.")
+    }
+
     func testWaitingSaysWhy() async {
         let model = await launch()
         server.failure = FakeServer.offline

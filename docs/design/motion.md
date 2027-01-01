@@ -28,6 +28,7 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 | `draw` | easeInOut 1.2 s | A number counting up or a ring drawing itself, once |
 | `turn` | timing curve (0.3, 0.4, 0.7, 0.85), 0.42 s for a whole turn, less for what is left, at least 0.18 s. It doesn't slow at the end, because the paper is leaving the screen | The rest of a book page's turn when he lets go, or all of it for a button |
 | `arrive` | linear 1.2 s | A page of the book arriving. `BookEntrance` shapes each part of it |
+| `daylight` | linear 0.7 s | The light coming up on the book's opening page (`BookVeil`) |
 | `landed` | linear 1.6 s | What stirs once as a page lands: fireflies, a flash (`BookLanding`) |
 | `drift` | easeOut 0.9 s | The book's sun, and the light with it, going back to now 1.6 s after he lets the hours go |
 | `breathe` | easeOut 1.6 s, repeating | Atlas at work (`HXWorkingMark`), the only repeating curve; each of the mark's three stars starts a third of the clock after the last |
@@ -36,9 +37,11 @@ All motion comes from `HXMotion` (`Config/HermexMotion.swift`). Choose a curve b
 
 A page of the book bends like paper under his finger, both ways, and is still when the finger is (`BookPageTurn`). It is one picture of the page, taken as the turn begins, in thirteen upright strips that curl from the outer edge, with one soft shade along the fold, a shadow on the page beneath that is darkest beside the leaf's edge and gone a quarter of the page on, and plain paper on the back, muted at night. The leaf's edge goes with the finger, and the shadow is gone as the leaf is, so a turn is over when the paper leaves the screen and the next tap is the new page's. Letting go past 30%, or with a flick, finishes the turn on `turn`; otherwise it falls back on the same curve. A touch past the menu's edge catches it on its way, and a second flick the same way lands it and turns the next page. Buttons, VoiceOver and the arrow keys play the same turn. The first and the last page only give a little. Under Reduce Motion nothing follows the finger and the pages crossfade, as they do when no picture can be taken. A turn starts to move only once its first frame is on screen (`BookPager.turnIsDrawn`): SwiftUI may drop an animation that begins in the same pass as what it moves, and then the page jumps. `BookTurnLog` counts jumps and refused pictures, in numbers only.
 
-Each page of the book then arrives in its own way (`BookEntrance`), from something in its picture, once a day and only after the turn has landed. It never holds up a tap or a word. A turn that begins meanwhile holds it where it is; if the page falls back, it goes on from there. Whenever a page lands, its air stirs once and settles in under two seconds (`BookArrival.stirsAir`), not on a hard morning. Under the opening page's dark it keeps its pace until the light is up (`airHolds`), so that he sees it settle. What else stirs on a landing, the fireflies and a storm's one flash, plays on `landed` and ends where it began (`BookLanding`).
+Each page of the book then arrives in its own way (`BookEntrance`), from something in its picture, once a day and only after the turn has landed. It never holds up a tap or a word. A turn that begins meanwhile holds it where it is; if the page falls back, it goes on from there. Whenever a page lands, its air stirs once and settles in under two seconds (`BookArrival.stirsAir`), not on a hard morning. Under the opening page's dark it keeps its pace until the light is up (`airHolds`), so that he sees it settle. What else stirs on a landing, the fireflies and a storm's one flash, plays on `landed` and ends where it began (`BookLanding`). A turn holds that too, and it goes on if the page falls back.
 
-| Page | What plays, on `arrive` |
+The book opens with its picture there, not fading in: the light coming up is its entrance. A later forecast, and a page outside the book, fade in on `panel`.
+
+| Page | What plays, on `arrive` (the opening page's on `daylight`) |
 |---|---|
 | Opening | The light comes up over the picture |
 | One line | The sun or the moon comes out: its glow first, then its face |

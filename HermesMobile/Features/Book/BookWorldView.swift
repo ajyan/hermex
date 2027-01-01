@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// Set `isStirring` while the page is touched: rain, snow and leaves move, then settle after it turns false.
 /// Nothing of it shows before its pictures are held and the weather is known (`BookOutlook`). Then the finished scene fades
-/// in, and so does a later forecast over an earlier one. To have it there from the first frame, hold
-/// `BookArt.pictures(scene, land)` before showing this.
+/// in, and so does a later forecast over an earlier one. As the book opens it is simply there, under the page's own light
+/// coming up. To have it there from the first frame, hold `BookArt.pictures(scene, land)` before showing this.
 struct BookWorldView: View {
     let scene: BookScene
     /// How far down the page the land stands (`BookFraming`).
@@ -26,18 +26,30 @@ struct BookWorldView: View {
 
     @Environment(\.bookArrival) private var arrival
     @Environment(\.bookOutlook) private var outlook
+    @Environment(\.scenePhase) private var scenePhase
     @State private var order = Order()
 
     /// Holding them here is what keeps them in memory.
     @State private var loaded: Loaded?
 
-    /// The first snow over a land without any (`BookDusting`), held while some falls.
+    /// The first snow over a land without any (`BookDusting`), held while some falls. Nil inside when it couldn't be had:
+    /// the scene then shows without.
     @State private var dusting: Dusting?
 
     private struct Dusting {
         let scene: BookScene
-        let picture: UIImage
+        let picture: UIImage?
     }
+
+    /// What a load is for. A failed one is tried again when he comes back to the app.
+    private struct Needed: Hashable {
+        let scene: BookScene
+        var land: BookLand?
+        var halves = BookHalves.both
+        let isHere: Bool
+    }
+
+    private var halves: BookHalves { BookHalves(day: light.day) }
 
     private var isDusted: Bool { land != .winterSnow && air.snow > 0 }
     private var dusted: UIImage? { BookArt.heldDusting(on: scene) ?? (dusting?.scene == scene ? dusting?.picture : nil) }
@@ -64,6 +76,7 @@ struct BookWorldView: View {
     /// Lays each new scene over the one before it, which stays until it is covered.
     private final class Order {
         private var scenes: [Scene: Double] = [:]
+        var isEmpty: Bool { scenes.isEmpty }
         func has(_ scene: Scene) -> Bool { scenes[scene] != nil }
 
         func place(of scene: Scene) -> Double {
@@ -73,10 +86,11 @@ struct BookWorldView: View {
     }
 
     var body: some View {
-        let pictures = Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land), loaded: loaded)
+        let pictures = Self.pictures(for: scene, land, held: BookArt.heldPictures(scene, land, halves), loaded: loaded)
         let finished = outlook.isKnown ? pictures.map { Scene(pictures: ObjectIdentifier($0), forecast: outlook.forecast) } : nil
         // A scene that opens in the snow waits for what lies. One that is there already stays, and its snow comes in from none.
-        let shown = finished.flatMap { !isDusted || dusted != nil || order.has($0) ? $0 : nil }
+        let shown = finished.flatMap { !isDusted || dusted != nil || dusting?.scene == scene || order.has($0) ? $0 : nil }
+        let isFirst = order.isEmpty
         ZStack {
             if let shown, let pictures {
                 whole(pictures)
@@ -85,7 +99,7 @@ struct BookWorldView: View {
                     .zIndex(order.place(of: shown))
             }
         }
-        .animation(HXMotion.panel(reduceMotion: arrival.reduceMotion), value: shown)
+        .animation(isFirst && arrival.isOpening ? nil : HXMotion.panel(reduceMotion: arrival.reduceMotion), value: shown)
         .aspectRatio(BookArt.size, contentMode: .fit)
         .clipped()
         .allowsHitTesting(false)
@@ -93,12 +107,16 @@ struct BookWorldView: View {
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isImage)
         .accessibilityHidden(spoken.isEmpty)
-        .task(id: [scene.rawValue, land.rawValue]) {
-            guard let pictures = await BookArt.pictures(scene, land), !Task.isCancelled else { return }
+        .task(id: Needed(
+            scene: scene, land: land, halves: halves, isHere: scenePhase == .active || loaded?.scene == scene && loaded?.land == land
+        )) {
+            guard let pictures = await BookArt.pictures(scene, land, halves), !Task.isCancelled else { return }
             loaded = Loaded(scene: scene, land: land, pictures: pictures)
         }
-        .task(id: isDusted ? scene : nil) {
-            guard isDusted, let picture = await BookArt.dusting(on: scene), !Task.isCancelled else { return }
+        .task(id: isDusted ? Needed(scene: scene, isHere: scenePhase == .active || dusted != nil) : nil) {
+            guard isDusted else { return }
+            let picture = await BookArt.dusting(on: scene)
+            guard !Task.isCancelled else { return }
             dusting = Dusting(scene: scene, picture: picture)
         }
     }
@@ -131,7 +149,7 @@ struct BookWorldView: View {
     private func still(_ part: BookStillView.Part, _ pictures: BookPictures, share: Double) -> some View {
         BookStillView(
             part: part, scene: scene, lift: lift, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
-            hasTraces: hasTraces, pictures: pictures,
+            hasTraces: hasTraces, day: pictures.day, night: pictures.night,
             entrance: entrance, share: share
         )
         .equatable()
@@ -163,7 +181,8 @@ private struct BookStillView: View, Equatable {
     let lanterns: Int
     let isTodayLit: Bool
     let hasTraces: Bool
-    let pictures: BookPictures?
+    /// The land painted by day and by night. The one that the hour doesn't need may still be on its way.
+    let day, night: UIImage?
     let entrance: BookEntrance
     /// How much of the entrance has been.
     let share: Double
@@ -171,7 +190,7 @@ private struct BookStillView: View, Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.part == b.part && a.scene == b.scene && a.lift == b.lift && a.land == b.land && a.light == b.light && a.air == b.air
             && a.lanterns == b.lanterns && a.isTodayLit == b.isTodayLit && a.hasTraces == b.hasTraces
-            && a.pictures === b.pictures && a.entrance == b.entrance && a.share == b.share
+            && a.day === b.day && a.night === b.night && a.entrance == b.entrance && a.share == b.share
     }
 
     var body: some View {
@@ -205,24 +224,25 @@ private struct BookStillView: View, Equatable {
         drawLanterns(in: world)
         if air.fog > 0 {
             drawFog(in: world)
+            if scene != .yard { drawWindowsThroughFog(in: world) }
             drawLanternsThroughFog(in: world)
         }
     }
 
     private func drawLand(in context: GraphicsContext) {
-        guard let pictures else { return }
         let frame = CGRect(origin: .zero, size: BookArt.size)
         // Smoke and twigs are clear in part, and would show the one picture through the other. So a whole hour draws one,
         // and between them each adds its own share.
-        guard light.day > 0, light.day < 1 else {
-            return context.draw(Image(uiImage: light.day > 0 ? pictures.day : pictures.night), in: frame)
+        guard light.day > 0, light.day < 1, let day, let night else {
+            guard let picture = light.day > 0 ? day ?? night : night ?? day else { return }
+            return context.draw(Image(uiImage: picture), in: frame)
         }
         context.drawLayer { layer in
             layer.opacity = 1 - light.day
-            layer.draw(Image(uiImage: pictures.night), in: frame)
+            layer.draw(Image(uiImage: night), in: frame)
             layer.opacity = light.day
             layer.blendMode = .plusLighter
-            layer.draw(Image(uiImage: pictures.day), in: frame)
+            layer.draw(Image(uiImage: day), in: frame)
         }
     }
 
@@ -322,8 +342,7 @@ private struct BookStillView: View, Equatable {
     private func drawCloudShade(in context: GraphicsContext) {
         var context = context
         context.blendMode = .multiply
-        let strength = (air.cloud - 0.4) * (0.38 + air.storm * 0.55)
-        context.fill(Path(everywhere), with: .color(BookTint(120, 132, 166).color(strength)))
+        context.fill(Path(everywhere), with: .color(BookSky.cloudShade.color(BookSky.shade(of: air))))
     }
 
     /// The older ones first, so that today's hangs in front.
@@ -353,6 +372,17 @@ private struct BookStillView: View, Equatable {
             lantern.drawGlow(in: context, from: spot, lit: lit * 0.8, dark: dark)
             context.fillGlow(at: CGPoint(x: spot.x, y: spot.y + 5.2 * lantern.size), radius: 5.5 * lantern.size, BookTint(255, 236, 186), (0.5 + 0.8 * dark) * lit)
         }
+    }
+
+    /// So does the light in the house after dark: each pane a soft square of it, in a wider glow, and the lamp by the door.
+    private func drawWindowsThroughFog(in context: GraphicsContext) {
+        let lit = BookLight.eased((dark - 0.25) / 0.5) * air.fog, spots = BookArt.spots(in: .wide)
+        guard lit > 0 else { return }
+        for glow in spots.glows { context.fillGlow(at: glow.center, radius: glow.radius * 0.8, BookTint(255, 190, 108), 0.7 * lit) }
+        if let lamp = spots.glows.last { context.fillGlow(at: lamp.center, radius: 7, BookTint(255, 236, 186), 1.2 * lit) }
+        var panes = context
+        panes.addFilter(.blur(radius: 1.6))
+        for pane in spots.windows { panes.fill(Path(pane), with: .color(BookTint(255, 216, 146).color(0.6 * lit))) }
     }
 
     /// How brightly a lantern burns while its page arrives.

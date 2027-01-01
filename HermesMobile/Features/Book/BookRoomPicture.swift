@@ -50,9 +50,13 @@ struct BookRoomPicture: View {
     @Environment(\.bookArrival) private var arrival
     @Environment(\.bookOutlook) private var outlook
 
+    /// Snow falls on a land without any (`BookDusting`).
+    private var isDusted: Bool { moment.words.land != .winterSnow && moment.air.snow > 0 }
+
     /// Everything the room shows is held, so it can be drawn whole.
     private var isHeld: Bool {
         Self.look.heldPictures != nil && BookArt.heldPictures(.yard, moment.words.land) != nil
+            && (!isDusted || BookArt.heldDusting(on: .yard) != nil)
             && room.placed.allSatisfy { BookArt.heldPictures(of: BookKeepsake(of: $0.letter)) != nil }
     }
 
@@ -63,7 +67,7 @@ struct BookRoomPicture: View {
                 let scale = proxy.size.width / BookArt.size.width, light = moment.light
                 ZStack(alignment: .topLeading) {
                     BookWorldView(
-                        scene: .yard, land: moment.words.land, light: light, air: moment.air, lanterns: lanterns,
+                        scene: .yard, land: moment.words.land, light: light.inHerWindow, air: moment.air, lanterns: lanterns,
                         isTodayLit: isTodayLit, isStirring: isStirring
                     )
                     .frame(width: spots.yard.width * scale, height: spots.yard.height * scale)
@@ -100,10 +104,11 @@ struct BookRoomPicture: View {
             pictures = await Self.look.pictures()
             // They are kept by what draws them, so here only until it does.
             let yard = await BookArt.pictures(.yard, moment.words.land)
+            let snow = isDusted ? await BookArt.dusting(on: .yard) : nil
             var keepsakes: [BookPictures?] = []
             for keepsake in Set(room.placed.map { BookKeepsake(of: $0.letter) }) { keepsakes.append(await BookArt.pictures(of: keepsake)) }
             guard !Task.isCancelled else { return }
-            withExtendedLifetime((yard, keepsakes)) { isWhole = true }
+            withExtendedLifetime((yard, snow, keepsakes)) { isWhole = true }
         }
     }
 
@@ -162,8 +167,8 @@ private struct BookPainted: View {
     var body: some View {
         if let pictures {
             ZStack {
-                if day < 1 { Image(uiImage: pictures.night).resizable().colorMultiply(shade.color()) }
-                if day > 0 { Image(uiImage: pictures.day).resizable().opacity(day) }
+                if day < 1, let night = pictures.night { Image(uiImage: night).resizable().colorMultiply(shade.color()) }
+                if day > 0, let painted = pictures.day { Image(uiImage: painted).resizable().opacity(day) }
             }
             .accessibilityHidden(true)
         }

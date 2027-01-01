@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first page of a morning that is one line: the weather and one large microphone. Once he has said something
-/// it holds his words, and today's lantern when the server has them.
+/// it holds his words. Today's lantern is lit on the last page and hangs here after that.
 struct BookOneLinePage: View {
     let model: BookModel
     let weather: BookWeatherModel
@@ -59,7 +59,7 @@ struct BookOneLinePage: View {
             edit: { model.write(on: .oneLine) }, delete: { Task { await model.finish(.oneLine, text: "") } }
         )
         if model.couldNotKeep { BookCouldNotKeep(palette: moment.palette) }
-        if let line = BookSavingWords.line(model.saving) {
+        if let line = BookSavingWords.line(model.saving, showsLantern: model.hangsTodaysLantern) {
             Text(line)
                 .font(AppFont.display(style: .subheadline))
                 .foregroundStyle(moment.palette.quiet.color())

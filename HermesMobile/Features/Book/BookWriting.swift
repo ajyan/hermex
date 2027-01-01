@@ -325,13 +325,14 @@ struct BookCouldNotKeep: View {
 
 /// Where his words are, plainly. Nil when there is nothing to say.
 enum BookSavingWords {
-    static func line(_ saving: BookModel.Saving) -> String? {
+    /// - Parameter showsLantern: today's lantern hangs in the picture above, so the line may point to it.
+    static func line(_ saving: BookModel.Saving, showsLantern: Bool = false) -> String? {
         switch saving {
         case .nothing: nil
         case .sending: "Saved on your phone. Sending it to your Mac now."
         case .waiting: "Saved on your phone. It will reach your Mac when it’s back."
         case .refused: "Saved on your phone. Your Mac couldn’t file it yet; it will try again."
-        case .saved: "Your lantern is lit."
+        case .saved: showsLantern ? "Your lantern is lit." : "Saved."
         }
     }
 }

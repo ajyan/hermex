@@ -110,6 +110,13 @@ struct BookArrival: Equatable {
         (self.isQuiet, self.reduceMotion, self.held) = (isQuiet, reduceMotion, held)
     }
 
+    /// The book is opening on this page: he hasn't turned to it.
+    var isOpening: Bool { page != nil && !hasTurned }
+
+    /// How long the page lies there before its entrance. As the book opens no turn has to come to rest, only the page to
+    /// be on screen.
+    var settle: TimeInterval { isOpening ? 0.034 : HXMotion.settle }
+
     /// He can see the page lie there.
     var isSeen: Bool { isUp && isShown }
 
@@ -131,7 +138,7 @@ struct BookArrival: Equatable {
     var stirsAir: Bool { page != nil && isUp && !isQuiet && held == nil }
 
     /// How long the air keeps its pace before it settles: until the light is up, where a veil lifts from it.
-    var airHolds: TimeInterval { veil(at: share) > 0 ? HXMotion.settle + 0.6 * HXMotion.arrivalDuration : 0 }
+    var airHolds: TimeInterval { veil(at: share) > 0 ? settle + 0.6 * HXMotion.daylightDuration : 0 }
 
     /// How much of a landing has been, for a count of them. At rest all of it has.
     static func landed(_ landings: Double) -> Double {
@@ -139,7 +146,10 @@ struct BookArrival: Equatable {
         return part == 0 ? 1 : part
     }
 
-    var animation: Animation? { share < 1 || held != nil ? nil : HXMotion.arrive(reduceMotion: reduceMotion) }
+    var animation: Animation? {
+        guard share == 1, held == nil else { return nil }
+        return page == .opening ? HXMotion.daylight(reduceMotion: reduceMotion) : HXMotion.arrive(reduceMotion: reduceMotion)
+    }
 }
 
 extension EnvironmentValues {
@@ -175,20 +185,35 @@ private struct BookShare<Content: View>: View, Animatable {
 }
 
 /// Draws what stirs once each time a page lands: a firefly, a flash. At rest, and under Reduce Motion, it is drawn once, at 1.
+/// A turn holds it where it is. If the page falls back, it goes on from there.
 struct BookLanding<Content: View>: View {
     @ViewBuilder let content: (_ share: Double) -> Content
 
     @Environment(\.bookArrival) private var arrival
     /// How often the page has landed. Between two whole numbers it is landing.
     @State private var landings = 0.0
+    @State private var drawn = Drawn()
+
+    /// What is on screen now, on the way to `landings`.
+    private final class Drawn {
+        var landings = 0.0
+    }
 
     var body: some View {
-        BookShare(share: landings) { content(BookArrival.landed($0)) }
-            .animation(HXMotion.landed(reduceMotion: arrival.reduceMotion)?.delay(arrival.airHolds), value: landings)
+        BookShare(share: landings) { now in
+            drawn.landings = now
+            return content(BookArrival.landed(now))
+        }
             .task(id: arrival.stirsAir) {
+                if !arrival.stirsAir, drawn.landings != landings {
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    return withTransaction(still) { landings = drawn.landings }
+                }
                 // An animation has to start from something that is on screen already, so not in the page's first frame.
                 guard arrival.stirsAir, !arrival.reduceMotion, (try? await Task.sleep(for: .milliseconds(34))) != nil else { return }
-                landings += 1
+                let next = landings.rounded(.down) + 1
+                withAnimation(HXMotion.landed(reduceMotion: false, left: next - landings)?.delay(arrival.airHolds)) { landings = next }
             }
     }
 }

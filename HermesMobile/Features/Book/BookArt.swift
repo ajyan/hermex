@@ -1,3 +1,4 @@
+import Observation
 import UIKit
 
 /// How the ground, the tree and the house look. Snow lies on the ground only in `winterSnow`.
@@ -60,10 +61,11 @@ enum BookArt {
     /// Every picture's size in points. All positions below use it.
     static let size = CGSize(width: 390, height: 560)
 
-    /// The day and night pictures of a scene, decoded off the main thread. They are kept only while
-    /// someone holds the result, so a page holds its own, and the next page's before it turns.
-    @MainActor static func pictures(_ scene: BookScene, _ land: BookLand) async -> BookPictures? {
-        await pictures(named: name(scene, land))
+    /// The pictures of a scene, decoded off the main thread: both, or only the one that an hour shows. They are kept only
+    /// while someone holds the result, so a page holds its own, and the next page's before it turns. Nil when one
+    /// can't be had now. A later ask tries again.
+    @MainActor static func pictures(_ scene: BookScene, _ land: BookLand, _ halves: BookHalves = .both) async -> BookPictures? {
+        await pictures(named: name(scene, land), halves)
     }
 
     /// Her room, by day and night, held the same way.
@@ -81,7 +83,7 @@ enum BookArt {
     @MainActor static func dusting(on scene: BookScene) async -> UIImage? {
         let name = dustingName(scene)
         if let picture = dustings[name]?.picture { return picture }
-        let picture = await decoded(name)
+        let picture = await image(name)
         dustings[name] = Dusting(picture: picture)
         return picture
     }
@@ -101,14 +103,18 @@ enum BookArt {
     }
 
     @MainActor static func heldPictures(of keepsake: BookKeepsake) -> BookPictures? {
-        held["keepsake-\(keepsake.rawValue)"]?.pictures
+        heldPictures(named: "keepsake-\(keepsake.rawValue)", .both)
     }
 
-    @MainActor static var heldRoomPictures: BookPictures? { held[roomName]?.pictures }
+    @MainActor static var heldRoomPictures: BookPictures? { heldPictures(named: roomName, .both) }
 
     /// The pictures of a scene if someone already holds them, so a prepared page draws whole at once.
-    @MainActor static func heldPictures(_ scene: BookScene, _ land: BookLand) -> BookPictures? {
-        held[name(scene, land)]?.pictures
+    @MainActor static func heldPictures(_ scene: BookScene, _ land: BookLand, _ halves: BookHalves = .both) -> BookPictures? {
+        heldPictures(named: name(scene, land), halves)
+    }
+
+    @MainActor private static func heldPictures(named name: String, _ halves: BookHalves) -> BookPictures? {
+        held[name]?.pictures.flatMap { $0.has(halves) ? $0 : nil }
     }
 
     static let lanternSpots: [CGPoint] = spots(in: .wide).lanterns
@@ -186,25 +192,46 @@ enum BookArt {
         "\(scene.rawValue)-\(land.rawValue)"
     }
 
-    /// Loads under way, so everyone who asks for the same pictures meanwhile gets the same ones.
-    @MainActor private static var loading: [String: Task<BookPictures?, Never>] = [:]
-
-    @MainActor private static func pictures(named name: String, hasTwin: Bool = false) async -> BookPictures? {
-        if let pictures = held[name]?.pictures { return pictures }
-        if let load = loading[name] { return await load.value }
-        let load = Task { @MainActor () -> BookPictures? in
-            defer { loading[name] = nil }
-            guard let day = await decoded("\(name)-day"), let night = await decoded("\(name)-night") else { return nil }
-            var twin: BookPictures?
-            if hasTwin, let day = await decoded("\(name)2-day"), let night = await decoded("\(name)2-night") {
-                twin = BookPictures(day: day, night: night)
-            }
-            let pictures = BookPictures(day: day, night: night, twin: twin)
-            held[name] = Held(pictures: pictures)
-            return pictures
+    @MainActor private static func pictures(named name: String, _ halves: BookHalves = .both, hasTwin: Bool = false) async -> BookPictures? {
+        // Everyone who asks meanwhile fills the same ones.
+        let pictures = held[name]?.pictures ?? BookPictures()
+        held[name] = Held(pictures: pictures)
+        // First, so that whoever finds both halves finds the twin too.
+        if hasTwin, pictures.twin == nil, let day = await image("\(name)2-day"), let night = await image("\(name)2-night") {
+            pictures.twin = pictures.twin ?? BookPictures(day: day, night: night)
         }
+        if halves != .night, pictures.day == nil, let day = await image("\(name)-day") { pictures.day = day }
+        if halves != .day, pictures.night == nil, let night = await image("\(name)-night") { pictures.night = night }
+        return pictures.has(halves) ? pictures : nil
+    }
+
+    /// Loads under way, so that everyone who asks for a picture meanwhile gets the same one.
+    @MainActor private static var loading: [String: Task<UIImage?, Never>] = [:]
+
+    /// How many pictures have been decoded since launch.
+    @MainActor private(set) static var decodes = 0
+
+    @MainActor private static func image(_ name: String) async -> UIImage? {
+        let load = load(name), picture = await load.value
+        if loading[name] == load { loading[name] = nil }
+        return picture
+    }
+
+    /// Starts at once, also while the main thread is busy making the first page.
+    @discardableResult @MainActor private static func load(_ name: String) -> Task<UIImage?, Never> {
+        if let load = loading[name] { return load }
+        decodes += 1
+        let load = Task.detached(priority: .userInitiated) { await decoded(name) }
         loading[name] = load
-        return await load.value
+        return load
+    }
+
+    /// Starts on the pictures that `pictures` and `dusting` will be asked for.
+    @MainActor static func start(on scene: BookScene, _ land: BookLand, _ halves: BookHalves, isDusted: Bool) {
+        guard heldPictures(scene, land, halves) == nil else { return }
+        if halves != .night { load("\(name(scene, land))-day") }
+        if halves != .day { load("\(name(scene, land))-night") }
+        if isDusted { load(dustingName(scene)) }
     }
 
     /// One picture decodes at a time, off Swift's own threads. A HEIC decode blocks its thread until the system's
@@ -215,7 +242,9 @@ enum BookArt {
         await withCheckedContinuation { continuation in
             decoder.async {
                 let data = url(name, "heic").flatMap { try? Data(contentsOf: $0) }
-                continuation.resume(returning: data.flatMap { UIImage(data: $0, scale: scale)?.preparingForDisplay() })
+                let image = data.flatMap { UIImage(data: $0, scale: scale) }
+                // One that can't be made ready now is decoded as it is drawn: late, but there.
+                continuation.resume(returning: image?.preparingForDisplay() ?? image)
             }
         }
     }
@@ -225,16 +254,27 @@ enum BookArt {
     }
 }
 
-/// One scene painted twice, ready to draw, by day and by night. The hours between are some of each.
-final class BookPictures: Sendable {
-    let day: UIImage
-    let night: UIImage
-    /// The same thing in another color.
-    let twin: BookPictures?
+/// Which of a scene's two paintings an hour needs: dusk and dawn show some of each.
+enum BookHalves: Hashable {
+    case day, night, both
 
-    init(day: UIImage, night: UIImage, twin: BookPictures? = nil) {
+    /// - Parameter day: `BookLight.day`.
+    init(day: Double) { self = day <= 0 ? .night : day >= 1 ? .day : .both }
+}
+
+/// One scene painted twice, ready to draw, by day and by night. The hours between are some of each. The half that the
+/// hour needs may come first.
+@MainActor @Observable
+final class BookPictures {
+    fileprivate(set) var day: UIImage?
+    fileprivate(set) var night: UIImage?
+    /// The same thing in another color.
+    @ObservationIgnored fileprivate(set) var twin: BookPictures?
+
+    init(day: UIImage? = nil, night: UIImage? = nil) {
         self.day = day
         self.night = night
-        self.twin = twin
     }
+
+    func has(_ halves: BookHalves) -> Bool { (halves == .night || day != nil) && (halves == .day || night != nil) }
 }

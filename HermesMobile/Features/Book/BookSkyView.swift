@@ -35,7 +35,7 @@ struct BookSky {
         drawStars(in: context, scene: scene)
         let glow = BookEntrance.sunGlow(sun)
         if scene == .wide || scene == .yard { drawSunOrMoon(in: context, out: sun) }
-        drawClouds(in: context)
+        drawClouds(in: context, scene: scene)
         if scene == .wide || scene == .yard, !light.isSunUp, air.cloud <= 0.55 {
             // Its light on the clouds that pass before it.
             context.fillGlow(at: sunOrMoon, radius: 58, BookTint(255, 232, 196), 0.55 * glow)
@@ -154,7 +154,7 @@ struct BookSky {
     /// The sky at the height of the phone's clock, which every scene but her room shows there: its colors, then an overcast's
     /// ceiling, the shade under heavy cloud, and fog, each as it is drawn.
     var behindClock: BookTint {
-        let (top, low) = cloudTones, shade = air.cloud > 0.4 ? Self.shade(of: air) : 0, tint = Self.cloudShade
+        let (top, low) = cloudTones, shade = Self.shade(of: air), tint = Self.cloudShade
         let sky = colors[0].mixed(with: colors[1], 0.27).mixed(with: top.mixed(with: low, 0.35), ceiling * 0.5)
         return BookTint(
             sky.red * (1 - shade + shade * tint.red / 255), sky.green * (1 - shade + shade * tint.green / 255),
@@ -163,8 +163,9 @@ struct BookSky {
     }
 
     /// The shade `BookWorldView` lays over everything under cloud.
-    private static let cloudShade = BookTint(120, 132, 166)
-    private static func shade(of air: BookAir) -> Double { (air.cloud - 0.4) * (0.38 + air.storm * 0.55) }
+    static let cloudShade = BookTint(120, 132, 166)
+    /// How strong it is, over 40% cloud.
+    static func shade(of air: BookAir) -> Double { max(0, air.cloud - 0.4) * (0.38 + air.storm * 0.55) }
 
     /// How much lightning a storm has, for a share of its page's landing: a flash that fades to the trace.
     static func lightning(storm: Double, at share: Double) -> Double {
@@ -193,7 +194,7 @@ struct BookSky {
         return (top, low)
     }
 
-    private func drawClouds(in context: GraphicsContext) {
+    private func drawClouds(in context: GraphicsContext, scene: BookScene) {
         let cloud = air.cloud, (top, low) = cloudTones
         let ceiling = self.ceiling
         if ceiling > 0 { drawCeiling(in: context, strength: ceiling, top: top, low: low) }
@@ -202,14 +203,19 @@ struct BookSky {
         let opacity = (0.9 - ceiling * 0.25) * (0.5 + min(0.5, cloud * 2))
         context.withCGContext { cg in
             for index in 0..<9 {
-                let x = random.next() * 450 - 30
-                let y = 112 + Double(index % 4) * 32 + random.next() * 16
+                let seeded = CGPoint(x: random.next() * 450 - 30, y: 112 + Double(index % 4) * 32 + random.next() * 16)
                 let scale = 0.7 + random.next() * 0.65 + cloud * 0.5
                 let here = Self.cloudStrength(index, at: cloud)
                 guard here > 0 else { continue }
-                Self.drawCloud(in: cg, at: CGPoint(x: x, y: y), scale: scale, index: index, top: top, low: low, opacity: opacity * here, moon: light.isSunUp ? nil : sunOrMoon)
+                Self.drawCloud(in: cg, at: Self.place(ofCloud: index, seeded: seeded, in: scene), scale: scale, index: index, top: top, low: low, opacity: opacity * here, moon: light.isSunUp ? nil : sunOrMoon)
             }
         }
+    }
+
+    /// Close to the tree, the cloud behind its crown would look out over the date like a pair of ears. It hangs over the
+    /// house there.
+    static func place(ofCloud index: Int, seeded: CGPoint, in scene: BookScene) -> CGPoint {
+        scene == .tree && index == 2 ? CGPoint(x: 282, y: 208) : seeded
     }
 
     /// Four clouds are always there. Each of the rest keeps one place, and comes in there as the sky fills.

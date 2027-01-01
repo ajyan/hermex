@@ -168,6 +168,24 @@ final class BookLightTests: XCTestCase {
         }
     }
 
+    /// Her mobile's pieces, in the yard's points: the cloud ends at 207, the ball at 173 across, and the star starts at 293.
+    func testTheMoonInHerWindowIsClearOfHerMobile() {
+        for hour in stride(from: 0.0, to: 24, by: 0.25) {
+            let light = BookLight(at: date(hour), sunrise: date(6.5), sunset: date(18.5), timeZone: utc), seen = light.inHerWindow
+            guard !light.isSunUp else { XCTAssertEqual(seen, light); continue }
+            XCTAssertGreaterThan(seen.sunOrMoon.y - BookLight.discRadius, 207)
+            XCTAssertGreaterThan(seen.sunOrMoon.x - BookLight.discRadius, 173)
+            XCTAssertLessThan(seen.sunOrMoon.x + BookLight.discRadius, 293)
+            XCTAssertGreaterThanOrEqual(seen.sunOrMoon.y, light.sunOrMoon.y, "it still comes up and goes down")
+        }
+    }
+
+    func testNoCloudLooksOutOverTheDateByTheTree() {
+        let seeded = CGPoint(x: 90, y: 185)
+        XCTAssertEqual(BookSky.place(ofCloud: 2, seeded: seeded, in: .wide), seeded)
+        XCTAssertGreaterThan(BookSky.place(ofCloud: 2, seeded: seeded, in: .tree).x - 60, 190, "right of the crown")
+    }
+
     // MARK: Pictures
 
     func testOnlyAPictureOfThisSceneIsDrawn() async throws {

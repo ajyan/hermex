@@ -8,6 +8,8 @@ struct BookRoomView: View {
     var time: () -> Date = { Date() }
 
     @Environment(\.dismiss) private var dismiss
+    /// The letter's page, when it is opened from there.
+    @Environment(\.bookArrival) private var arrival
     @State private var shown: Shown?
 
     enum Shown: Identifiable, Hashable {
@@ -53,7 +55,7 @@ struct BookRoomView: View {
         } main: { _ in
         } choices: { _ in
         }
-        .bookClock(of: nil)
+        .bookClock(of: arrival.page)
         .task { await model.syncIfOff() }
         // Paused, here or on the Mac.
         .onChange(of: model.isHerPaused) { _, isPaused in if isPaused { dismiss() } }
@@ -66,21 +68,24 @@ struct BookRoomView: View {
 /// The way into her room from a screen outside the book. Nothing while pages about her are paused, or where the server
 /// has no room.
 struct BookRoomLink: View {
-    @State private var weather: BookWeatherModel
+    private let server: URL
+    /// Made as he opens the room.
+    @State private var weather: BookWeatherModel?
     @Environment(BookModel.self) private var book: BookModel?
     @State private var isOpen = false
 
-    init(server: URL) {
-        _weather = State(initialValue: BookWeatherModel(server: server))
-    }
+    init(server: URL) { self.server = server }
 
     var body: some View {
         if let book, book.hasRoom {
-            Button { isOpen = true } label: {
+            Button {
+                weather = weather ?? BookWeatherModel(server: server)
+                isOpen = true
+            } label: {
                 Label { Text(verbatim: "Her room") } icon: { Image(systemName: "door.left.hand.open") }
             }
             .buttonStyle(.hxSecondary)
-            .fullScreenCover(isPresented: $isOpen) { BookRoomView(model: book, weather: weather) }
+            .fullScreenCover(isPresented: $isOpen) { if let weather { BookRoomView(model: book, weather: weather) } }
         }
     }
 }

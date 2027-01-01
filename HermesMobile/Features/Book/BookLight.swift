@@ -25,7 +25,16 @@ struct BookLight: Equatable {
     /// The hour where the reader is, with its fraction: 7.4 is 7:24.
     let hour: Double
     /// Where the sun stands in the whole scene (`BookArt.size`), or the moon after it.
-    let sunOrMoon: CGPoint
+    private(set) var sunOrMoon: CGPoint
+
+    /// The same light through her window. Her mobile hangs before it, so the moon comes up and goes down between the
+    /// pieces and stands under them, never behind one.
+    var inHerWindow: BookLight {
+        guard !isSunUp else { return self }
+        var light = self
+        light.sunOrMoon = CGPoint(x: 243, y: max(253, sunOrMoon.y))
+        return light
+    }
 
     /// Picks the colors of the whole page, ground and text together.
     var isDay: Bool { day > 0.5 }

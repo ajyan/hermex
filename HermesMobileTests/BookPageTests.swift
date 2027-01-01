@@ -52,4 +52,25 @@ final class BookPageTests: XCTestCase {
         XCTAssertTrue(last is BookStatusBar.Controller, "\(type(of: last))")
         XCTAssertEqual(last.preferredStatusBarStyle, .lightContent)
     }
+
+    /// Her room opens over the letter's page and is told of that page's arrival.
+    func testHerRoomChoosesTheClocksInkFromEitherWayIn() throws {
+        let store = BookStore(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        let server = URL(string: "https://home.test")!
+        let noon = try XCTUnwrap(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now))
+        for page in [nil, BookPageKind.letter] {
+            let host = UIHostingController(rootView: BookRoomView(
+                model: BookModel(server: server, client: FakeServer(), store: store), weather: BookWeatherModel(server: server), time: { noon }
+            ).environment(\.bookArrival, BookArrival(page: page)))
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            host.view.layoutIfNeeded()
+            var last: UIViewController = host
+            while let next = last.childForStatusBarStyle { last = next }
+            XCTAssertEqual(last.preferredStatusBarStyle, .darkContent, "\(String(describing: page))")
+        }
+    }
 }

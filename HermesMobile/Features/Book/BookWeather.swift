@@ -246,7 +246,9 @@ final class BookWeatherModel {
     /// Location was never asked for. The page offers one button, which calls `allowLocation()`.
     private(set) var needsPermission = false
     /// The first answer is in, whatever it is, or he has waited long enough for it. The scene shows once this is true.
-    private(set) var isKnown = false
+    private(set) var isKnown = false {
+        didSet { if isKnown { limit?.cancel() } }
+    }
     private(set) var attribution = BookAttribution.appleWeather
     /// Which half of the earth the forecast is for, so its season is right. Northern until a place is known.
     private(set) var hemisphere = BookLand.Hemisphere.northern
@@ -266,6 +268,8 @@ final class BookWeatherModel {
     private let now: () -> Date
     private let wait: (Duration) async throws -> Void
     private var lastRefresh: Task<Void, Never>?
+    /// Two seconds from the first ask, however many pages ask.
+    @ObservationIgnored private var limit: Task<Void, Never>?
 
     private struct Saved: Codable {
         let forecast: BookForecast
@@ -285,6 +289,7 @@ final class BookWeatherModel {
         defaults.removeObject(forKey: savedKey(for: server))
     }
 
+    /// What was kept is there from the start, so a page has it in its first frame.
     init(
         server: URL,
         forecaster: (any BookForecasting)? = nil,
@@ -299,7 +304,17 @@ final class BookWeatherModel {
         self.location = location ?? PhoneLocation()
         self.defaults = defaults
         self.now = now
+        let permission = self.location.permission
+        if permission != .allowed {
+            needsPermission = permission == .notAsked
+            isKnown = true
+        } else if let kept = kept(saved()) {
+            show(kept)
+        }
     }
+
+    private func saved() -> Saved? { defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } }
+    private func kept(_ saved: Saved?) -> Saved? { saved.flatMap { isStillToday($0.forecast) ? $0 : nil } }
 
     /// Asks iOS for the location, then reads the weather.
     func allowLocation() async {
@@ -311,11 +326,12 @@ final class BookWeatherModel {
     /// Never shows a permission prompt. Fetches at most every 30 minutes, unless the place moved 5 km.
     /// A call made while another is running reads after it. A cancelled call changes and saves nothing.
     func refresh() async {
-        let limit = isKnown ? nil : Task { [weak self, wait] in
-            guard (try? await wait(.seconds(2))) != nil else { return }
-            self?.isKnown = true
+        if !isKnown, limit == nil {
+            limit = Task { [weak self, wait] in
+                guard (try? await wait(.seconds(2))) != nil else { return }
+                self?.isKnown = true
+            }
         }
-        defer { limit?.cancel() }
         let previous = lastRefresh
         let task = Task {
             await previous?.value
@@ -339,8 +355,7 @@ final class BookWeatherModel {
             return
         }
 
-        let saved = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
-        let kept = saved.flatMap { isStillToday($0.forecast) ? $0 : nil }
+        let saved = saved(), kept = kept(saved)
         if let kept { show(kept) }
         var found: PhonePlace?
         do {

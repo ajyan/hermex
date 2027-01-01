@@ -116,9 +116,16 @@ enum HXMotion {
         reduceMotion ? nil : .linear(duration: arrivalDuration)
     }
 
-    /// What stirs once as a page of the book lands, as long as its air takes to settle.
-    static func landed(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .linear(duration: 1.6)
+    /// The light coming up on the book's opening page (`BookVeil`), which he waits for.
+    static let daylightDuration = 0.7
+
+    static func daylight(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .linear(duration: daylightDuration)
+    }
+
+    /// What stirs once as a page of the book lands, as long as its air takes to settle. `left` is the share still to go.
+    static func landed(reduceMotion: Bool, left: Double = 1) -> Animation? {
+        reduceMotion ? nil : .linear(duration: 1.6 * left)
     }
 
     // MARK: Light

@@ -182,10 +182,65 @@ final class BookEntranceTests: XCTestCase {
     }
 
     func testTheAirKeepsItsPaceUntilTheLightIsUp() {
-        XCTAssertGreaterThan(BookArrival(page: .opening).airHolds, HXMotion.settle)
+        XCTAssertGreaterThan(BookArrival(page: .opening).airHolds, 0.3)
         XCTAssertEqual(BookArrival(page: .opening, hasPlayed: true).airHolds, 0)
         XCTAssertEqual(BookArrival(page: .question).airHolds, 0)
         XCTAssertLessThan(BookArrival(page: .opening).airHolds + BookAirView.settleTime, 2.7)
+    }
+
+    func testTheBookOpensWithoutWaitingForATurn() {
+        var arrival = BookArrival(page: .opening)
+        XCTAssertTrue(arrival.isOpening)
+        XCTAssertLessThan(arrival.settle + HXMotion.daylightDuration, 0.75, "the light is soon up")
+        arrival.hasTurned = true
+        XCTAssertFalse(arrival.isOpening)
+        XCTAssertEqual(arrival.settle, HXMotion.settle)
+        XCTAssertFalse(BookArrival().isOpening, "a view outside the book")
+    }
+
+    func testATurnHoldsWhatStirsOnALanding() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), page = Page()
+        page.isUp = true
+        window.rootViewController = UIHostingController(rootView: LandingView(page: page))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let begun = expectation(description: "begun")
+        begun.assertForOverFulfill = false
+        page.reached = { if (0.1..<0.8).contains($0) { begun.fulfill() } }
+        await fulfillment(of: [begun], timeout: 10)
+        page.isUp = false
+        let held = expectation(description: "held")
+        held.isInverted = true
+        page.reached = { _ in }
+        await fulfillment(of: [held], timeout: 0.2)
+        let count = page.shares.count, share = try XCTUnwrap(page.shares.last)
+        XCTAssertLessThan(share, 1)
+        let still = expectation(description: "still")
+        still.isInverted = true
+        page.reached = { _ in still.fulfill() }
+        await fulfillment(of: [still], timeout: 0.3)
+        XCTAssertEqual(page.shares.count, count)
+
+        // It falls back, and goes on.
+        let done = expectation(description: "done")
+        done.assertForOverFulfill = false
+        page.reached = { if $0 == 1 { done.fulfill() } }
+        page.isUp = true
+        await fulfillment(of: [done], timeout: 10)
+        XCTAssertFalse(page.shares.dropFirst(count).contains { $0 < share - 0.001 }, "not from the start")
+    }
+
+    private struct LandingView: View {
+        let page: Page
+
+        var body: some View {
+            BookLanding { share in
+                let _ = (page.shares.append(share), page.reached(share))
+                Color.clear
+            }
+            .environment(\.bookArrival, BookArrival(page: .us, isUp: page.isUp, hasPlayed: true))
+        }
     }
 
     func testWhatStirsOnALandingEndsWhereItWas() {
@@ -254,6 +309,7 @@ final class BookEntranceTests: XCTestCase {
     @Observable
     final class Page {
         var hasPlayed = false
+        var isUp = false
         @ObservationIgnored var shares: [Double] = []
         @ObservationIgnored var reached: (Double) -> Void = { _ in }
     }

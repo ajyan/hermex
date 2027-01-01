@@ -18,11 +18,12 @@ struct BookBoxSheet: View {
     @State private var path: [String] = []
 
     var body: some View {
+        let room = model.room
         BookLetterStack(path: $path, palette: palette) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(model.room.box, id: \.date) { letter in
-                        Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette, isSecond: model.room.isSecond(letter)) }
+                    ForEach(room.box, id: \.date) { letter in
+                        Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette, isSecond: room.isSecond(letter)) }
                             .buttonStyle(.hxPress(.row))
                     }
                     if model.mayHaveOlderLetters {

@@ -32,7 +32,7 @@ final class BookArtTests: XCTestCase {
         for keepsake in BookKeepsake.allCases {
             let loaded = await BookArt.pictures(of: keepsake)
             let pictures = try XCTUnwrap(loaded, keepsake.rawValue)
-            for picture in [pictures.day, pictures.night] {
+            for picture in [try XCTUnwrap(pictures.day), try XCTUnwrap(pictures.night)] {
                 XCTAssertEqual(picture.size, CGSize(width: 120, height: 120))
                 XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 2, y: 2), width: 120), 0, "nothing round it")
                 XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 56, y: 90), width: 120), 255, keepsake.rawValue)
@@ -44,8 +44,8 @@ final class BookArtTests: XCTestCase {
         for keepsake in BookKeepsake.allCases {
             let loaded = await BookArt.pictures(of: keepsake)
             let twin = try XCTUnwrap(loaded?.twin, keepsake.rawValue)
-            XCTAssertEqual(twin.day.size, CGSize(width: 120, height: 120))
-            XCTAssertNotEqual(twin.day.pngData(), loaded?.day.pngData(), keepsake.rawValue)
+            XCTAssertEqual(twin.day?.size, CGSize(width: 120, height: 120))
+            XCTAssertNotEqual(twin.day?.pngData(), loaded?.day?.pngData(), keepsake.rawValue)
         }
     }
 
@@ -74,11 +74,11 @@ final class BookArtTests: XCTestCase {
         let loadedLand = await BookArt.pictures(.wide, .winterSnow)
         let loadedRoom = await BookArt.roomPictures()
         let land = try XCTUnwrap(loadedLand), room = try XCTUnwrap(loadedRoom)
-        for picture in [land.day, land.night] {
+        for picture in [try XCTUnwrap(land.day), try XCTUnwrap(land.night)] {
             XCTAssertEqual(try alpha(of: picture, at: sky), 0)
             XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 195, y: 540)), 255)
         }
-        for picture in [room.day, room.night] {
+        for picture in [try XCTUnwrap(room.day), try XCTUnwrap(room.night)] {
             XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: 240, y: 150)), 0)
             XCTAssertEqual(try alpha(of: picture, at: sky), 255)
         }
@@ -93,6 +93,37 @@ final class BookArtTests: XCTestCase {
         _ = consume again
         held = nil
         XCTAssertNil(BookArt.heldPictures(.door, .autumn))
+    }
+
+    func testTheHalfAnHourNeedsComesAlone() async throws {
+        XCTAssertEqual([0, 0.3, 1].map { BookHalves(day: $0) }, [.night, .both, .day])
+        let before = BookArt.decodes
+        let loaded = await BookArt.pictures(.far, .spring, .night), night = try XCTUnwrap(loaded)
+        XCTAssertEqual(BookArt.decodes, before + 1)
+        XCTAssertNil(night.day)
+        XCTAssertTrue(BookArt.heldPictures(.far, .spring, .night) === night)
+        XCTAssertNil(BookArt.heldPictures(.far, .spring), "not whole")
+        let whole = await BookArt.pictures(.far, .spring)
+        XCTAssertEqual(BookArt.decodes, before + 2, "only the other")
+        XCTAssertTrue(whole === night, "the scene that shows it stays")
+        XCTAssertNotNil(night.day)
+    }
+
+    func testTwoWhoAskForTheSameSnowShareIt() async {
+        let before = BookArt.decodes
+        async let first = BookArt.dusting(on: .yard)
+        async let second = BookArt.dusting(on: .yard)
+        let both = await [first, second]
+        XCTAssertNotNil(both[0])
+        XCTAssertTrue(both[0] === both[1])
+        XCTAssertEqual(BookArt.decodes, before + 1)
+    }
+
+    func testNothingIsDecodedAtLaunchUnlessTheBookOpens() async throws {
+        let server = try XCTUnwrap(URL(string: "https://launch.test")), before = BookArt.decodes
+        BookStart.launch(for: server, opensOnBook: false)
+        await Task.yield()
+        XCTAssertEqual(BookArt.decodes, before)
     }
 
     func testArtStaysUnder25MB() throws {
@@ -177,7 +208,7 @@ final class BookArtTests: XCTestCase {
     func testTheLandFromFarBackReachesThePicturesFoot() async throws {
         for land in BookLand.allCases {
             let loaded = await BookArt.pictures(.far, land), pictures = try XCTUnwrap(loaded)
-            for picture in [pictures.day, pictures.night] {
+            for picture in [try XCTUnwrap(pictures.day), try XCTUnwrap(pictures.night)] {
                 for x in [1.0, 195, 388] {
                     for y in [180.0, 300, 420, 558] {
                         XCTAssertEqual(try alpha(of: picture, at: CGPoint(x: x, y: y)), 255, "\(land) \(x) \(y)")
@@ -204,8 +235,8 @@ final class BookArtTests: XCTestCase {
 
     private func assertFullSize(_ pictures: BookPictures, _ name: String) {
         for picture in [pictures.day, pictures.night] {
-            XCTAssertEqual(picture.size, BookArt.size, name)
-            XCTAssertEqual(picture.scale, 3, name)
+            XCTAssertEqual(picture?.size, BookArt.size, name)
+            XCTAssertEqual(picture?.scale, 3, name)
         }
     }
 
