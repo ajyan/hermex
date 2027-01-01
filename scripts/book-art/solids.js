@@ -33,17 +33,19 @@ const Solids = (() => {
 
   // The room's own moonlight (`moonlit` in world.js), and the lamp's warm side over it.
   const moonlight = a => [a[0] * 0.36 + 10, a[1] * 0.34 + 8, a[2] * 0.54 + 24];
+  const nearLamp = a => [min(255, a[0] * 0.95 + 14), a[1] * 0.82 + 10, a[2] * 0.58 + 18]; // on what stands close to it
   const lamplight = a => [min(255, a[0] * 0.92 + 14), a[1] * 0.68 + 8, a[2] * 0.5 + 14];
 
 
   // One ray after another over a picture `wide` by `high` pixels. The caller says where each pixel is.
   //   distance(x, y, z)       the solid, standing on y 0; it calls pick() to say which part is nearest
-  //   paint(x, y, z, part)    { ramp: three colors, shift, shine, gloss }, and for a lamp's shade { lit: [edge, middle] }
+  //   paint(x, y, z, part)    { ramp: three colors, shift, shine, gloss, floor: how light its darkest is at night }, and for a lamp's shade { lit: [edge, middle] }
   //   light(x, y, z)          where the light is from there, and how strong: [x, y, z, 0...1]
   //   floor(x, z)             how much of its shadow the floor takes there, 0...1
   //   under(x, z)             the wide soft shadow under a large thing
+  // `fill` is how much of the lamp's light the room throws back onto a thing's far side at night.
   // `sharp` is how hard the edge of a shadow is, `reach` how far one falls.
-  function render({ wide, high, at, distance: D, paint, light, floor, night, spread = 2, under = () => 0, sharp = 9, reach = 2.6 }) {
+  function render({ wide, high, at, distance: D, paint, light, floor, night, spread = 2, under = () => 0, sharp = 9, reach = 2.6, fill = 0 }) {
     const tilt = 0.2, ct = cos(tilt), st = sin(tilt), out = new Uint8ClampedArray(wide * high * 4);
     const near = (x, y, z) => { // how open the place is to the sky: 0 in a corner, 1 in the clear
       return (nx, ny, nz) => { let o = 0, k = 1; for (let i = 1; i <= 5; i++) { const h = 0.05 * i * (1 + i * 0.12); o += (h - D(x + nx * h, y + ny * h, z + nz * h)) * k; k *= 0.72; } return clamp(1 - 1.5 * o); };
@@ -64,10 +66,11 @@ const Solids = (() => {
           let tone = clamp((0.16 + key * 0.68 + sky * 0.16) * mixN(0.52, 1, open) * foots + p.shift);
           // Three tones, with soft steps between them, as the hills and the leaves have.
           tone = mixN(tone, ease(0.12, 0.44, tone) * 0.5 + ease(0.5, 0.92, tone) * 0.5, 0.55);
+          if (night) tone = mixN(tone, 1, p.floor || fill * 0.3);
           const [dark, mid, light3] = p.ramp.map(rgb);
           let c = tone < 0.5 ? blend(dark, mid, tone * 2) : blend(mid, light3, tone * 2 - 1);
           const hx = lx, hy = ly + st, hz = lz + ct, hn = hypot(hx, hy, hz), spec = max(0, (nx * hx + ny * hy + nz * hz) / hn) ** (p.gloss * 2) * p.shine * key;
-          if (night) c = blend(blend(moonlight(c), moonlight(blend(mid, light3, 0.6)), 0.3), lamplight(blend(mid, c, 0.7)), clamp(key * 1.15) * 0.8 * strength);
+          if (night) c = blend(blend(moonlight(c), moonlight(blend(mid, light3, 0.6)), 0.3), (fill ? nearLamp : lamplight)(blend(mid, c, 0.7)), mixN(fill, 1, clamp(key * 1.15)) * 0.8 * strength);
           c = blend(c, night ? [255, 214, 150] : [255, 252, 240], clamp(spec) * (night ? 0.7 * strength : 0.85));
           return [c[0], c[1], c[2], 1];
         }

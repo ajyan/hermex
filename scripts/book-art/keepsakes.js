@@ -2,7 +2,7 @@
 // shadow side, and the dark line where it touches what it stands on. By day the light is the window's, from the
 // upper left; by night it is the lamp's, from the right.
 //
-// keepsake(name, night, pixels) gives RGBA pixels of a square `KEEP.span` units wide, seen a little from above.
+// keepsake(name, night, pixels), or `star2` for the star in its second color, gives RGBA pixels of a square `KEEP.span` units wide, seen a little from above.
 // It stands on y 0, which is `KEEP.foot` of the way down the picture. `solids.js` paints it.
 const KEEP = { names: ['star', 'book', 'flower', 'globe', 'heart', 'moon'], span: 3, foot: 0.86 };
 
@@ -210,6 +210,15 @@ const keepsake = (() => {
     return { ramp: ['#8580B0', '#E8D6B4', '#FFF6DC'], shift: n * 0.26 + fine * 0.08 - 0.05, shine: 0.45, gloss: 30 };
   }
 
+  // Each thing in its second color, for when two of a kind stand side by side: what each color becomes.
+  const SECOND = {
+    star: { '#9A5A22': '#4E6288', '#EDB13F': '#A9BFDC', '#FFE39A': '#F1F6FC' },
+    book: { '#23436E': '#2C5238', '#4C7FB4': '#5E9468', '#A5CDEA': '#B4D9AC' },
+    flower: { '#A83E5C': '#5E4A9A', '#F08AA0': '#A794DE', '#EE7C95': '#9A86D4', '#FFCBD2': '#DCD2FA' },
+    globe: { '#1F4A74': '#8A6A3E', '#7DBBD4': '#EBD3A0', '#4A93BE': '#D9B878', '#B4E2EC': '#FAEBC6' },
+    heart: { '#8C2638': '#2F5F6E', '#D9505A': '#5FA3AE', '#FFA08E': '#BCE3E2' },
+    moon: { '#8580B0': '#5F6FA6', '#E8D6B4': '#B9CBEA', '#FFF6DC': '#F2F7FF' },
+  };
   const SOLIDS = { star: [star, starPaint], book: [book, bookPaint], flower: [flower, flowerPaint], globe: [globe, globePaint], heart: [heart, heartPaint], moon: [moon, moonPaint] };
 
   // How far each solid has to come down to stand on the ground.
@@ -222,11 +231,12 @@ const keepsake = (() => {
     return drops[name] = low;
   }
 
-  return function keepsake(name, night, pixels, spread = 2) {
-    const [solid, paint] = SOLIDS[name], low = drop(name), { span, foot } = KEEP;
+  return function keepsake(called, night, pixels, spread = 2) {
+    const name = called.replace(/2$/, ''), second = name === called ? {} : SECOND[name], [solid, first] = SOLIDS[name];
+    const paint = (...at) => { const p = first(...at); return { ...p, ramp: p.ramp.map(c => second[c] || c) }; }, low = drop(name), { span, foot } = KEEP;
     const L = night ? [0.8, 0.34, 0.5] : [-0.52, 0.66, 0.54], long = hypot(...L), light = [...L.map(v => v / long), 1];
     return render({
-      wide: pixels, high: pixels, night, spread,
+      wide: pixels, high: pixels, night, spread, fill: 0.42,
       at: (i, j) => [(i / pixels - 0.5) * span, (foot - j / pixels) * span],
       distance: (x, y, z) => solid(x, y + low, z), paint: (x, y, z, id) => paint(x, y + low, z, id), light: () => light,
       floor: (x, z) => abs(z) > 1 || abs(x) > 1.5 ? 0 : ease(1.5, 1.05, abs(x)) * ease(0.95, 0.45, z) * ease(-1, -0.6, z),

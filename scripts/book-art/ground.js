@@ -17,7 +17,9 @@ function roll(c,k,n,[x0,x1,y,h,d,tilt],i){const col=k.cover?SNOW[n]:LAND[k.se][n
 const softOval=(c,x,y,a,b,C,col,o)=>{c.save();c.translate(x,y);c.scale(1,b/a);const g=c.createRadialGradient(0,0,0,0,0,a);[1,.8,.35,0].forEach((v,i)=>g.addColorStop(i/3,C(col,o*v)));c.fillStyle=g;c.fillRect(-a,-a,a*2,a*2);c.restore()};
 /// A tuft of grass. In a winter without snow its tips are white with frost.
 function blades(c,k,x,y,h,n,cols,r){for(let i=0;i<n;i++){const u=n>1?i/(n-1)*2-1:0,a=x+u*h*.38,lean=u*h*.42+(r()-.5)*h*.25,t=h*(1-.35*Math.abs(u))*(.75+r()*.45),w=h*.085+.12;c.beginPath();c.moveTo(a-w,y);c.quadraticCurveTo(a+lean*.15-w*.6,y-t*.6,a+lean,y-t);c.quadraticCurveTo(a+lean*.3+w,y-t*.5,a+w,y);c.fillStyle=k.G(cols[(i*2+(r()*2|0))%cols.length]);c.fill();
- if(k.se==='winter'&&!k.cover&&h>1.6){const tip=new Path2D(`M${a+lean*.5} ${y-t*.76}Q${a+lean*.7} ${y-t*.9} ${a+lean} ${y-t}`);c.strokeStyle=k.G('#EEF4FB',.8);c.lineWidth=w*.95;c.stroke(tip)}}}
+ // Frost lies along the upper side of most blades, a third as wide as the blade, and runs out to a point at either end.
+ if(k.se==='winter'&&!k.cover&&h>1.6&&i%3!==2){const s=Math.abs(lean)<h*.06?-1:-Math.sign(lean),at=q=>{const v=1-q,side=s<0?-1:1,m=s<0?[a+lean*.15-w*.6,y-t*.6]:[a+lean*.3+w,y-t*.5],e=a+side*w;return[v*v*e+2*v*q*m[0]+q*q*(a+lean),v*v*y+2*v*q*m[1]+q*q*(y-t)]},p=[.34,.55,.78,1].map(at),d=w*.66*-s;
+  c.beginPath();c.moveTo(...p[0]);c.quadraticCurveTo(p[1][0],p[1][1],...p[2]);c.lineTo(...p[3]);c.lineTo(p[2][0]+d*.5,p[2][1]+w*.3);c.quadraticCurveTo(p[1][0]+d,p[1][1],...p[0]);c.fillStyle=k.G('#F2F6FB',.85);c.fill()}}}
 const GRASS={spring:['#5F9E5A','#7DB56C','#A9CF82'],summer:['#3F7C41','#5C9650','#8DBE66'],autumn:['#8F6B34','#B5873F','#D9B05E'],winter:['#6C6159','#94815C','#BFA676']};
 function flower(c,k,x,y,s,kind,r){const {se,C}=k,lean=(r()-.5)*s*1.4,fy=y-s*(4.2+r()*1.6),fx=x+lean;line(c,`M${x} ${y}Q${x} ${y-s*2.4} ${fx} ${fy}`,s*.34,C('#4F8A4C'));c.beginPath();leafAt(c,x+s*.7,y-s*1.3,s*2,-.7);c.fillStyle=C('#5E9A58');c.fill();
  if(se==='spring'){const f=['#E8607C','#F6C64B','#FFF6F0'][kind%3];c.beginPath();leafAt(c,fx-s*.55,fy-s*.8,s*2.6,-1.85);leafAt(c,fx+s*.55,fy-s*.8,s*2.6,-1.29);c.fillStyle=C(f);c.fill();c.beginPath();leafAt(c,fx,fy-s*.7,s*2.5,-1.57);c.fillStyle=C(asHex(mix(hex(f),[90,30,60],.16)));c.fill()}
@@ -76,9 +78,9 @@ const FRONT=[
  ['M-20 356C70 378 130 368 210 350S340 326 410 346V600H-20Z',344,560,[[-60,210,452,10,60,14],[200,440,486,9,60,-14]]]];
 const FRONTLINE=trail([[301.5,196,10.6],[297,214,11.6],[288,238,12.8],[273,264,14.4],[257,288,16.2],[250,312,17.4],[252,336,18.8],[261,360,20.2],[270,386,22],[272,416,24],[262,452,26.5],[245,492,29.5],[228,530,33],[216,575,37]]);
 /// A pond in the hollow: the sky in it, rushes at its edge, and ice on it in winter.
-function pond(c,k,x,y,w,h){const {C,cover,se,night}=k,ice=se==='winter',r=rng(58),rim=(s,dy=0)=>{const p=[];for(let i=0;i<=28;i++){const a=i%28/28*Math.PI*2,e=s*(1+.08*Math.sin(a*2+1)+.06*Math.sin(a*3+.6)+.03*Math.sin(a*5)),b=Math.sin(a);p.push([x+Math.cos(a)*w*e,y+dy+Math.sign(b)*Math.pow(Math.abs(b),.8)*h*e])}return new Path2D(smooth(p)+'Z')};
- c.fillStyle=k.G(cover?'#A9BBE2':ice?'#7E7F8C':GRASS[se][0],.75);c.fill(rim(1.05,-.5));c.fillStyle=k.G(cover?'#FFFFFF':LAND[se][2][0],.8);c.fill(rim(1.05,.9));
- const sky=night?ice?['#5C66A8','#6E78BA','#8890CC']:['#3A4488','#4C559C','#7A78B4']:ice?['#A9C3DC','#C8DCEA','#E6F0F6']:['#6FA6CC','#9CC8E2','#D2E8F0'];
+function pond(c,k,x,y,w,h){const {C,cover,se,night}=k,ice=se==='winter',r=rng(58),rim=(s,dy=0)=>{const p=[];for(let i=0;i<=28;i++){const a=i%28/28*Math.PI*2,e=s*(1+.1*Math.sin(a*2+1)+.1*Math.sin(a*3+.6)+.05*Math.sin(a*5+2)),b=Math.sin(a);p.push([x+Math.cos(a)*w*e+b*w*.06,y+dy+(b<0?-Math.pow(-b,.9)*h*.78:Math.pow(b,.72)*h*1.22)*e])}return new Path2D(smooth(p)+'Z')};
+ c.fillStyle=k.G(cover?'#A9BBE2':ice?'#6F6A70':GRASS[se][0],.9);c.fill(rim(1.05,-1));c.fillStyle=k.G(cover?'#FFFFFF':LAND[se][2][0],.8);c.fill(rim(1.05,.9));
+ const sky=night?ice?['#5C66A8','#6E78BA','#8890CC']:['#3A4488','#4C559C','#7A78B4']:ice?cover?['#9DB9D6','#BBD1E4','#D9E7F1']:['#8298AE','#9CB0C2','#B9C8D3']:['#6FA6CC','#9CC8E2','#D2E8F0'];
  c.save();c.clip(rim(1));c.fillStyle=lg(c,0,y-h,0,y+h,sky);c.fillRect(x-w*1.2,y-h*1.3,w*2.4,h*2.6);
  c.fillStyle=lg(c,0,y-h,0,y-h*.35,[css(night?[22,26,66]:[52,84,96],.5),css(night?[22,26,66]:[52,84,96],0)]);c.fillRect(x-w*1.2,y-h*1.3,w*2.4,h*1.2);// the bank's shade
  if(ice){for(const[a,b,l,t]of[[-.5,-.1,.5,.05],[-.1,.35,.6,-.04],[.3,-.25,.4,.08],[-.25,.1,.2,-.2]])line(c,`M${x+a*w} ${y+b*h}q${l*w*.5} ${-h*.14} ${l*w} ${t*h*2}`,.55,night?'rgba(206,214,250,.45)':'rgba(255,255,255,.9)');if(cover)for(const[a,b,s]of[[-.72,.3,.34],[.62,.42,.4],[.2,-.72,.3]])softOval(c,x+a*w,y+b*h,w*s,h*.5,C,'#FFFFFF',.95)}
@@ -98,8 +100,10 @@ function shrub(c,k,x,y,s,seed){const {C,se,cover}=k,r=rng(seed);softOval(c,x+s*.
 function fence(c,k){const {C,cover}=k,r=rng(91),at=x=>[x,229-16*Math.sin((x+20)/250*1.9)+(x>150?(x-150)*.03:0)],posts=[];for(let i=0,x=-12;x<236;i++){const q=x/236;posts.push([...at(x),16.5-q*2.2+r()*1.4,(r()-.5)*1.3]);x+=36-q*4+r()*4}
  const wood=['#54463F','#85736A','#B8A698'],rail=(a,b,u0,u1,w)=>{const p=[];for(let i=0;i<=6;i++){const t=-.04+i/6*1.08;p.push([lerp(a[0]+a[3]*u0,b[0]+b[3]*u1,t),lerp(a[1]-a[2]*u0,b[1]-b[2]*u1,t)+Math.sin(t*3.1)*.7+(r()-.5)*.4])}
   const edge=d=>p.map(([x,y],i)=>[x,y+d*(1-.3*Math.abs(i/3-1))]);c.fillStyle=C(wood[0]);c.fill(new Path2D(band(edge(-w),edge(w))));c.fillStyle=C(wood[1]);c.fill(new Path2D(band(edge(-w),edge(w*.35))));c.fillStyle=C(cover?'#FFFFFF':wood[2]);c.fill(new Path2D(band(edge(cover?-w*1.9:-w),edge(-w*.42))))};
- for(const[x,y,h]of posts)softOval(c,x+h*.4,y+.3,h*.6,1.5,C,cover?'#6E86BE':'#2E4030',.5);
- for(let i=0;i<posts.length-1;i++){const[a,b]=[posts[i],posts[i+1]];softOval(c,(a[0]+b[0])/2+4,a[1]+2.2,20,1.5,C,cover?'#8FA3D4':'#2E4030',.3);rail(a,b,.38+r()*.05,.38+r()*.05,1.05);rail(a,b,.76+r()*.05,.76+r()*.05,1)}
+ // Each post's shadow starts at its foot and lies along the ground to the lower right; the rails' run from one to the next.
+ const dusk=cover?'#6E86BE':'#2E4030',cast=(x,y,u)=>[x+.6+u*11,y+.5+u*3.4];c.save();c.filter=`blur(${.35*c.getTransform().a}px)`;
+ for(let i=0;i<posts.length;i++){const[x,y,h]=posts[i],[a,b]=cast(x,y,1);poly(c,lg(c,x,y,a,b,[C(dusk,.5),C(dusk,.12)]),[x-1,y+.5],[x+1.6,y+.3],[a+.6,b-.5],[a-.6,b+.5]);if(i)for(const u of[.4,.78])line(c,`M${cast(posts[i-1][0],posts[i-1][1],u).join(' ')}L${cast(x,y,u).join(' ')}`,1,C(dusk,.34-u*.2))}c.restore();
+ for(let i=0;i<posts.length-1;i++){const[a,b]=[posts[i],posts[i+1]];rail(a,b,.38+r()*.05,.38+r()*.05,1.05);rail(a,b,.76+r()*.05,.76+r()*.05,1)}
  for(const[x,y,h,l]of posts){const w=1.55;c.fillStyle=C(wood[1]);c.fill(new Path2D(`M${x-w} ${y+.8}L${x+l-w*.86} ${y-h+.7}L${x+l+w*.2} ${y-h-.5}L${x+l+w*.9} ${y-h+.9}L${x+w} ${y+.8}Z`));c.fillStyle=C(wood[2]);c.fill(new Path2D(`M${x-w} ${y+.8}L${x+l-w*.86} ${y-h+.7}L${x+l+w*.2} ${y-h-.5}L${x+l-w*.1} ${y-h+1}L${x-w*.3} ${y+.8}Z`));c.fillStyle=C(wood[0]);c.fill(new Path2D(`M${x+w*.45} ${y+.8}L${x+l+w*.45} ${y-h+.6}L${x+l+w*.9} ${y-h+.9}L${x+w} ${y+.8}Z`));
   if(cover){c.fillStyle=C('#FFFFFF');c.beginPath();c.ellipse(x+l,y-h+.2,w*1.35,1.5,0,0,7);c.fill();drifts(c,k,[[x-7,x+8,y+1.6,1.6,2.4]])}else blades(c,k,x+.6,y+1.4,3.6+r()*2,5,GRASS[k.se],r)}}
 
@@ -108,12 +112,14 @@ function wall(c,k){const {C,cover,se}=k,r=rng(36),top=x=>338-(x-288)*.045+Math.s
  for(let row=2;row>=0;row--)for(let x=292+(2-row)*-3+r()*4+row*4;x<398;){const w=8+r()*7,h=5.2+r()*1.6,y=top(x+w/2)+13-row*4.6,m=x+w/2,tone=r(),p=[];for(let i=0;i<=12;i++){const a=i%12/12*Math.PI*2,e=1+((i%12*7+row*3)%5-2)*.022;p.push([m+Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.62)*w*.53*e,y-h/2+Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.68)*h*.54*e])}
    const d=new Path2D(smooth(p)+'Z');c.fillStyle=C('#3E3A4A');c.save();c.translate(.35,.55);c.fill(d);c.restore();c.save();c.clip(d);c.fillStyle=lg(c,m-w*.3,y-h*1.1,m+w*.3,y,[stone[2],stone[1],stone[0]].map(q=>C(asHex(mix(hex(q),tone<.3?[150,128,112]:[120,124,140],.22)))));c.fillRect(x-4,y-h-4,w+8,h+8);for(let i=0;i<5;i++)oval(c,x+r()*w,y-r()*h,.5+r()*.7,.3,C(r()<.5?'#DDD6D0':'#575262',.5));if(!cover&&se!=='winter'&&r()<.3)softOval(c,x+w*.3,y-h*.95,w*.45,h*.42,C,'#6E9A55',.85);c.restore();
    if(row===2)done.push([m,y-h,w]);x+=w+.5}
- if(cover){const a=[],b=[];done.forEach(([x,y,w],i)=>{a.push([x-w*.3,y-2.4-r()*.9],[x+w*.2,y-3.1]);b.push([x-w*.3,y+1.4+r()],[x+w*.3,y+.9+r()])});for(const[dy,f]of[[.9,'#AFC0E4'],[0,'#FFFFFF']]){c.fillStyle=C(f);c.fill(new Path2D(band(a.map(([x,y])=>[x,y+dy]),b.map(([x,y])=>[x,y+dy]))))}drifts(c,k,[[272,424,353.5,5,8]])}
+ if(cover){const a=[],b=[];const[x0,y0,w0]=done[0];a.push([x0-w0*.62,y0+2.2],[x0-w0*.55,y0-.6]);b.push([x0-w0*.62,y0+2.2],[x0-w0*.42,y0+2.8]);done.forEach(([x,y,w],i)=>{a.push([x-w*.25,y-2.2-r()*.9],[x+w*.25,y-2.7-r()*.5]);b.push([x-w*.25,y+1+r()*.6],[x+w*.15,y+1.7+r()*.8],[x+w*.5,y+.2])});for(const[dy,f]of[[.9,'#AFC0E4'],[0,'#FFFFFF']]){c.fillStyle=C(f);c.fill(new Path2D(band(a.map(([x,y])=>[x,y+dy]),b.map(([x,y])=>[x,y+dy]))))}
+  // It has drifted over the lowest stones.
+  bank(c,k,262,470,351.5,6,13,3)}
  else for(let i=0;i<34;i++){const x=284+i*3.4;blades(c,k,x,top(x)+15+r()*1.6,4+r()*4.5,4,GRASS[se],r)}}
 
 /// Calm and sparse, a little larger to the front: a few tufts with flowers or fallen leaves, or stems in the snow.
 function foreground(c,k){const {se,cover,C}=k,r=rng(203),clear=(x,y)=>Math.abs(x-pathAt(y,FRONTLINE)[0])>pathAt(y,FRONTLINE)[1]+5;
- FRONT.forEach(([d,top,bot,rolls],n)=>{hill(c,{...k,whole:null},d,top,bot,2,rolls);c.save();c.clip(new Path2D(d));pathway(c,k,top-10,n?580:372,FRONTLINE);c.restore();if(n){wall(c,k);shrub(c,k,42,392,23,8)}else{fence(c,k);shrub(c,k,344,247,17,7)}
+ FRONT.forEach(([d,top,bot,rolls],n)=>{hill(c,{...k,whole:null},d,top,bot,2,rolls);over(c,d,g=>pathway(g,k,top-10,n?580:372,FRONTLINE));if(n){wall(c,k);shrub(c,k,42,392,23,8)}else{fence(c,k);shrub(c,k,344,247,17,7)}
   for(const[x,y]of[[[44,252],[128,262],[206,246],[352,250],[22,318],[104,330],[182,300],[330,304],[376,336]],[[58,408],[150,396],[332,384],[206,440],[96,476],[368,452],[24,520],[172,530],[330,528]]][n]){const s=(y-200)/360;
    if(cover){if((x+y)%3!==1)continue;c.save();c.translate(x,y);c.scale(.62+s*.5,.62+s*.5);stems(c,k,0,0,12,r);stems(c,k,7,3,8,r);c.restore();continue}
    const near=[];for(let j=0;j<5+r()*3;j++)near.push([x+(r()-.5)*(34+s*30),y+(r()-.5)*(8+s*8)]);near.sort((a,b)=>a[1]-b[1]);
@@ -124,9 +130,10 @@ function foreground(c,k){const {se,cover,C}=k,r=rng(203),clear=(x,y)=>Math.abs(x
 function village(c,k){const {C,se,cover,night}=k,r=rng(4),ground=new Path2D(FAR),shade=(...a)=>{c.save();c.clip(ground);softOval(...a);c.restore()},yy=x=>343-(x>200?(x-200)*.13:x<60?(60-x)*-.05:0);
  // Trees and bushes in groups, each standing on the hill with its shade beside it.
  const bush=(x,y,s,seed)=>{const q=rng(seed);shade(c,x+s*.35,y+.2,s*1.1,s*.2,C,cover?'#7F95CB':'#3E5240',.55);
-  if(se==='winter'){line(c,`M${x} ${y}V${y-s*.5}`,s*.09,C('#7A6E78',.9));const arm=(x,y,a,l,w)=>{if(l<s*.13)return;const ex=x+Math.cos(a)*l,ey=y+Math.sin(a)*l;line(c,`M${x} ${y}Q${x+Math.cos(a)*l*.5+(q()-.5)*l*.2} ${y+Math.sin(a)*l*.5} ${ex} ${ey}`,w,C('#857883',.85));arm(ex,ey,a-.42-q()*.2,l*.68,w*.68);arm(ex,ey,a+.38+q()*.2,l*.66,w*.68)};softOval(c,x,y-s*.75,s*.75,s*.7,C,'#9A8E9C',.42);arm(x,y-s*.3,-1.87,s*.4,s*.06);arm(x,y-s*.35,-1.25,s*.4,s*.06);arm(x,y-s*.45,-1.57,s*.42,s*.06);return}
-  const f=FOLIAGE[se],haze=h=>{const a=mix(hex(h),[214,226,214],.24);return night?css(moonlit(a)):css(a)};line(c,`M${x} ${y}V${y-s*.5}`,s*.13,C('#6B5142',.9));
-  const puffs=[[-.36,-.5,.36],[.36,-.48,.36],[0,-.82,.42],[.02,-.46,.4]];for(const[a,b,w]of puffs)for(const[t,dx,dy,z]of[[1,0,0,1],[2,-.05,-.06,.82],[4,-.12,-.15,.5]]){c.beginPath();const px=x+(a+dx)*s,py=y+(b+dy)*s,R=w*s*z;c.ellipse(px,py,R*.86,R*.78,0,0,7);for(let j=0;j<12;j++){const e=j*.524;plump(c,px+Math.cos(e)*R*.82,py+Math.sin(e)*R*.74,s*.2,e+(q()-.5))}c.fillStyle=haze(f[t]);c.fill()}};
+  if(se==='winter'){line(c,`M${x} ${y}V${y-s*.5}`,s*.09,C('#7A6E78',.9));const arm=(x,y,a,l,w)=>{if(l<s*.085)return;const ex=x+Math.cos(a)*l,ey=y+Math.sin(a)*l;line(c,`M${x} ${y}Q${x+Math.cos(a)*l*.5+(q()-.5)*l*.2} ${y+Math.sin(a)*l*.5} ${ex} ${ey}`,w,C('#857883',.85));arm(ex,ey,a-.42-q()*.2,l*.68,w*.68);arm(ex,ey,a+.38+q()*.2,l*.66,w*.68)};arm(x,y-s*.28,-1.95,s*.4,s*.065);arm(x,y-s*.33,-1.2,s*.4,s*.065);arm(x,y-s*.45,-1.57,s*.44,s*.065);return}
+  // The same leaves as the big tree's, seen through the air between: paler by day, and by night sunk in the hill's own dark.
+  const haze=(h,o=1)=>{const a=mix(hex(h),[206,222,210],.26);return css(night?mix(moonlit(a),moonground(hex(LAND[se][0][1])),.55):a,o)},q2={...k,se:se==='spring'?'summer':se,night:false,C:haze},cols=FOLIAGE[se];
+  line(c,`M${x} ${y}V${y-s*.5}`,s*.13,haze('#6B5142'));c.save();c.translate(x,y);c.scale(s/26,s/26);for(const[a,b,R]of[[-7.5,-14,8.5],[7.5,-13.5,8.5],[0,-21,9.5],[.5,-12.5,8.5]]){c.save();c.translate(a-CROWN.x,b-CROWN.y);clump(c,q2,{x:CROWN.x,y:CROWN.y,R},seed*7+(a|0)+30,cols);c.restore()}c.restore()};
  [[22,8],[52,11],[60,7],[92,9],[101,12],[126,8],[134,10],[168,9],[196,10],[232,12],[241,8],[262,9],[276,12],[285,9],[300,8],[345,11],[374,9],[381,12]].forEach(([x,s],i)=>bush(x,yy(x)-1.2,s,i+3));
  [4,31,66,207,324,353,384].forEach((a,i)=>{const x=a+r()*4,w=11+r()*5,g=6+r()*2,h=7+r()*2,y=yy(x)+1,rf=cover?['#FFFFFF','#D9E0F0']:['#8E8194','#6E647A'],f=i%2?1:-1;shade(c,x+w*.68,y+.3,w*1.25,2.4,C,cover?'#7F95CB':'#3E5240',.7);c.save();c.translate(x+w/2,y);c.scale(f,1);
   poly(c,C('#E2C0AC'),[-w*.7,0],[-w*.7,-h],[-w*.7+g/2,-h-g*.62],[-w*.7+g,-h],[-w*.7+g,0]);poly(c,C('#BF9C94'),[-w*.7+g,0],[-w*.7+g,-h],[w*.7,-h],[w*.7,0]);poly(c,lg(c,0,-h-g*.7,0,-h,rf.map(q=>C(q))),[-w*.7+g/2-.3,-h-g*.74],[w*.7-g*.35,-h-g*.74],[w*.7+.9,-h+.4],[-w*.7+g+.6,-h+.4]);line(c,`M${-w*.7-.8} ${-h+.3}L${-w*.7+g/2} ${-h-g*.72}L${-w*.7+g+.7} ${-h+.3}`,.9,C(rf[0]));
@@ -134,6 +141,11 @@ function village(c,k){const {C,se,cover,night}=k,r=rng(4),ground=new Path2D(FAR)
   // Snow or grass closes over its foot.
   if(cover)faded(c,x-w*.45,x+w*1.5,q=>{q.fillStyle=lg(q,0,y-1.3,0,y+2.6,[C('#FFFFFF'),C('#F6EEF0',0)]);q.fill(new Path2D(smooth([[x-w*.45,y-.2],[x-w*.1,y-1.1],[x+w*.4,y-.4],[x+w*.9,y-1.2],[x+w*1.5,y-.2]])+`V${y+3}H${x-w*.45}Z`))},.2);
   else for(let j=0;j<11;j++)blades(c,k,x-w*.25+j*w*.15,y+.7,1.5+r()*1.1,3,se==='winter'?['#A89D8A','#BDB5A4']:LAND[se][0].slice(1).concat(GRASS[se][1]),r)})}
+
+/// Snow that has closed over the foot of something: whole, so that nothing shows through, and gone into the ground below
+/// it and at either end.
+function bank(c,k,x0,x1,y,h,d,seed){const a=[],n=22,wide=x1-x0;for(let i=0;i<=n;i++){const u=i/n;a.push([x0+wide*u,y-h*(.45+.55*Math.sin(Math.PI*u))*(.84+.16*Math.sin(u*11+seed)+.1*Math.sin(u*23+seed*2))])}
+ faded(c,x0,x1,g=>{g.fillStyle=lg(g,0,y-h,0,y+d,[k.C('#FFFFFF'),k.C('#FFFFFF'),k.C('#FFFFFF',.5),k.C('#FFFFFF',0)]);g.fill(new Path2D(smooth(a)+`V${y+d}H${x0}Z`))},.16)}
 
 /// A pine in layers: each ring of boughs droops from the trunk and lies over the ring below it.
 function pine(c,k,x,y,h,seed){const {C,cover}=k,r=rng(seed*31+7),G=['#1E3D35','#2B5145','#3B6A58','#548D73','#7FB093'],lean=(r()-.5)*.03;
@@ -164,10 +176,18 @@ function pine(c,k,x,y,h,seed){const {C,cover}=k,r=rng(seed*31+7),G=['#1E3D35','#
  if(cover)c.restore();
  // The tip: a soft shoot that the last boughs hide the foot of.
  const tx=cx(0),q=h*.012;c.fillStyle=C(G[3]);c.fill(new Path2D(`M${tx-q} ${top+h*.07}Q${tx-q*.5} ${top+h*.03} ${tx+q*.2} ${top}Q${tx+q} ${top+h*.035} ${tx+q*1.1} ${top+h*.07}Z`));for(const s of[-1,1]){c.beginPath();leafAt(c,tx+s*q*1.1,top+h*.05,h*.05,s>0?.95:2.19);c.fillStyle=C(G[s>0?2:3]);c.fill()}
- if(cover){c.fillStyle=C('#FFFFFF');c.fill(new Path2D(`M${tx-q*.9} ${top+h*.045}Q${tx-q*.6} ${top+h*.012} ${tx+q*.2} ${top-h*.003}Q${tx+q*.7} ${top+h*.02} ${tx+q*.6} ${top+h*.036}Q${tx} ${top+h*.03} ${tx-q*.9} ${top+h*.045}Z`));drifts(c,k,[[x-h*.33,x+h*.35,y+h*.004,h*.03,h*.09]])}
+ if(cover){c.fillStyle=C('#FFFFFF');c.fill(new Path2D(`M${tx-q*.9} ${top+h*.045}Q${tx-q*.6} ${top+h*.012} ${tx+q*.2} ${top-h*.003}Q${tx+q*.7} ${top+h*.02} ${tx+q*.6} ${top+h*.036}Q${tx} ${top+h*.03} ${tx-q*.9} ${top+h*.045}Z`));bank(c,k,x-h*.42,x+h*.45,y+h*.006,h*.038,h*.085,seed)}
  else for(let i=0;i<9;i++)blades(c,k,x+(i-4)*h*.035,y+h*.02+r()*h*.012,h*(.045+r()*.03),4,GRASS[k.se],r)}
 
-/// What falls out of the lit windows and the door, over the grass and the path.
-function windowlight(c,k){c.save();c.clip(new Path2D(MID));c.filter=`blur(${2.2*c.getTransform().a}px)`;
- for(const[x,w,to,o]of[[150.5,15,426,.55],[171.5,15,427,.55],[203.5,20,432,.62],[246,11,440,.8]]){c.fillStyle=lg(c,0,402,0,to,[css([232,160,86],o),css([206,126,78],o*.5),css([170,100,90],0)]);c.fill(new Path2D(`M${x-w*.5} 401L${x-w*.95} ${to}H${x+w*1.25}L${x+w*.5} 401Z`))}
+/// What falls out of the lit windows and the door onto the ground: each pane's own patch, low and wide because the ground
+/// is seen at a slant, sharp and bright by the wall and lost a little way out. The shrubs under the sill catch some.
+function windowlight(c,k){const warm=(o,f=1)=>css([236*f,156*f,80*f],o),ground=new Path2D(MID);c.save();c.clip(ground);c.globalCompositeOperation='screen';
+ const soft=(b,f)=>{c.save();c.filter=`blur(${b*c.getTransform().a}px)`;f();c.restore()};
+ for(const[x,w]of[[150.5,30],[171.5,30],[206.7,40]])soft(1.6,()=>softOval(c,x,397.5,w*.62,5.5,(_,o)=>warm(o),0,.34));
+ // [left, right] of each window, and how far its light reaches. Its two rows of panes land one beyond the other.
+ for(const[l,r,far]of[[142.6,158.4,15],[163.6,179.4,15],[196.2,217.2,19]])soft(.8,()=>{const m=(l+r)/2,top=399.2,at=(x,v)=>[m+(x-m)*(1+v*.34)+v*7,top+v*far];
+  for(const[v0,v1]of[[0,.42],[.5,1]])for(const[a,b]of[[l,m-.7],[m+.7,r]])poly(c,lg(c,0,top,0,top+far,[warm(.62),warm(.3),warm(0)]),at(a,v0),at(b,v0),at(b,v1),at(a,v1))});
+ // The door's lies over the steps and down the first bend of the path.
+ soft(.8,()=>{const p=PATHLINE().filter(q=>q[1]>=405&&q[1]<=437),e=(u,i)=>{const[x,y,h]=p[i];return[x+u*h*.8,y]};if(p.length>2){c.fillStyle=lg(c,0,404,0,437,[warm(.6),warm(.26),warm(0)]);c.fill(new Path2D(band(p.map((q,i)=>e(-1,i)),p.map((q,i)=>e(1,i)))))}
+  poly(c,warm(.3),[238,399],[253,399],[255,405],[236,405])});
  c.restore()}

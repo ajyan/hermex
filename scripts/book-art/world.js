@@ -9,7 +9,9 @@ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),lerp=(a,b,t)=>a+(b-a)*t,sm=t=>{t=M
 const moonlit=a=>[a[0]*.36+10,a[1]*.34+8,a[2]*.54+24];
 // The ground by moonlight: its own brightness, in blue, so that green and brown grass don't turn to mud.
 const moonground=a=>{const l=a[0]*.3+a[1]*.59+a[2]*.11;return mix(moonlit(a),[l*.27+10,l*.36+14,l*.6+36],.72)};
-const ink=night=>(h,o=1)=>css(night?moonlit(hex(h)):hex(h),o);
+// Snow by moonlight: toward the blue of the other lands' ground, and still the lightest of them.
+const snowlit=a=>{const l=a[0]*.3+a[1]*.59+a[2]*.11,s=Math.max(0,Math.min(1,(Math.min(...a)-130)/60));return mix(moonlit(a),[l*.31+14,l*.385+14,l*.6+28],.72*s)};
+const ink=(night,cover)=>(h,o=1)=>css(night?(cover?snowlit:moonlit)(hex(h)):hex(h),o);
 const lg=(c,x0,y0,x1,y1,st)=>{const g=c.createLinearGradient(x0,y0,x1,y1);st.forEach((s,i)=>g.addColorStop(i/(st.length-1),s));return g};
 const glow=(c,x,y,r,rgb,a=1)=>{const g=c.createRadialGradient(x,y,0,x,y,r);[.62,.22,.06,0].forEach((v,i)=>g.addColorStop(i/3,css(rgb,v*a)));c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)};
 const poly=(c,f,...p)=>{c.fillStyle=f;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
@@ -32,15 +34,19 @@ const PATHWAY='M246 400C250 420 214 428 218 450S262 484 236 580';
 // and no roll crosses it (`k.whole`).
 const LEFT=['M-20 338C60 320 130 326 200 344S350 380 400 352H402V900H-20Z','M-20 396C70 374 170 382 250 408S350 446 400 418H402V900H-20Z','M-20 470C60 450 170 462 230 482S320 506 400 476H402V900H-20Z'];
 
-const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-14,133,1.32],door:[128,262,1.56],lights:[108,262,1.95]};
+const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-14,133,1.32],door:[138,262,1.56],lights:[108,262,1.95]};
+/// A clip for what runs on over the crest of a rise: it starts a little above the crest, so that no line of it shows through.
+const raised=d=>{const p=new Path2D();p.addPath(new Path2D(d),new DOMMatrix([1,0,0,1,0,-1.4]));return p};
+/// Paints within it as one piece. Clipped one by one, each layer would leave a little of the last along the edge.
+function over(c,d,paint){const o=cv(c.canvas.width,c.canvas.height),g=o.getContext('2d');g.setTransform(c.getTransform());g.lineCap=g.lineJoin='round';paint(g);c.save();c.clip(raised(d));c.setTransform(1,0,0,1,0,0);c.drawImage(o,0,0);c.restore()}
 const cache=new Map();
 function land(se,cover,night,cam,lit){const key=[se,cover,night,cam,lit].join();if(cache.has(key))return cache.get(key);if(cache.size>26)cache.delete(cache.keys().next().value);
- const o=cv(W*Q,H*Q),c=o.getContext('2d'),[x,y,z]=CAM[cam],k={se,cover,night,C:ink(night),G:night&&!cover?(h,o=1)=>css(moonground(hex(h)),o):ink(night)};c.scale(Q*z,Q*z);c.translate(-x,-y);c.lineCap=c.lineJoin='round';
+ const o=cv(W*Q,H*Q),c=o.getContext('2d'),[x,y,z]=CAM[cam],k={se,cover,night,C:ink(night,cover),G:night&&!cover?(h,o=1)=>css(moonground(hex(h)),o):ink(night,cover)};c.scale(Q*z,Q*z);c.translate(-x,-y);c.lineCap=c.lineJoin='round';
  if(cam==='far'){leftward(c,{...k,whole:q=>q[1]<=400});k.whole=q=>q[0]>=-20}
  const seen=k.path=cam!=='yard';hill(c,k,FAR,320,420,0);village(c,k);hill(c,k,MID,368,560,1);
  if(seen){c.save();c.clip(new Path2D(MID));pathway(c,k,399,480);c.restore()}
- meadow(c,k,1,408,466);if(seen&&night)windowlight(c,k);tree(c,k);pine(c,k,304,398,58,5);pine(c,k,338,404,112,2);pine(c,k,368,414,78,3);if(seen)house(c,k,214,398,1.05,lit);
- const near=cam==='far'?NEAR.replace('V640','V900'):NEAR;hill(c,k,near,456,580,2);if(seen){c.save();c.clip(new Path2D(near));pathway(c,k,466,640);c.restore()}meadow(c,k,2,478,620);pine(c,k,14,496,96,7);if(cam==='far'){c.setTransform(Q,0,0,Q,0,0);foreground(c,k)}cache.set(key,o);return o}
+ meadow(c,k,1,408,466);tree(c,k);pine(c,k,304,398,58,5);pine(c,k,338,404,112,2);pine(c,k,368,414,78,3);if(seen)house(c,k,214,398,1.05,lit);if(seen&&night)windowlight(c,k);
+ const near=cam==='far'?NEAR.replace('V640','V900'):NEAR;hill(c,k,near,456,580,2);if(seen){over(c,near,g=>pathway(g,k,466,640))}meadow(c,k,2,478,620);pine(c,k,14,496,96,7);if(cam==='far'){c.setTransform(Q,0,0,Q,0,0);foreground(c,k)}cache.set(key,o);return o}
 
 // Open land to the left of the tree, with pines across the hollow and no one's house.
 function leftward(c,k){c.save();c.translate(-420,0);hill(c,k,LEFT[0],320,420,0);for(const[x,y,h,s]of[[96,342,26,11],[112,344,34,12],[131,345,24,13],[262,372,20,14],[274,375,27,15]])pine(c,k,x,y,h,s);
@@ -70,7 +76,7 @@ function outdoors(c,w,h,s,cam='wide'){const L=light(s.se,s.h),k=w/W,Hh=h/k,o=s.c
  const N=land(s.se,s.cover,true,cam,s.lit),D=land(s.se,s.cover,false,cam,s.lit);c.drawImage(N,0,0,W,H);c.globalAlpha=L.day;c.drawImage(D,0,0,W,H);c.globalAlpha=1;
  c.save();c.scale(z,z);c.translate(-cx,-cy);
  if(L.gold>.1){c.globalCompositeOperation='soft-light';const ga=L.gold*.5*(1-o*.6);c.fillStyle=lg(c,0,180,0,350,[css([255,170,110],0),css([255,170,110],ga)]);c.fillRect(-20,180,440,500);c.globalCompositeOperation='source-over'}
- if(dark>.25&&cam!=='yard'){c.globalCompositeOperation='screen';const a=Math.min(1,dark*1.15)*.75,lit=s.lit||[1,1,1,1,1];LIGHTS.forEach((v,i)=>lit[i]&&glow(c,214+(v[0]+v[2]/2)*1.05,398+(v[1]+v[3]/2)*1.05,42,[255,176,92],a));if(lit[4])glow(c,262,371,30,[255,200,120],a);c.globalCompositeOperation='source-over'}
+ if(dark>.25&&cam!=='yard'){c.globalCompositeOperation='screen';const a=Math.min(1,dark*1.15)*.75,lit=s.lit||[1,1,1,1,1];LIGHTS.forEach((v,i)=>lit[i]&&glow(c,214+(v[0]+v[2]/2)*1.05,398+(v[1]+v[3]/2)*1.05,42,[255,176,92],a));if(lit[4])glow(c,...porchLight(),30,[255,200,120],a);c.globalCompositeOperation='source-over'}
  if(s.rain>.2)[[214,452,26],[252,486,34],[150,440,22],[312,448,28]].forEach(([x,y,q])=>{oval(c,x,y,q,q*.17,css(mix(sky[2],[255,255,255],.12),s.rain*.75));line(c,`M${x-q*.5} ${y}h${q*.7}`,.9,`rgba(255,255,255,${s.rain*.5})`)});
  if(o>.4){c.globalCompositeOperation='multiply';c.fillStyle=css([120,132,166],(o-.4)*(.38+(s.storm||0)*.55));c.fillRect(-20,-20,440,660);c.globalCompositeOperation='source-over'}
  if(s.feet)footprints(c,s,dark);

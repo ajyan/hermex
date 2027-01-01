@@ -181,7 +181,7 @@ function clump(c,k,q,seed,cols,back){const r=rng(seed),{x,y,R}=q,layers=cols.map
  layers.forEach((l,i)=>{c.beginPath();l.forEach(z=>!bloom?plump(c,...z):i<5?petal(c,...z):blossom(c,...z));c.fillStyle=leafTone(k,cols,i);c.fill()});
  if(bloom){c.beginPath();layers[5].forEach(([x,y,l])=>{c.moveTo(x+l*.13,y);c.arc(x,y,l*.13,0,7)});c.fillStyle=k.C('#D9688C');c.fill()}}
 // Moonlight catches the tops of the masses, so the crown keeps its shape at night.
-const leafTone=(k,cols,i)=>k.night?css(mix(mix(moonlit(hex(cols[i])),moonground(hex(cols[i])),k.se==='spring'?.2:.5),[112,122,168],[0,0,.06,.14,.24,.38][i])):k.C(cols[i]);
+const leafTone=(k,cols,i)=>k.night?css(mix(mix(moonlit(hex(cols[i])),moonground(hex(cols[i])),k.se==='summer'?.5:.2),k.se==='autumn'?[150,104,112]:[112,122,168],[0,0,.06,.14,.24,.38][i])):k.C(cols[i]);
 const blossom=(c,x,y,l,a)=>{for(let j=0;j<5;j++){const e=a+j*1.2566;petal(c,x+Math.cos(e)*l*.42,y+Math.sin(e)*l*.42,l*.72,e)}};
 const petal=(c,x,y,l,a)=>{const s=Math.sin(a),k=Math.cos(a),q=l*.62;c.moveTo(x-k*l*.5,y-s*l*.5);c.bezierCurveTo(x-s*q-k*l*.2,y+k*q-s*l*.2,x-s*q*.8+k*l*.5,y+k*q*.8+s*l*.5,x+k*l*.44,y+s*l*.44);c.bezierCurveTo(x+s*q*.8+k*l*.5,y-k*q*.8+s*l*.5,x+s*q-k*l*.2,y-k*q-s*l*.2,x-k*l*.5,y-s*l*.5)};
 const plump=(c,x,y,l,a)=>{const s=Math.sin(a),k=Math.cos(a),q=l*.46;c.moveTo(x-k*l*.5,y-s*l*.5);c.quadraticCurveTo(x-s*q-k*l*.08,y+k*q-s*l*.08,x+k*l*.5,y+s*l*.5);c.quadraticCurveTo(x+s*q-k*l*.08,y-k*q-s*l*.08,x-k*l*.5,y-s*l*.5)};
