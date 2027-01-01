@@ -53,12 +53,16 @@ struct BookSky {
         guard dark > 0.35, air.cloud < 0.8 else { return }
         var random = BookRandom(seed: 12)
         let strength = (dark - 0.35) * 1.5 * (1 - air.cloud)
+        var drawn: [CGPoint] = []
         for _ in 0..<46 {
             let center = CGPoint(x: random.next() * BookArt.size.width, y: 20 + random.next() * 250)
             let glow = 5 + random.next() * 7
             let size = 0.45 + (random.next() + random.next()) * 0.3, radii = CGSize(width: size, height: size)
             // None shines through the moon, or among the twigs, where it would pass for a lantern.
             guard hypot(center.x - sunOrMoon.x, center.y - sunOrMoon.y) > 30, !Self.isInCrown(center, of: scene) else { continue }
+            // Two close together would be a pair of eyes.
+            guard drawn.allSatisfy({ hypot($0.x - center.x, $0.y - center.y) > 12 }) else { continue }
+            drawn.append(center)
             context.fillGlow(at: center, radius: glow, BookTint(255, 236, 200), strength * 0.6)
             context.fillOval(at: center, radii: radii, BookTint(255, 246, 220), strength)
         }
@@ -99,7 +103,7 @@ struct BookSky {
         var seas = context
         seas.clip(to: Path(ellipseIn: CGRect(x: center.x - 27, y: center.y - 27, width: 54, height: 54)))
         seas.translateBy(x: center.x, y: center.y)
-        seas.addFilter(.blur(radius: 2))
+        seas.addFilter(.blur(radius: 4))
         seas.fill(Self.seas, with: .color(BookTint(206, 164, 116).color(0.24)))
     }
 
