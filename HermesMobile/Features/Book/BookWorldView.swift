@@ -283,6 +283,7 @@ private struct BookStillView: View, Equatable {
         let hanging = hung.enumerated().map { index, lantern in
             (lantern, spots[lantern.spot % spots.count], lit(index, of: hung.count, isTodays: lantern.kind == .today))
         }
+        for (lantern, spot, lit) in hanging { lantern.drawShade(in: context, from: spot, on: land, lit: lit, dark: dark) }
         for (lantern, spot, lit) in hanging { lantern.drawGlow(in: context, from: spot, lit: lit, dark: dark) }
         for (lantern, spot, lit) in hanging { lantern.draw(in: context, from: spot, on: land, lit: lit, dark: dark) }
     }

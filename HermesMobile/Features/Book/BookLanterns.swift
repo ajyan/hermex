@@ -53,6 +53,21 @@ struct BookLantern: Equatable {
         context.fillGlow(at: CGPoint(x: point.x, y: point.y + 5 * size), radius: glowRadius, tint, (0.3 + dark * 0.7) * lit)
     }
 
+    /// By day a flame barely shows on a bright crown, so the leaves behind today's lantern lie in shade. Under every lantern,
+    /// like the glow.
+    func drawShade(in context: GraphicsContext, from point: CGPoint, on land: BookLand, lit: Double, dark: Double) {
+        guard kind == .today, !(land.isInLeaf && BookArt.clearLanternSpots.contains(spot)) else { return }
+        let deep: BookTint
+        switch land {
+        case .winterBare, .winterSnow: return
+        case .spring: deep = BookTint(150, 72, 108)
+        case .summer: deep = BookTint(20, 66, 48)
+        case .autumn: deep = BookTint(112, 42, 20)
+        }
+        let center = CGPoint(x: point.x, y: point.y + 5 * size)
+        for radius in [14.0, 11] { context.fillGlow(at: center, radius: radius, deep, 0.85 * (1 - dark) * lit) }
+    }
+
     /// Draws it hanging from `point`, in the whole scene's points.
     /// - Parameters:
     ///   - lit: how brightly it burns, 0 to 1.
@@ -62,7 +77,7 @@ struct BookLantern: Equatable {
         var hanging = context
         hanging.translateBy(x: point.x, y: point.y)
         hanging.scaleBy(x: size, y: size)
-        let iron = seen(BookTint(74, 50, 40))
+        let iron = seen(kind == .today ? BookTint(44, 28, 26) : BookTint(74, 50, 40))
         var string = Path()
         // Its loop goes round the twig. Below the crown's edge, the cord comes down out of the leaves.
         let isClear = BookArt.clearLanternSpots.contains(spot)
@@ -71,12 +86,22 @@ struct BookLantern: Equatable {
         hanging.stroke(string, with: .color(iron.color()), lineWidth: 0.6)
         // The glass, warm at its heart and deeper at its edge.
         let unlit = (heart: BookTint(150, 116, 86), edge: BookTint(110, 78, 56))
-        let fire = kind == .month ? (heart: BookTint(255, 226, 150), edge: BookTint(226, 112, 44)) : (heart: BookTint(255, 240, 190), edge: BookTint(240, 168, 72))
+        let fire: (heart: BookTint, edge: BookTint)
+        switch kind {
+        case .day: fire = (BookTint(255, 240, 190), BookTint(240, 168, 72))
+        case .month: fire = (BookTint(255, 226, 150), BookTint(226, 112, 44))
+        case .today: fire = (BookTint(255, 249, 212), BookTint(255, 190, 84))
+        }
         hanging.fill(Self.glass, with: .radialGradient(
             Gradient(colors: [unlit.heart.mixed(with: fire.heart, lit).color(), unlit.heart.mixed(with: fire.heart, lit).color(), unlit.edge.mixed(with: fire.edge, lit).color()]),
             center: CGPoint(x: 0, y: 5.5), startRadius: 0, endRadius: 3
         ))
-        hanging.stroke(Self.ribs, with: .color(iron.color(0.8)), lineWidth: 0.3)
+        if kind == .today {
+            // A dark frame round a bright rim, so that its outline holds on any crown.
+            hanging.stroke(Self.glass, with: .color(iron.color()), lineWidth: 0.9)
+            hanging.stroke(Self.glass, with: .color(unlit.edge.mixed(with: BookTint(255, 246, 206), lit).color()), lineWidth: 0.35)
+        }
+        hanging.stroke(Self.ribs, with: .color(iron.color(kind == .today ? 0.5 : 0.8)), lineWidth: 0.3)
         hanging.fill(Self.cap, with: .color(iron.color()))
         hanging.fill(Self.foot, with: .color(iron.color()))
         if spot.isMultiple(of: 3), kind != .today, !isClear { drawLeaves(in: hanging, on: land, seen) }
