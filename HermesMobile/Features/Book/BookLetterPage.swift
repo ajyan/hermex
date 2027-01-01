@@ -26,7 +26,7 @@ struct BookLetterPage: View {
             tapPicture: { showsRoom = true }
         ) { moment, isStirring in
             BookRoomPicture(
-                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                room: room, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring,
                 arriving: model.arrivingLetter, arrived: model.letterArrived
             )
             .accessibilityElement(children: .ignore)

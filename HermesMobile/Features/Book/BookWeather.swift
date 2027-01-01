@@ -245,15 +245,26 @@ final class BookWeatherModel {
     private(set) var state = State.none
     /// Location was never asked for. The page offers one button, which calls `allowLocation()`.
     private(set) var needsPermission = false
+    /// The first answer is in, whatever it is, or he has waited long enough for it. The scene shows once this is true.
+    private(set) var isKnown = false
     private(set) var attribution = BookAttribution.appleWeather
     /// Which half of the earth the forecast is for, so its season is right. Northern until a place is known.
     private(set) var hemisphere = BookLand.Hemisphere.northern
+
+    var outlook: BookOutlook {
+        let forecast: BookForecast? = switch state {
+        case .none: nil
+        case .live(let forecast), .old(let forecast): forecast
+        }
+        return BookOutlook(isKnown: isKnown, forecast: forecast?.fetchedAt)
+    }
 
     private let key: String
     private let forecaster: any BookForecasting
     private let location: any PhoneLocating
     private let defaults: UserDefaults
     private let now: () -> Date
+    private let wait: (Duration) async throws -> Void
     private var lastRefresh: Task<Void, Never>?
 
     private struct Saved: Codable {
@@ -279,8 +290,10 @@ final class BookWeatherModel {
         forecaster: (any BookForecasting)? = nil,
         location: (any PhoneLocating)? = nil,
         defaults: UserDefaults = .standard,
-        now: @escaping () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() },
+        wait: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
+        self.wait = wait
         key = Self.savedKey(for: server)
         self.forecaster = forecaster ?? WeatherKitForecaster()
         self.location = location ?? PhoneLocation()
@@ -298,6 +311,11 @@ final class BookWeatherModel {
     /// Never shows a permission prompt. Fetches at most every 30 minutes, unless the place moved 5 km.
     /// A call made while another is running reads after it. A cancelled call changes and saves nothing.
     func refresh() async {
+        let limit = isKnown ? nil : Task { [weak self, wait] in
+            guard (try? await wait(.seconds(2))) != nil else { return }
+            self?.isKnown = true
+        }
+        defer { limit?.cancel() }
         let previous = lastRefresh
         let task = Task {
             await previous?.value
@@ -309,6 +327,7 @@ final class BookWeatherModel {
         } onCancel: {
             task.cancel()
         }
+        if !Task.isCancelled { isKnown = true }
     }
 
     private func read() async {
@@ -362,6 +381,7 @@ final class BookWeatherModel {
         // A negative age means the clock moved back, so nothing says how old this is.
         let isFresh = age >= 0 && age <= 2 * 3600 && saved.forecast.isFetched(onTheDayOf: now())
         state = isFresh ? .live(saved.forecast) : .old(saved.forecast)
+        isKnown = true
     }
 
     private func age(of forecast: BookForecast) -> TimeInterval {

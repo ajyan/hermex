@@ -36,7 +36,7 @@ struct BookPages {
         startingHour = BookSample.launch?.startingHour
         #endif
         return BookOpeningPage(
-            weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, time: Self.time, startingHour: startingHour,
+            weather: weather, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, time: Self.time, startingHour: startingHour,
             openMenu: openMenu, openToday: { model.hasPages ? turn(1) : openBrief() },
             oneLine: model.hasPages ? { model.oneLineMode = true } : nil
         )

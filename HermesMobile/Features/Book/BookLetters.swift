@@ -210,9 +210,13 @@ extension BookModel {
     /// There is a room to open: the Mac has one, and nothing is paused.
     var hasRoom: Bool { !isHerPaused && book?.room != nil }
 
+    /// A new object comes into her room, or did while this page was up. The mobile rests.
+    var hasNewObject: Bool { arrivingLetter != nil || hasLandedObject }
+
     /// The new object has made its entrance.
     func letterArrived() {
         arrivingLetter = nil
+        hasLandedObject = true
         // That was the page's entrance for the day.
         entered(.letter)
     }

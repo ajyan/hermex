@@ -12,7 +12,7 @@ struct BookOneLinePage: View {
 
     var body: some View {
         BookNowPage(
-            weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: true, time: time,
+            weather: weather, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, showsTemperature: true, time: time,
             openMenu: openMenu
         ) { moment in
             VStack(spacing: HXSpace.sm) {

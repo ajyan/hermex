@@ -401,6 +401,34 @@ final class BookWeatherTests: XCTestCase {
         return task
     }
 
+    // MARK: When the scene may show
+
+    func testTheSceneWaitsForTheFirstAnswerWhateverItIs() async {
+        let answered = model()
+        XCTAssertEqual(answered.outlook, BookOutlook(isKnown: false, forecast: nil))
+        await answered.refresh()
+        XCTAssertEqual(answered.outlook, BookOutlook(isKnown: true, forecast: clock))
+        defaults.removeObject(forKey: BookWeatherModel.savedKey(for: server))
+        forecaster.failure = URLError(.notConnectedToInternet)
+        let failed = model()
+        await failed.refresh()
+        XCTAssertEqual(failed.outlook, BookOutlook(isKnown: true, forecast: nil))
+    }
+
+    func testTheSceneDoesNotWaitForeverForTheWeather() async {
+        let waited = expectation(description: "waited")
+        let model = BookWeatherModel(
+            server: server, forecaster: SlowForecaster(), location: location, defaults: defaults, now: { [unowned self] in clock },
+            wait: { _ in waited.fulfill() }
+        )
+        let refresh = Task { await model.refresh() }
+        await fulfillment(of: [waited], timeout: 5)
+        for _ in 0..<20 where !model.isKnown { await Task.yield() }
+        XCTAssertEqual(model.outlook, BookOutlook(isKnown: true, forecast: nil))
+        refresh.cancel()
+        await refresh.value
+    }
+
     /// A refresh that has been called, though not necessarily finished.
     private func startedRefresh(_ model: BookWeatherModel) async -> Task<Void, Never> {
         let started = expectation(description: "called")
@@ -415,7 +443,7 @@ final class BookWeatherTests: XCTestCase {
     private func model(_ server: URL? = nil) -> BookWeatherModel {
         BookWeatherModel(
             server: server ?? self.server, forecaster: forecaster, location: location,
-            defaults: defaults, now: { [unowned self] in clock }
+            defaults: defaults, now: { [unowned self] in clock }, wait: { _ in throw CancellationError() }
         )
     }
 
@@ -492,4 +520,12 @@ private final class FakeBookLocation: PhoneLocating {
         if let failure { throw failure }
         return PhonePlace(name: nil, latitude: latitude, longitude: 139, accuracyMeters: 50)
     }
+}
+
+private struct SlowForecaster: BookForecasting {
+    func today(at place: PhonePlace) async throws -> BookForecast {
+        try await Task.sleep(for: .seconds(60))
+        throw CancellationError()
+    }
+    func attribution() async throws -> BookAttribution { throw CancellationError() }
 }

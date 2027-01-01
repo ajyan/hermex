@@ -10,6 +10,18 @@ struct BookMoment {
     var isDay: Bool { light.isDay }
 }
 
+/// What the pages' pictures need to know of the weather: whether it is known, and which forecast they show.
+struct BookOutlook: Equatable {
+    /// A picture outside the book waits for nothing.
+    var isKnown = true
+    /// When the forecast was fetched.
+    var forecast: Date?
+}
+
+extension EnvironmentValues {
+    @Entry var bookOutlook = BookOutlook()
+}
+
 /// What is over a page's picture, where that isn't the menu and the date.
 struct BookPageTop {
     /// In the date's place.
@@ -101,6 +113,7 @@ struct BookNowPage<Picture: View, Words: View>: View {
             words(moment)
                 .padding(.horizontal, BookPageParts.gutter)
         }
+        .environment(\.bookOutlook, weather.outlook)
         .accessibilityElement(children: .contain)
         .task(id: arrival.isUp) {
             // While the page turns, nothing on it changes.

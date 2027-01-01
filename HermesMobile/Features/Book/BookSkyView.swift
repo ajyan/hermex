@@ -30,19 +30,20 @@ struct BookSky {
     }
 
     /// The sun and moon are only in `wide` and `yard`: the closer scenes look below them, and `far` has no room.
-    /// - Parameter sun: how far the sun or moon has come out.
+    /// - Parameter sun: how much of `BookEntrance.sun` has been.
     func drawContents(in context: GraphicsContext, scene: BookScene, sun: Double = 1) {
         drawStars(in: context)
+        let glow = BookEntrance.sunGlow(sun)
         if scene == .wide || scene == .yard { drawSunOrMoon(in: context, out: sun) }
         drawClouds(in: context)
         if scene == .wide || scene == .yard, !light.isSunUp, air.cloud <= 0.55 {
             // Its light on the clouds that pass before it.
-            context.fillGlow(at: sunOrMoon, radius: 58, BookTint(255, 232, 196), 0.55 * sun)
+            context.fillGlow(at: sunOrMoon, radius: 58, BookTint(255, 232, 196), 0.55 * glow)
         }
         if scene == .wide, air.cloud > 0.55 {
             // The brighter patch where the sun or moon is behind the cloud.
             let tint = light.day > 0.4 ? BookTint(255, 250, 230) : BookTint(220, 214, 240)
-            context.fillGlow(at: sunOrMoon, radius: 70 * (0.4 + 0.6 * sun), tint, 0.75 * sun)
+            context.fillGlow(at: sunOrMoon, radius: 70 * (0.4 + 0.6 * glow), tint, 0.75 * glow)
         }
     }
 
@@ -65,17 +66,25 @@ struct BookSky {
     }
 
     private func drawSunOrMoon(in context: GraphicsContext, out: Double) {
-        let center = sunOrMoon, isSun = light.isSunUp
+        let center = sunOrMoon, isSun = light.isSunUp, glow = BookEntrance.sunGlow(out)
+        let clear = 1 - BookLight.eased((air.cloud - 0.4) / 0.4)
         var context = context
-        context.opacity = (1 - BookLight.eased((air.cloud - 0.4) / 0.4)) * out
+        context.opacity = clear * glow
         guard context.opacity > 0 else { return }
         context.fillGlow(
-            at: center, radius: (isSun ? 120 : 100) * (0.4 + 0.6 * out), isSun ? BookTint(255, 224, 150) : BookTint(255, 230, 190), 0.95
+            at: center, radius: (isSun ? 120 : 100) * (0.4 + 0.6 * glow), isSun ? BookTint(255, 224, 150) : BookTint(255, 230, 190), 0.95
         )
         let face = isSun
             ? [BookTint(255, 253, 240), BookTint(255, 233, 168), BookTint(255, 200, 104)]
             : [BookTint(255, 249, 230), BookTint(255, 235, 194), BookTint(239, 203, 148)]
-        let opacity = context.opacity
+        let shown = BookEntrance.sunFace(out)
+        if shown < 1 {
+            // The light gathers where the face will be, so that it comes out of the light and not as a gray disc.
+            for radius in [46.0, 64] { context.fillGlow(at: center, radius: radius, BookTint(255, 246, 220), 1 - pow(shown, 3)) }
+        }
+        let opacity = clear * shown
+        guard opacity > 0 else { return }
+        context.opacity = opacity
         context.withCGContext { cg in
             cg.setAlpha(opacity)
             cg.addEllipse(in: CGRect(x: center.x - 27, y: center.y - 27, width: 54, height: 54))
@@ -96,9 +105,11 @@ struct BookSky {
     }
 
     /// One bolt from the cloud to the far hill, narrow at both ends, with two short forks, in its own light.
-    /// Drawn over the storm's shade, which would gray it.
-    func drawLightning(in context: GraphicsContext) {
-        guard air.storm > 0.5 else { return }
+    /// Drawn over the storm's shade, which would gray it. It strikes once as the page lands, and a trace of it stays.
+    static func drawLightning(in context: GraphicsContext, strength: Double) {
+        guard strength > 0 else { return }
+        var context = context
+        context.opacity = strength
         let strike: [(x: Double, y: Double, half: Double)] = [
             (322, 128, 0.2), (312, 160, 1.9), (320, 168, 2), (303, 208, 1.9), (311, 215, 1.7), (294, 262, 1.3), (300, 268, 1), (290, 330, 0.1),
         ]
@@ -116,6 +127,12 @@ struct BookSky {
         halo.addFilter(.blur(radius: 5))
         halo.stroke(bolt, with: .color(BookTint(214, 210, 255).color(0.8)), lineWidth: 4)
         context.fill(bolt, with: .color(BookTint(255, 250, 230).color()))
+    }
+
+    /// How much lightning a storm has, for a share of its page's landing: a flash that fades to the trace.
+    static func lightning(storm: Double, at share: Double) -> Double {
+        let flash = BookLight.eased(share / 0.06) * (1 - BookLight.eased((share - 0.06) / 0.5))
+        return BookLight.eased((storm - 0.5) / 0.3) * (0.3 + 0.7 * flash)
     }
 
     // MARK: Clouds
@@ -138,13 +155,20 @@ struct BookSky {
         var random = BookRandom(seed: 33)
         let opacity = (0.9 - ceiling * 0.25) * (0.5 + min(0.5, cloud * 2))
         context.withCGContext { cg in
-            for index in 0..<Int((4 + cloud * 5).rounded()) {
+            for index in 0..<9 {
                 let x = random.next() * 450 - 30
-                let y = ceiling > 0 ? 112 + Double(index % 4) * 32 + random.next() * 16 : 104 + random.next() * 120
+                let y = 112 + Double(index % 4) * 32 + random.next() * 16
                 let scale = 0.7 + random.next() * 0.65 + cloud * 0.5
-                Self.drawCloud(in: cg, at: CGPoint(x: x, y: y), scale: scale, index: index, top: top, low: low, opacity: opacity)
+                let here = Self.cloudStrength(index, at: cloud)
+                guard here > 0 else { continue }
+                Self.drawCloud(in: cg, at: CGPoint(x: x, y: y), scale: scale, index: index, top: top, low: low, opacity: opacity * here)
             }
         }
+    }
+
+    /// Four clouds are always there. Each of the rest keeps one place, and comes in there as the sky fills.
+    static func cloudStrength(_ index: Int, at cloud: Double) -> Double {
+        index < 4 ? 1 : BookLight.eased(cloud * 5 - Double(index - 4))
     }
 
     /// One mass with a flat, thinning foot, lit from above: the puffs share one outline and one shading, and each

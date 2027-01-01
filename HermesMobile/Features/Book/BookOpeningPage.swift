@@ -43,6 +43,7 @@ struct BookOpeningPage: View {
             day: day, words: BookDayWords(day), clock: clock, weather: weather, lanterns: lanterns,
             isTodayLit: isTodayLit, openMenu: openMenu, openToday: openToday, oneLine: oneLine
         )
+        .environment(\.bookOutlook, weather.outlook)
         .task(id: arrival.isUp) {
             guard arrival.isUp else { return }
             returnToNow()

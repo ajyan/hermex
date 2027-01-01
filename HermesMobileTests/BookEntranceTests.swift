@@ -61,7 +61,26 @@ final class BookEntranceTests: XCTestCase {
         model.arrivingLetter = "2030-01-01"
         model.letterArrived()
         XCTAssertNil(model.arrivingLetter)
-        XCTAssertTrue(model.hasEntered(.letter), "the mobile doesn't stir after it")
+        XCTAssertTrue(model.hasEntered(.letter))
+        func mobile() -> Double {
+            BookView.arrival(on: .letter, model, BookTouch(), isUp: true, reduceMotion: false).share(of: .mobile)
+        }
+        XCTAssertEqual(mobile(), 1, "the mobile hangs still after it")
+        let before = launch(at: away)
+        before.arrivingLetter = "2030-01-01"
+        XCTAssertEqual(BookView.arrival(on: .letter, before, BookTouch(), isUp: true, reduceMotion: false).share(of: .mobile), 1, "and while it comes")
+    }
+
+    func testTodaysLanternHangsOnTheOtherPagesOnceItHasBeenLitOnTheLast() async {
+        let model = launch()
+        await model.addLine("Snow.")
+        XCTAssertTrue(model.isLit)
+        XCTAssertEqual(model.lanterns, 1)
+        XCTAssertFalse(model.hangsTodaysLantern)
+        XCTAssertEqual(model.lanternsHung, 0)
+        model.entered(.close)
+        XCTAssertTrue(model.hangsTodaysLantern)
+        XCTAssertEqual(model.lanternsHung, 1)
     }
 
     func testAnEntranceIsNothingToSend() {
@@ -92,7 +111,8 @@ final class BookEntranceTests: XCTestCase {
 
         let hard = BookArrival(page: .us, isQuiet: true)
         XCTAssertEqual(hard.share(of: .footprints), 1, "they are simply there")
-        XCTAssertGreaterThan(hard.veil(at: 0), 0, "and the light comes up")
+        XCTAssertEqual(hard.veil(at: 0), 0)
+        XCTAssertGreaterThan(BookArrival(page: .opening, isQuiet: true).veil(at: 0), 0, "the light comes up once, on the opening page")
         XCTAssertFalse(BookArrival(page: .opening, isQuiet: true).stirsAir)
 
         let usual = BookArrival(page: .us)
@@ -132,6 +152,55 @@ final class BookEntranceTests: XCTestCase {
         XCTAssertEqual(BookEntrance.flare(0), 0)
         XCTAssertGreaterThan(BookEntrance.flare(0.4), 0.99)
         XCTAssertEqual(BookEntrance.flare(1), 0, accuracy: 0.0001)
+    }
+
+    func testTheMobileGathersAndWhatHangsFromItFollows() {
+        let first = abs(BookEntrance.swing(1.0 / 72))
+        XCTAssertLessThan(first, 0.001, "it doesn't start at full speed")
+        func peak(_ lean: (Double) -> Double) -> Double { (0...50).map { Double($0) / 100 }.max { abs(lean($0)) < abs(lean($1)) } ?? 0 }
+        XCTAssertGreaterThan(peak(BookEntrance.swingBelow), peak(BookEntrance.swing))
+        XCTAssertEqual(BookEntrance.swingBelow(0), 0, accuracy: 0.0001)
+        XCTAssertEqual(BookEntrance.swingBelow(1), 0, accuracy: 0.0001)
+    }
+
+    func testTheGlowComesBeforeTheFace() {
+        XCTAssertGreaterThan(BookEntrance.sunGlow(0.4), 0.5)
+        XCTAssertEqual(BookEntrance.sunFace(0.4), 0)
+        XCTAssertEqual(BookEntrance.sunGlow(1) + BookEntrance.sunFace(1), 2)
+    }
+
+    func testFootprintsComeInAnEasedRun() {
+        for along in [0.0, 0.3, 0.7, 1] {
+            XCTAssertEqual(BookEntrance.printed(along: along, at: 0), 0)
+            XCTAssertEqual(BookEntrance.printed(along: along, at: 1), 1, accuracy: 0.0001)
+        }
+        /// When half of a print is there.
+        func time(_ along: Double) -> Double { (0...1000).map { Double($0) / 1000 }.first { BookEntrance.printed(along: along, at: $0) >= 0.5 } ?? 1 }
+        XCTAssertGreaterThan(time(0.1) - time(0), time(0.55) - time(0.45), "slow to start")
+        XCTAssertGreaterThan(time(1) - time(0.9), time(0.55) - time(0.45), "and at the door")
+        XCTAssertTrue((0...60).contains { (0.1...0.9).contains(BookEntrance.printed(along: 0.5, at: Double($0) / 60)) }, "none pops")
+    }
+
+    func testTheAirKeepsItsPaceUntilTheLightIsUp() {
+        XCTAssertGreaterThan(BookArrival(page: .opening).airHolds, HXMotion.settle)
+        XCTAssertEqual(BookArrival(page: .opening, hasPlayed: true).airHolds, 0)
+        XCTAssertEqual(BookArrival(page: .question).airHolds, 0)
+        XCTAssertLessThan(BookArrival(page: .opening).airHolds + BookAirView.settleTime, 2.7)
+    }
+
+    func testWhatStirsOnALandingEndsWhereItWas() {
+        for turn in [0.1, 0.4, 0.9] {
+            let start = BookFireflies.drift(turn: turn, at: 0), end = BookFireflies.drift(turn: turn, at: 1)
+            XCTAssertEqual(start.offset.width, end.offset.width, accuracy: 0.001)
+            XCTAssertEqual(start.offset.height, end.offset.height, accuracy: 0.001)
+            XCTAssertEqual(start.glow, 1, accuracy: 0.001)
+            XCTAssertEqual(end.glow, 1, accuracy: 0.001)
+            XCTAssertGreaterThan(hypot(BookFireflies.drift(turn: turn, at: 0.5).offset.height, BookFireflies.drift(turn: turn, at: 0.25).offset.width), 2)
+        }
+        XCTAssertEqual([0, 0.25, 1, 2.5, 3].map(BookArrival.landed), [1, 0.25, 1, 0.5, 1])
+        XCTAssertEqual(BookSky.lightning(storm: 1, at: 0), BookSky.lightning(storm: 1, at: 1), accuracy: 0.001)
+        XCTAssertGreaterThan(BookSky.lightning(storm: 1, at: 0.06), 0.99)
+        XCTAssertLessThan(BookSky.lightning(storm: 1, at: 1), 0.4, "only a trace stays")
     }
 
     func testEachEndsAtRestAndSoon() {

@@ -9,7 +9,7 @@ struct BookMobile: View {
         BookArriving(entrance: .mobile) { share in
             Canvas { context, size in
                 context.scaleBy(x: size.width / Self.size.width, y: size.width / Self.size.width)
-                let lean = BookEntrance.swing(share)
+                let lean = (bar: BookEntrance.swing(share), things: BookEntrance.swingBelow(share))
                 if day < 1 { Self.draw(in: context, lean: lean, isDark: true) }
                 if day == 1 { return Self.draw(in: context, lean: lean, isDark: false) }
                 context.opacity = day
@@ -25,8 +25,8 @@ struct BookMobile: View {
     private static let size = CGSize(width: BookArt.size.width, height: 220)
     private static let wood = BookTint(156, 107, 76), gold = BookTint(247, 206, 126)
 
-    /// It hangs from the curtain rod. What hangs from its bar leans a little further than the bar.
-    private static func draw(in context: GraphicsContext, lean: Double, isDark: Bool) {
+    /// It hangs from the curtain rod. What hangs from its bar leans on its own, a little later.
+    private static func draw(in context: GraphicsContext, lean: (bar: Double, things: Double), isDark: Bool) {
         func color(_ tint: BookTint) -> GraphicsContext.Shading { .color((isDark ? tint.moonlit : tint).color()) }
         func line(_ context: GraphicsContext, _ make: (inout Path) -> Void) {
             context.stroke(Path(make), with: color(wood), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
@@ -39,14 +39,14 @@ struct BookMobile: View {
             return context
         }
         line(context) { $0.addLines([CGPoint(x: 196, y: 0), CGPoint(x: 196, y: 66)]) }
-        let bar = turned(context, about: CGPoint(x: 196, y: 66), lean)
+        let bar = turned(context, about: CGPoint(x: 196, y: 66), lean.bar)
         line(bar) { $0.addLines([CGPoint(x: 196, y: 66), CGPoint(x: 196, y: 130)]) }
         line(bar) {
             $0.move(to: CGPoint(x: 136, y: 142))
             $0.addQuadCurve(to: CGPoint(x: 256, y: 142), control: CGPoint(x: 196, y: 120))
         }
         for (x, top, foot) in [(136.0, 142.0, 176.0), (174, 133, 194), (218, 133, 172), (256, 142, 186)] {
-            let thing = turned(bar, about: CGPoint(x: x, y: top), lean * 1.4)
+            let thing = turned(bar, about: CGPoint(x: x, y: top), lean.things)
             line(thing) { $0.addLines([CGPoint(x: x, y: top), CGPoint(x: x, y: foot)]) }
             switch x {
             case 136: thing.fill(star(at: CGPoint(x: 136, y: 184), radius: 10), with: color(gold))

@@ -9,9 +9,9 @@ enum BookEntrance: CaseIterable {
     case sun
     /// The question: the lanterns of his earlier days light one after another.
     case lanterns
-    /// The two of them: their footprints come up the path a step at a time, or the porch light comes on over their boots.
+    /// The two of them: their footprints come up the path in a run of steps, or the porch light comes on over their boots.
     case footprints
-    /// The letter: the mobile over the crib stirs once, unless a new object comes into the room (`BookKeepsakeView`).
+    /// The letter: the mobile over the crib stirs once. It hangs still when a new object comes into the room (`BookKeepsakeView`).
     case mobile
     /// The last page: today's lantern is lit.
     case todaysLantern
@@ -63,8 +63,24 @@ enum BookEntrance: CaseIterable {
         BookLight.eased((share - Double(index) * 0.22) / 0.3)
     }
 
-    /// The mobile's lean, in radians: two swings that die away.
-    static func swing(_ share: Double) -> Double { 0.13 * sin(share * 4 * .pi) * pow(1 - share, 1.5) }
+    /// The mobile's lean, in radians: a stir that gathers, swings over and back, and dies away.
+    static func swing(_ share: Double) -> Double {
+        let share = min(1, max(0, share))
+        return 0.09 * sin(share * 2.5 * .pi) * BookLight.eased(share / 0.25) * pow(1 - share, 1.2)
+    }
+    /// The lean of what hangs from its bar, which follows a moment later and swings a little further.
+    static func swingBelow(_ share: Double) -> Double { 1.4 * swing((share - 0.08) / 0.92) }
+
+    /// The glow of the sun or the moon comes first, then its face in it.
+    static func sunGlow(_ share: Double) -> Double { BookLight.eased(share / 0.6) }
+    static func sunFace(_ share: Double) -> Double { BookLight.eased((share - 0.4) / 0.6) }
+
+    /// How much there is of a footprint that lies `along` the path, 0 at the page's foot and 1 at the door. The steps
+    /// start one by one, run together and slow down at the door.
+    static func printed(along: Double, at share: Double) -> Double {
+        let start = 0.8 * (along - sin(.pi * (2 * along - 1)) / (4 * .pi))
+        return BookLight.eased((share - start) / 0.2)
+    }
 }
 
 /// What a page knows of its own arrival. Outside the book there is none, and everything is at rest.
@@ -78,8 +94,10 @@ struct BookArrival: Equatable {
     var hasTurned = false
     /// Its entrance has played today.
     var hasPlayed: Bool
-    /// A hard morning: only the light comes up.
+    /// A hard morning: nothing moves, and on the opening page the light comes up.
     var isQuiet = false
+    /// A new object comes into her room, or has come: that is the page's entrance, and the mobile hangs still.
+    var hasNewObject = false
     var reduceMotion = false
     /// Holds the entrance at a share of its time: while the page turns, or for a picture of it.
     var held: Double?
@@ -100,17 +118,26 @@ struct BookArrival: Equatable {
 
     /// How much of one entrance has been. All of it on a page that has another.
     func share(of entrance: BookEntrance) -> Double {
-        isQuiet || page.flatMap(BookEntrance.init(of:)) != entrance ? 1 : share
+        isQuiet || entrance == .mobile && hasNewObject || page.flatMap(BookEntrance.init(of:)) != entrance ? 1 : share
     }
 
-    /// The dark over the picture before the light comes up.
+    /// The dark over the opening page's picture before its light comes up.
     func veil(at share: Double) -> Double {
-        guard page != nil, isQuiet || page.flatMap(BookEntrance.init(of:)) == .daylight else { return 0 }
+        guard page.flatMap(BookEntrance.init(of:)) == .daylight else { return 0 }
         return (isQuiet ? 0.3 : 0.5) * (1 - BookLight.eased(share))
     }
 
     /// The page has landed, and its air stirs once and comes to rest. On a hard morning it stays still.
     var stirsAir: Bool { page != nil && isUp && !isQuiet && held == nil }
+
+    /// How long the air keeps its pace before it settles: until the light is up, where a veil lifts from it.
+    var airHolds: TimeInterval { veil(at: share) > 0 ? HXMotion.settle + 0.6 * HXMotion.arrivalDuration : 0 }
+
+    /// How much of a landing has been, for a count of them. At rest all of it has.
+    static func landed(_ landings: Double) -> Double {
+        let part = landings - landings.rounded(.down)
+        return part == 0 ? 1 : part
+    }
 
     var animation: Animation? { share < 1 || held != nil ? nil : HXMotion.arrive(reduceMotion: reduceMotion) }
 }
@@ -129,33 +156,63 @@ struct BookArriving<Content: View>: View {
 
     var body: some View {
         let share = entrance.map(arrival.share(of:)) ?? arrival.share
-        Moment(share: share, content: content)
+        BookShare(share: share, content: content)
             .animation(arrival.animation, value: share)
-    }
-
-    private struct Moment: View, Animatable {
-        var share: Double
-        let content: (Double) -> Content
-
-        var animatableData: Double {
-            get { share }
-            set { share = newValue }
-        }
-
-        var body: some View { content(share) }
     }
 }
 
-/// The dark that lifts from a picture as its light comes up. It is on every page, so it also notes how far the page's
-/// entrance is: a turn holds it there.
+/// Makes its content anew at every share on the way to a new one.
+private struct BookShare<Content: View>: View, Animatable {
+    var share: Double
+    let content: (Double) -> Content
+
+    var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    var body: some View { content(share) }
+}
+
+/// Draws what stirs once each time a page lands: a firefly, a flash. At rest, and under Reduce Motion, it is drawn once, at 1.
+struct BookLanding<Content: View>: View {
+    @ViewBuilder let content: (_ share: Double) -> Content
+
+    @Environment(\.bookArrival) private var arrival
+    /// How often the page has landed. Between two whole numbers it is landing.
+    @State private var landings = 0.0
+
+    var body: some View {
+        BookShare(share: landings) { content(BookArrival.landed($0)) }
+            .animation(HXMotion.landed(reduceMotion: arrival.reduceMotion)?.delay(arrival.airHolds), value: landings)
+            .task(id: arrival.stirsAir) {
+                // An animation has to start from something that is on screen already, so not in the page's first frame.
+                guard arrival.stirsAir, !arrival.reduceMotion, (try? await Task.sleep(for: .milliseconds(34))) != nil else { return }
+                landings += 1
+            }
+    }
+}
+
+/// The dark that lifts from the opening page's scene as its light comes up.
 struct BookVeil: View {
+    @Environment(\.bookArrival) private var arrival
+
+    var body: some View {
+        if arrival.veil(at: 0) > 0 {
+            BookArriving { share in BookPalette.night.ground.color().opacity(arrival.veil(at: share)) }
+        }
+    }
+}
+
+/// Notes how far a page's entrance is, so that a turn can hold it there.
+struct BookArrivalNote: View {
     @Environment(\.bookArrival) private var arrival
     @Environment(\.bookTouch) private var touch
 
     var body: some View {
         BookArriving { share in
             let _ = note(share)
-            BookPalette.night.ground.color().opacity(arrival.veil(at: share))
+            Color.clear
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

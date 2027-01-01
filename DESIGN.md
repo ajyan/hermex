@@ -87,8 +87,11 @@ All text clears 4.5:1 on its ground in every season, weather and hour, and the w
 ### How it moves
 
 - **Turning.** A page bends like paper and follows the finger both ways: at 30% of the turn its edge has crossed 30% of the page, and the turn is over as the paper leaves the screen. It is still when the finger is. Letting go past 30%, or with a flick, finishes the turn; otherwise it falls back. One drag turns one page, and a button turns it the same way. The back of a page is plain paper (`BookPalette.leaf`).
-- **Each page arrives in its own way**, once a day, from something in its picture: lanterns light, footprints come up the path, the mobile stirs. It waits until the page lies flat, takes under 1.5 s and never holds up a tap. No two pages share an entrance, and none is a block of text rising. A page that turns away mid-entrance is held as it is, and goes on if it falls back. On a hard morning only the light comes up. [motion.md](docs/design/motion.md) lists them all.
-- **The air moves when he does**: while he touches the page, and once as a page lands, then it settles within two seconds. On a hard morning a landing leaves it still. At rest nothing redraws.
+- **Each page arrives in its own way**, once a day, from something in its picture: lanterns light, footprints come up the path, the mobile stirs. It waits until the page lies flat, takes under 1.5 s and never holds up a tap. No two pages share an entrance, and none is a block of text rising. A page that turns away mid-entrance is held as it is, and goes on if it falls back. On a hard morning nothing plays, and only the opening page's light comes up. [motion.md](docs/design/motion.md) lists them all.
+- **A scene shows whole or not at all.** The ground and the words are there at once. The picture fades in over them when its paintings and the weather are ready, and doesn't wait more than two seconds for the weather. Weather that comes later fades over the scene before it.
+- **Today's lantern is lit once**, on the last page. The pages before it don't show it until then, and show it lit afterwards.
+- **The air moves when he does**: while he touches the page, and once as a page lands, then it settles within two seconds. On the opening page it keeps its pace until the light is up, so about a second longer. Fireflies drift round once and a storm flashes once with it. The wind's lines go when it does. On a hard morning a landing leaves it all still. At rest nothing redraws.
+- **The sky follows his finger.** Between two hours the weather changes all along the way, and a cloud, a drop or a bolt comes in where it stands.
 - **Reduce Motion.** Pages crossfade, the air is still, and entrances are simply finished.
 
 ## The rest of the app

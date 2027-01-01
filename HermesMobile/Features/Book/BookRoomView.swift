@@ -23,7 +23,7 @@ struct BookRoomView: View {
             top: .init(title: "Her room", closes: true), pictureFade: 64, wordsFollowPicture: true, time: time, openMenu: { dismiss() }
         ) { moment, isStirring in
             BookRoomPicture(
-                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                room: room, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring,
                 open: { letter in shown = letter.date.map { .letter($0) } }, openBox: { shown = .box }
             )
             .accessibilityElement(children: .contain)

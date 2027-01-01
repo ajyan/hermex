@@ -111,6 +111,11 @@ enum HXMotion {
         reduceMotion ? nil : .linear(duration: arrivalDuration)
     }
 
+    /// What stirs once as a page of the book lands, as long as its air takes to settle.
+    static func landed(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .linear(duration: 1.6)
+    }
+
     // MARK: Light
 
     /// A shell of light crossing a card's stars once, as the card comes on top or opens
@@ -149,6 +154,9 @@ enum HXMotion {
     static func replaceTransition(reduceMotion: Bool) -> AnyTransition {
         reduceMotion ? .opacity : AnyTransition(.blurReplace)
     }
+
+    /// What a new surface fades in over: it stays until it is covered, then goes at once.
+    static var coveredTransition: AnyTransition { .opacity.animation(.linear(duration: 0.01).delay(0.35)) }
 
     /// An answer folding into the line it belongs to (a set's "2 left"): it rises into place as the choices
     /// under it close, and leaves by fading.
