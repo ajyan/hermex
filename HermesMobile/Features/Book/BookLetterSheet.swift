@@ -36,7 +36,7 @@ struct BookBoxSheet: View {
                 .padding(.horizontal, BookPageParts.gutter)
                 .padding(.vertical, HXSpace.md)
             }
-            .hxNavigationTitle("In the box")
+            .hxNavigationTitle("In the box", color: palette.text.color())
             .navigationDestination(for: String.self) { date in
                 BookLetterReading(model: model, date: date, palette: palette).background(palette.ground.color())
             }
@@ -44,18 +44,27 @@ struct BookBoxSheet: View {
     }
 }
 
-/// A letter in a list: its subject and its day.
+/// A letter in a list: what it left in the room, its subject and its day.
 struct BookLetterRow: View {
     let letter: BookToday.Kept
     let palette: BookPalette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: HXSpace.xxs) {
-            Text(letter.name)
-                .font(AppFont.display(style: .body, weight: .medium))
-                .foregroundStyle(palette.text.color())
-            Text(BookLetterDay.words(letter.date))
-                .font(AppFont.display(style: .footnote))
+        HStack(spacing: HXSpace.md) {
+            // What it left in the room, so that the two are seen to be one.
+            BookKeepsakeView(keepsake: BookKeepsake(of: letter), day: palette == .night ? 0 : 1, foot: BookArt.roomSpots?.keepsakeFoot ?? 1)
+                .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
+            VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                Text(letter.name)
+                    .font(AppFont.display(style: .body, weight: .medium))
+                    .foregroundStyle(palette.text.color())
+                Text(BookLetterDay.words(letter.date))
+                    .font(AppFont.display(style: .footnote))
+                    .foregroundStyle(palette.quiet.color())
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(AppFont.footnote(weight: .semibold))
                 .foregroundStyle(palette.quiet.color())
         }
         .padding(.vertical, HXSpace.xs)
@@ -76,7 +85,10 @@ private struct BookLetterStack<Content: View>: View {
         NavigationStack(path: path) {
             content
                 .background(palette.ground.color())
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { BookQuietButton(name: "Done", palette: palette) { dismiss() } }
+                        .hxWithoutGlass()
+                }
         }
         .tint(palette.question.color())
         .environment(\.bookPalette, palette)
@@ -98,8 +110,8 @@ enum BookLetterFailure {
 
     var words: String {
         switch self {
-        case .away: "This letter is on your Mac, which can't be reached now."
-        case .gone: "This letter isn't there any more."
+        case .away: "This letter is on your Mac, which can’t be reached now."
+        case .gone: "This letter isn’t there any more."
         }
     }
 }
@@ -137,7 +149,7 @@ private struct BookLetterReading: View {
             .padding(.vertical, HXSpace.lg)
         }
         .bookCovered(on: .letter)
-        .hxNavigationTitle(BookLetterDay.words(date))
+        .hxNavigationTitle(BookLetterDay.words(date), color: palette.text.color())
         .task { await read() }
     }
 
@@ -167,7 +179,7 @@ struct BookOpeningChip: View {
             .buttonStyle(.hxPress(.capsule))
             .accessibilityHint("Changes when she can open this letter")
             .sheet(isPresented: $isOpen) {
-                BookLetterSheet(model: book, date: date, palette: colorScheme == .dark ? .night : .day(.winterBare))
+                BookLetterSheet(model: book, date: date, palette: colorScheme == .dark ? .night : .room)
             }
         }
     }

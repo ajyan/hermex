@@ -53,15 +53,15 @@ extension BookModel {
             )
         }
 
-        /// "From yesterday, 11:50 PM" on a later day's page, else nil.
+        /// "You began this yesterday" on a later day's page, else nil. Not a time: a forecast's age is one.
         func label(on today: String, locale: Locale = .current) -> String? {
             guard date < today else { return nil }
+            if date == BookStore.dayBefore(today) { return "You began this yesterday" }
             let style = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
             guard let begun = try? Date(date, strategy: style) else { return nil }
             var words = Date.FormatStyle.dateTime.month(.wide).day().locale(locale)
             words.timeZone = .gmt
-            let day = date == BookStore.dayBefore(today) ? "yesterday" : begun.formatted(words)
-            return "From \(day)" + (at.map { ", \(BookLine(at: $0, text: "").time(locale: locale))" } ?? "")
+            return "You began this on \(begun.formatted(words))"
         }
     }
 }

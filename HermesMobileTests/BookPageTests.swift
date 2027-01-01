@@ -1,0 +1,55 @@
+import SwiftUI
+import XCTest
+@testable import HermesMobile
+
+/// Where a page's parts stand, and what its clock is drawn in.
+@MainActor
+final class BookPageTests: XCTestCase {
+    private func plan(words: CGFloat, foot: CGFloat = 128, height: CGFloat = 852, labels: CGFloat = 107, fills: Bool = false) -> BookPagePlan {
+        let room = BookPagePlan.room(height: height, labels: labels, foot: foot)
+        return BookPagePlan(height: height, labels: labels, pictureFoot: 560, natural: min(words, room), foot: foot, wordsFillPage: fills)
+    }
+
+    func testShortWordsStartUnderThePictureAndTheFootStays() {
+        for words in [40.0, 90, 160] {
+            XCTAssertEqual(plan(words: words).words.lowerBound, 560)
+            XCTAssertEqual(plan(words: words).foot, 724)
+        }
+    }
+
+    func testLongWordsClimbOverThePictureUpToTheLabels() {
+        XCTAssertEqual(plan(words: 300).words, 424...724)
+        XCTAssertEqual(plan(words: 300).fade, 84)
+        let full = plan(words: 2000)
+        XCTAssertEqual(full.words, 123...724)
+        XCTAssertEqual(full.fade, 28, "less, right under the labels")
+    }
+
+    func testWordsWithoutAFootFillThePageAndKeepTheirLeast() {
+        XCTAssertEqual(plan(words: 80, foot: 34, fills: true).words, 560...818)
+        XCTAssertEqual(plan(words: 80, foot: 16, height: 667, fills: true).words, 491...651)
+    }
+
+    func testTheClockIsDrawnInWhatReadsBetter() {
+        XCTAssertEqual(BookClockInk(on: BookTint(200, 225, 245)), .dark)
+        XCTAssertEqual(BookClockInk(on: BookTint(40, 40, 90)), .light)
+        XCTAssertEqual(BookClockInk(on: BookRoomLook.wall(day: 1)), .dark)
+        XCTAssertEqual(BookClockInk(on: BookRoomLook.wall(day: 0)), .light)
+    }
+
+    /// The system asks the last controller in the screen. If it stops being ours, the clock is left to the system's guess.
+    func testTheBookChoosesTheClocksInk() async throws {
+        let host = UIHostingController(rootView: NavigationStack {
+            Text("A page").bookBehindClock(BookTint(20, 20, 60)).bookClock(of: nil)
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        var last: UIViewController = host
+        while let next = last.childForStatusBarStyle { last = next }
+        XCTAssertTrue(last is BookStatusBar.Controller, "\(type(of: last))")
+        XCTAssertEqual(last.preferredStatusBarStyle, .lightContent)
+    }
+}

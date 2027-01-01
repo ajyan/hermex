@@ -3,6 +3,8 @@ import SwiftUI
 /// The book: one page at a time, from `BookModel.pages`. It needs no server to open.
 struct BookView: View {
     let model: BookModel
+    /// The menu lies over the book, with the clock on it.
+    var isUnderMenu = false
     let openMenu: () -> Void
     /// The Daily Brief, which "Open today" leads to on a server with no book.
     let openBrief: () -> Void
@@ -23,10 +25,11 @@ struct BookView: View {
     @State private var pictures: [BookPictures] = []
 
     init(
-        server: URL, model: BookModel, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
+        server: URL, model: BookModel, isUnderMenu: Bool = false, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
         talk: @escaping (String) -> Void, turner: @escaping @MainActor (BookPageKind) -> BookTurner = { BookTurner(on: $0) }
     ) {
         (self.model, self.openMenu, self.openBrief, self.talk) = (model, openMenu, openBrief, talk)
+        self.isUnderMenu = isUnderMenu
         #if DEBUG
         let weather = BookSample.launch?.weather ?? BookWeatherModel(server: server)
         #else
@@ -57,6 +60,8 @@ struct BookView: View {
         .background { BookPageAnchor(capture: capture).ignoresSafeArea() }
         .background { arrowKeys }
         .environment(\.bookTouch, turner.touch)
+        // The page he leaves keeps its clock until the turn has landed.
+        .bookClock(of: pager.current, isOff: isUnderMenu)
         .contentShape(Rectangle())
         .gesture(BookTurnGesture(turner: turner))
         .accessibilityScrollAction { edge in

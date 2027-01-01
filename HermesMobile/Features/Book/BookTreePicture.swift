@@ -10,9 +10,9 @@ struct BookTreePicture: View {
     let isTodayLit: Bool
     let isStirring: Bool
     @Environment(\.bookPageHeight) private var pageHeight
-    /// From the question to the page's foot, at the ordinary text size: `BookUnderQuestion` with an empty field, and the room
-    /// under it.
-    static let underQuestion: CGFloat = 305
+    /// From the question to the page's foot, at the ordinary text size: `BookUnderQuestion` with an empty field, the
+    /// foot, and the room under it.
+    static let underQuestion: CGFloat = 326
     @ScaledMetric(relativeTo: .body) private var underQuestion: CGFloat = Self.underQuestion
 
     var body: some View {
@@ -24,10 +24,7 @@ struct BookTreePicture: View {
             }
             // Only measured, never seen or read. Not `.hidden()`: under it, text that VoiceOver may start on measures as nothing.
             ForEach(Array(askings.enumerated()), id: \.offset) { _, asking in
-                VStack(alignment: .leading, spacing: HXSpace.sm) {
-                    if let lead = asking.lead { BookBefore(lead: lead, palette: moment.palette, isFirst: false) }
-                    BookAsk(question: asking.question, palette: moment.palette, isFirst: false)
-                }
+                BookAsking(lead: asking.lead, question: asking.question, palette: moment.palette, isFirst: false)
                 .padding(.horizontal, BookPageParts.gutter)
                 .opacity(0).accessibilityHidden(true).allowsHitTesting(false)
             }

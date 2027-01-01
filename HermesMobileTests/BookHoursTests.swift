@@ -22,6 +22,28 @@ final class BookHoursTests: XCTestCase {
         }
     }
 
+    func testTheHoursStandEvenlyAndTheTileGoesAlongThem() {
+        let places = BookHourPlaces(hours: [6, 9, 15, 23], from: 40, to: 340)
+        XCTAssertEqual(places.centers, [40, 140, 240, 340])
+        XCTAssertEqual(places.x(of: 12), 190, accuracy: 0.001)
+        XCTAssertEqual(places.x(of: 2), 40)
+        XCTAssertEqual(places.x(of: 23.9), 340)
+        XCTAssertEqual(places.hour(at: -20), 6)
+        XCTAssertEqual(places.hour(at: 900), 23)
+        for hour in stride(from: 6.0, through: 23, by: 0.5) {
+            XCTAssertEqual(places.hour(at: places.x(of: hour)), hour, accuracy: 0.0001)
+        }
+    }
+
+    func testLargeTextShowsTheThreeHoursAhead() {
+        for (now, place) in [(6.0, 0), (22.9, 3)] {
+            let words = BookDayWords(day(now: now))
+            XCTAssertEqual(words.nearStops.count, 3)
+            if place == 3 { XCTAssertEqual(words.nearStops.last?.hour, words.stops.last?.hour) }
+            XCTAssertTrue(words.nearStops.contains { $0.hour == words.nowHour })
+        }
+    }
+
     func testTheStripAndTheSunShareOnePath() {
         for hour in stride(from: 6.0, through: 23, by: 0.5) {
             XCTAssertEqual(BookHoursStrip.hour(at: BookHoursStrip.x(of: hour)), hour, accuracy: 0.0001)

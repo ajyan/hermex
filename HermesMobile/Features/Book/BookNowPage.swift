@@ -12,6 +12,8 @@ struct BookMoment {
 
 /// What is over a page's picture, where that isn't the menu and the date.
 struct BookPageTop {
+    /// The picture is her room: its wall is behind the clock, and its floor runs into the ground.
+    var isIndoors = false
     /// In the date's place.
     var title: String?
     /// The first button closes the page instead of opening the menu.
@@ -41,20 +43,23 @@ final class BookTap {
 
 /// A page with its picture as it is now, and the page's own words. Coming back to the app brings
 /// the light and the weather up to date.
-struct BookNowPage<Picture: View, Words: View>: View {
+struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View {
     let weather: BookWeatherModel
-    /// A page that shows the temperature also credits Apple (`BookPageFoot`).
+    /// A page that shows the temperature also credits Apple (`BookWeatherRow`).
     let showsTemperature: Bool
     let keepsFoot: Bool
     let top: BookPageTop
     let pictureFade: CGFloat
-    let wordsFollowPicture: Bool
+    let wordsFillPage: Bool
     let openMenu: () -> Void
     /// He tapped the picture. A finger that moves turns the page or stirs the air instead.
     let tapPicture: (() -> Void)?
     /// The picture, and whether its air stirs now.
     @ViewBuilder let picture: (BookMoment, Bool) -> Picture
     @ViewBuilder let words: (BookMoment) -> Words
+    /// The page's capsule, and the quiet choices under it (`BookPageLayout`).
+    @ViewBuilder let main: (BookMoment) -> Main
+    @ViewBuilder let choices: (BookMoment) -> Choices
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.bookArrival) private var arrival
@@ -64,13 +69,15 @@ struct BookNowPage<Picture: View, Words: View>: View {
 
     init(
         weather: BookWeatherModel, showsTemperature: Bool, keepsFoot: Bool = false,
-        top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFollowPicture: Bool = false,
+        top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFillPage: Bool = false,
         time: @escaping () -> Date, openMenu: @escaping () -> Void, tapPicture: (() -> Void)? = nil,
-        @ViewBuilder picture: @escaping (BookMoment, Bool) -> Picture, @ViewBuilder words: @escaping (BookMoment) -> Words
+        @ViewBuilder picture: @escaping (BookMoment, Bool) -> Picture, @ViewBuilder words: @escaping (BookMoment) -> Words,
+        @ViewBuilder main: @escaping (BookMoment) -> Main, @ViewBuilder choices: @escaping (BookMoment) -> Choices
     ) {
         self.weather = weather
         (self.showsTemperature, self.keepsFoot, self.top, self.pictureFade) = (showsTemperature, keepsFoot, top, pictureFade)
-        (self.openMenu, self.picture, self.words, self.wordsFollowPicture) = (openMenu, picture, words, wordsFollowPicture)
+        (self.openMenu, self.picture, self.words, self.wordsFillPage) = (openMenu, picture, words, wordsFillPage)
+        (self.main, self.choices) = (main, choices)
         self.tapPicture = tapPicture
         _clock = State(initialValue: BookClock(time: time))
     }
@@ -82,9 +89,10 @@ struct BookNowPage<Picture: View, Words: View>: View {
         }
         let day = BookDay(now: clock.now, forecast: forecast, hemisphere: weather.hemisphere)
         let dayWords = BookDayWords(day), light = day.light(at: day.nowHour)
-        let palette = BookPalette(light: light, land: dayWords.land)
-        let moment = BookMoment(day: day, words: dayWords, palette: palette, light: light, air: day.air(at: day.nowHour))
-        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFollowPicture: wordsFollowPicture) { _ in
+        let palette = BookPalette(light: light, land: dayWords.land, isIndoors: top.isIndoors)
+        let air = day.air(at: day.nowHour)
+        let moment = BookMoment(day: day, words: dayWords, palette: palette, light: light, air: air)
+        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFillPage: wordsFillPage) { _ in
             picture(moment, isTouched)
             .contentShape(Rectangle())
             .gesture(
@@ -100,7 +108,12 @@ struct BookNowPage<Picture: View, Words: View>: View {
         } words: { _ in
             words(moment)
                 .padding(.horizontal, BookPageParts.gutter)
+        } main: {
+            main(moment)
+        } choices: {
+            choices(moment)
         }
+        .bookBehindClock(top.isIndoors ? BookRoomLook.wall(day: light.day) : BookSky(light: light, air: air).behindClock)
         .accessibilityElement(children: .contain)
         .task(id: arrival.isUp) {
             // While the page turns, nothing on it changes.
@@ -121,7 +134,8 @@ extension BookNowPage where Picture == BookWorldView {
     init(
         weather: BookWeatherModel, scene: BookScene = .wide, lanterns: Int, isTodayLit: Bool, hasTraces: Bool = false,
         showsTemperature: Bool, keepsFoot: Bool = false, time: @escaping () -> Date, openMenu: @escaping () -> Void,
-        @ViewBuilder words: @escaping (BookMoment) -> Words
+        @ViewBuilder words: @escaping (BookMoment) -> Words, @ViewBuilder main: @escaping (BookMoment) -> Main,
+        @ViewBuilder choices: @escaping (BookMoment) -> Choices
     ) {
         self.init(weather: weather, showsTemperature: showsTemperature, keepsFoot: keepsFoot, time: time, openMenu: openMenu, picture: { moment, isStirring in
             BookWorldView(
@@ -129,6 +143,6 @@ extension BookNowPage where Picture == BookWorldView {
                 isTodayLit: isTodayLit, hasTraces: hasTraces, isStirring: isStirring,
                 spoken: moment.day.picture(of: scene, at: moment.day.nowHour, isTodayLit: isTodayLit, hasTraces: hasTraces)
             )
-        }, words: words)
+        }, words: words, main: main, choices: choices)
     }
 }

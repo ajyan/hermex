@@ -8,6 +8,9 @@ enum BookRoomLook {
     static let current = BookRoomLook.madeReady
 
     var spots: BookArt.RoomSpots? { BookArt.roomSpots }
+    /// The wallpaper at the height of the phone's clock.
+    static func wall(day: Double) -> BookTint { BookTint(97, 78, 130).mixed(with: BookTint(247, 222, 208), day) }
+
     @MainActor var heldPictures: BookPictures? { BookArt.heldRoomPictures }
     @MainActor func pictures() async -> BookPictures? { await BookArt.roomPictures() }
 }

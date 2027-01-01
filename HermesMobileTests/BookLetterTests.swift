@@ -165,7 +165,7 @@ final class BookLetterTests: XCTestCase {
             XCTAssertEqual(String(decoding: try encoder.encode(opening), as: UTF8.self), json)
         }
         XCTAssertEqual(BookOpening.age(18).words, "When she turns 18")
-        XCTAssertEqual(BookOpening.words(nil), "You'll decide later")
+        XCTAssertEqual(BookOpening.words(nil), "You’ll decide later")
     }
 
     func testTodaysChoiceTravelsWithTheDayAndSurvivesAnEdit() async throws {

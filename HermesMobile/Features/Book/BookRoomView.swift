@@ -20,7 +20,7 @@ struct BookRoomView: View {
         let room = model.room
         BookNowPage(
             weather: weather, showsTemperature: false,
-            top: .init(title: "Her room", closes: true), pictureFade: 64, wordsFollowPicture: true, time: time, openMenu: { dismiss() }
+            top: .init(isIndoors: true, title: "Her room", closes: true), pictureFade: 64, wordsFillPage: true, time: time, openMenu: { dismiss() }
         ) { moment, isStirring in
             BookRoomPicture(
                 room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
@@ -42,14 +42,16 @@ struct BookRoomView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, HXSpace.md)
             .sheet(item: $shown) { shown in
                 switch shown {
                 case .letter(let date): BookLetterSheet(model: model, date: date, palette: moment.palette)
                 case .box: BookBoxSheet(model: model, palette: moment.palette)
                 }
             }
+        } main: { _ in
+        } choices: { _ in
         }
+        .bookClock(of: nil)
         .task { await model.syncIfOff() }
         // Paused, here or on the Mac.
         .onChange(of: model.isHerPaused) { _, isPaused in if isPaused { dismiss() } }

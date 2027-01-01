@@ -58,7 +58,7 @@ extension BookModel {
     func leftAsItIs(_ id: String) -> String? {
         guard let isAdded = exchange.byHand[id] else { return nil }
         guard isAdded else { return "You changed this line on your Mac, so it was left as it is." }
-        return "You'd changed this line on your Mac. " + (BookAnswers.ownFiles.contains(id) ? "Both are there." : "Both are in your journal.")
+        return "You’d changed this line on your Mac. " + (BookAnswers.ownFiles.contains(id) ? "Both are there." : "Both are in your journal.")
     }
 
     /// He left the book, so nothing it said there is said again.

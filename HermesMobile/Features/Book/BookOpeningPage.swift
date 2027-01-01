@@ -122,8 +122,18 @@ private struct BookOpeningScene: View, Animatable {
         } top: { _ in
             BookPageLabels(words: dayWords, temperature: day.temperature(at: hour), openMenu: openMenu)
         } words: { scale in
-            words(palette, isDay: light.isDay, scale)
+            words(palette, scale)
+        } main: {
+            Button("Open today", action: openToday)
+                .buttonStyle(.hxPrimary(.large))
+                .accessibilitySortPriority(3)
+        } choices: {
+            BookWeatherRow(weather: weather, palette: palette) {
+                if let oneLine { BookQuietButton(name: "One line a day", palette: palette, action: oneLine) }
+            }
+            .accessibilitySortPriority(1)
         }
+        .bookBehindClock(BookSky(light: light, air: day.air(at: hour)).behindClock)
         // The animation is `hour` alone. Everything drawn from it changes at once.
         .transaction { $0.animation = nil }
         .accessibilityElement(children: .contain)
@@ -137,9 +147,6 @@ private struct BookOpeningScene: View, Animatable {
             isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring,
             spoken: day.picture(at: hour, isTodayLit: isTodayLit)
         )
-        .overlay {
-            if clock.isAway { sunLabel(scale) }
-        }
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -170,55 +177,29 @@ private struct BookOpeningScene: View, Animatable {
         }
     }
 
-    /// The hour and its temperature, following the sun.
-    private func sunLabel(_ scale: CGFloat) -> some View {
-        let sun = BookLight.sunPosition(hourFraction: hour)
-        return Text([day.clock(at: hour), day.temperature(at: hour)].compactMap { $0 }.joined(separator: ", "))
-            .font(AppFont.display(style: .subheadline))
-            .fixedSize()
-            .padding(.horizontal, HXSpace.md)
-            .padding(.vertical, HXSpace.xs)
-            .bookPill()
-            .position(x: min(328, max(62, sun.x)) * scale, y: (sun.y + 50) * scale)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     // MARK: Words
 
-    private func words(_ palette: BookPalette, isDay: Bool, _ scale: CGFloat) -> some View {
+    private func words(_ palette: BookPalette, _ scale: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Text(dayWords.greeting)
                     .font(AppFont.display(style: .largeTitle, weight: .bold))
-                Text(day.isNow(hour) ? dayWords.advice : day.reading(at: hour))
-                    .font(AppFont.display(style: .body, weight: .medium))
+                    .foregroundStyle(palette.text.color())
+                    .fixedSize(horizontal: false, vertical: true)
+                BookWeatherLine(
+                    text: day.isNow(hour) ? dayWords.advice : day.reading(at: hour), weather: weather, now: day.now, palette: palette
+                )
             }
-            .foregroundStyle(palette.text.color())
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, BookPageParts.gutter)
             .accessibilityElement(children: .ignore)
             // VoiceOver keeps the line that matters. The hours speak for themselves.
-            .accessibilityLabel("\(dayWords.greeting). \(dayWords.advice)")
+            .accessibilityLabel(["\(dayWords.greeting). \(dayWords.advice)", BookWeatherLine.age(weather, now: day.now)].compactMap { $0 }.joined(separator: " "))
             .accessibilitySortPriority(6)
             .bookFirst()
 
             BookHoursStrip(day: day, words: dayWords, hour: hour, palette: palette, scale: scale, clock: clock)
                 .padding(.top, HXSpace.sm)
                 .accessibilitySortPriority(4)
-
-            Button("Open today", action: openToday)
-                .buttonStyle(.hxPrimary(.large))
-                .padding(.horizontal, BookPageParts.gutter)
-                .padding(.top, HXSpace.md)
-                .accessibilitySortPriority(3)
-
-            BookPageFoot(
-                weather: weather, now: day.now, palette: palette, isDay: isDay,
-                choice: oneLine.map { BookPageFoot.Choice(name: "One line a day", choose: $0) }
-            )
-            .padding(.horizontal, BookPageParts.gutter)
-            .accessibilitySortPriority(1)
         }
     }
 }

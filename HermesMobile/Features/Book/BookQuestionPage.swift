@@ -12,6 +12,7 @@ struct BookQuestionPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookArrival) private var arrival
     @State private var heldAskings: [BookModel.Asking]?
+    @State private var pens = BookPens()
 
     var body: some View {
         BookNowPage(weather: weather, showsTemperature: false, keepsFoot: keepsFoot, time: time, openMenu: openMenu) { moment, isStirring in
@@ -26,10 +27,18 @@ struct BookQuestionPage: View {
                     ask(draft, palette)
                 } else {
                     answer(palette)
-                    if let draft { field(draft, palette) } else { rest(palette) }
-                    BookWhileEmpty(draft: draft) { foot(palette) }
+                    if let draft { ask(draft, palette) } else { rest(palette) }
+                    BookNoteUntilBegun(draft: draft, saving: model.saving, palette: palette)
                 }
             }
+        } main: { _ in
+            if let draft = model.questionDraft {
+                BookWritingMain(pen: pens.pen(for: draft), turn: turn) { Task { await model.finish(draft) } }
+            } else {
+                Button("Turn the page", action: turn).buttonStyle(.hxPrimary(.large))
+            }
+        } choices: { moment in
+            BookQuestionChoices(model: model, pens: pens, palette: moment.palette, talk: talk)
         }
         // From here on the picture keeps its size, whatever the Mac serves or he answers.
         .onChange(of: arrival.isUp, initial: true) { _, isUp in heldAskings = isUp ? model.askings : nil }
@@ -49,52 +58,18 @@ struct BookQuestionPage: View {
         draft.page == .followUp && draft.date == model.date && draft.original == ""
     }
 
-    /// The same from his answer until he turns the page. The follow-up can come while his thumb is on its way here, so
-    /// what is under it neither moves nor becomes something else.
-    private func foot(_ palette: BookPalette) -> some View {
-        let stage = model.questionStage
-        return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            BookUnsentNote(saving: model.saving, palette: palette)
-            // Quieter while the follow-up asks: that has Done. It keeps its size and place.
-            Button("Turn the page", action: turn)
-                .buttonStyle(stage == .followUp ? .hxSecondary(.large) : .hxPrimary(.large))
-                .multilineTextAlignment(.center)
-                .padding(.top, HXSpace.sm)
-            if stage != .asking {
-                ZStack(alignment: .top) {
-                    BookQuietRow {
-                        BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
-                        BookSteering(model: model, palette: palette)
-                    }
-                    .bookShown(stage == .resting)
-                    BookQuietRow {
-                        BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
-                    }
-                    .bookShown(stage == .followUp)
-                }
-            }
-        }
-    }
-
     /// A question with its field. The day's own question comes after where he left off.
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
         let isToday = draft.date == model.date, isNew = draft.original == ""
         let lead = isToday && isNew && draft.page == .question ? model.lead(over: draft) : nil
-        let startsWithQuotes = lead?.quotes?.all.isEmpty == false
-        return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            if let lead { BookBefore(lead: lead, palette: palette) }
-            field(draft, palette, isFirst: !startsWithQuotes)
+        return VStack(alignment: .leading, spacing: HXSpace.md) {
+            BookAsking(lead: lead, question: model.asks(draft), palette: palette)
+                .id(draft.question)
+                .transition(.opacity)
+            BookUnderQuestion(model: model, pen: pens.pen(for: draft), palette: palette)
         }
         // The Mac may serve another question while he looks at this one, after a line about something hard.
         .animation(HXMotion.swap(reduceMotion: reduceMotion), value: model.card(on: .question)?.question)
-    }
-
-    @ViewBuilder
-    private func field(_ draft: BookModel.Draft, _ palette: BookPalette, isFirst: Bool = true) -> some View {
-        BookAsk(question: model.asks(draft), palette: palette, isFirst: isFirst)
-            .id(draft.question)
-            .transition(.opacity)
-        BookUnderQuestion(model: model, draft: draft, palette: palette, turn: turn)
     }
 
     /// What he said, both parts of it.
@@ -108,7 +83,7 @@ struct BookQuestionPage: View {
                 edit: { model.write(on: .question) }, delete: { Task { await model.takeBack(.question) } },
                 deleting: {
                     let gone = "It goes from your journal too, unless you changed it on your Mac."
-                    if model.hasBegunFollowUp { return "\(gone) What you've begun after it goes with it." }
+                    if model.hasBegunFollowUp { return "\(gone) What you’ve begun after it goes with it." }
                     return second.isBlank ? nil : "\(gone) The answer after it goes the same way."
                 }
             )
@@ -122,57 +97,81 @@ struct BookQuestionPage: View {
         }
     }
 
-    /// While a question may still come, a still "…". Then what tomorrow starts from, or that this is all.
+    /// While a question may still come, that his answer is being read. Then what tomorrow starts from, or that this is all.
     @ViewBuilder
     private func rest(_ palette: BookPalette) -> some View {
         let stage = model.questionStage
         if stage == .waiting {
-            Text(verbatim: "…")
+            Text("Reading it")
                 .font(AppFont.display(style: .body, weight: .medium))
                 .foregroundStyle(palette.quiet.color())
                 .accessibilityLabel("One more question may come")
         } else {
-            BookPlainLine(text: stage == .resting && model.hasTheme ? tomorrow : "That's all on this page.", palette: palette)
+            BookPlainLine(text: stage == .resting && model.hasTheme ? tomorrow : "That’s all on this page.", palette: palette)
         }
         if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
     }
 
     private var tomorrow: String {
         switch model.steer {
-        case nil: "Tomorrow we'll start from here."
-        case .stay: "We'll stay with this."
-        case .somethingElse: "Tomorrow we'll start on something else."
+        case nil: "Tomorrow we’ll start from here."
+        case .stay: "We’ll stay with this."
+        case .somethingElse: "Tomorrow we’ll start on something else."
         }
     }
 }
 
-/// What stands under a question: the field and, while the day's own question has no answer, what else he can do.
-/// `BookTreePicture.underQuestion` is its height, so that the picture leaves room for it.
-struct BookUnderQuestion: View {
+/// What else he can do on the question's page, under the capsule. The theme is his to change once he has answered. It is a
+/// view of its own so that only it follows the typing.
+private struct BookQuestionChoices: View {
     let model: BookModel
-    let draft: BookModel.Draft
+    let pens: BookPens
     let palette: BookPalette
-    let turn: () -> Void
+    let talk: (String) -> Void
 
     var body: some View {
-        let isPlain = draft.date == model.date && draft.original == ""
-        BookWriting(
-            draft: draft, placeholder: "Say it or type it", palette: palette, from: draft.label(on: model.date),
-            couldNotKeep: model.couldNotKeep, cancel: isPlain ? nil : { model.stopWriting(on: draft.page) },
-            done: { Task { await model.finish(draft) } }
-        )
-        .id(ObjectIdentifier(draft))
-        if isPlain, draft.page == .question {
-            BookWhileEmpty(draft: draft) {
-                BookQuietRow {
-                    if model.hasAnotherQuestion {
+        BookQuietRow {
+            if let draft = model.questionDraft {
+                if draft.date != model.date || draft.original != "" {
+                    BookCancel(pen: pens.pen(for: draft), palette: palette) { model.stopWriting(on: draft.page) }
+                } else if !draft.hasBegun {
+                    if draft.page == .followUp {
+                        BookQuietButton(name: "Leave it there", palette: palette) { model.letFollowUpBe(true) }
+                    } else if model.hasAnotherQuestion {
                         BookQuietButton(name: "Ask me another", palette: palette, action: model.askAnother)
                     }
-                    BookQuietButton(name: "Turn the page", palette: palette, action: turn)
                 }
-                if model.hasTheme { BookQuietRow { BookSteering(model: model, palette: palette) } }
+            } else if model.questionStage == .resting {
+                BookQuietButton(name: "Keep going", palette: palette) { talk(model.keepGoing) }
+                BookSteering(model: model, palette: palette)
             }
         }
+    }
+}
+
+/// Why his answer is still only on the phone, until he begins on what comes after it.
+private struct BookNoteUntilBegun: View {
+    let draft: BookModel.Draft?
+    let saving: BookModel.Saving
+    let palette: BookPalette
+
+    var body: some View {
+        if draft?.hasBegun != true { BookUnsentNote(saving: saving, palette: palette) }
+    }
+}
+
+/// What stands under a question, above the page's foot. With that foot, `BookTreePicture.underQuestion` is its height, so
+/// that the picture leaves room for it.
+struct BookUnderQuestion: View {
+    let model: BookModel
+    let pen: BookPen
+    let palette: BookPalette
+
+    var body: some View {
+        BookWriting(
+            pen: pen, placeholder: "Say it or type it", palette: palette, from: pen.draft.label(on: model.date), couldNotKeep: model.couldNotKeep
+        )
+        .id(ObjectIdentifier(pen))
     }
 }
 
@@ -188,7 +187,7 @@ private struct BookSteering: View {
                     Task { await model.steer(.stay) }
                 }
             }
-            BookQuietButton(name: "Something else", palette: palette, isChosen: model.steer == .somethingElse) {
+            BookQuietButton(name: "Change the theme", palette: palette, isChosen: model.steer == .somethingElse) {
                 Task { await model.steer(.somethingElse) }
             }
         }
@@ -215,13 +214,32 @@ struct BookAsk: View {
     /// VoiceOver starts here. Not where his lines come before it.
     var isFirst = true
 
+    /// More than three lines on a phone at the ordinary text size.
+    static func isLong(_ question: String) -> Bool { question.count > 84 }
+
     var body: some View {
         Text(question)
-            .font(AppFont.bookQuestion)
+            .font(Self.isLong(question) ? AppFont.bookLongQuestion : AppFont.bookQuestion)
             .foregroundStyle(palette.question.color())
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .bookFirst(isFirst)
+    }
+}
+
+/// A question under where it starts from. `BookTreePicture` measures it as it stands here.
+struct BookAsking: View {
+    let lead: BookModel.Lead?
+    let question: String
+    let palette: BookPalette
+    /// VoiceOver starts here, on his lines where they come first.
+    var isFirst = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: HXSpace.lg) {
+            if let lead { BookBefore(lead: lead, palette: palette, isFirst: isFirst) }
+            BookAsk(question: question, palette: palette, isFirst: isFirst && lead?.quotes?.all.isEmpty != false)
+        }
     }
 }
 
@@ -234,7 +252,7 @@ struct BookBefore: View {
     var body: some View {
         if let quotes = lead.quotes?.all, !quotes.isEmpty {
             BookQuotes(quotes: quotes, palette: palette, isFirst: isFirst)
-                .padding(.bottom, HXSpace.lg)
+                .padding(.bottom, HXSpace.sm)
         } else {
             BookLead(text: lead.text, said: lead.said, palette: palette)
         }

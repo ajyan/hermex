@@ -118,9 +118,28 @@ struct BookSky {
         context.fill(bolt, with: .color(BookTint(255, 250, 230).color()))
     }
 
+    /// The sky at the height of the phone's clock, which every scene but her room shows there: its colors, then an overcast's
+    /// ceiling, the shade under heavy cloud, and fog, each as it is drawn.
+    var behindClock: BookTint {
+        let (top, low) = cloudTones, shade = air.cloud > 0.4 ? Self.shade(of: air) : 0, tint = Self.cloudShade
+        let sky = colors[0].mixed(with: colors[1], 0.27).mixed(with: top.mixed(with: low, 0.35), ceiling * 0.5)
+        return BookTint(
+            sky.red * (1 - shade + shade * tint.red / 255), sky.green * (1 - shade + shade * tint.green / 255),
+            sky.blue * (1 - shade + shade * tint.blue / 255)
+        ).mixed(with: BookTint(104, 104, 152).mixed(with: BookTint(236, 239, 243), light.day), air.fog * 0.25)
+    }
+
+    /// The shade `BookWorldView` lays over everything under cloud.
+    private static let cloudShade = BookTint(120, 132, 166)
+    private static func shade(of air: BookAir) -> Double { (air.cloud - 0.4) * (0.38 + air.storm * 0.55) }
+
     // MARK: Clouds
 
-    private func drawClouds(in context: GraphicsContext) {
+    /// How much of an overcast there is.
+    private var ceiling: Double { BookLight.eased((air.cloud - 0.5) / 0.35) }
+
+    /// The lit top of a cloud, and its underside.
+    private var cloudTones: (top: BookTint, low: BookTint) {
         let cloud = air.cloud, day = light.day, warm = light.gold * 0.7 * (1 - cloud)
         let top = BookTint(200, 186, 236).moonlit
             .mixed(with: BookTint(255, 255, 255), day)
@@ -132,7 +151,12 @@ struct BookSky {
             .mixed(with: BookTint(206, 130, 150), warm)
             .mixed(with: BookTint(122, 134, 160), cloud * 0.5 * day)
             .mixed(with: BookTint(48, 52, 78), air.storm * 0.7)
-        let ceiling = BookLight.eased((cloud - 0.5) / 0.35)
+        return (top, low)
+    }
+
+    private func drawClouds(in context: GraphicsContext) {
+        let cloud = air.cloud, (top, low) = cloudTones
+        let ceiling = self.ceiling
         if ceiling > 0 { drawCeiling(in: context, strength: ceiling, top: top, low: low) }
 
         var random = BookRandom(seed: 33)

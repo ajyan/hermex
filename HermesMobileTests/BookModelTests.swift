@@ -327,10 +327,10 @@ final class BookModelTests: XCTestCase {
         let model = await launch()
         server.failure = FakeServer.offline
         await model.finish(.oneLine, text: "Snow.")
-        XCTAssertEqual(BookSavingWords.line(model.saving), "Saved on your phone. It will reach your Mac when it's back.")
+        XCTAssertEqual(BookSavingWords.line(model.saving), "Saved on your phone. It will reach your Mac when it’s back.")
         server.failure = APIError.http(statusCode: 500, body: nil)
         await model.sync()
-        XCTAssertEqual(BookSavingWords.line(model.saving), "Saved on your phone. Your Mac couldn't file it yet; it will try again.")
+        XCTAssertEqual(BookSavingWords.line(model.saving), "Saved on your phone. Your Mac couldn’t file it yet; it will try again.")
         server.failure = APIError.http(statusCode: 530, body: nil)
         anHourPasses()
         await model.sync()
@@ -609,7 +609,7 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(model.date, "2030-01-15", "opened again from the menu")
         let draft = try XCTUnwrap(model.draft(on: .oneLine))
         XCTAssertEqual(draft.text, "A late one.")
-        XCTAssertEqual(draft.label(on: model.date, locale: Locale(identifier: "en_US")), "From yesterday, 11:50\u{202F}PM")
+        XCTAssertEqual(draft.label(on: model.date, locale: Locale(identifier: "en_US")), "You began this yesterday")
         await model.finish(draft)
         XCTAssertEqual(server.words(on: "2030-01-14"), ["A late one."])
         XCTAssertEqual(server.words(on: "2030-01-15"), [])
@@ -802,7 +802,7 @@ final class BookModelTests: XCTestCase {
             now: day.now, forecast: BookForecast(hours: [hour], sunrise: at(14, 7, 0), sunset: at(14, 17, 0), fetchedAt: day.now, timeZoneID: "Asia/Tokyo", snowOnGround: true),
             locale: day.locale
         )
-        XCTAssertEqual(day.picture(at: 16, isTodayLit: true), "Snow over the house and the tree at 4\u{202F}PM, with today's lantern lit.")
+        XCTAssertEqual(day.picture(at: 16, isTodayLit: true), "Snow over the house and the tree at 4\u{202F}PM, with today’s lantern lit.")
         XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 90, isTodays: true), 34)
     }
 
@@ -814,11 +814,33 @@ final class BookModelTests: XCTestCase {
         XCTAssertEqual(model.pages, [.oneLine, .close])
         XCTAssertEqual(model.startPage, .oneLine)
         func controls(words: Bool = false, listening: Bool = false) -> [BookWriting.Control] {
-            BookWriting.controls(startsAsMicrophone: true, hasWords: words, isTyping: false, isListening: listening, canCancel: false)
+            BookWriting.controls(startsAsMicrophone: true, hasWords: words, isTyping: false, isListening: listening)
         }
         XCTAssertEqual(controls(), [.microphone, .typeInstead])
         XCTAssertEqual(controls(listening: true), [.microphone])
-        XCTAssertEqual(controls(words: true), [.field, .microphone, .done])
+        XCTAssertEqual(controls(words: true), [.field, .microphone])
+    }
+
+    /// One capsule in one place: the way on until there are words, and Done from then.
+    func testTheCapsuleIsTheWayOnUntilThereAreWords() {
+        XCTAssertEqual(BookWritingMain.slot(hasWords: false, canTurn: true), .turn)
+        XCTAssertEqual(BookWritingMain.slot(hasWords: true, canTurn: true), .done)
+        XCTAssertEqual(BookWritingMain.slot(hasWords: false, canTurn: false), .waiting, "the last page leads nowhere")
+        XCTAssertEqual(BookWritingMain.slot(hasWords: true, canTurn: false), .done)
+    }
+
+    func testAPenStaysWithItsDraft() {
+        let pens = BookPens(), draft = BookModel.Draft(page: .oneLine, date: "2030-01-14"), other = BookModel.Draft(page: .oneLine, date: "2030-01-14")
+        let pen = pens.pen(for: draft)
+        XCTAssertTrue(pens.pen(for: draft) === pen)
+        XCTAssertFalse(pens.pen(for: other) === pen)
+    }
+
+    func testADraftSaysTheDayItWasBegun() {
+        let draft = BookModel.Draft(page: .oneLine, date: "2030-01-04"), locale = Locale(identifier: "en_US")
+        XCTAssertEqual(draft.label(on: "2030-01-14", locale: locale), "You began this on January 4")
+        XCTAssertEqual(draft.label(on: "2030-01-05", locale: locale), "You began this yesterday")
+        XCTAssertNil(draft.label(on: "2030-01-04", locale: locale))
     }
 
     func testHalfSaidWordsFollowHimOutOfOneLineMode() async {

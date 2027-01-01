@@ -378,14 +378,14 @@ final class BookHardDayTests: XCTestCase {
         let snow = try XCTUnwrap(model.quickLines.first), tea = try XCTUnwrap(model.quickLines.last)
         server.byHand = [.init(lines: 1), nil]
         await model.change(snow, to: "Sleet.")
-        XCTAssertEqual(model.leftAsItIs(snow.id), "You'd changed this line on your Mac. Both are in your journal.")
+        XCTAssertEqual(model.leftAsItIs(snow.id), "You’d changed this line on your Mac. Both are in your journal.")
         server.byHand = [.init(lines: 1), nil]
         await model.change(tea, to: "Tea. ")
         XCTAssertEqual(model.leftAsItIs(tea.id), "You changed this line on your Mac, so it was left as it is.")
         try await answer(.letter, "Go slowly.", in: model)
         server.byHand = [.init(pages: ["letter"])]
         try await answer(.letter, "Go very slowly.", in: model)
-        XCTAssertEqual(model.leftAsItIs("letter"), "You'd changed this line on your Mac. Both are there.")
+        XCTAssertEqual(model.leftAsItIs("letter"), "You’d changed this line on your Mac. Both are there.")
     }
 
     func testTheNoteGoesWithTheNextCleanEditOrADelete() async throws {

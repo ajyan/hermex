@@ -52,7 +52,7 @@ enum BookOpening: Codable, Hashable {
         }
     }
 
-    static func words(_ opening: BookOpening?) -> String { opening?.words ?? "You'll decide later" }
+    static func words(_ opening: BookOpening?) -> String { opening?.words ?? "You’ll decide later" }
 }
 
 extension BookAnswer {

@@ -632,7 +632,7 @@ struct ChatShellView: View {
     private var bookPages: some View {
         if navigation.showsBook {
             BookView(
-                server: server, model: book, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) },
+                server: server, model: book, isUnderMenu: navigation.isDrawerOpen, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) },
                 talk: askAtlas
             )
             .id(navigation.bookRevision)

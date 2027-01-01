@@ -11,6 +11,7 @@ struct BookUsPage: View {
     let time: () -> Date
     let openMenu: () -> Void
     let turn: () -> Void
+    @State private var pens = BookPens()
 
     var body: some View {
         let words = model.words(on: .us)
@@ -30,39 +31,42 @@ struct BookUsPage: View {
                             delete: { Task { await model.takeBack(.us) } }, deleting: { "It goes from your Mac too, unless you changed it there." }
                         )
                     }
-                    BookPlainLine(text: words.isBlank ? "That's all on this page." : "You two, on the way home.", palette: palette)
+                    BookPlainLine(text: words.isBlank ? "That’s all on this page." : "You two, on the way home.", palette: palette)
                     if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
                     BookUnsentNote(saving: model.saving, palette: palette)
-                    Button("Turn the page", action: turn)
-                        .buttonStyle(.hxPrimary(.large))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, HXSpace.sm)
                 }
             }
             .bookCovered(on: .us)
+        } main: { _ in
+            if let draft = model.draft(on: .us) {
+                BookWritingMain(pen: pens.pen(for: draft), turn: turn) { Task { await model.finish(draft) } }
+            } else {
+                Button("Turn the page", action: turn).buttonStyle(.hxPrimary(.large))
+            }
+        } choices: { moment in
+            BookQuietRow {
+                if let draft = model.draft(on: .us), draft.date != model.date || draft.original != "" {
+                    BookCancel(pen: pens.pen(for: draft), palette: moment.palette) { model.stopWriting(on: .us) }
+                }
+            }
         }
     }
 
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
-        let isToday = draft.date == model.date, isNew = draft.original == ""
-        return VStack(alignment: .leading, spacing: HXSpace.sm) {
-            if isToday, let title = model.card(on: .us)?.title, !title.isBlank {
-                Text(title)
-                    .font(AppFont.display(style: .subheadline))
-                    .foregroundStyle(palette.quiet.color())
+        VStack(alignment: .leading, spacing: HXSpace.md) {
+            VStack(alignment: .leading, spacing: HXSpace.xs) {
+                if draft.date == model.date, let title = model.card(on: .us)?.title, !title.isBlank {
+                    Text(title)
+                        .font(AppFont.display(style: .subheadline))
+                        .foregroundStyle(palette.quiet.color())
+                }
+                BookAsk(question: draft.question ?? "", palette: palette)
             }
-            BookAsk(question: draft.question ?? "", palette: palette)
             BookWriting(
-                draft: draft, placeholder: "One line is plenty", palette: palette, from: draft.label(on: model.date),
-                couldNotKeep: model.couldNotKeep, cancel: isToday && isNew ? nil : { model.stopWriting(on: .us) },
-                done: { Task { await model.finish(draft) } }
+                pen: pens.pen(for: draft), placeholder: "One line is plenty", palette: palette, from: draft.label(on: model.date),
+                couldNotKeep: model.couldNotKeep
             )
             .id(ObjectIdentifier(draft))
-            if isToday, isNew {
-                BookWhileEmpty(draft: draft) {
-                    BookQuietRow { BookQuietButton(name: "Turn the page", palette: palette, action: turn) }
-                }
-            }
         }
     }
 }

@@ -11,6 +11,7 @@ struct BookClosePage: View {
     let talk: (String) -> Void
 
     @Environment(\.bookArrival) private var arrival
+    @State private var pens = BookPens()
 
     var body: some View {
         BookNowPage(
@@ -20,7 +21,7 @@ struct BookClosePage: View {
             let palette = moment.palette, draft = model.closeDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 VStack(alignment: .leading, spacing: HXSpace.xs) {
-                    Text("That's today")
+                    Text("That’s today")
                         .font(AppFont.display(style: .largeTitle, weight: .bold))
                         .foregroundStyle(palette.text.color())
                     Text(note)
@@ -33,20 +34,28 @@ struct BookClosePage: View {
 
                 if let draft {
                     BookWriting(
-                        draft: draft, placeholder: "A quick line", palette: palette,
-                        from: draft.label(on: model.date), couldNotKeep: model.couldNotKeep,
-                        cancel: { model.stopWriting(on: draft.page) }, done: { Task { await model.finish(draft) } }
+                        pen: pens.pen(for: draft), placeholder: "A quick line", palette: palette,
+                        from: draft.label(on: model.date), couldNotKeep: model.couldNotKeep
                     )
                     .id(ObjectIdentifier(draft))
-                    .padding(.bottom, HXSpace.md)
+                    .padding(.top, HXSpace.xs)
                 } else {
                     kept(palette)
                     if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
-                    Button("Add a line") { model.write(on: .close) }
-                        .buttonStyle(.hxPrimary(.large))
-                        .padding(.top, HXSpace.sm)
-                    BookQuietButton(name: "Turn back", palette: palette, action: turnBack)
-                        .frame(maxWidth: .infinity)
+                }
+            }
+        } main: { _ in
+            if let draft = model.closeDraft {
+                BookWritingMain(pen: pens.pen(for: draft), turn: nil) { Task { await model.finish(draft) } }
+            } else {
+                Button("Add a line") { model.write(on: .close) }.buttonStyle(.hxPrimary(.large))
+            }
+        } choices: { moment in
+            BookQuietRow {
+                if let draft = model.closeDraft {
+                    BookCancel(pen: pens.pen(for: draft), palette: moment.palette) { model.stopWriting(on: draft.page) }
+                } else {
+                    BookQuietButton(name: "Turn back", palette: moment.palette, action: turnBack)
                 }
             }
         }

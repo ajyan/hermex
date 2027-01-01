@@ -699,13 +699,17 @@ final class BookQuestionTests: XCTestCase {
         try open(cards: question(#", "alt_questions": ["Who left?"]"#), theme: #"{"title": "Patience", "day": 4}"#)
         let model = await launch(), draft = try XCTUnwrap(model.draft(on: .question))
         XCTAssertTrue(model.hasAnotherQuestion && model.canStay, "all the choices there can be")
-        let controls = UIHostingController(rootView: VStack(alignment: .leading, spacing: HXSpace.sm) {
-            BookUnderQuestion(model: model, draft: draft, palette: .day(.spring), turn: {})
+        let pen = BookPen(draft), palette = BookPalette.day(.spring)
+        // As `BookPageLayout` stacks them, from the question down.
+        let controls = UIHostingController(rootView: VStack(spacing: 0) {
+            BookUnderQuestion(model: model, pen: pen, palette: palette).padding(.bottom, HXSpace.md)
+            BookWritingMain(pen: pen, turn: {}, done: {})
+            BookQuietButton(name: "Ask me another", palette: palette) {}
         }.dynamicTypeSize(.large))
         controls.safeAreaRegions = []
         let height = controls.sizeThatFits(in: CGSize(width: 350, height: CGFloat.greatestFiniteMagnitude)).height
         let homeIndicator: CGFloat = 34
-        XCTAssertEqual(HXSpace.sm + height + homeIndicator, BookTreePicture.underQuestion, accuracy: 6)
+        XCTAssertEqual(HXSpace.md + height + homeIndicator, BookTreePicture.underQuestion, accuracy: 6)
     }
 
     /// Words begun before this version were kept with the lead alone.

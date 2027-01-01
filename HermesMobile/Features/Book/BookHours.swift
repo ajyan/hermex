@@ -199,7 +199,7 @@ struct BookDay: Equatable {
             case .shoes: picture += ", with two pairs of shoes by the door"
             }
         } else if isTodayLit, scene != .door {
-            picture += ", with today's lantern lit"
+            picture += ", with today’s lantern lit"
         }
         return picture + "."
     }
@@ -270,6 +270,12 @@ struct BookDayWords {
     /// "January 14. Now, clear, 30 degrees", for VoiceOver.
     let spokenNow: String
     let stops: [Stop]
+
+    /// Now and the two hours after it, or the last three of the day: what large text has room for.
+    var nearStops: [Stop] {
+        let now = stops.firstIndex { $0.hour == nowHour } ?? 0
+        return Array(stops.dropFirst(max(0, min(now, stops.count - 3))).prefix(3))
+    }
 
     init(_ day: BookDay) {
         nowHour = day.nowHour
