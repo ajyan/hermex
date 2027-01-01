@@ -27,6 +27,9 @@ struct AtlasAlarmLiveActivity: Widget {
                     .foregroundStyle(HermexPaper.plain.glow)
             }
             .padding(16)
+            .frame(maxWidth: .infinity)
+            // Its own ground: the Lock Screen can draw the content dark while the tint resolves light.
+            .background(Color.hxSurface)
             .activityBackgroundTint(Color.hxSurface)
             .activitySystemActionForegroundColor(Color.hxTextPrimary)
         } dynamicIsland: { context in

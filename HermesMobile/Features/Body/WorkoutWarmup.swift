@@ -147,7 +147,6 @@ struct WorkoutWarmupRow: View, Equatable {
             }
             Button(action: toggle) { WorkoutCheckMark(done: move.done, size: columns.check, isNext: false) }
                 .buttonStyle(.hxPress(.row))
-                .hxSensoryFeedback(.success, trigger: move.done) { old, new in !old && new }
                 .accessibilityHidden(true)
         }
         .padding(.vertical, HXSpace.xs)

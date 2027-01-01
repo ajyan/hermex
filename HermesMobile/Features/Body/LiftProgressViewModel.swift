@@ -95,9 +95,40 @@ enum LiftProgressCopy {
         } else {
             parts.append(session.weightLabel)
             if !session.reps.isEmpty { parts.append(session.reps.map(String.init).joined(separator: ", ") + " reps") }
+            if let gap = session.gap { parts.append("\(gap) of rest between sets") }
         }
         if let note = session.note, !note.isEmpty { parts.append(note) }
         return parts.joined(separator: ", ")
+    }
+
+    /// One session on the estimated max chart, the range it could be off by included.
+    struct StrengthMark: Identifiable, Equatable {
+        let id: Int
+        let date: Date
+        let value: Double
+        let low: Double
+        let high: Double
+    }
+
+    static func strengthPoints(_ series: [BodyStrengthPoint]) -> [StrengthMark] {
+        series.enumerated().compactMap { index, point in
+            localNoon(point.date).map { StrengthMark(id: index, date: $0, value: point.value, low: point.low, high: point.high) }
+        }
+    }
+
+    /// "161 lb", or "49 lb each" for dumbbells.
+    static func pounds(_ value: Double, unit: String) -> String {
+        "\(BodyFormat.number(value)) lb\(unit == "lb_each" ? " each" : "")"
+    }
+
+    /// "153–169".
+    static func range(_ strength: BodyStrength) -> String {
+        "\(BodyFormat.number(strength.low))–\(BodyFormat.number(strength.high))"
+    }
+
+    static func strengthSpoken(_ strength: BodyStrength, unit: String) -> String {
+        "Estimated max \(pounds(strength.value, unit: unit)), likely between \(BodyFormat.number(strength.low)) "
+            + "and \(BodyFormat.number(strength.high)). \(strength.change)."
     }
 
     /// What VoiceOver reads for the chart: "Working weight by session: 145 lb on Nov 23, 150 lb on Dec 4".

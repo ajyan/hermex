@@ -17,6 +17,13 @@ final class WorkoutViewModel {
     enum SaveStatus: Equatable { case saved, saving, failed, finished }
     /// A banner's offer: waiting for an answer, taken (showing Undo), or gone.
     enum Banner: Equatable { case hidden, asking, done }
+    /// What a tap just finished, for its haptic: a warm-up move, a set, or a whole lift. One tap is one beat,
+    /// however many moves it checks; `count` tells two in a row apart.
+    struct Beat: Equatable {
+        enum Kind { case move, set, lift }
+        var kind: Kind = .set
+        var count = 0
+    }
 
     private(set) var state: BrainLoadState<BodySession> = .loading
     /// The open lift's index in `exercises`.
@@ -29,6 +36,11 @@ final class WorkoutViewModel {
     private(set) var askedSet: UUID?
     /// He tapped a set's answer to change it, so its choices show again.
     private(set) var changesAnswer = false
+    /// The card that was just finished, held open while its result lands; `finishLanding` opens the next lift.
+    private(set) var landing: ClosedRange<Int>?
+    private(set) var beat = Beat()
+    /// The sets whose weight offer he answered, by `uid`.
+    private(set) var answeredOffers: Set<UUID> = []
     /// The body check, Hulcher's adjustments, and what their Undo needs. Changed only by the methods in
     /// WorkoutViewModel+Coach.swift.
     var coach = WorkoutCoachState()
@@ -53,6 +65,8 @@ final class WorkoutViewModel {
     @ObservationIgnored private let client: BodyDataClient
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let onAPIError: (Error) -> Void
+    /// The screen shows a finished lift's result before moving on. Without it the next lift opens at once.
+    @ObservationIgnored var holdsLandings = false
     @ObservationIgnored private var isLoading = false
     @ObservationIgnored private var hingeIDs: Set<String> = []
     /// The hinge offer was up when the body check took its lifts out; it comes back with them.
@@ -171,18 +185,23 @@ final class WorkoutViewModel {
     /// Ticks or unticks one set. A ticked work set of a lift that counts reps asks how many more he
     /// could have done; an unticked set forgets its answer. Ticking a lift's last work set opens the
     /// next unfinished lift, once the card has nothing left to ask.
-    func toggle(exercise e: Int, set s: Int) {
+    func toggle(exercise e: Int, set s: Int, now: Date = .now) {
         guard let lift = lift(e), lift.sets.indices.contains(s) else { return }
         let wasComplete = Self.isComplete(lift)
+        let stamp = Self.localStamp(now)
         var completed = false
+        landing = nil
         mutate { session in
             session.exercises[e].sets[s].done.toggle()
+            session.exercises[e].sets[s].at = session.exercises[e].sets[s].done ? stamp : nil
             if !session.exercises[e].sets[s].done { session.exercises[e].sets[s].left = nil }
             completed = !wasComplete && Self.isComplete(session.exercises[e])
         }
         changesAnswer = false
         let uid = lift.sets[s].uid
+        answeredOffers.remove(uid)
         if self.lift(e)?.sets[s].done == true {
+            strike(.set)
             if lift.sets[s].kind == .work, WorkoutCoach.asksRepsLeft(lift) { askedSet = uid }
         } else if askedSet == uid {
             askedSet = nil
@@ -210,7 +229,12 @@ final class WorkoutViewModel {
                 for s in session.exercises[e].sets.indices { session.exercises[e].sets[s].done = done }
             }
         }
-        if done { advance(from: first) } else { current = first }
+        if done {
+            strike(.move)
+            advance(from: first)
+        } else {
+            current = first
+        }
     }
 
     /// Leaves the warm-up, finished or not, for the first lift still to do, or the first one when all are done.
@@ -308,6 +332,7 @@ final class WorkoutViewModel {
         guard let lift = lift(e) else { return }
         let last = lift.sets.last { $0.kind == .work } ?? BodySet()
         let set = BodySet(kind: .work, weight: last.weight, reps: last.reps, holdS: last.holdS, distanceYd: last.distanceYd)
+        landing = nil
         mutate { $0.exercises[e].sets.append(set) }
         if effortPrompt == e { effortPrompt = nil }
     }
@@ -323,6 +348,7 @@ final class WorkoutViewModel {
     /// set completes the lift the same as ticking it would.
     func deleteSet(exercise e: Int, set s: Int) {
         guard let lift = lift(e), Self.canDelete(set: s, of: lift) else { return }
+        landing = nil
         mutate { $0.exercises[e].sets.remove(at: s) }
         guard let after = self.lift(e) else { return }
         if !Self.isComplete(lift), Self.isComplete(after) {
@@ -350,6 +376,7 @@ final class WorkoutViewModel {
     /// Opens a lift. A question nobody answered goes away.
     func open(exercise e: Int) {
         guard lift(e) != nil else { return }
+        landing = nil
         effortPrompt = nil
         askedSet = nil
         changesAnswer = false
@@ -360,6 +387,7 @@ final class WorkoutViewModel {
     func askRepsLeft(exercise e: Int, set s: Int) {
         guard let lift = lift(e), lift.sets.indices.contains(s), lift.sets[s].kind == .work, lift.sets[s].done,
               WorkoutCoach.asksRepsLeft(lift) else { return }
+        landing = nil
         askedSet = lift.sets[s].uid
         changesAnswer = true
     }
@@ -379,6 +407,7 @@ final class WorkoutViewModel {
             Self.restoreGoals(in: &session.exercises[e], after: s)
         }
         changesAnswer = false
+        answeredOffers.remove(askedSet)
         // He changed an earlier set's answer while the last set's question waited: back to that one.
         if effortPrompt == e, let last = lift(e)?.sets.last(where: { $0.kind == .work }), last.done, last.left == nil {
             self.askedSet = last.uid
@@ -407,13 +436,65 @@ final class WorkoutViewModel {
     }
 
     /// Opens the next lift: an unfinished partner in the same superset first, then the next unfinished
-    /// lift after it, wrapping to the start.
+    /// lift after it, wrapping to the start. Leaving a finished lift for another card waits for its result
+    /// to land when the screen asks for that; the last lift of the day has nowhere to go and stays open.
     private func advance(from e: Int) {
         guard let exercises = session?.exercises else { return }
         let group = Self.group(of: e, in: exercises)
-        current = group.first { !Self.isComplete(exercises[$0]) }
-            ?? Self.firstUnfinished(in: exercises, after: group.upperBound)
-            ?? Self.firstUnfinished(in: exercises, after: -1) ?? e
+        let next = Self.following(e, in: exercises)
+        if exercises[e].section != .warmup, group.allSatisfy({ Self.isComplete(exercises[$0]) }) {
+            strike(.lift)
+            if holdsLandings, !group.contains(next) {
+                landing = group
+                return
+            }
+        }
+        current = next
+    }
+
+    /// The finished lift's result has landed: its card folds and the next lift opens.
+    func finishLanding() {
+        guard let landing, let exercises = session?.exercises else { return }
+        self.landing = nil
+        askedSet = nil
+        current = Self.following(landing.lowerBound, in: exercises)
+    }
+
+    /// The lift that comes after `e`, or `e` when every lift is done.
+    static func following(_ e: Int, in exercises: [BodyExercise]) -> Int {
+        let group = group(of: e, in: exercises)
+        return group.first { !isComplete(exercises[$0]) }
+            ?? firstUnfinished(in: exercises, after: group.upperBound)
+            ?? firstUnfinished(in: exercises, after: -1) ?? e
+    }
+
+    private func strike(_ kind: Beat.Kind) { beat = Beat(kind: kind, count: beat.count + 1) }
+
+    // MARK: The weight offer
+
+    /// What belongs under the set he just ticked, with the weight offer this day and his answers allow.
+    func underSet(_ lift: BodyExercise, set s: Int, named: Bool) -> WorkoutAfterSet {
+        WorkoutCoach.afterSet(
+            lift, asked: s, named: named, offers: !answeredOffers.contains(lift.sets[s].uid),
+            offersHeavier: session.map { WorkoutCoach.offersHeavier(lift, in: $0) } ?? false).underSet
+    }
+
+    /// Something was opened on a card whose result just landed (a number box, a form page): it stays open.
+    func keepOpen() { landing = nil }
+
+    /// Answers a weight offer. Use puts the new weight and its reps on every set still to do that had the old
+    /// weight; Keep changes nothing. Either way that set doesn't ask again.
+    func answerOffer(_ offer: WorkoutWeightOffer, exercise e: Int, use: Bool) {
+        guard let lift = lift(e), lift.sets.indices.contains(offer.after) else { return }
+        answeredOffers.insert(lift.sets[offer.after].uid)
+        guard use, let from = lift.sets[offer.after].weight else { return }
+        mutate { session in
+            for i in lift.sets.indices where lift.sets[i].kind == .work && !lift.sets[i].done
+                && lift.sets[i].weight == from {
+                session.exercises[e].sets[i].weight = offer.weight
+                session.exercises[e].sets[i].reps = offer.reps
+            }
+        }
     }
 
     /// Where a workout opens: its first unfinished lift. Once a lift has a ticked set, a warm-up move he
@@ -556,6 +637,7 @@ final class WorkoutViewModel {
     /// After a reorder: the lift that was open stays open, unless it moved away to the end.
     func reopen(_ id: String?, movedAway: Bool) {
         guard let exercises = session?.exercises else { return }
+        landing = nil
         effortPrompt = nil
         if !movedAway, let id, let index = exercises.firstIndex(where: { $0.id == id }) {
             current = index

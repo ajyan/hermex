@@ -257,7 +257,7 @@ All motion comes from `HXMotion`, chosen by what is moving, never by screen. No 
 
 - **Four jobs:** answer a touch, connect a thing to where it came from, keep the place while content changes, and show life at a few named moments.
 - **Reduce Motion.** Every curve takes `reduceMotion`. Movement becomes a snap or a fade, never a shorter ease.
-- **Haptics** go through `.hxSensoryFeedback`. A success plays when the server takes the write, never on the tap.
+- **Haptics** go through `.hxSensoryFeedback`. A success plays when the server takes the write, never on the tap. The live workout's three, and how a finished lift lands before its card folds, are in motion.md.
 - **Nothing loops or repaints continuously**, except the cases listed in motion.md. A new one needs a reason there.
 
 ### Light

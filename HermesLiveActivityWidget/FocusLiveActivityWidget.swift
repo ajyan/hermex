@@ -96,7 +96,9 @@ private struct FocusLockScreenView: View {
     var body: some View {
         let paper = FocusStyle.paper(context.attributes)
         let done = context.isStale || context.state.endsAt <= Date()
-        VStack(alignment: .leading, spacing: 12) {
+        // iOS cuts a Lock Screen view off at 160 pt: this spacing, the 14 pt padding and the plan in callout make room
+        // for the plan's second line.
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "timer")
                     .font(AppFont.footnote(weight: .semibold))
@@ -115,7 +117,7 @@ private struct FocusLockScreenView: View {
             }
             if let plan = context.attributes.plan {
                 Text(plan)
-                    .font(AppFont.serif(style: .body))
+                    .font(AppFont.serif(style: .callout))
                     .foregroundStyle(Color.hxTextPrimary)
                     .lineLimit(2)
             }
@@ -126,7 +128,11 @@ private struct FocusLockScreenView: View {
                 }
             }
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        // Its own ground: the Lock Screen can draw the content dark while the tint resolves light.
+        .background(Color.hxSurface)
     }
 }
 

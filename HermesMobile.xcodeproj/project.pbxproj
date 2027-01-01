@@ -124,6 +124,7 @@
 		B0D7000000000000000001B2 /* WeeklyReviewV4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D7000000000000000001B3 /* WeeklyReviewV4Tests.swift */; };
 		B0D700000000000000000014 /* WorkoutLiftCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000015 /* WorkoutLiftCard.swift */; };
 		7D321076FD664BF38120A0A2 /* WorkoutWarmup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */; };
+		0C0A500000000000000000C2 /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0A500000000000000000C1 /* WorkoutLiveActivity.swift */; };
 		B0D700000000000000000019 /* WorkoutFinishView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000018 /* WorkoutFinishView.swift */; };
 		B0D70000000000000000001B /* WorkoutFinishViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D70000000000000000001A /* WorkoutFinishViewModel.swift */; };
 		B0D700000000000000000027 /* WorkoutFinishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D700000000000000000026 /* WorkoutFinishTests.swift */; };
@@ -770,8 +771,11 @@
 		478D7672FD98529438EE4481 /* HermexColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A8CFA21E6B5DAE7B38D48C /* HermexColors.swift */; };
 		A04500000000000000000005 /* HermesDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04500000000000000000011 /* HermesDeepLink.swift */; };
 		F0C0500000000000000000B1 /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C0500000000000000000A1 /* FocusActivityAttributes.swift */; };
+		0C0A500000000000000000B1 /* WorkoutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0A500000000000000000A1 /* WorkoutActivityAttributes.swift */; };
 		F0C0500000000000000000B2 /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C0500000000000000000A1 /* FocusActivityAttributes.swift */; };
+		0C0A500000000000000000B2 /* WorkoutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0A500000000000000000A1 /* WorkoutActivityAttributes.swift */; };
 		F0C0500000000000000000B3 /* FocusLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C0500000000000000000A2 /* FocusLiveActivityWidget.swift */; };
+		0C0A500000000000000000B3 /* WorkoutLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0A500000000000000000A2 /* WorkoutLiveActivityWidget.swift */; };
 		A04500000000000000000006 /* AgentRunLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04500000000000000000013 /* AgentRunLiveActivityWidget.swift */; };
 		A04500000000000000000090 /* AtlasHomeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04500000000000000000091 /* AtlasHomeWidget.swift */; };
 		A04500000000000000000099 /* AtlasGoalsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04500000000000000000098 /* AtlasGoalsWidget.swift */; };
@@ -1213,6 +1217,7 @@
 		B0D7000000000000000001B3 /* WeeklyReviewV4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewV4Tests.swift; sourceTree = "<group>"; };
 		B0D700000000000000000015 /* WorkoutLiftCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiftCard.swift; sourceTree = "<group>"; };
 		7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutWarmup.swift; sourceTree = "<group>"; };
+		0C0A500000000000000000C1 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		B0D700000000000000000018 /* WorkoutFinishView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishView.swift; sourceTree = "<group>"; };
 		B0D70000000000000000001A /* WorkoutFinishViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishViewModel.swift; sourceTree = "<group>"; };
 		B0D700000000000000000026 /* WorkoutFinishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFinishTests.swift; sourceTree = "<group>"; };
@@ -1889,7 +1894,9 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 		A04500000000000000000093 /* AtlasWidgetSnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasWidgetSnapshots.swift; sourceTree = "<group>"; };
 		A04500000000000000000012 /* AgentLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentLiveActivityManager.swift; sourceTree = "<group>"; };
 		F0C0500000000000000000A1 /* FocusActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusActivityAttributes.swift; sourceTree = "<group>"; };
+		0C0A500000000000000000A1 /* WorkoutActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActivityAttributes.swift; sourceTree = "<group>"; };
 		F0C0500000000000000000A2 /* FocusLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivityWidget.swift; sourceTree = "<group>"; };
+		0C0A500000000000000000A2 /* WorkoutLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivityWidget.swift; sourceTree = "<group>"; };
 		A04500000000000000000013 /* AgentRunLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentRunLiveActivityWidget.swift; sourceTree = "<group>"; };
 		A04500000000000000000091 /* AtlasHomeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasHomeWidget.swift; sourceTree = "<group>"; };
 		A04500000000000000000098 /* AtlasGoalsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasGoalsWidget.swift; sourceTree = "<group>"; };
@@ -2265,6 +2272,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D700000000000000000018 /* WorkoutFinishView.swift */,
 				B0D700000000000000000015 /* WorkoutLiftCard.swift */,
 				7D22DA9D7D7445538A185E7C /* WorkoutWarmup.swift */,
+				0C0A500000000000000000C1 /* WorkoutLiveActivity.swift */,
 				B0D700000000000000000013 /* WorkoutView.swift */,
 				B0D700000000000000000011 /* WorkoutViewModel.swift */,
 			);
@@ -3280,6 +3288,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 			children = (
 				A04500000000000000000010 /* AgentRunActivityAttributes.swift */,
 				F0C0500000000000000000A1 /* FocusActivityAttributes.swift */,
+				0C0A500000000000000000A1 /* WorkoutActivityAttributes.swift */,
 				A1A700000000000000000001 /* AtlasAlarmMetadata.swift */,
 				A04500000000000000000011 /* HermesDeepLink.swift */,
 				C7E5A1000000000000000011 /* IncomingURLRoute.swift */,
@@ -3323,6 +3332,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				AEA150000000000000000010 /* AtlasMealsWidget.swift */,
 				A04500000000000000000013 /* AgentRunLiveActivityWidget.swift */,
 				F0C0500000000000000000A2 /* FocusLiveActivityWidget.swift */,
+				0C0A500000000000000000A2 /* WorkoutLiveActivityWidget.swift */,
 				A1A700000000000000000006 /* AtlasAlarmLiveActivity.swift */,
 				A04500000000000000000091 /* AtlasHomeWidget.swift */,
 				A04500000000000000000098 /* AtlasGoalsWidget.swift */,
@@ -4023,6 +4033,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D700000000000000000019 /* WorkoutFinishView.swift in Sources */,
 				B0D700000000000000000014 /* WorkoutLiftCard.swift in Sources */,
 				7D321076FD664BF38120A0A2 /* WorkoutWarmup.swift in Sources */,
+				0C0A500000000000000000C2 /* WorkoutLiveActivity.swift in Sources */,
 				B0D700000000000000000012 /* WorkoutView.swift in Sources */,
 				B0D700000000000000000010 /* WorkoutViewModel.swift in Sources */,
 				B1A1C0DE00000000000F0005 /* GoalsDataClient.swift in Sources */,
@@ -4180,6 +4191,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				1A2B3C4D5E6F700000000300 /* ServerAccount.swift in Sources */,
 				A04500000000000000000001 /* AgentRunActivityAttributes.swift in Sources */,
 				F0C0500000000000000000B1 /* FocusActivityAttributes.swift in Sources */,
+				0C0A500000000000000000B1 /* WorkoutActivityAttributes.swift in Sources */,
 				A1A700000000000000000110 /* AtlasAlarmMetadata.swift in Sources */,
 				A1A700000000000000000120 /* PhoneRequest.swift in Sources */,
 				A1A700000000000000000130 /* PhoneAlarms.swift in Sources */,
@@ -4854,9 +4866,11 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				A04500000000000000000095 /* AtlasWidgetSnapshots.swift in Sources */,
 				A04500000000000000000006 /* AgentRunLiveActivityWidget.swift in Sources */,
 				F0C0500000000000000000B2 /* FocusActivityAttributes.swift in Sources */,
+				0C0A500000000000000000B2 /* WorkoutActivityAttributes.swift in Sources */,
 				A1A700000000000000000111 /* AtlasAlarmMetadata.swift in Sources */,
 				A1A700000000000000000160 /* AtlasAlarmLiveActivity.swift in Sources */,
 				F0C0500000000000000000B3 /* FocusLiveActivityWidget.swift in Sources */,
+				0C0A500000000000000000B3 /* WorkoutLiveActivityWidget.swift in Sources */,
 				A04500000000000000000090 /* AtlasHomeWidget.swift in Sources */,
 				A04500000000000000000099 /* AtlasGoalsWidget.swift in Sources */,
 				A0DE00FF71B0EBD4FA4E8F13 /* DeckDot.swift in Sources */,

@@ -14,6 +14,8 @@ enum HXMotion {
     static let drawDuration = 1.2
     /// A beat after a card comes to rest, before an entrance on it starts.
     static let settle = 0.25
+    /// How long a finished lift's result stays on its card before the card folds.
+    static let landing = 1.1
     /// Things lighting up one after another on a card: the seal after the words, then each connection.
     static let lightStagger = 0.16
 
@@ -146,6 +148,12 @@ enum HXMotion {
     /// its answer): a blur crossfade, a plain fade under Reduce Motion.
     static func replaceTransition(reduceMotion: Bool) -> AnyTransition {
         reduceMotion ? .opacity : AnyTransition(.blurReplace)
+    }
+
+    /// An answer folding into the line it belongs to (a set's "2 left"): it rises into place as the choices
+    /// under it close, and leaves by fading.
+    static func foldInTransition(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 16)), removal: .opacity)
     }
 
     /// Entrance for a transcript row born moments ago: user rows fade up,

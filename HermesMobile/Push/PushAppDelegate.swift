@@ -19,6 +19,8 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // A workout screen doesn't outlive its process, so its Lock Screen view shouldn't either.
+        Task { await WorkoutLiveActivity.endLeftovers() }
         // Set before launch finishes, or the tap that cold-started the app is lost.
         UNUserNotificationCenter.current().delegate = self
         HabitReminders.registerCategories()
