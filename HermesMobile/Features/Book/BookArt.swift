@@ -33,8 +33,8 @@ enum BookScene: String, CaseIterable {
     case wide, far, tree, door, yard
 }
 
-/// How a page shows the tree in the room above its words, in the picture's points: close, or from further back where
-/// that would cut it off.
+/// How a page shows the tree in the room above its words, in the picture's points: as it likes to, or from further back
+/// where that would cut it off.
 struct BookFraming: Equatable {
     var scene: BookScene
     /// How far down the page the land stands. The sky stays.
@@ -43,16 +43,31 @@ struct BookFraming: Equatable {
     /// The least room for the close tree: all of it, from a crown that starts under the clock to its foot at 331, and some
     /// ground above the words.
     static let closeRoom: CGFloat = 359
+    /// The least room for the whole scene: the tree, and the house down to its step, clear of the fade above the words.
+    static let wideRoom: CGFloat = 450
+    /// The least of a picture from far back: the crown under the phone's clock and its island, the foot, and some ground. No
+    /// page's words go higher.
+    static let farRoom: CGFloat = 190
+    /// And over the largest words, where the date is larger too. There the picture scrolls away with the words.
+    static let largeTypeRoom: CGFloat = 240
+    /// The least at the door: the house from its peak to the step, and what stands there.
+    static let doorRoom: CGFloat = 300
+    /// And her room: the window and what is on its sill.
+    static let windowRoom: CGFloat = 345
 
     init(scene: BookScene, lift: CGFloat) { (self.scene, self.lift) = (scene, lift) }
 
+    /// Close on the tree, where there is room.
     init(room: CGFloat) {
         // From far back the tree's foot is at 112 with the crown at the page's top. With more room either stands lower, the
         // close one until its crown is clear of the date as well.
-        self = room >= Self.closeRoom
-            ? .init(scene: .tree, lift: min(room - Self.closeRoom, 44))
-            : .init(scene: .far, lift: min(max(0, room - 38 - 112), 140))
+        self = room >= Self.closeRoom ? .init(scene: .tree, lift: min(room - Self.closeRoom, 44)) : .far(room: room)
     }
+
+    /// The whole scene, where there is room.
+    init(wideRoom room: CGFloat) { self = room >= Self.wideRoom ? .init(scene: .wide, lift: 0) : .far(room: room) }
+
+    static func far(room: CGFloat) -> BookFraming { .init(scene: .far, lift: min(max(farRoom, room) - 28 - 112, 140)) }
 }
 
 /// The book's painted pictures, and the places in them where the app draws light.

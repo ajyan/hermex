@@ -19,10 +19,11 @@ struct BookQuestionPage: View {
 
     var body: some View {
         BookNowPage(
-            weather: weather, showsTemperature: false, keepsFoot: keepsFoot, wordsFade: Self.wordsFade, time: time, openMenu: openMenu
+            weather: weather, showsTemperature: false, keepsFoot: keepsFoot, wordsFade: Self.wordsFade, least: BookFraming.farRoom,
+            microphone: { moment in model.questionDraft.map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette) } }, time: time, openMenu: openMenu
         ) { moment, isStirring in
             BookTreePicture(
-                askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring
+                askings: heldAskings ?? model.askings, answer: said, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring
             )
         } words: { moment in
             let palette = moment.palette, draft = model.questionDraft
@@ -63,6 +64,15 @@ struct BookQuestionPage: View {
         }
     }
 
+    /// What he said, and what comes after it. While that is on its way the picture makes room for two lines of it, so that it
+    /// changes once.
+    private var said: BookTreePicture.Answer? {
+        let stage = model.questionStage, words = [model.words(on: .question), model.words(on: .followUp)].filter { !$0.isBlank }
+        guard stage != .asking, !words.isEmpty else { return nil }
+        let coming = model.card(on: .question)?.followUp ?? "What else would you like to say about that, now that you have begun?"
+        return .init(words: words, followUp: stage == .waiting ? coming : stage == .followUp ? model.followUpToSay ?? coming : nil)
+    }
+
     private struct Showing: Equatable {
         let stage: BookModel.QuestionStage
         let question: String?
@@ -86,7 +96,7 @@ struct BookQuestionPage: View {
             BookAsking(lead: lead, question: model.asks(draft), palette: palette)
                 .id(draft.question)
                 .transition(.bookInTurn(reduceMotion: reduceMotion))
-            BookUnderQuestion(model: model, pen: pens.pen(for: draft), palette: palette)
+            BookUnderQuestion(model: model, pen: pens.pen(for: draft), palette: palette, leastLines: (lead?.quotes?.all.count ?? 0) > 1 ? 1 : 2)
         }
     }
 
@@ -208,16 +218,19 @@ private struct BookNoteUntilBegun: View {
     }
 }
 
-/// What stands under a question, above the page's foot. With that foot, `BookTreePicture.underQuestion` is its height, so
+/// What stands under a question, above the microphone and the page's foot. With those, `BookTreePicture.underQuestion` is its height, so
 /// that the picture leaves room for it.
 struct BookUnderQuestion: View {
     let model: BookModel
     let pen: BookPen
     let palette: BookPalette
+    /// One under many of his lines, which need the room.
+    var leastLines = 2
 
     var body: some View {
         BookWriting(
-            pen: pen, placeholder: "Say it or type it", palette: palette, from: pen.draft.label(on: model.date), couldNotKeep: model.couldNotKeep
+            pen: pen, placeholder: "Say it or type it", palette: palette, leastLines: leastLines,
+            from: pen.draft.label(on: model.date), couldNotKeep: model.couldNotKeep
         )
         .id(ObjectIdentifier(pen))
     }
@@ -300,7 +313,7 @@ struct BookBefore: View {
     var body: some View {
         if let quotes = lead.quotes?.all, !quotes.isEmpty {
             BookQuotes(quotes: quotes, palette: palette, isFirst: isFirst)
-                .padding(.bottom, HXSpace.sm)
+                .padding(.bottom, quotes.count > 1 ? 0 : HXSpace.sm)
         } else {
             BookLead(text: lead.text, said: lead.said, palette: palette)
         }
@@ -313,6 +326,14 @@ struct BookQuotes: View {
     let palette: BookPalette
     /// VoiceOver starts on the first line.
     var isFirst = true
+    /// Those he has tapped to read whole.
+    @State private var opened: Set<Int> = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Three of them show two lines each, so that what it asks is on the page too. VoiceOver reads them whole.
+    private func lines(of place: Int) -> Int? {
+        quotes.count < 3 || typeSize.isAccessibilitySize || opened.contains(place) ? nil : 2
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: HXSpace.lg) {
@@ -326,8 +347,11 @@ struct BookQuotes: View {
                     Text(quote.text)
                         .bookHisWords()
                         .foregroundStyle(palette.text.color())
+                        .lineLimit(lines(of: place))
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+                .onTapGesture { if lines(of: place) != nil { opened.insert(place) } }
                 .accessibilityElement(children: .combine)
                 .bookFirst(isFirst && place == 0)
             }

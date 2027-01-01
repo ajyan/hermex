@@ -192,12 +192,12 @@ final class BookArtTests: XCTestCase {
     /// The crown, the trunk and some ground under it, and the whole house.
     func testAPageWithLessRoomShowsTheWholeTreeAndHouse() {
         let far = BookArt.spots(in: .far), page = CGRect(origin: .zero, size: BookArt.size)
-        for room in stride(from: 150.0, to: BookFraming.closeRoom, by: 5) {
+        for room in stride(from: BookFraming.farRoom, to: BookFraming.closeRoom, by: 5) {
             let framing = BookFraming(room: room)
             XCTAssertEqual(framing.scene, .far)
             let foot = (412 - far.origin.y) * far.zoom + framing.lift, top = (172 - far.origin.y) * far.zoom + framing.lift
-            XCTAssertGreaterThanOrEqual(top, 0, "\(room)")
-            XCTAssertLessThanOrEqual(foot, room - 28, "clear of the fade over the words, \(room)")
+            XCTAssertGreaterThanOrEqual(top, 51, "under the phone’s island, \(room)")
+            XCTAssertLessThanOrEqual(foot, room - 27, "clear of the fade over the words, \(room)")
             for spot in far.lanterns.map({ CGRect(origin: $0, size: .zero) }) + far.windows {
                 XCTAssertTrue(page.contains(spot.offsetBy(dx: 0, dy: framing.lift)), "\(room)")
             }
@@ -219,7 +219,23 @@ final class BookArtTests: XCTestCase {
     }
 
     func testAPageWithNoRoomKeepsTheTreeWhole() {
-        for room in [0.0, 60, 140] { XCTAssertEqual(BookFraming(room: room), BookFraming(scene: .far, lift: 0)) }
+        for room in [0.0, 60, 140] { XCTAssertEqual(BookFraming(room: room), BookFraming(room: BookFraming.farRoom)) }
+    }
+
+    /// The last page and the one-line page show the whole house down to its step, or all of it from further back.
+    func testAPageWithMuchOfHisStandsBackFromTheHouse() {
+        XCTAssertEqual(BookFraming(wideRoom: 560), BookFraming(scene: .wide, lift: 0))
+        XCTAssertEqual(BookFraming(wideRoom: BookFraming.wideRoom), BookFraming(scene: .wide, lift: 0))
+        let less = BookFraming(wideRoom: BookFraming.wideRoom - 1)
+        XCTAssertEqual(less.scene, .far)
+        XCTAssertEqual(less, BookFraming.far(room: BookFraming.wideRoom - 1))
+    }
+
+    /// The gable's window is clear of the date, so the roof's peak over it is clear of the island, and the door is above the words.
+    func testTheHouseAtTheDoorStandsUnderTheIsland() {
+        let door = BookArt.spots(in: .door), windows = door.windows.map(\.minY)
+        XCTAssertGreaterThan(windows.min() ?? 0, 92, "the gable window is under the date as well")
+        XCTAssertLessThan(door.windows.map(\.maxY).max() ?? 560, BookFraming.doorRoom)
     }
 
     func testHouseLightsAreOnlyWhereTheHouseIs() {

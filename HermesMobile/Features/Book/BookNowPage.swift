@@ -64,6 +64,8 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
     let pictureFade: CGFloat
     let wordsFade: CGFloat
     let wordsFillPage: Bool
+    let least: CGFloat
+    let microphone: (BookMoment) -> BookMicrophone?
     let openMenu: () -> Void
     /// He tapped the picture. A finger that moves turns the page or stirs the air instead.
     let tapPicture: (() -> Void)?
@@ -83,12 +85,13 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
     init(
         weather: BookWeatherModel, showsTemperature: Bool, keepsFoot: Bool = false,
         top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFade: CGFloat = BookPagePlan.wordsFade.upperBound, wordsFillPage: Bool = false,
+        least: CGFloat = 0, microphone: @escaping (BookMoment) -> BookMicrophone? = { _ in nil },
         time: @escaping () -> Date, openMenu: @escaping () -> Void, tapPicture: (() -> Void)? = nil,
         @ViewBuilder picture: @escaping (BookMoment, Bool) -> Picture, @ViewBuilder words: @escaping (BookMoment) -> Words,
         @ViewBuilder main: @escaping (BookMoment) -> Main, @ViewBuilder choices: @escaping (BookMoment) -> Choices
     ) {
         self.weather = weather
-        self.wordsFade = wordsFade
+        (self.wordsFade, self.least, self.microphone) = (wordsFade, least, microphone)
         (self.showsTemperature, self.keepsFoot, self.top, self.pictureFade) = (showsTemperature, keepsFoot, top, pictureFade)
         (self.openMenu, self.picture, self.words, self.wordsFillPage) = (openMenu, picture, words, wordsFillPage)
         (self.main, self.choices) = (main, choices)
@@ -106,7 +109,7 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
         let palette = BookPalette(light: light, land: dayWords.land, isIndoors: top.isIndoors)
         let air = day.air(at: day.nowHour)
         let moment = BookMoment(day: day, words: dayWords, palette: palette, light: light, air: air)
-        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFade: wordsFade, wordsFillPage: wordsFillPage) { _ in
+        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFade: wordsFade, least: least, microphone: microphone(moment), wordsFillPage: wordsFillPage) { _ in
             picture(moment, isTouched)
             .contentShape(Rectangle())
             .gesture(
@@ -148,11 +151,12 @@ extension BookNowPage where Picture == BookWorldView {
     /// A page whose picture is a scene of the world outside.
     init(
         weather: BookWeatherModel, scene: BookScene = .wide, lanterns: Int, isTodayLit: Bool, hasTraces: Bool = false,
-        showsTemperature: Bool, keepsFoot: Bool = false, time: @escaping () -> Date, openMenu: @escaping () -> Void,
+        showsTemperature: Bool, keepsFoot: Bool = false, least: CGFloat = 0, microphone: @escaping (BookMoment) -> BookMicrophone? = { _ in nil },
+        time: @escaping () -> Date, openMenu: @escaping () -> Void,
         @ViewBuilder words: @escaping (BookMoment) -> Words, @ViewBuilder main: @escaping (BookMoment) -> Main,
         @ViewBuilder choices: @escaping (BookMoment) -> Choices
     ) {
-        self.init(weather: weather, showsTemperature: showsTemperature, keepsFoot: keepsFoot, time: time, openMenu: openMenu, picture: { moment, isStirring in
+        self.init(weather: weather, showsTemperature: showsTemperature, keepsFoot: keepsFoot, least: least, microphone: microphone, time: time, openMenu: openMenu, picture: { moment, isStirring in
             BookWorldView(
                 scene: scene, land: moment.words.land, light: moment.light, air: moment.air, lanterns: lanterns,
                 isTodayLit: isTodayLit, hasTraces: hasTraces, isStirring: isStirring,

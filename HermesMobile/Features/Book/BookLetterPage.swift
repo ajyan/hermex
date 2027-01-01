@@ -22,7 +22,11 @@ struct BookLetterPage: View {
         let words = model.words(on: .letter), room = model.room
         BookNowPage(
             weather: weather, showsTemperature: false,
-            top: .init(isIndoors: true, more: AnyView(more)), time: time, openMenu: openMenu,
+            top: .init(isIndoors: true, more: AnyView(more)), least: BookFraming.windowRoom,
+            microphone: { moment in
+                model.letterRest == .none ? model.draft(on: .letter).map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette) } : nil
+            },
+            time: time, openMenu: openMenu,
             // The whole picture leads into the room.
             tapPicture: { showsRoom = true }
         ) { moment, isStirring in

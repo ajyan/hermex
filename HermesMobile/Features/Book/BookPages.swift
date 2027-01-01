@@ -54,7 +54,8 @@ extension BookPageKind {
     /// The scenes a page shows of the world outside. Her room's window looks out on the yard.
     var scenes: [BookScene] {
         switch self {
-        case .opening, .oneLine, .close: [.wide]
+        case .opening: [.wide]
+        case .oneLine, .close: [.wide, .far]
         case .question, .followUp: [.tree, .far]
         case .us: [.door]
         case .letter: [.yard]

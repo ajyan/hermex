@@ -99,6 +99,7 @@ private struct BookOpeningScene: View, Animatable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookTouch) private var touch
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.bookArrival) private var arrival
     @State private var hold: Hold?
     @GestureState private var isTouched = false
@@ -118,7 +119,7 @@ private struct BookOpeningScene: View, Animatable {
     var body: some View {
         let light = day.light(at: hour), land = dayWords.land
         let palette = BookPalette(light: light, land: land)
-        BookPageLayout(palette: palette) { scale in
+        BookPageLayout(palette: palette, least: typeSize.isAccessibilitySize ? BookFraming.largeTypeRoom : 0) { scale in
             picture(light, land, scale)
         } top: { _ in
             BookPageLabels(words: dayWords, temperature: day.temperature(at: hour), openMenu: openMenu)
@@ -143,10 +144,12 @@ private struct BookOpeningScene: View, Animatable {
     // MARK: Picture
 
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
-        BookWorldView(
-            scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
+        // The largest words leave room for a small picture, so it is from further back, where there is no sun to hold.
+        let framing = typeSize.isAccessibilitySize ? BookFraming.far(room: BookFraming.largeTypeRoom) : BookFraming(scene: .wide, lift: 0)
+        return BookWorldView(
+            scene: framing.scene, lift: framing.lift, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
             isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring,
-            spoken: day.picture(at: hour, isTodayLit: isTodayLit)
+            spoken: day.picture(of: framing.scene, at: hour, isTodayLit: isTodayLit)
         )
         .contentShape(Rectangle())
         .gesture(
@@ -168,7 +171,7 @@ private struct BookOpeningScene: View, Animatable {
             let sun = day.light(at: hour).sunOrMoon
             let start = CGPoint(x: value.startLocation.x / scale, y: value.startLocation.y / scale)
             // A drag from the page's left edge opens the menu.
-            let isSun = hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth
+            let isSun = !typeSize.isAccessibilitySize && hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth
             hold = isSun ? .sun(offset: start.x - sun.x) : .air
             touch?.isTaken = isSun
             return

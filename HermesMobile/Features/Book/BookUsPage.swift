@@ -17,7 +17,8 @@ struct BookUsPage: View {
         let words = model.words(on: .us)
         BookNowPage(
             weather: weather, scene: .door, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, hasTraces: !words.isBlank,
-            showsTemperature: false, time: time, openMenu: openMenu
+            showsTemperature: false, least: BookFraming.doorRoom,
+            microphone: { moment in model.draft(on: .us).map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette) } }, time: time, openMenu: openMenu
         ) { moment in
             let palette = moment.palette
             VStack(alignment: .leading, spacing: HXSpace.sm) {

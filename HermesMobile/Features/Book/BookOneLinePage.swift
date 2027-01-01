@@ -14,9 +14,16 @@ struct BookOneLinePage: View {
 
     var body: some View {
         BookNowPage(
-            weather: weather, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, showsTemperature: true, time: time,
-            openMenu: openMenu
-        ) { moment in
+            weather: weather, showsTemperature: true, least: BookFraming.farRoom,
+            microphone: { moment in
+                model.draft(on: .oneLine).map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette, startsAsMicrophone: true) }
+            },
+            time: time, openMenu: openMenu
+        ) { moment, isStirring in
+            BookHousePicture(moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring) {
+                if model.draft(on: .oneLine) == nil { BookKeptShape(text: model.line) }
+            }
+        } words: { moment in
             VStack(alignment: .leading, spacing: HXSpace.md) {
                 if let draft = model.draft(on: .oneLine) {
                     BookWeatherLine(text: moment.words.advice, weather: weather, now: moment.day.now, palette: moment.palette)

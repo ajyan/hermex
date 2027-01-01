@@ -4,6 +4,8 @@ import SwiftUI
 enum BookPageParts {
     /// A page's side margin (DESIGN.md § Space).
     static let gutter: CGFloat = 26
+    /// A page's foot at the ordinary text size, with the room under it: the capsule and its quiet choices.
+    static let footHeight: CGFloat = 138
 }
 
 extension View {

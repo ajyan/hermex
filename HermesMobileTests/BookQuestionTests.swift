@@ -715,6 +715,7 @@ final class BookQuestionTests: XCTestCase {
         // As `BookPageLayout` stacks them, from the question down.
         let controls = UIHostingController(rootView: VStack(spacing: 0) {
             BookUnderQuestion(model: model, pen: pen, palette: palette).padding(.bottom, HXSpace.md)
+            BookMicrophone(pen: pen, palette: palette)
             BookWritingMain(pen: pen, turn: {}, done: {})
             BookQuietButton(name: "Ask me another", palette: palette) {}
         }.dynamicTypeSize(.large))

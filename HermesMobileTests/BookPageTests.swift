@@ -17,6 +17,24 @@ final class BookPageTests: XCTestCase {
         }
     }
 
+    /// Longer words scroll under the least of the picture, and only the keyboard or a short phone takes more of it.
+    func testThePictureKeepsItsLeast() {
+        XCTAssertEqual(BookPagePlan.room(height: 852, labels: 107, foot: 228, least: 200), 424)
+        XCTAssertEqual(BookPagePlan.room(height: 852, labels: 107, foot: 228, least: 0), 501)
+        XCTAssertEqual(BookPagePlan.room(height: 560, labels: 107, foot: 228, least: 200), 200, "the words' floor")
+        XCTAssertEqual(BookPagePlan.room(height: 400, labels: 107, foot: 228, least: 200), 49, "never over the labels")
+    }
+
+    /// The words that don't fit end in the gap above his field, never through it.
+    func testNoControlIsHalfHidden() {
+        XCTAssertEqual(BookPagePlan.window(of: 300, room: 400, control: 250...300), 300, "all of it fits")
+        XCTAssertEqual(BookPagePlan.window(of: 500, room: 400, control: 360...440), 360)
+        XCTAssertEqual(BookPagePlan.window(of: 500, room: 400, control: 420...500), 400, "the field is out of sight")
+        XCTAssertEqual(BookPagePlan.window(of: 500, room: 400, control: 200...300), 400, "the field is whole")
+        XCTAssertEqual(BookPagePlan.window(of: 500, room: 120, control: 40...160), 120, "hardly a word without it")
+        XCTAssertEqual(BookPagePlan.window(of: 500, room: 400, control: nil), 400)
+    }
+
     func testLongWordsClimbOverThePictureUpToTheLabels() {
         XCTAssertEqual(plan(words: 300).words, 424...724)
         XCTAssertEqual(plan(words: 300).fade, 84)

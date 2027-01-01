@@ -15,20 +15,19 @@ struct BookClosePage: View {
 
     var body: some View {
         BookNowPage(
-            weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, showsTemperature: false, time: time,
-            openMenu: openMenu
-        ) { moment in
+            weather: weather, showsTemperature: false, least: BookFraming.farRoom,
+            microphone: { moment in model.closeDraft.map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette) } }, time: time, openMenu: openMenu
+        ) { moment, isStirring in
+            BookHousePicture(moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring) {
+                // Also while he writes, when they step aside: the picture stays as it was.
+                heading(moment.palette)
+                if !model.line.isBlank { BookKeptShape(text: model.line) }
+                ForEach(model.quickLines) { BookKeptShape(text: $0.text, time: $0.time()) }
+            }
+        } words: { moment in
             let palette = moment.palette, draft = model.closeDraft
             VStack(alignment: .leading, spacing: HXSpace.sm) {
-                VStack(alignment: .leading, spacing: HXSpace.xs) {
-                    Text("That’s today")
-                        .font(AppFont.display(style: .largeTitle, weight: .bold))
-                        .foregroundStyle(palette.text.color())
-                    Text(note)
-                        .font(AppFont.display(style: .subheadline))
-                        .foregroundStyle(palette.quiet.color())
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                heading(palette)
                 .accessibilityElement(children: .combine)
                 .bookFirst()
 
@@ -61,6 +60,18 @@ struct BookClosePage: View {
         }
         // Not while it only shows under a page that may fall back.
         .onChange(of: arrival.isUp, initial: true) { if arrival.isUp { model.reachedClose() } }
+    }
+
+    private func heading(_ palette: BookPalette) -> some View {
+        VStack(alignment: .leading, spacing: HXSpace.xs) {
+            Text("That’s today")
+                .font(AppFont.display(style: .largeTitle, weight: .bold))
+                .foregroundStyle(palette.text.color())
+            Text(note)
+                .font(AppFont.display(style: .subheadline))
+                .foregroundStyle(palette.quiet.color())
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var note: String {
