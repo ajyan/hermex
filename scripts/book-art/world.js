@@ -34,7 +34,7 @@ const PATHWAY='M246 400C250 420 214 428 218 450S262 484 236 580';
 // and no roll crosses it (`k.whole`).
 const LEFT=['M-20 338C60 320 130 326 200 344S350 380 400 352H402V900H-20Z','M-20 396C70 374 170 382 250 408S350 446 400 418H402V900H-20Z','M-20 470C60 450 170 462 230 482S320 506 400 476H402V900H-20Z'];
 
-const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-21,131,1.24],door:[138,262,1.56],lights:[108,262,1.95]};
+const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-18,128.5,1.17],door:[138,262,1.56],lights:[108,262,1.95]};
 /// A clip for what runs on over the crest of a rise: it starts a little above the crest, so that no line of it shows through.
 const raised=d=>{const p=new Path2D();p.addPath(new Path2D(d),new DOMMatrix([1,0,0,1,0,-1.4]));return p};
 /// Paints within it as one piece. Clipped one by one, each layer would leave a little of the last along the edge.

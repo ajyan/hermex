@@ -98,7 +98,7 @@ final class BookArtTests: XCTestCase {
     func testArtStaysUnder25MB() throws {
         let folder = try XCTUnwrap(Bundle.main.url(forResource: "BookArt", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
-        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 79)
+        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 80)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
     }
@@ -125,9 +125,9 @@ final class BookArtTests: XCTestCase {
         XCTAssertEqual(BookArt.treeLanternSpots.count, BookArt.lanternSpots.count)
         for (wide, tree) in zip(BookArt.lanternSpots, BookArt.treeLanternSpots) {
             XCTAssertTrue(CGRect(origin: .zero, size: BookArt.size).contains(wide))
-            // The tree scene is the same world from (-21, 131), 1.24 times closer.
-            XCTAssertEqual(tree.x, (wide.x + 21) * 1.24, accuracy: 0.05)
-            XCTAssertEqual(tree.y, (wide.y - 131) * 1.24, accuracy: 0.05)
+            // The tree scene is the same world from (-18, 128.5), 1.17 times closer.
+            XCTAssertEqual(tree.x, (wide.x + 18) * 1.17, accuracy: 0.05)
+            XCTAssertEqual(tree.y, (wide.y - 128.5) * 1.17, accuracy: 0.05)
         }
     }
 
@@ -149,9 +149,9 @@ final class BookArtTests: XCTestCase {
         }
     }
 
-    /// An ordinary question page, two lines of his and two of the question, on an iPhone 15 Pro (393 x 852).
+    /// An ordinary question page, three lines of his and two of the question, on an iPhone 15 Pro (393 x 852).
     func testTheOrdinaryQuestionShowsTheWholeCloseTree() {
-        let asking = 139.0, scale = 393 / BookArt.size.width, room = (852 - BookTreePicture.underQuestion - asking) / scale
+        let asking = 160.4, scale = 393 / BookArt.size.width, room = (852 - BookTreePicture.underQuestion - asking) / scale
         let framing = BookFraming(room: room), tree = BookArt.spots(in: .tree)
         XCTAssertEqual(framing.scene, .tree)
         let foot = (412 - tree.origin.y) * tree.zoom + framing.lift

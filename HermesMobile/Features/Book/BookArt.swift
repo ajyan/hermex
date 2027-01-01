@@ -39,9 +39,9 @@ struct BookFraming: Equatable {
     /// How far down the page the land stands. The sky stays.
     var lift: CGFloat
 
-    /// The least room for the close tree: all of it, from a crown that starts under the clock to its foot at 348, and some
+    /// The least room for the close tree: all of it, from a crown that starts under the clock to its foot at 331, and some
     /// ground above the words.
-    static let closeRoom: CGFloat = 376
+    static let closeRoom: CGFloat = 359
 
     init(scene: BookScene, lift: CGFloat) { (self.scene, self.lift) = (scene, lift) }
 
@@ -77,7 +77,7 @@ enum BookArt {
         await pictures(named: "keepsake-\(keepsake.rawValue)", hasTwin: true)
     }
 
-    /// A light snow to lay over a land without any, which three scenes share: closer ones look at the whole one's.
+    /// A light snow to lay over a land without any, which the door shares with the whole scene. The tree has its own, because it looks past the whole one's edge.
     @MainActor static func dusting(on scene: BookScene) async -> UIImage? {
         let name = dustingName(scene)
         if let picture = dustings[name]?.picture { return picture }
@@ -95,8 +95,8 @@ enum BookArt {
 
     private static func dustingName(_ scene: BookScene) -> String {
         switch scene {
-        case .wide, .tree, .door: "dusting-wide"
-        case .far, .yard: "dusting-\(scene.rawValue)"
+        case .wide, .door: "dusting-wide"
+        case .tree, .far, .yard: "dusting-\(scene.rawValue)"
         }
     }
 

@@ -14,8 +14,8 @@ struct BookDusting: View {
         Canvas { context, size in
             context.scaleBy(x: size.width / BookArt.size.width, y: size.width / BookArt.size.width)
             context.translateBy(x: 0, y: lift)
-            if scene == .tree || scene == .door {
-                // Closer, it is the whole scene's through this one's camera.
+            if scene == .door {
+                // It is the whole scene's through this one's camera.
                 let camera = BookArt.spots(in: scene)
                 context.scaleBy(x: camera.zoom, y: camera.zoom)
                 context.translateBy(x: -camera.origin.x, y: -camera.origin.y)

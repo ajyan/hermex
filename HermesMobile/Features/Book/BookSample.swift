@@ -78,6 +78,12 @@ struct BookSample {
         return arguments.firstIndex(of: "--book-lanterns").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 29
     }()
 
+    /// The one subject of all the letters (`--book-topic <topic>`).
+    private static let topic = {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "--book-topic").flatMap { arguments.dropFirst($0 + 1).first }
+    }()
+
     /// A book with some days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
     /// a line half said, `yesterday` one half said the night before. Otherwise nothing is saved yet. On `question`
     /// also `asking` (a follow-up is on its way), `follow` (it is there), `rest` (answered), `else` (at rest, with
@@ -137,7 +143,7 @@ struct BookSample {
         (letter.question, letter.ref) = ("What do you want her to know about being trusted?", .init(topic: "advice"))
         if state == "hard" { (question.why, letter.offerRest) = ("hard", true) }
         book.cards = [question, us, letter]
-        book.room = (0..<letters).map(Self.letter)
+        book.room = (0..<letters).map { Self.letter($0, topic: topic) }
         store.save(book, for: server)
         let words = page == .letter ? "Someone once handed me his keys and trusted me. I want to hand you yours, a little before you feel ready."
             : page == .us ? "We built the shelf from the worst instructions ever printed, and it stands."
@@ -194,13 +200,13 @@ struct BookSample {
     }
 
     /// The invented letters, newest first: a day, a topic, and when it opens.
-    private static func letter(_ index: Int) -> BookToday.Kept {
+    private static func letter(_ index: Int, topic only: String?) -> BookToday.Kept {
         let topics = [
             ("mom", "Your mother"), ("world", "The world"), ("story", "A story"), ("love", "Love"), ("thinking", "Thinking"),
             ("advice", "Advice"), ("parenting", "Being your dad"), ("story", "A story"),
         ]
         let opens: [BookOpening?] = [.age(12), nil, .moment(.leavesHome), .moment(.marries)]
-        let topic = topics[index % topics.count], start = Date(timeIntervalSince1970: 1_890_000_000)
+        let topic = topics.first { $0.0 == only } ?? topics[index % topics.count], start = Date(timeIntervalSince1970: 1_890_000_000)
         let day = start.addingTimeInterval(-Double(index) * 3 * 86400).formatted(.iso8601.year().month().day())
         return .init(date: day, topic: topic.0, title: topic.1, opens: opens[index % opens.count])
     }
