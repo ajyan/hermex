@@ -25,6 +25,7 @@ enum BookAdvice {
         // Rain and snow in one hour.
         if let sleet = ahead.first(where: { $0.air.snow > 0 }) { return "\(starting("Sleet", sleet)). Watch your step." }
         if ahead.contains(where: { $0.air.rain > 0 }) { return "Take an umbrella." }
+        if let fog = ahead.first(where: { BookSkyKind($0.air) == .fog }) { return "\(starting("Fog", fog)). Take it slow." }
         if ahead.contains(where: { $0.air.wind >= 0.6 }) { return "Take a jacket." }
         if ahead.contains(where: { $0.celsius >= 32 }) { return "Very hot today. Drink water." }
         if ahead.contains(where: { $0.celsius <= -10 }) { return "Very cold today. Wear your warm coat." }

@@ -42,7 +42,11 @@ final class BookAdviceTests: XCTestCase {
 
     func testAGreyDryDayIsNotCalledClear() {
         XCTAssertEqual(line([3: BookAir(cloud: 0.9)]), "Dry all day.")
-        XCTAssertEqual(line([3: BookAir(fog: 0.8)]), "Dry all day.")
+    }
+
+    func testFogIsNamed() {
+        XCTAssertTrue(line([3: BookAir(fog: 0.8)]).hasPrefix("Fog"), line([3: BookAir(fog: 0.8)]))
+        XCTAssertTrue(line([3: BookAir(fog: 0.8)]).hasSuffix("Take it slow."))
     }
 
     func testOnlyTheHoursStillAheadTodayCount() {

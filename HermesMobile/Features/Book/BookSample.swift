@@ -128,7 +128,7 @@ struct BookSample {
         question.said = [.init(date: nil, quote: "I gave the new cook the whole kitchen and went for a walk.")]
         (question.question, question.altQuestions) = ("When did someone give you room?", ["What did the walk feel like?"])
         if quotes > 0 { Self.quote(quotes, in: &question) }
-        question.followUp = "How did it feel to be trusted like that?"
+        question.followUp = "What will you hand over this week, and to whom?"
         (us.title, us.question) = ("Small things", "What did you two laugh about yesterday?")
         var letter = BookToday.Card(id: "letter")
         (letter.question, letter.ref) = ("What do you want her to know about being trusted?", .init(topic: "advice"))
@@ -157,7 +157,7 @@ struct BookSample {
             let kept = try? store.change(model.date, for: server) {
                 $0.change(page.card ?? "") {
                     $0.text = words
-                    if isResting { $0.followUp = .init(question: question.followUp, text: "Proud, and a little scared. I worked harder because nobody was watching.") }
+                    if isResting { $0.followUp = .init(question: question.followUp, text: "The Friday bread, to the new cook. I’ll be out of the kitchen by six.") }
                     if state == "chosen" { $0.opens = .age(18) }
                     if state == "else" { $0.steer = .somethingElse }
                 }
