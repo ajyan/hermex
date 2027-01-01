@@ -22,6 +22,28 @@ final class BookHoursTests: XCTestCase {
         }
     }
 
+    func testTheHoursStandEvenlyAndTheTileGoesAlongThem() {
+        let places = BookHourPlaces(hours: [6, 9, 15, 23], from: 40, to: 340)
+        XCTAssertEqual(places.centers, [40, 140, 240, 340])
+        XCTAssertEqual(places.x(of: 12), 190, accuracy: 0.001)
+        XCTAssertEqual(places.x(of: 2), 40)
+        XCTAssertEqual(places.x(of: 23.9), 340)
+        XCTAssertEqual(places.hour(at: -20), 6)
+        XCTAssertEqual(places.hour(at: 900), 23)
+        for hour in stride(from: 6.0, through: 23, by: 0.5) {
+            XCTAssertEqual(places.hour(at: places.x(of: hour)), hour, accuracy: 0.0001)
+        }
+    }
+
+    func testLargeTextShowsTheThreeHoursAhead() {
+        for (now, place) in [(6.0, 0), (22.9, 3)] {
+            let words = BookDayWords(day(now: now))
+            XCTAssertEqual(words.nearStops.count, 3)
+            if place == 3 { XCTAssertEqual(words.nearStops.last?.hour, words.stops.last?.hour) }
+            XCTAssertTrue(words.nearStops.contains { $0.hour == words.nowHour })
+        }
+    }
+
     func testTheStripAndTheSunShareOnePath() {
         for hour in stride(from: 6.0, through: 23, by: 0.5) {
             XCTAssertEqual(BookHoursStrip.hour(at: BookHoursStrip.x(of: hour)), hour, accuracy: 0.0001)
@@ -84,12 +106,15 @@ final class BookHoursTests: XCTestCase {
         XCTAssertEqual(day.mark(at: 20), .clear)
     }
 
-    func testAnHourKeepsItsSkyUntilTheNextIsNear() {
+    func testAnHoursSkyTurnsIntoTheNextAllAlongIt() {
         let day = day(now: 7.4, airs: [16: BookAir(snow: 0.6)])
-        XCTAssertEqual(day.air(at: 15.5).snow, 0)
-        XCTAssertGreaterThan(day.air(at: 15.9).snow, 0)
-        XCTAssertLessThan(day.air(at: 15.9).snow, 0.6)
-        XCTAssertEqual(day.air(at: 16.1).snow, 0.6)
+        XCTAssertEqual(day.air(at: 15).snow, 0)
+        XCTAssertEqual(day.air(at: 15.5).snow, 0.3, accuracy: 0.001)
+        XCTAssertEqual(day.air(at: 16).snow, 0.6, accuracy: 0.001)
+        for step in 0..<60 {
+            let hour = 15 + Double(step) / 60
+            XCTAssertLessThan(abs(day.air(at: hour + 1.0 / 60).snow - day.air(at: hour).snow), 0.02, "no jump under the finger")
+        }
 
         let lateInTheHour = self.day(now: 15.95, airs: [16: BookAir(snow: 0.6)])
         XCTAssertEqual(lateInTheHour.air(at: lateInTheHour.nowHour).snow, 0, "now is drawn as it is named")

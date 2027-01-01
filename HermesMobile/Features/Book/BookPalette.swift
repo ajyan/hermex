@@ -7,7 +7,8 @@ struct BookPalette: Equatable {
     let ground, text, quiet: BookTint
     /// Atlas's question, and quiet choices in plain text.
     let question: BookTint
-    /// The main action's capsule, and its words.
+    /// The main action's capsule, and its words. The quieter one, while a page has no words of his yet, is the same capsule in
+    /// `field` with its words in `action`.
     let action, onAction: BookTint
     let field: BookTint
     /// The weather marks in the hours strip.
@@ -15,8 +16,9 @@ struct BookPalette: Equatable {
     /// The back of the page, seen as it turns.
     let leaf: BookTint
 
-    init(light: BookLight, land: BookLand) {
-        self = light.isDay ? .day(land) : .night
+    /// - Parameter isIndoors: the page's picture is her room, whose floor runs into the ground whatever the season.
+    init(light: BookLight, land: BookLand, isIndoors: Bool = false) {
+        self = !light.isDay ? .night : isIndoors ? .room : .day(land)
     }
 
     static let night = BookPalette(
@@ -24,12 +26,17 @@ struct BookPalette: Equatable {
         question: BookTint(255, 217, 160), action: BookTint(255, 217, 160), onAction: BookTint(42, 28, 16),
         field: BookTint(44, 48, 96),
         cloud: BookTint(185, 180, 218), sun: BookTint(255, 210, 122), drop: BookTint(169, 208, 255),
-        leaf: BookTint(216, 203, 208)
+        leaf: BookTint(90, 86, 128)
     )
 
-    static func day(_ land: BookLand) -> BookPalette {
+    static func day(_ land: BookLand) -> BookPalette { day(on: paper(land)) }
+
+    /// Under her room by day: the cream her floor fades into.
+    static let room = day(on: BookTint(251, 239, 226))
+
+    private static func day(on ground: BookTint) -> BookPalette {
         BookPalette(
-            ground: paper(land), text: BookTint(38, 48, 74), quiet: BookTint(79, 88, 112),
+            ground: ground, text: BookTint(38, 48, 74), quiet: BookTint(79, 88, 112),
             question: BookTint(122, 53, 32), action: BookTint(122, 53, 32), onAction: BookTint(255, 255, 255),
             field: BookTint(255, 255, 255),
             cloud: BookTint(118, 130, 160), sun: BookTint(184, 106, 10), drop: BookTint(47, 116, 184),
@@ -60,8 +67,19 @@ struct BookPalette: Equatable {
     }
 }
 
+extension BookTint {
+    /// How light it is to the eye, 0 to 1, as the contrast rules count it.
+    var luminance: Double {
+        func linear(_ value: Double) -> Double {
+            let share = value / 255
+            return share <= 0.04045 ? share / 12.92 : pow((share + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+}
+
 extension EnvironmentValues {
-    /// Set on a page of the book, so the shared buttons wear its action color.
+    /// Set on a page of the book, so the shared buttons wear its colors.
     @Entry var bookPalette: BookPalette?
 }
 

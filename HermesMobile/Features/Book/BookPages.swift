@@ -36,7 +36,7 @@ struct BookPages {
         startingHour = BookSample.launch?.startingHour
         #endif
         return BookOpeningPage(
-            weather: weather, lanterns: model.lanterns, isTodayLit: model.isLit, time: Self.time, startingHour: startingHour,
+            weather: weather, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, time: Self.time, startingHour: startingHour,
             openMenu: openMenu, openToday: { model.hasPages ? turn(1) : openBrief() },
             oneLine: model.hasPages ? { model.oneLineMode = true } : nil
         )
@@ -54,7 +54,8 @@ extension BookPageKind {
     /// The scenes a page shows of the world outside. Her room's window looks out on the yard.
     var scenes: [BookScene] {
         switch self {
-        case .opening, .oneLine, .close: [.wide]
+        case .opening: [.wide]
+        case .oneLine, .close: [.wide, .far]
         case .question, .followUp: [.tree, .far]
         case .us: [.door]
         case .letter: [.yard]

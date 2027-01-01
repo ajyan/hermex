@@ -203,7 +203,7 @@ struct HXButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     /// On a glow surface, primary fills with the paper's hue and secondary washes in it.
     @Environment(\.hxPaper) private var paper
-    /// On a page of the book, primary fills with the page's action color.
+    /// On a page of the book, primary fills with the page's action color, and secondary is the same capsule in its field color.
     @Environment(\.bookPalette) private var bookPalette
 
     func makeBody(configuration: Configuration) -> some View {
@@ -229,6 +229,7 @@ struct HXButtonStyle: ButtonStyle {
     private var foregroundColor: Color {
         // Disabled on a paper takes the card's secondary ink, never hxTextSecondary on a card.
         guard isEnabled else {
+            if let bookPalette { return bookPalette.quiet.color() }
             return paper?.secondaryInk ?? Color.hxTextSecondary
         }
 
@@ -237,6 +238,7 @@ struct HXButtonStyle: ButtonStyle {
             if let bookPalette { return bookPalette.onAction.color() }
             return Self.primaryColors(on: paper).text
         case .secondary:
+            if let bookPalette { return bookPalette.action.color() }
             if let paper { return paper.glow }
             return .primary
         case .destructive:
@@ -246,6 +248,7 @@ struct HXButtonStyle: ButtonStyle {
 
     private func backgroundColor(isPressed: Bool) -> Color {
         guard isEnabled else {
+            if let bookPalette { return bookPalette.field.color() }
             if let paper { return paper.wash }
             return colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
         }
@@ -255,6 +258,7 @@ struct HXButtonStyle: ButtonStyle {
             if let bookPalette { return bookPalette.action.color() }
             return Self.primaryColors(on: paper).fill
         case .secondary:
+            if let bookPalette { return bookPalette.field.color() }
             if let paper { return paper.wash.opacity(isPressed ? 1 : 0.8) }
             return colorScheme == .dark ? Color.white.opacity(isPressed ? 0.12 : 0.08) : Color.black.opacity(isPressed ? 0.07 : 0.045)
         case .destructive:
@@ -267,6 +271,7 @@ struct HXButtonStyle: ButtonStyle {
         case .primary:
             return .clear
         case .secondary:
+            if bookPalette != nil { return .clear }
             if let paper { return paper.edge }
             return Color.hxSeparator.opacity(colorScheme == .dark ? 0.36 : 0.24)
         case .destructive:

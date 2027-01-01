@@ -43,6 +43,7 @@ struct BookOpeningPage: View {
             day: day, words: BookDayWords(day), clock: clock, weather: weather, lanterns: lanterns,
             isTodayLit: isTodayLit, openMenu: openMenu, openToday: openToday, oneLine: oneLine
         )
+        .environment(\.bookOutlook, weather.outlook)
         .task(id: arrival.isUp) {
             guard arrival.isUp else { return }
             returnToNow()
@@ -98,6 +99,7 @@ private struct BookOpeningScene: View, Animatable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookTouch) private var touch
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.bookArrival) private var arrival
     @State private var hold: Hold?
     @GestureState private var isTouched = false
@@ -117,13 +119,23 @@ private struct BookOpeningScene: View, Animatable {
     var body: some View {
         let light = day.light(at: hour), land = dayWords.land
         let palette = BookPalette(light: light, land: land)
-        BookPageLayout(palette: palette) { scale in
+        BookPageLayout(palette: palette, least: typeSize.isAccessibilitySize ? BookFraming.largeTypeRoom : 0) { scale in
             picture(light, land, scale)
         } top: { _ in
             BookPageLabels(words: dayWords, temperature: day.temperature(at: hour), openMenu: openMenu)
         } words: { scale in
-            words(palette, isDay: light.isDay, scale)
+            words(palette, scale)
+        } main: {
+            Button("Open today", action: openToday)
+                .buttonStyle(.hxPrimary(.large))
+                .accessibilitySortPriority(3)
+        } choices: {
+            BookWeatherRow(weather: weather, palette: palette) {
+                if let oneLine { BookQuietButton(name: "One line a day", palette: palette, action: oneLine) }
+            }
+            .accessibilitySortPriority(1)
         }
+        .bookBehindClock(BookSky(light: light, air: day.air(at: hour)).behindClock)
         // The animation is `hour` alone. Everything drawn from it changes at once.
         .transaction { $0.animation = nil }
         .accessibilityElement(children: .contain)
@@ -132,14 +144,13 @@ private struct BookOpeningScene: View, Animatable {
     // MARK: Picture
 
     private func picture(_ light: BookLight, _ land: BookLand, _ scale: CGFloat) -> some View {
-        BookWorldView(
-            scene: .wide, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
+        // The largest words leave room for a small picture, so it is from further back, where there is no sun to hold.
+        let framing = typeSize.isAccessibilitySize ? BookFraming.far(room: BookFraming.largeTypeRoom) : BookFraming(scene: .wide, lift: 0)
+        return BookWorldView(
+            scene: framing.scene, lift: framing.lift, land: land, light: light, air: day.air(at: hour), lanterns: lanterns,
             isTodayLit: isTodayLit, isStirring: isTouched || clock.isStirring,
-            spoken: day.picture(at: hour, isTodayLit: isTodayLit)
+            spoken: day.picture(of: framing.scene, at: hour, isTodayLit: isTodayLit)
         )
-        .overlay {
-            if clock.isAway { sunLabel(scale) }
-        }
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -157,10 +168,10 @@ private struct BookOpeningScene: View, Animatable {
 
     private func drag(_ value: DragGesture.Value, _ scale: CGFloat) {
         guard let hold else {
-            let sun = BookLight.sunPosition(hourFraction: hour)
+            let sun = day.light(at: hour).sunOrMoon
             let start = CGPoint(x: value.startLocation.x / scale, y: value.startLocation.y / scale)
             // A drag from the page's left edge opens the menu.
-            let isSun = hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth
+            let isSun = !typeSize.isAccessibilitySize && hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth
             hold = isSun ? .sun(offset: start.x - sun.x) : .air
             touch?.isTaken = isSun
             return
@@ -170,55 +181,29 @@ private struct BookOpeningScene: View, Animatable {
         }
     }
 
-    /// The hour and its temperature, following the sun.
-    private func sunLabel(_ scale: CGFloat) -> some View {
-        let sun = BookLight.sunPosition(hourFraction: hour)
-        return Text([day.clock(at: hour), day.temperature(at: hour)].compactMap { $0 }.joined(separator: ", "))
-            .font(AppFont.display(style: .subheadline))
-            .fixedSize()
-            .padding(.horizontal, HXSpace.md)
-            .padding(.vertical, HXSpace.xs)
-            .bookPill()
-            .position(x: min(328, max(62, sun.x)) * scale, y: (sun.y + 50) * scale)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     // MARK: Words
 
-    private func words(_ palette: BookPalette, isDay: Bool, _ scale: CGFloat) -> some View {
+    private func words(_ palette: BookPalette, _ scale: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 Text(dayWords.greeting)
                     .font(AppFont.display(style: .largeTitle, weight: .bold))
-                Text(day.isNow(hour) ? dayWords.advice : day.reading(at: hour))
-                    .font(AppFont.display(style: .body, weight: .medium))
+                    .foregroundStyle(palette.text.color())
+                    .fixedSize(horizontal: false, vertical: true)
+                BookWeatherLine(
+                    text: day.isNow(hour) ? dayWords.advice : day.reading(at: hour), weather: weather, now: day.now, palette: palette
+                )
             }
-            .foregroundStyle(palette.text.color())
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, BookPageParts.gutter)
             .accessibilityElement(children: .ignore)
             // VoiceOver keeps the line that matters. The hours speak for themselves.
-            .accessibilityLabel("\(dayWords.greeting). \(dayWords.advice)")
+            .accessibilityLabel(["\(dayWords.greeting). \(dayWords.advice)", BookWeatherLine.age(weather, now: day.now)].compactMap { $0 }.joined(separator: " "))
             .accessibilitySortPriority(6)
             .bookFirst()
 
             BookHoursStrip(day: day, words: dayWords, hour: hour, palette: palette, scale: scale, clock: clock)
                 .padding(.top, HXSpace.sm)
                 .accessibilitySortPriority(4)
-
-            Button("Open today", action: openToday)
-                .buttonStyle(.hxPrimary(.large))
-                .padding(.horizontal, BookPageParts.gutter)
-                .padding(.top, HXSpace.md)
-                .accessibilitySortPriority(3)
-
-            BookPageFoot(
-                weather: weather, now: day.now, palette: palette, isDay: isDay,
-                choice: oneLine.map { BookPageFoot.Choice(name: "One line a day", choose: $0) }
-            )
-            .padding(.horizontal, BookPageParts.gutter)
-            .accessibilitySortPriority(1)
         }
     }
 }

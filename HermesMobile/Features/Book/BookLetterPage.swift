@@ -15,18 +15,23 @@ struct BookLetterPage: View {
     @State private var showsRoom = false
     @State private var isReading = false
     @State private var asksToPause = false
+    @State private var pens = BookPens()
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let words = model.words(on: .letter), room = model.room
         BookNowPage(
             weather: weather, showsTemperature: false,
-            top: .init(more: AnyView(more)), time: time, openMenu: openMenu,
+            top: .init(isIndoors: true, more: AnyView(more)), least: BookFraming.windowRoom,
+            microphone: { moment in
+                model.letterRest == .none ? model.draft(on: .letter).map { BookMicrophone(pen: pens.pen(for: $0), palette: moment.palette) } : nil
+            },
+            time: time, openMenu: openMenu,
             // The whole picture leads into the room.
             tapPicture: { showsRoom = true }
         ) { moment, isStirring in
             BookRoomPicture(
-                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                room: room, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring,
                 arriving: model.arrivingLetter, arrived: model.letterArrived
             )
             .accessibilityElement(children: .ignore)
@@ -38,25 +43,45 @@ struct BookLetterPage: View {
             let palette = moment.palette
             VStack(alignment: .leading, spacing: HXSpace.sm) {
                 if model.letterRest != .none {
-                    rest(palette)
+                    // On a hard day the letter can wait. Once he has let it be, the page says nothing of it.
+                    BookPlainLine(text: model.letterRest == .offered ? "Her letter can wait." : "That’s all on this page.", palette: palette)
+                        .bookFirst(model.letterRest == .offered)
                 } else if let draft = model.draft(on: .letter) {
                     ask(draft, palette)
                 } else {
                     if words.isBlank {
-                        BookPlainLine(text: "That's all on this page.", palette: palette)
+                        BookPlainLine(text: "That’s all on this page.", palette: palette)
                     } else {
                         kept(words, palette)
                     }
                     if model.couldNotKeep { BookCouldNotKeep(palette: palette) }
                     BookUnsentNote(saving: model.saving, palette: palette)
-                    Button("Turn the page", action: turn)
-                        .buttonStyle(.hxPrimary(.large))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, HXSpace.xs)
                 }
             }
             .bookCovered(on: .letter)
             .sheet(isPresented: $isReading) { BookLetterSheet(model: model, date: model.date, palette: palette) }
+        } main: { _ in
+            // On a hard day letting it be is the page's main button, and writing is under it. It asks him nothing until he
+            // taps that.
+            if model.letterRest == .offered {
+                Button("Not today") {
+                    model.restLetter()
+                    turn()
+                }
+                .buttonStyle(.hxPrimary(.large))
+            } else if model.letterRest == .none, let draft = model.draft(on: .letter) {
+                BookWritingMain(pen: pens.pen(for: draft), turn: turn) { Task { await model.finish(draft) } }
+            } else {
+                Button("Turn the page", action: turn).buttonStyle(.hxPrimary(.large))
+            }
+        } choices: { moment in
+            BookQuietRow {
+                if model.letterRest != .none {
+                    BookQuietButton(name: "Write to her", palette: moment.palette, action: model.openLetter)
+                } else if let draft = model.draft(on: .letter), draft.date != model.date || draft.original != "" {
+                    BookCancel(pen: pens.pen(for: draft), palette: moment.palette) { model.stopWriting(on: .letter) }
+                }
+            }
         }
         #if DEBUG
         .task { if BookSample.launch?.opensRoom == true { showsRoom = true } }
@@ -81,38 +106,14 @@ struct BookLetterPage: View {
         .accessibilityLabel("More for this page")
     }
 
-    /// On a hard day the letter can wait: that is the page's main button, and writing is under it. It asks him nothing
-    /// until he taps that. Once he has let it be, it says nothing of it.
-    @ViewBuilder
-    private func rest(_ palette: BookPalette) -> some View {
-        let isOffered = model.letterRest == .offered
-        if !isOffered { BookPlainLine(text: "That's all on this page.", palette: palette) }
-        Button(isOffered ? "Not today" : "Turn the page") {
-            if isOffered { model.restLetter() }
-            turn()
-        }
-        .buttonStyle(.hxPrimary(.large))
-        .multilineTextAlignment(.center)
-        .bookFirst(isOffered)
-        .padding(.top, HXSpace.sm)
-        BookQuietRow { BookQuietButton(name: "Write to her", palette: palette, action: model.openLetter) }
-    }
-
     private func ask(_ draft: BookModel.Draft, _ palette: BookPalette) -> some View {
-        let isToday = draft.date == model.date, isNew = draft.original == ""
-        return VStack(alignment: .leading, spacing: HXSpace.sm) {
+        VStack(alignment: .leading, spacing: HXSpace.md) {
             BookAsk(question: model.letterQuestion ?? "", palette: palette)
             BookWriting(
-                draft: draft, placeholder: "Dear you", palette: palette, from: draft.label(on: model.date),
-                couldNotKeep: model.couldNotKeep, cancel: isToday && isNew ? nil : { model.stopWriting(on: .letter) },
-                done: { Task { await model.finish(draft) } }
+                pen: pens.pen(for: draft), placeholder: "Dear you", palette: palette, from: draft.label(on: model.date),
+                couldNotKeep: model.couldNotKeep
             )
             .id(ObjectIdentifier(draft))
-            if isToday, isNew {
-                BookWhileEmpty(draft: draft) {
-                    BookQuietRow { BookQuietButton(name: "Turn the page", palette: palette, action: turn) }
-                }
-            }
         }
     }
 
@@ -123,7 +124,7 @@ struct BookLetterPage: View {
             text: words, name: "letter", isFirst: true, palette: palette, lines: typeSize.isAccessibilitySize ? 5 : 3, read: { isReading = true },
             leftAsItIs: model.leftAsItIs("letter"), edit: { model.write(on: .letter) }, delete: { Task { await model.takeBack(.letter) } },
             // One day's letters are one object, and this phone may not know of the others.
-            deleting: { "It goes from your Mac too, unless you changed it there. What it left in her room goes with the day's last letter." }
+            deleting: { "It goes from your Mac too, unless you changed it there. What it left in her room goes with the day’s last letter." }
         )
         BookOpeningChoice(opening: model.opening(ofLetterOf: model.date), palette: palette) { opening in
             Task { await model.choose(opening, forLetterOf: model.date) }
@@ -148,10 +149,11 @@ struct BookOpeningChoice: View {
                 .foregroundStyle(palette.text.color())
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            FlowRow(spacing: HXSpace.sm, rowSpacing: typeSize.isAccessibilitySize ? HXSpace.sm : 0) {
+            // Larger words fill their 44 pt, so their rows need a space of their own.
+            FlowRow(spacing: HXSpace.sm, rowSpacing: typeSize >= .xxLarge ? HXSpace.sm : 0) {
                 choice("Decide later", isChosen: opening == nil) { choose(nil) }
                 choice(BookOpening.age(age).words, isChosen: isAge) { choose(.age(age)) }
-                if isAge { stepper }
+                    .overlay(alignment: .trailing) { if isAge { stepper } }
                 ForEach(BookOpening.Moment.allCases, id: \.self) { moment in
                     choice(BookOpening.moment(moment).words, isChosen: opening == .moment(moment)) { choose(.moment(moment)) }
                 }
@@ -196,14 +198,16 @@ struct BookOpeningChoice: View {
     }
 
     private func choice(_ words: String, isChosen: Bool, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HXRadius.lg, style: .continuous), holdsStepper = isChosen && isAge
         return Button(action: action) {
             Text(words)
                 .font(AppFont.display(style: .subheadline))
                 .monospacedDigit()
                 .multilineTextAlignment(.leading)
                 .foregroundStyle(palette.text.color())
-                .padding(.horizontal, HXSpace.md)
+                .padding(.leading, HXSpace.md)
+                // The chosen age has its minus and plus inside the same outline.
+                .padding(.trailing, holdsStepper ? HXSpace.rowCompact * 2 : HXSpace.md)
                 .padding(.vertical, HXSpace.sm)
                 .background(palette.field.color(), in: shape)
                 // Quieter than the page's button: an outline, not a fill.
@@ -213,7 +217,7 @@ struct BookOpeningChoice: View {
         }
         .buttonStyle(.hxPress(.capsule))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
-        .modifier(BookAgeAdjusting(isOn: isChosen && isAge) { change(age: $0) })
+        .modifier(BookAgeAdjusting(isOn: holdsStepper) { change(age: $0) })
     }
 }
 

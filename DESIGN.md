@@ -32,7 +32,12 @@ Every page is a picture above and words below, on one 390 by 800 pt layout that 
 | Close | The whole house and tree | Today's lantern, and a place for a quick line |
 | One line a day | The whole house and tree | One large microphone |
 
-- The main action is one full-width capsule, 50 pt, at the foot of every page. Quieter choices are plain text beside or under it.
+- **One foot.** Every page ends in the same full-width 50 pt capsule in the same place, with one row under it for quiet choices, kept when there are none. Never two capsules, and never a loose link to turn the page.
+- While a page waits for his words, the capsule is **Turn the page** in the quiet style: the field's color, its words in the main action's color. Once there are words, the same place holds **Done** in the main style.
+- Words start a short, steady distance under the picture and the foot stays put. Room that short words leave is between them and the foot, never between them and the picture.
+- The microphone says nothing while it waits. What it is doing stands centered under it, in room that is always kept.
+- A question over three lines is set at 20 pt instead of 22.
+- The clock and battery are dark or light by the sky, or the wallpaper, behind them (`BookClockInk`), on every page and while the hours are dragged.
 - Once he has answered, the field becomes his words in serif. The question leaves; the words stay.
 - A page that needs scrolling scrolls its words, never the picture.
 - Where the words would cover the close tree's crown or trunk, the question page stands further back, so crown, trunk, ground and house are above them, and the meadow or snow runs on down to the words. It chooses once, by the longest question it may ask, and the picture stays that size through the page. At the largest text sizes the date and the words still cover part of it.
@@ -55,8 +60,8 @@ Sizes are the default setting's; every one is Dynamic Type through `AppFont`.
 - **One light**, from the upper left by day and from the windows by night. Every object in a scene shares it.
 - **It is the same place.** The house, tree, path, pines and village never move. A scene is a closer look at the same world, or one from further back, and a window shows what is really outside it. The house is not visible from inside itself.
 - **Traces, never people.** Footprints in snow, shoes by the door, a lit window, a second mug. No drawn person, face or silhouette. A photo he adds may show anyone.
-- **It keeps what he did.** A day he wrote lights one lantern. A letter leaves one object in her room, by its subject. Nothing dims, wilts or disappears because he didn't.
-- **Her room is made ready.** It never says she is born or how old she is. The eight newest letters stand on the sill and the bookcase; each keeps its place until a newer one needs it, and older ones go in the box by the crib. The object follows the letter's subject: a star (advice, being her father), a book (a story, or a subject the app does not know), a flower (her mother), a globe (the world), a heart (love), a moon (thinking). Under the room its letters are listed too, newest first. Nothing counts them, and nothing in the bed may look like someone lying there.
+- **It keeps what he did.** A day he wrote lights one lantern. Today's is the largest, in a darker frame with a bright rim, and by day the leaves behind it lie in shade, so it is found at once on any crown. Once sixty hang there, the oldest thirty gather into one larger, warmer lantern, and so on, so the tree is still a tree after a year or five and every day is still in it. A letter leaves one object in her room, by its subject. Nothing dims, wilts or disappears because he didn't.
+- **Her room is made ready.** It never says she is born or how old she is. The eight newest letters stand on the sill and the bookcase; each keeps its place until a newer one needs it, and older ones go in the box by the crib. The object follows the letter's subject: a star (advice, being her father), a book (a story, or a subject the app does not know), a flower (her mother), a globe (the world), a heart (love), a moon (thinking). Two alike are kept apart when there is room, and a later one that must stand beside its twin comes in a second color (`BookRoom.isSecond`). One that comes with no other of its kind in the room is in its natural color. The color stays with its letter, in the room and in every list. Under the room its letters are listed too, newest first. Nothing counts them, and nothing in the bed may look like someone lying there.
 - **One hand draws her room.** Furniture and objects are solids from the same painter (`scripts/book-art/solids.js`): volume, texture, one light, soft shadows where things touch. At night the lamp's light falls off with distance over both.
 - **He can pause her.** One plain switch takes the letter, her room and questions about her out of the app, and her part out of the Daily Brief. Until the Mac has heard, any question it wrote may be about her, so none is asked. Nothing says so afterwards. Words he had begun there, or on any question that may be about her, are put away, not lost: they are back when he resumes, and until then no page or card shows, counts or sends them. The Goals screens, card, widget, reminders and Siri leave out what the Mac marks as about her, and say nothing of it.
 - **A hard day asks less.** The question comes plain, with no theme to keep or leave, and her letter asks nothing: it offers **Not today** first with **Write to her** under it, and the question comes only when he taps that. Nothing says why, and nothing marks it afterwards. When he tells of something hard during the day, a question he hasn't begun gives way to a gentler one with a crossfade; one he is answering, or has answered, stays.
@@ -65,7 +70,9 @@ Sizes are the default setting's; every one is Dynamic Type through `AppFont`.
 ### Weather and light
 
 - The season sets the land and the tree, the forecast sets the air, and the hour sets the light.
-- The hours run along the foot of the picture, right under the sun's path, with the weather and temperature of each. Sliding them, tapping one or dragging the sun all move the same clock. Let go and it drifts back to now.
+- The sun is low when it rises and sets and highest in the middle of the day; the moon takes its place after dark. Neither goes behind the clock or the pills, and nothing drifts across them, where two leaves would make a face.
+- Snow that falls on a green season lies as a light dusting on roofs, step and hill tops (`BookDusting`). Fog is thick far off and thin up close, and lanterns shine through it.
+- The hours run evenly between the text margins, with the weather and temperature of each. Only the light tile behind them follows the sun. Sliding them, tapping one or dragging the sun all move the same clock. Let go and it drifts back to now.
 - The line of words says what to do about the weather, not only what it is: "Snow from 3 PM. Wear your boots."
 
 ### Its colors
@@ -75,6 +82,7 @@ A page is **night** or **day** by the light in its picture, not by the phone's a
 | Token | Night | Day |
 |---|---|---|
 | Ground | `#1C1F45` | The season's paper: winter `#F6F2EE`, spring `#F1F5E4`, summer `#EDF4DC`, autumn `#FBF0DD` |
+| Ground under her room | `#1C1F45` | `#FBEFE2`, in every season |
 | Text | `#FBEFE2` | `#26304A` |
 | Quiet text | `#CDC4DE` | `#4F5870` |
 | Question | `#FFD9A0` | `#7A3520` |
@@ -82,13 +90,17 @@ A page is **night** or **day** by the light in its picture, not by the phone's a
 | Field | `#2C3060` | `#FFFFFF` |
 | Weather marks: cloud, sun, drop | `#B9B4DA`, `#FFD27A`, `#A9D0FF` | `#7682A0`, `#B86A0A`, `#2F74B8` |
 
-All text clears 4.5:1 on its ground in every season, weather and hour, and the weather marks 3:1 (`BookPaletteTests`). Labels over a picture are white on a dark pill (`#161838` at 78%, `.bookPill()`). The tokens are `BookPalette`; a page sets `\.bookPalette`, which gives `HXButtonStyle`'s primary the main action's color. The book uses no papers and no Nous blue; the main action's color is its only tint.
+All text clears 4.5:1 on its ground in every season, weather and hour, and the weather marks 3:1 (`BookPaletteTests`). Labels over a picture are white on a dark pill (`#161838` at 78%, `.bookPill()`). The tokens are `BookPalette`; a page sets `\.bookPalette`, which gives `HXButtonStyle`'s primary the main action's color and its secondary the field's. The book uses no papers and no Nous blue; the main action's color is its only tint.
 
 ### How it moves
 
-- **Turning.** A page bends like paper and follows the finger both ways: at 30% of the turn its edge has crossed 30% of the page, and the turn is over as the paper leaves the screen. It is still when the finger is. Letting go past 30%, or with a flick, finishes the turn; otherwise it falls back. One drag turns one page, and a button turns it the same way. The back of a page is plain paper (`BookPalette.leaf`).
-- **Each page arrives in its own way**, once a day, from something in its picture: lanterns light, footprints come up the path, the mobile stirs. It waits until the page lies flat, takes under 1.5 s and never holds up a tap. No two pages share an entrance, and none is a block of text rising. A page that turns away mid-entrance is held as it is, and goes on if it falls back. On a hard morning only the light comes up. [motion.md](docs/design/motion.md) lists them all.
-- **The air moves when he does**: while he touches the page, and once as a page lands, then it settles within two seconds. On a hard morning a landing leaves it still. At rest nothing redraws.
+- **Turning.** A page bends like paper and follows the finger both ways: at 30% of the turn its edge has crossed 30% of the page, and the turn is over as the paper leaves the screen. It is still when the finger is. Letting go past 30%, or with a flick, finishes the turn; otherwise it falls back. One drag turns one page, and a button turns it the same way. The back of a page is plain paper (`BookPalette.leaf`), muted at night, and the leaf's shadow falls beside its edge.
+- **Each page arrives in its own way**, once a day, from something in its picture: lanterns light, footprints come up the path, the mobile stirs. It waits until the page lies flat, takes under 1.5 s and never holds up a tap. No two pages share an entrance, and none is a block of text rising. A page that turns away mid-entrance is held as it is, and goes on if it falls back. On a hard morning nothing plays, and only the opening page's light comes up. [motion.md](docs/design/motion.md) lists them all.
+- **A scene shows whole or not at all.** The ground and the words are there at once. The picture fades in over them when its paintings and the weather are ready, and doesn't wait more than two seconds for the weather. Weather that comes later fades over the scene before it.
+- **Nothing that matters stands behind the clock.** The crown, the roof, the sun and the moon are clear of the phone's island at 393 pt, and his words never push the picture down to a strip of sky: it stands back first, then the words scroll.
+- **Today's lantern is lit once**, on the last page. The pages before it don't show it until then, and show it lit afterwards.
+- **The air moves when he does**: while he touches the page, and once as a page lands, then it settles within two seconds. On the opening page it keeps its pace until the light is up, so about a second longer. Fireflies drift round once and a storm flashes once with it. The wind's lines go when it does. On a hard morning a landing leaves it all still. At rest nothing redraws.
+- **The sky follows his finger.** Between two hours the weather changes all along the way, and a cloud, a drop or a bolt comes in where it stands.
 - **Reduce Motion.** Pages crossfade, the air is still, and entrances are simply finished.
 
 ## The rest of the app

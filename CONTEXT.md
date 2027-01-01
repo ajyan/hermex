@@ -113,7 +113,7 @@ A sentence or two he adds to a day at any hour, kept with its time. "One line a 
 _Avoid_: note, entry, log
 
 **Lantern**:
-The light on the tree for a day he wrote. Lanterns are never counted aloud, and a day without one is never mentioned.
+The light on the tree for a day he wrote. Older days share a larger one, thirty to a lantern (`BookLantern`). Lanterns are never counted aloud, and a day without one is never mentioned.
 _Avoid_: streak, score
 
 **Letter**:

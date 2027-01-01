@@ -113,12 +113,41 @@ final class BookLightTests: XCTestCase {
     }
 
     func testSunFollowsTheHoursStrip() {
-        let start = BookLight.sunPosition(hourFraction: 6), top = BookLight.sunPosition(hourFraction: 14.5)
-        XCTAssertEqual(start, CGPoint(x: 34, y: 168))
-        XCTAssertEqual(top.x, 195, accuracy: 0.001)
-        XCTAssertEqual(top.y, 108, accuracy: 0.001)
-        XCTAssertEqual(BookLight.sunPosition(hourFraction: 3), start)
-        XCTAssertEqual(BookLight.sunPosition(hourFraction: 23.9), BookLight.sunPosition(hourFraction: 23))
+        XCTAssertEqual(light(at: 6).sunOrMoon.x, 34)
+        XCTAssertEqual(light(at: 14.5).sunOrMoon.x, 195, accuracy: 0.001)
+        XCTAssertEqual(light(at: 3).sunOrMoon.x, 34, "It holds at the strip's ends")
+        XCTAssertEqual(light(at: 23.9).sunOrMoon.x, 356)
+        for hour in stride(from: 6.0, through: 23, by: 0.5) { XCTAssertEqual(light(at: hour).sunOrMoon.x, BookHoursStrip.x(of: hour), accuracy: 0.001) }
+    }
+
+    func testTheSunRisesAndSetsBehindTheFarHillAndIsHighestAtMidday() {
+        for (rise, set) in [(7.3, 16.6), (5.5, 20.4)] {
+            func y(_ hour: Double) -> Double { light(at: hour, sunrise: rise, sunset: set).sunOrMoon.y }
+            XCTAssertEqual(y(rise), 314, accuracy: 1)
+            XCTAssertEqual(y(set), 314, accuracy: 1)
+            XCTAssertEqual(y((rise + set) / 2), 134, accuracy: 0.1)
+            XCTAssertLessThan(y(rise + 1.5), y(rise + 0.5))
+            XCTAssertGreaterThan(y(set - 0.5), y(set - 1.5))
+        }
+    }
+
+    /// The moon is lowest where the sun went under, so one turns into the other behind the hill and nothing jumps.
+    func testTheMoonComesUpWhereTheSunWentUnder() {
+        let change = (0...3600).first { !light(at: 16.6 + Double($0) / 3600).isSunUp }
+        let gone = 16.6 + Double(change ?? 0) / 3600
+        XCTAssertEqual(light(at: gone - 0.001).sunOrMoon.y, light(at: gone + 0.001).sunOrMoon.y, accuracy: 1)
+        XCTAssertGreaterThan(light(at: gone).sunOrMoon.y, 335)
+        XCTAssertLessThan(light(at: 20).sunOrMoon.y, 200)
+        XCTAssertLessThan(light(at: 23).sunOrMoon.y, light(at: 18).sunOrMoon.y)
+    }
+
+    /// The clock, the menu and the date end 101 points down the page.
+    func testTheSunAndMoonStayClearOfTheClockAndTheDate() {
+        for (rise, set) in [(7.3, 16.6), (6.3, 19.5), (5.5, 20.4)] {
+            for hour in stride(from: 0.0, to: 24, by: 0.1) {
+                XCTAssertGreaterThan(light(at: hour, sunrise: rise, sunset: set).sunOrMoon.y - BookLight.discRadius, 101, "\(hour)")
+            }
+        }
     }
 
     // MARK: Land
@@ -139,6 +168,24 @@ final class BookLightTests: XCTestCase {
         }
     }
 
+    /// Her mobile's pieces, in the yard's points: the cloud ends at 207, the ball at 173 across, and the star starts at 293.
+    func testTheMoonInHerWindowIsClearOfHerMobile() {
+        for hour in stride(from: 0.0, to: 24, by: 0.25) {
+            let light = BookLight(at: date(hour), sunrise: date(6.5), sunset: date(18.5), timeZone: utc), seen = light.inHerWindow
+            guard !light.isSunUp else { XCTAssertEqual(seen, light); continue }
+            XCTAssertGreaterThan(seen.sunOrMoon.y - BookLight.discRadius, 207)
+            XCTAssertGreaterThan(seen.sunOrMoon.x - BookLight.discRadius, 173)
+            XCTAssertLessThan(seen.sunOrMoon.x + BookLight.discRadius, 293)
+            XCTAssertGreaterThanOrEqual(seen.sunOrMoon.y, light.sunOrMoon.y, "it still comes up and goes down")
+        }
+    }
+
+    func testNoCloudLooksOutOverTheDateByTheTree() {
+        let seeded = CGPoint(x: 90, y: 185)
+        XCTAssertEqual(BookSky.place(ofCloud: 2, seeded: seeded, in: .wide), seeded)
+        XCTAssertGreaterThan(BookSky.place(ofCloud: 2, seeded: seeded, in: .tree).x - 60, 190, "right of the crown")
+    }
+
     // MARK: Pictures
 
     func testOnlyAPictureOfThisSceneIsDrawn() async throws {
@@ -156,11 +203,6 @@ final class BookLightTests: XCTestCase {
         XCTAssertTrue(drawn(held: summer.pictures, loaded: autumn) === summer.pictures)
         XCTAssertNil(drawn(held: nil, loaded: tree), "Another scene never shows")
         XCTAssertTrue(drawn(held: summer.pictures, loaded: tree) === summer.pictures)
-    }
-
-    func testLanternsGlowLessOnAFullTree() {
-        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 60), 15)
-        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 61), 12)
     }
 
     // MARK: Air
@@ -206,12 +248,49 @@ final class BookLightTests: XCTestCase {
         }
     }
 
+    /// Two leaves side by side on the moon were eyes.
+    func testNothingDriftsAcrossTheSunOrMoon() {
+        let moon = CGPoint(x: 300, y: 140), reach = 4.4
+        for (x, y) in [(300.0, 140.0), (292, 134), (326, 140), (300, 170)] {
+            XCTAssertEqual(BookAirField.seen(at: CGPoint(x: x, y: y), reach: reach, by: moon), 0, "\(x) \(y)")
+        }
+        // The edge of the disc is 27 from its middle, and a leaf's tip stays off it.
+        XCTAssertEqual(BookAirField.seen(at: CGPoint(x: 300 + 27 + reach, y: 140), reach: reach, by: moon), 0)
+        XCTAssertEqual(BookAirField.seen(at: CGPoint(x: 350, y: 140), reach: reach, by: moon), 1, "It fades on its way, and never pops")
+        XCTAssertGreaterThan(BookAirField.seen(at: CGPoint(x: 340, y: 140), reach: reach, by: moon), 0)
+        XCTAssertEqual(BookAirField.seen(at: moon, reach: reach, by: nil), 1)
+    }
+
+    func testFirefliesAndSnowFollowTheWeather() {
+        XCTAssertEqual(BookAir(cloud: 1).calm, 1)
+        for air in [BookAir(rain: 0.5), BookAir(snow: 0.5), BookAir(wind: 0.5), BookAir(storm: 1)] { XCTAssertEqual(air.calm, 0) }
+        XCTAssertEqual(BookDusting.depth(BookAir()), 0)
+        XCTAssertEqual(BookDusting.depth(BookAir(snow: 0.9)), 1)
+    }
+
     func testARestIsNotCaughtUpInOneFrame() {
         let field = BookAirField(), start = Date(timeIntervalSinceReferenceDate: 0)
         field.advance(to: start, pace: 1, air: BookAir(rain: 1))
         let before = field.particles[0]
         field.advance(to: start + 60, pace: 1, air: BookAir(rain: 1))
         XCTAssertEqual(field.particles[0].y - before.y, 9 + before.nearness * 9, accuracy: 0.0001)
+    }
+
+    func testTheSkyFillsBitByBit() {
+        XCTAssertEqual(BookSky.lightning(storm: 0.5, at: 1), 0)
+        var before = BookSky.lightning(storm: 0.5, at: 1)
+        for step in 0...1000 {
+            let share = Double(step) / 1000
+            let now = BookSky.lightning(storm: 0.5 + share / 2, at: 1)
+            XCTAssertLessThan(abs(now - before), 0.01)
+            before = now
+            for cloud in 0..<9 {
+                XCTAssertLessThan(abs(BookSky.cloudStrength(cloud, at: share) - BookSky.cloudStrength(cloud, at: share + 0.001)), 0.01)
+            }
+        }
+        XCTAssertEqual((0..<9).map { BookSky.cloudStrength($0, at: 0) }, [1, 1, 1, 1, 0, 0, 0, 0, 0])
+        XCTAssertEqual((0..<9).map { BookSky.cloudStrength($0, at: 1) }, Array(repeating: 1, count: 9))
+        XCTAssertEqual([1, 2, 3].map { BookAirField.presence($0, of: 2.25) }, [1, 0.25, 0])
     }
 
     // MARK: Pictures for review

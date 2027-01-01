@@ -15,6 +15,8 @@ struct BookSample {
     let startingHour: Double?
     /// How many pages to turn once the book is open (`--book-turn`), as a finger would. Below zero turns back.
     let turns: Int
+    /// How often to do so, there and back by turns (`--book-rounds`).
+    let rounds: Int
     /// Holds the first of those turns on its way (`--book-hold`), 0 to 1.
     let heldTurn: Double?
     /// Holds each page's entrance at a share of its time (`--book-entrance`), 0 to 1.
@@ -50,6 +52,7 @@ struct BookSample {
         time = { now }
         startingHour = value("--book-hour").flatMap(Double.init)
         turns = value("--book-turn").flatMap(Int.init) ?? 0
+        rounds = max(1, value("--book-rounds").flatMap(Int.init) ?? 1)
         heldTurn = value("--book-hold").flatMap(Double.init)
         entrance = value("--book-entrance").flatMap(Double.init)
         page = value("--book-page").flatMap(BookPageKind.init).flatMap {
@@ -73,6 +76,12 @@ struct BookSample {
     private static let lanterns = {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.firstIndex(of: "--book-lanterns").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 29
+    }()
+
+    /// The one subject of all the letters (`--book-topic <topic>`).
+    private static let topic = {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "--book-topic").flatMap { arguments.dropFirst($0 + 1).first }
     }()
 
     /// A book with some days before this one, open on `page`. State: `waiting` or `lit` has words saved, `writing`
@@ -128,13 +137,13 @@ struct BookSample {
         question.said = [.init(date: nil, quote: "I gave the new cook the whole kitchen and went for a walk.")]
         (question.question, question.altQuestions) = ("When did someone give you room?", ["What did the walk feel like?"])
         if quotes > 0 { Self.quote(quotes, in: &question) }
-        question.followUp = "How did it feel to be trusted like that?"
+        question.followUp = "What will you hand over this week, and to whom?"
         (us.title, us.question) = ("Small things", "What did you two laugh about yesterday?")
         var letter = BookToday.Card(id: "letter")
         (letter.question, letter.ref) = ("What do you want her to know about being trusted?", .init(topic: "advice"))
         if state == "hard" { (question.why, letter.offerRest) = ("hard", true) }
         book.cards = [question, us, letter]
-        book.room = (0..<letters).map(Self.letter)
+        book.room = (0..<letters).map { Self.letter($0, topic: topic) }
         store.save(book, for: server)
         let words = page == .letter ? "Someone once handed me his keys and trusted me. I want to hand you yours, a little before you feel ready."
             : page == .us ? "We built the shelf from the worst instructions ever printed, and it stands."
@@ -157,7 +166,7 @@ struct BookSample {
             let kept = try? store.change(model.date, for: server) {
                 $0.change(page.card ?? "") {
                     $0.text = words
-                    if isResting { $0.followUp = .init(question: question.followUp, text: "Proud, and a little scared. I worked harder because nobody was watching.") }
+                    if isResting { $0.followUp = .init(question: question.followUp, text: "The Friday bread, to the new cook. I’ll be out of the kitchen by six.") }
                     if state == "chosen" { $0.opens = .age(18) }
                     if state == "else" { $0.steer = .somethingElse }
                 }
@@ -191,13 +200,13 @@ struct BookSample {
     }
 
     /// The invented letters, newest first: a day, a topic, and when it opens.
-    private static func letter(_ index: Int) -> BookToday.Kept {
+    private static func letter(_ index: Int, topic only: String?) -> BookToday.Kept {
         let topics = [
             ("mom", "Your mother"), ("world", "The world"), ("story", "A story"), ("love", "Love"), ("thinking", "Thinking"),
             ("advice", "Advice"), ("parenting", "Being your dad"), ("story", "A story"),
         ]
         let opens: [BookOpening?] = [.age(12), nil, .moment(.leavesHome), .moment(.marries)]
-        let topic = topics[index % topics.count], start = Date(timeIntervalSince1970: 1_890_000_000)
+        let topic = topics.first { $0.0 == only } ?? topics[index % topics.count], start = Date(timeIntervalSince1970: 1_890_000_000)
         let day = start.addingTimeInterval(-Double(index) * 3 * 86400).formatted(.iso8601.year().month().day())
         return .init(date: day, topic: topic.0, title: topic.1, opens: opens[index % opens.count])
     }
@@ -206,9 +215,10 @@ struct BookSample {
     static func play(model: BookModel, turner: BookTurner) async {
         await speak(into: model)
         guard let launch, launch.turns != 0 else { return }
-        for _ in 0..<abs(launch.turns) {
+        let count = abs(launch.turns)
+        for turn in 0..<count * launch.rounds {
             guard (try? await Task.sleep(for: .seconds(launch.heldTurn == nil ? 3 : 2))) != nil else { return }
-            let step = launch.turns.signum()
+            let step = (turn / count).isMultiple(of: 2) ? launch.turns.signum() : -launch.turns.signum()
             guard let progress = launch.heldTurn else {
                 turner.turn(step)
                 continue
@@ -313,7 +323,7 @@ struct BookSample {
 
     private static func air(named sky: String) -> BookAir? {
         switch sky {
-        case "clear": BookAir(cloud: 0.05)
+        case "clear", "bare": BookAir(cloud: 0.05)
         case "cloudy": BookAir(cloud: 0.85)
         case "rain": BookAir(cloud: 0.95, rain: 0.75)
         case "storm": BookAir(cloud: 1, rain: 1, wind: 0.5, storm: 1)
@@ -372,7 +382,7 @@ struct BookSample {
                 sunset: start + season.sun.set * 3600,
                 fetchedAt: sky == "old" ? now - 3 * 3600 : now,
                 timeZoneID: TimeZone.current.identifier,
-                snowOnGround: season == .winter && !isWetWinter
+                snowOnGround: season == .winter && !isWetWinter && sky != "bare"
             )
         }
     }

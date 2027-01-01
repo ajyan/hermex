@@ -3,7 +3,7 @@ import SwiftUI
 /// One server's book preferences, on this phone.
 struct BookSettings {
     /// What pausing does.
-    static let pauseWords = "Stops the letters, her room and questions about her. Everything you've written stays."
+    static let pauseWords = "Stops the letters, her room and questions about her. Everything you’ve written stays."
 
     var defaults: UserDefaults = .standard
 

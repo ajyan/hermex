@@ -8,6 +8,9 @@ enum BookRoomLook {
     static let current = BookRoomLook.madeReady
 
     var spots: BookArt.RoomSpots? { BookArt.roomSpots }
+    /// The wallpaper at the height of the phone's clock.
+    static func wall(day: Double) -> BookTint { BookTint(97, 78, 130).mixed(with: BookTint(247, 222, 208), day) }
+
     @MainActor var heldPictures: BookPictures? { BookArt.heldRoomPictures }
     @MainActor func pictures() async -> BookPictures? { await BookArt.roomPictures() }
 }
@@ -42,14 +45,29 @@ struct BookRoomPicture: View {
 
     private static let look = BookRoomLook.current
     @State private var pictures: BookPictures?
+    /// Every picture in the room was there once. A new object then brings its own.
+    @State private var isWhole = false
+    @Environment(\.bookArrival) private var arrival
+    @Environment(\.bookOutlook) private var outlook
+
+    /// Snow falls on a land without any (`BookDusting`).
+    private var isDusted: Bool { moment.words.land != .winterSnow && moment.air.snow > 0 }
+
+    /// Everything the room shows is held, so it can be drawn whole.
+    private var isHeld: Bool {
+        Self.look.heldPictures != nil && BookArt.heldPictures(.yard, moment.words.land) != nil
+            && (!isDusted || BookArt.heldDusting(on: .yard) != nil)
+            && room.placed.allSatisfy { BookArt.heldPictures(of: BookKeepsake(of: $0.letter)) != nil }
+    }
 
     var body: some View {
+        let isShown = outlook.isKnown && (isWhole || isHeld)
         GeometryReader { proxy in
-            if let spots = Self.look.spots {
+            if let spots = Self.look.spots, isShown {
                 let scale = proxy.size.width / BookArt.size.width, light = moment.light
                 ZStack(alignment: .topLeading) {
                     BookWorldView(
-                        scene: .yard, land: moment.words.land, light: light, air: moment.air, lanterns: lanterns,
+                        scene: .yard, land: moment.words.land, light: light.inHerWindow, air: moment.air, lanterns: lanterns,
                         isTodayLit: isTodayLit, isStirring: isStirring
                     )
                     .frame(width: spots.yard.width * scale, height: spots.yard.height * scale)
@@ -65,6 +83,7 @@ struct BookRoomPicture: View {
                             let side = Self.keepsakeSize * scale, foot = spots.places[placed.place]
                             BookKeepsakeView(
                                 keepsake: BookKeepsake(of: placed.letter), day: light.day, foot: spots.keepsakeFoot,
+                                isSecond: room.isSecond(placed.letter),
                                 lamplight: spots.lamplight(at: CGPoint(x: foot.x, y: foot.y - Self.keepsakeSize / 2)), isArriving: arriving == placed.id, arrived: arrived
                             )
                             .frame(width: side, height: side)
@@ -75,11 +94,22 @@ struct BookRoomPicture: View {
                     if light.day < 1 { lamp(spots.lamp, scale: scale, dark: 1 - light.day) }
                     if let open { targets(BookRoomTargets(spots: spots, scale: scale).all, open) }
                 }
+                .transition(.opacity)
             }
         }
+        .animation(HXMotion.panel(reduceMotion: arrival.reduceMotion), value: isShown)
         .aspectRatio(BookArt.size, contentMode: .fit)
         .clipped()
-        .task { pictures = await Self.look.pictures() }
+        .task {
+            pictures = await Self.look.pictures()
+            // They are kept by what draws them, so here only until it does.
+            let yard = await BookArt.pictures(.yard, moment.words.land)
+            let snow = isDusted ? await BookArt.dusting(on: .yard) : nil
+            var keepsakes: [BookPictures?] = []
+            for keepsake in Set(room.placed.map { BookKeepsake(of: $0.letter) }) { keepsakes.append(await BookArt.pictures(of: keepsake)) }
+            guard !Task.isCancelled else { return }
+            withExtendedLifetime((yard, snow, keepsakes)) { isWhole = true }
+        }
     }
 
     /// Half of a keepsake's own picture.
@@ -137,8 +167,8 @@ private struct BookPainted: View {
     var body: some View {
         if let pictures {
             ZStack {
-                if day < 1 { Image(uiImage: pictures.night).resizable().colorMultiply(shade.color()) }
-                if day > 0 { Image(uiImage: pictures.day).resizable().opacity(day) }
+                if day < 1, let night = pictures.night { Image(uiImage: night).resizable().colorMultiply(shade.color()) }
+                if day > 0, let painted = pictures.day { Image(uiImage: painted).resizable().opacity(day) }
             }
             .accessibilityHidden(true)
         }
@@ -151,6 +181,8 @@ struct BookKeepsakeView: View {
     let day: Double
     /// Its foot, as a share of the picture's height.
     let foot: CGFloat
+    /// In its second color (`BookRoom.isSecond`).
+    var isSecond = false
     /// The lamp's light where it stands, 0 to 1. Its night picture is painted beside the lamp.
     var lamplight = 1.0
     var isArriving = false
@@ -167,7 +199,8 @@ struct BookKeepsakeView: View {
     var body: some View {
         let isThere = !isArriving || hasLanded || reduceMotion
         GeometryReader { proxy in
-            BookPainted(pictures: BookArt.heldPictures(of: keepsake) ?? pictures, day: day, shade: Self.shade(lamplight))
+            let painted = BookArt.heldPictures(of: keepsake) ?? pictures
+            BookPainted(pictures: isSecond ? painted?.twin ?? painted : painted, day: day, shade: Self.shade(lamplight))
                 .scaleEffect(isThere ? 1 : 0.7, anchor: UnitPoint(x: 0.5, y: foot))
                 .offset(y: isThere ? 0 : -proxy.size.height * 0.3)
                 .opacity(isThere ? 1 : 0)
@@ -183,7 +216,7 @@ struct BookKeepsakeView: View {
 
     /// What is left of a night picture's colors where that much of the lamp reaches: less of the warm ones.
     private static func shade(_ lamplight: Double) -> BookTint {
-        BookTint(110, 104, 184).mixed(with: BookTint(255, 255, 255), min(1, lamplight * 1.25))
+        BookTint(158, 148, 206).mixed(with: BookTint(255, 255, 255), min(1, lamplight * 1.25))
     }
 
     private struct Entrance: Hashable {

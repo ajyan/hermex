@@ -155,7 +155,7 @@ final class BookWeatherTests: XCTestCase {
         XCTAssertEqual(model.attribution, forecaster.credit)
 
         forecaster.failure = PhoneAccessError("offline")
-        XCTAssertEqual(self.model().attribution, .appleWeather)
+        XCTAssertEqual(self.model().attribution, forecaster.credit, "it came with what was kept")
         let offline = self.model()
         await offline.refresh()
         XCTAssertEqual(offline.attribution, forecaster.credit)
@@ -401,6 +401,84 @@ final class BookWeatherTests: XCTestCase {
         return task
     }
 
+    // MARK: When the scene may show
+
+    func testTheSceneWaitsForTheFirstAnswerWhateverItIs() async {
+        let answered = model()
+        XCTAssertEqual(answered.outlook, BookOutlook(isKnown: false, forecast: nil))
+        await answered.refresh()
+        XCTAssertEqual(answered.outlook, BookOutlook(isKnown: true, forecast: clock))
+        defaults.removeObject(forKey: BookWeatherModel.savedKey(for: server))
+        forecaster.failure = URLError(.notConnectedToInternet)
+        let failed = model()
+        await failed.refresh()
+        XCTAssertEqual(failed.outlook, BookOutlook(isKnown: true, forecast: nil))
+    }
+
+    func testWhatWasKeptIsThereFromTheFirstFrame() async {
+        let first = model()
+        await first.refresh()
+        let next = model()
+        XCTAssertEqual(next.state, first.state)
+        XCTAssertEqual(next.outlook, first.outlook)
+        XCTAssertEqual(next.attribution, first.attribution)
+        XCTAssertEqual(model(URL(string: "https://another.test")!).state, .none)
+
+        clock += 3 * 3600
+        guard case .old = model().state else { return XCTFail("not as if it were new") }
+        clock += 3 * 86400
+        XCTAssertEqual(model().outlook, BookOutlook(isKnown: false, forecast: nil), "another day's")
+    }
+
+    func testWhatWasKeptStaysHiddenOnceLocationIsOff() async {
+        await model().refresh()
+        location.permission = .denied
+        XCTAssertEqual(model().state, .none)
+        XCTAssertTrue(model().isKnown, "there is nothing to wait for")
+        XCTAssertFalse(model().needsPermission)
+        location.permission = .notAsked
+        XCTAssertTrue(model().needsPermission)
+    }
+
+    func testTurningPagesDoesNotStartTheWaitAgain() async {
+        var waits = 0, finish: CheckedContinuation<Void, Never>?
+        let waiting = expectation(description: "waiting")
+        let model = BookWeatherModel(
+            server: server, forecaster: forecaster, location: location, defaults: defaults, now: { [unowned self] in clock },
+            wait: { _ in
+                waits += 1
+                await withCheckedContinuation { finish = $0; waiting.fulfill() }
+                try Task.checkCancellation()
+            }
+        )
+        let first = await heldRefresh(model)
+        await fulfillment(of: [waiting], timeout: 5)
+        first.cancel()
+        let second = await startedRefresh(model)
+        XCTAssertEqual(waits, 1)
+        let known = expectation(description: "known")
+        withObservationTracking { _ = model.isKnown } onChange: { known.fulfill() }
+        finish?.resume()
+        await fulfillment(of: [known], timeout: 5)
+        location.release()
+        await first.value
+        await second.value
+    }
+
+    func testTheSceneDoesNotWaitForeverForTheWeather() async {
+        let waited = expectation(description: "waited")
+        let model = BookWeatherModel(
+            server: server, forecaster: SlowForecaster(), location: location, defaults: defaults, now: { [unowned self] in clock },
+            wait: { _ in waited.fulfill() }
+        )
+        let refresh = Task { await model.refresh() }
+        await fulfillment(of: [waited], timeout: 5)
+        for _ in 0..<20 where !model.isKnown { await Task.yield() }
+        XCTAssertEqual(model.outlook, BookOutlook(isKnown: true, forecast: nil))
+        refresh.cancel()
+        await refresh.value
+    }
+
     /// A refresh that has been called, though not necessarily finished.
     private func startedRefresh(_ model: BookWeatherModel) async -> Task<Void, Never> {
         let started = expectation(description: "called")
@@ -415,7 +493,7 @@ final class BookWeatherTests: XCTestCase {
     private func model(_ server: URL? = nil) -> BookWeatherModel {
         BookWeatherModel(
             server: server ?? self.server, forecaster: forecaster, location: location,
-            defaults: defaults, now: { [unowned self] in clock }
+            defaults: defaults, now: { [unowned self] in clock }, wait: { _ in throw CancellationError() }
         )
     }
 
@@ -492,4 +570,12 @@ private final class FakeBookLocation: PhoneLocating {
         if let failure { throw failure }
         return PhonePlace(name: nil, latitude: latitude, longitude: 139, accuracyMeters: 50)
     }
+}
+
+private struct SlowForecaster: BookForecasting {
+    func today(at place: PhonePlace) async throws -> BookForecast {
+        try await Task.sleep(for: .seconds(60))
+        throw CancellationError()
+    }
+    func attribution() async throws -> BookAttribution { throw CancellationError() }
 }

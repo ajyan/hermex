@@ -24,7 +24,10 @@ final class BookModel {
     /// Her room (`BookLetters.swift`): the letters only this phone has, where each object stands, and the new one.
     var ownLetters: [BookToday.Kept] = []
     var places: [String: Int] = [:]
+    var colors: [String: Bool] = [:]
     var arrivingLetter: String?
+    /// The new one has come in on this day.
+    var hasLandedObject = false
     @ObservationIgnored var hasReadPlaces = false
     var drafts: [BookPageKind: Draft] = [:]
     /// Unfinished words that wait out of sight (`BookPutAway.swift`).
@@ -174,6 +177,7 @@ final class BookModel {
             exchange.dayTurned()
             leaveQuestion()
             held = []
+            hasLandedObject = false
             reload()
             store.clean(before: BookStore.weekBefore(today), for: server)
             for (page, draft) in drafts {
@@ -230,6 +234,10 @@ final class BookModel {
 
     /// The server has something from this day.
     var isLit: Bool { day.isLit || (book?.date == date && book?.lit == true) }
+
+    /// Today's lantern as the pages before the last one show it: only once he has seen it lit there.
+    var hangsTodaysLantern: Bool { isLit && hasEntered(.close) }
+    var lanternsHung: Int { hangsTodaysLantern || !isLit ? lanterns : lanterns - 1 }
 
     var saving: Saving {
         guard day.answers.hasWords || day.isLit else { return .nothing }

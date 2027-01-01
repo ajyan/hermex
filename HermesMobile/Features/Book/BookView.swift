@@ -3,6 +3,8 @@ import SwiftUI
 /// The book: one page at a time, from `BookModel.pages`. It needs no server to open.
 struct BookView: View {
     let model: BookModel
+    /// The menu lies over the book, with the clock on it.
+    var isUnderMenu = false
     let openMenu: () -> Void
     /// The Daily Brief, which "Open today" leads to on a server with no book.
     let openBrief: () -> Void
@@ -12,29 +14,27 @@ struct BookView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    @State private var weather: BookWeatherModel
-    /// Made once, however often SwiftUI makes this view.
+    /// Made once, however often SwiftUI makes this view, as the turner is.
+    @StateObject private var start: BookStart
     @StateObject private var turner: BookTurner
     @State private var capture = BookPageCapture()
     @State private var isOpen = false
     /// No other screen lies over the book.
     @State private var isShowing = false
     /// The pictures of this page and the ones beside it, so that a page is whole from the first moment of its turn.
-    @State private var pictures: [BookPictures] = []
+    @State private var pictures: [AnyObject] = []
 
     init(
-        server: URL, model: BookModel, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
+        server: URL, model: BookModel, isUnderMenu: Bool = false, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
         talk: @escaping (String) -> Void, turner: @escaping @MainActor (BookPageKind) -> BookTurner = { BookTurner(on: $0) }
     ) {
         (self.model, self.openMenu, self.openBrief, self.talk) = (model, openMenu, openBrief, talk)
-        #if DEBUG
-        let weather = BookSample.launch?.weather ?? BookWeatherModel(server: server)
-        #else
-        let weather = BookWeatherModel(server: server)
-        #endif
-        _weather = State(initialValue: weather)
+        self.isUnderMenu = isUnderMenu
+        _start = StateObject(wrappedValue: BookStart.take(for: server))
         _turner = StateObject(wrappedValue: turner(model.startPage))
     }
+
+    private var weather: BookWeatherModel { start.weather }
 
     var body: some View {
         let kinds = model.pages, pager = turner.pager
@@ -57,6 +57,8 @@ struct BookView: View {
         .background { BookPageAnchor(capture: capture).ignoresSafeArea() }
         .background { arrowKeys }
         .environment(\.bookTouch, turner.touch)
+        // The page he leaves keeps its clock until the turn has landed.
+        .bookClock(of: pager.current, isOff: isUnderMenu)
         .contentShape(Rectangle())
         .gesture(BookTurnGesture(turner: turner))
         .accessibilityScrollAction { edge in
@@ -95,7 +97,7 @@ struct BookView: View {
             model.leftBook()
         }
         .task(id: model.date) { await model.sync() }
-        .task(id: PicturesNeeded(pages: beside(kinds), land: land, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }
+        .task(id: PicturesNeeded(pages: beside(kinds), look: look, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }
         .task(id: cue) { await arrive(cue) }
         .onChange(of: [model.isHardDay, isOpen]) { before, now in
             // It turned hard under his hands: the page he is on is not darkened to come up again.
@@ -200,9 +202,11 @@ struct BookView: View {
         #if DEBUG
         held = BookSample.launch?.entrance ?? held
         #endif
-        return BookArrival(
+        var arrival = BookArrival(
             page: kind, isUp: isUp, hasPlayed: hasPlayed, isQuiet: model.isHardDay, reduceMotion: reduceMotion, held: held
         )
+        arrival.hasNewObject = model.hasNewObject
+        return arrival
     }
 
     /// Nothing lies over the book, and he is here.
@@ -211,7 +215,8 @@ struct BookView: View {
     /// The page whose entrance is due now, nil when none is.
     private var cue: BookPageKind? {
         let pager = turner.pager, page = pager.current
-        let isUp = pager.turn == nil && isShown
+        // Under a sky that isn't known yet nothing shows, so nothing arrives.
+        let isUp = pager.turn == nil && isShown && weather.isKnown
         let subject = BookEntrance.Subject(
             hasTraces: !model.words(on: .us).isBlank, isTodayLit: model.isLit, hasArrivingLetter: model.arrivingLetter != nil
         )
@@ -220,8 +225,11 @@ struct BookView: View {
 
     private func arrive(_ page: BookPageKind?) async {
         guard let page else { return }
-        await holdPictures([page])
-        guard (try? await Task.sleep(for: .seconds(HXMotion.settle))) != nil else { return }
+        // It waits until the page is drawn and the work of opening is over. Without its picture nothing has been seen to
+        // arrive, SwiftUI drops an animation that begins with what it moves, and a page the app has no time to draw would
+        // jump through it.
+        guard await BookFrames.areSteady(once: { turner.touch.drawn.contains(page) }) else { return }
+        guard (try? await Task.sleep(for: .seconds(arrival(on: page).settle))) != nil else { return }
         model.entered(page)
     }
 
@@ -229,33 +237,142 @@ struct BookView: View {
 
     private struct PicturesNeeded: Equatable {
         let pages: [BookPageKind]
-        let land: BookLand
+        let look: BookLook
         let isUp: Bool
     }
 
-    private var land: BookLand {
+    private var look: BookLook { BookLook(weather, now: BookPages.time()) }
+
+    private func beside(_ kinds: [BookPageKind]) -> [BookPageKind] {
+        guard let index = kinds.firstIndex(of: turner.pager.current) else { return [] }
+        // The page he looks at comes first: pictures are decoded one at a time.
+        return [index, index + 1, index - 1].filter(kinds.indices.contains).map { kinds[$0] }
+    }
+
+    /// This page as it is now, then all of it and of the pages beside it, for the hours he may look at. It stops where the
+    /// land turns out to be another, which a new task then gets.
+    private func holdPictures(_ pages: [BookPageKind]) async {
+        guard turner.pager.turn == nil, let page = pages.first else { return }
+        let look = look
+        var held: [AnyObject] = []
+        for scene in page.scenes where !Task.isCancelled { held += await look.pictures(of: scene) }
+        for scene in pages.flatMap(\.scenes) where !Task.isCancelled {
+            if let pictures = await BookArt.pictures(scene, look.land) { held.append(pictures) }
+            if look.isDusted, !Task.isCancelled, let snow = await BookArt.dusting(on: scene) { held.append(snow) }
+        }
+        // Each step looks for a place clear of the others, which would hold up the page as they come in.
+        if pages.contains(.us), look.land == .winterSnow, !Task.isCancelled { await BookTraces.prepare() }
+        if pages.contains(.letter), !Task.isCancelled {
+            if let room = await BookRoomLook.current.pictures() { held.append(room) }
+            for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) where !Task.isCancelled {
+                if let thing = await BookArt.pictures(of: keepsake) { held.append(thing) }
+            }
+        }
+        guard !Task.isCancelled else { return }
+        pictures = held
+        start.pictures = []
+    }
+}
+
+/// Watches the screen's frames for a moment when the app keeps up with them.
+@MainActor
+private final class BookFrames {
+    private var link: CADisplayLink?
+    private var next: CheckedContinuation<CFTimeInterval, Never>?
+
+    /// True after three frames in a row on time, counted from when `isReady`. It waits two seconds more for them at
+    /// most, and ten for `isReady`. False without it, or when the task is cancelled.
+    static func areSteady(once isReady: () -> Bool) async -> Bool {
+        let frames = BookFrames()
+        var steady = 0, last = await frames.time()
+        let start = last
+        var ready: CFTimeInterval?
+        while !Task.isCancelled, steady < 3, last - (ready ?? last) < 2, ready != nil || last - start < 10 {
+            let now = await frames.time()
+            if ready == nil, isReady() { ready = now }
+            steady = ready != nil && now - last < 0.04 ? steady + 1 : 0
+            last = now
+        }
+        return ready != nil && !Task.isCancelled
+    }
+
+    private func time() async -> CFTimeInterval {
+        await withCheckedContinuation { continuation in
+            next = continuation
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        link.invalidate()
+        next?.resume(returning: link.timestamp)
+        next = nil
+    }
+}
+
+/// Which pictures a page needs now: the land, whether snow falls on it, and the half of the day.
+struct BookLook: Equatable {
+    let land: BookLand
+    /// Snow lies on the pictures of a land without any (`BookDusting`).
+    let isDusted: Bool
+    let halves: BookHalves
+
+    @MainActor init(_ weather: BookWeatherModel, now: Date) {
         let forecast: BookForecast? = switch weather.state {
         case .none: nil
         case .live(let forecast), .old(let forecast): forecast
         }
-        return BookDayWords(BookDay(now: BookPages.time(), forecast: forecast, hemisphere: weather.hemisphere)).land
+        let day = BookDay(now: now, forecast: forecast, hemisphere: weather.hemisphere)
+        land = BookDayWords(day).land
+        isDusted = land != .winterSnow && day.air(at: day.nowHour).snow > 0
+        halves = BookHalves(day: day.light(at: day.nowHour).day)
     }
 
-    private func beside(_ kinds: [BookPageKind]) -> [BookPageKind] {
-        guard let index = kinds.firstIndex(of: turner.pager.current) else { return [] }
-        return Array(kinds[max(0, index - 1)...min(kinds.count - 1, index + 1)])
+    @MainActor func pictures(of scene: BookScene) async -> [AnyObject] {
+        guard let pictures = await BookArt.pictures(scene, land, halves) else { return [] }
+        guard isDusted, !Task.isCancelled, let snow = await BookArt.dusting(on: scene) else { return [pictures] }
+        return [pictures, snow]
+    }
+}
+
+/// What the book opens with: the weather as it was kept, and the first page's picture, which starts to load at launch.
+@MainActor
+final class BookStart: ObservableObject {
+    let weather: BookWeatherModel
+    /// Kept here until the book holds its own.
+    fileprivate(set) var pictures: [AnyObject] = []
+
+    private let server: URL
+    private static var waiting: BookStart?
+    private static var isLaunched = false
+
+    init(server: URL) {
+        self.server = server
+        #if DEBUG
+        weather = BookSample.launch?.weather ?? BookWeatherModel(server: server)
+        #else
+        weather = BookWeatherModel(server: server)
+        #endif
     }
 
-    private func holdPictures(_ pages: [BookPageKind]) async {
-        guard turner.pager.turn == nil else { return }
-        let land = land
-        var held: [BookPictures?] = []
-        for scene in Set(pages.flatMap(\.scenes)) { held.append(await BookArt.pictures(scene, land)) }
-        if pages.contains(.letter) {
-            held.append(await BookRoomLook.current.pictures())
-            for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) { held.append(await BookArt.pictures(of: keepsake)) }
-        }
-        if !Task.isCancelled, pages.count > 1 { pictures = held.compactMap { $0 } }
+    /// Call as the app starts, once it knows what it opens on. Nothing is read or decoded unless that is the book.
+    static func launch(for server: URL, opensOnBook: Bool) {
+        guard opensOnBook, !isLaunched else { return }
+        isLaunched = true
+        let start = BookStart(server: server)
+        waiting = start
+        let look = BookLook(start.weather, now: BookPages.time())
+        // The book opens on its first page or its last, and both show the whole scene.
+        BookArt.start(on: .wide, look.land, look.halves, isDusted: look.isDusted)
+        Task { start.pictures = await look.pictures(of: .wide) }
+    }
+
+    /// The one made at launch, or a new one.
+    static func take(for server: URL) -> BookStart {
+        defer { waiting = nil }
+        return waiting.flatMap { $0.server == server ? $0 : nil } ?? BookStart(server: server)
     }
 }
 

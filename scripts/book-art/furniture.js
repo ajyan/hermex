@@ -33,7 +33,9 @@ const FURNITURE = (() => {
   const step = 2 * CRIB.post / CRIB.slats;
   // The cloth hangs in soft folds that open towards the hem.
   const HANG = { x: 2.25, half: 1.3 };
-  const fold = (u, y) => (0.13 * sin(u * 5.1 + 0.6 + 0.25 * y) + 0.05 * sin(u * 9.7 + 2)) * ease(CRIB.rail + 0.3, 3.7, y);
+  // Four folds, no two as wide or as deep, that start at the rail and run out at the hem.
+  const FOLDS = [[-0.92, 0.17, 0.085], [-0.3, 0.13, 0.055], [0.34, 0.2, 0.1], [0.98, 0.14, 0.065]];
+  const fold = (u, y) => { let d = 0; const v = u * (1 - 0.05 * (CRIB.rail - y)); for (const [at, wide, deep] of FOLDS) d += deep * exp(-(((v - at - 0.03 * sin(y * 1.7 + at * 3)) / wide) ** 2)); return (d - 0.045) * ease(CRIB.rail + 0.25, 4.3, y); };
   const hemAt = u => 3.1 + 0.05 * sin(u * 3.3 + 1) - 0.05 * u;
   const FOLDED = { x: -2.92, half: 1.14 };
   function crib(x, y, z) {
@@ -85,7 +87,7 @@ const FURNITURE = (() => {
       const u = x - HANG.x, up = y - (id === 5 ? hemAt(u) : 4.25), hem = exp(-(((up - 0.17) / 0.016) ** 2));
       const stitch = abs(up - 0.17) < 0.022 && ((u * 7 + 50) % 1) < 0.55;
       const side = HANG.half + 0.07 * ease(CRIB.rail, 3.2, y) - abs(u);
-      return cloth(stitch ? ['#C98A68', '#FFE3CC', '#FFFFFF'] : ['#A85A3A', '#EF9E70', '#FFD0AC'], x, y, z, (id === 5 ? 1.9 * fold(u, y) - 0.06 : -0.2) - 0.14 * hem - 0.1 * exp(-(((side - 0.07) / 0.02) ** 2)));
+      return { ...cloth(stitch ? ['#C98A68', '#FFE3CC', '#FFFFFF'] : ['#A85A3A', '#EF9E70', '#FFD0AC'], x, y, z, (id === 5 ? 1.1 * fold(u, y) + 0.05 : -0.2) - 0.14 * hem - 0.1 * exp(-(((side - 0.07) / 0.02) ** 2))), floor: 0.3 };
     }
     const upright = abs(y - CRIB.rail) > 0.3 && abs(y - 1.32) > 0.32;
     // Where a slat goes into its rail there is a shadow.

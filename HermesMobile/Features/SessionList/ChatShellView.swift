@@ -179,6 +179,7 @@ struct ChatShellView: View {
         if BookSample.launch != nil { opensOnBook = true }
         #endif
         let navigation = ShellNavigationState.opening(isLaunch: isLaunch, somethingPending: somethingPending, opensOnBook: opensOnBook)
+        BookStart.launch(for: server, opensOnBook: navigation.isBookOpen)
         _navigation = State(initialValue: navigation)
         _hasOpenedDrawer = State(initialValue: navigation.isDrawerOpen)
         _viewModel = State(initialValue: SessionListViewModel(server: server))
@@ -632,7 +633,7 @@ struct ChatShellView: View {
     private var bookPages: some View {
         if navigation.showsBook {
             BookView(
-                server: server, model: book, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) },
+                server: server, model: book, isUnderMenu: navigation.isDrawerOpen, openMenu: { setDrawerOpen(true) }, openBrief: { navigation.push(.dailyDeck) },
                 talk: askAtlas
             )
             .id(navigation.bookRevision)

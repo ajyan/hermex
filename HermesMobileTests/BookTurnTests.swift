@@ -92,6 +92,22 @@ final class BookTurnTests: XCTestCase {
         XCTAssertLessThanOrEqual(edge(0.96), 0.0001)
     }
 
+    func testTheShadowFollowsTheLeafsEdge() {
+        XCTAssertEqual(BookCurl(turned: 0).edge, 1, accuracy: 0.0001)
+        for step in 1..<20 {
+            let turned = Double(step) / 20
+            XCTAssertEqual(BookCurl(turned: turned).edge, edge(turned), accuracy: 0.0001)
+        }
+        let view = BookLeafView(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        view.show(BookLeaf(picture: UIImage(), back: BookPalette.night.leaf), turned: 0.5)
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.fall.frame.minX, edge(0.5) * 400, accuracy: 1)
+        XCTAssertEqual(view.fall.frame.width, 100, accuracy: 0.1, "gone within a quarter of the page")
+        XCTAssertLessThan(view.fall.opacity, 1)
+        view.show(BookLeaf(picture: UIImage(), back: BookPalette.night.leaf), turned: 1)
+        XCTAssertEqual(view.fall.opacity, 0)
+    }
+
     func testBackIsTheSameMovementReversed() {
         let forward = BookTurn(from: .us, to: .letter, isForward: true, leaf: nil)
         let back = BookTurn(from: .letter, to: .us, isForward: false, leaf: nil)
@@ -453,6 +469,29 @@ final class BookTurnTests: XCTestCase {
         drawn.isInverted = true
         await fulfillment(of: [drawn], timeout: 0.3)
         XCTAssertEqual(pager.shown, -1, "nothing draws at rest")
+    }
+
+    /// An animation that starts in the pass that first draws a turn is sometimes dropped, and the page would jump.
+    func testATurnIsOnScreenBeforeItMoves() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for reduceMotion in [false, true] {
+            let window = UIWindow(windowScene: scene), turner = turner(on: .question, reduceMotion: reduceMotion), pager = turner.pager
+            window.rootViewController = UIHostingController(rootView: BookTurnLayer(pager: pager))
+            window.isHidden = false
+            defer { window.isHidden = true }
+            window.layoutIfNeeded()
+            turner.turn(1)
+            XCTAssertEqual(pager.turn?.to, .us)
+            XCTAssertEqual(pager.progress, 0, "it lies there as it began")
+            XCTAssertTrue(pager.isSettling, "and is on its way: a touch may take hold of it")
+            let moves = expectation(description: "moves")
+            withObservationTracking { _ = pager.progress } onChange: { moves.fulfill() }
+            await fulfillment(of: [moves], timeout: 10)
+            await Task.yield()
+            XCTAssertEqual(pager.current, .question, "it takes its time")
+            turner.finishNow()
+            XCTAssertEqual(pager.current, .us)
+        }
     }
 
     private static func leaves(in view: UIView) -> [BookLeafView] {

@@ -23,6 +23,7 @@
 		B00CA270000000000000004B /* BookPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000004A /* BookPager.swift */; };
 		B00CA270000000000000009F /* BookPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000009E /* BookPages.swift */; };
 		B00CA2700000000000000099 /* BookMobile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000098 /* BookMobile.swift */; };
+		B00CA27000000000000000D2 /* BookDusting.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA27000000000000000D1 /* BookDusting.swift */; };
 		B00CA2700000000000000097 /* BookEntrances.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000096 /* BookEntrances.swift */; };
 		B00CA2700000000000000095 /* BookTurnGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000094 /* BookTurnGesture.swift */; };
 		B00CA2700000000000000093 /* BookPageCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000092 /* BookPageCapture.swift */; };
@@ -33,6 +34,7 @@
 		B00CA2700000000000000047 /* BookNowPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000046 /* BookNowPage.swift */; };
 		B00CA2700000000000000045 /* BookClosePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000044 /* BookClosePage.swift */; };
 		B00CA2700000000000000067 /* BookTraces.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000066 /* BookTraces.swift */; };
+		B00CA2700000000000000F02 /* BookLanterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000F01 /* BookLanterns.swift */; };
 		B00CA2700000000000000071 /* BookExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000070 /* BookExchange.swift */; };
 		B00CA2700000000000000073 /* BookDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000072 /* BookDraft.swift */; };
 		B00CA2700000000000000065 /* BookUsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000064 /* BookUsPage.swift */; };
@@ -53,6 +55,7 @@
 		B00CA270000000000000003D /* BookModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000003C /* BookModels.swift */; };
 		B00CA270000000000000003B /* BookPaletteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA270000000000000003A /* BookPaletteTests.swift */; };
 		B00CA2700000000000000039 /* BookHoursTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000038 /* BookHoursTests.swift */; };
+		6313AF1E5384B5742156ACE2 /* BookPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C222BE7ECE867C17790C4DF4 /* BookPageTests.swift */; };
 		B00CA2700000000000000037 /* BookSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000036 /* BookSample.swift */; };
 		B00CA2700000000000000035 /* BookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000034 /* BookView.swift */; };
 		B00CA2700000000000000033 /* BookOpeningPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000032 /* BookOpeningPage.swift */; };
@@ -69,6 +72,7 @@
 		B00CA2700000000000000023 /* BookAdvice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000022 /* BookAdvice.swift */; };
 		B00CA2700000000000000021 /* BookWeather.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000020 /* BookWeather.swift */; };
 		B00CA2700000000000000019 /* BookLightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000018 /* BookLightTests.swift */; };
+		B00CA2700000000000000F04 /* BookLanternsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000F03 /* BookLanternsTests.swift */; };
 		B00CA2700000000000000027 /* BookAdviceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000026 /* BookAdviceTests.swift */; };
 		B00CA2700000000000000025 /* BookWeatherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000024 /* BookWeatherTests.swift */; };
 		B00CA2700000000000000004 /* BookArt in Resources */ = {isa = PBXBuildFile; fileRef = B00CA2700000000000000003 /* BookArt */; };
@@ -1117,6 +1121,7 @@
 		B00CA270000000000000004A /* BookPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPager.swift; sourceTree = "<group>"; };
 		B00CA270000000000000009E /* BookPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPages.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000098 /* BookMobile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMobile.swift; sourceTree = "<group>"; };
+		B00CA27000000000000000D1 /* BookDusting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookDusting.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000096 /* BookEntrances.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookEntrances.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000094 /* BookTurnGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTurnGesture.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000092 /* BookPageCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageCapture.swift; sourceTree = "<group>"; };
@@ -1127,6 +1132,7 @@
 		B00CA2700000000000000046 /* BookNowPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookNowPage.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000044 /* BookClosePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookClosePage.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000066 /* BookTraces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookTraces.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000F01 /* BookLanterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLanterns.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000070 /* BookExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookExchange.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000072 /* BookDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookDraft.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000064 /* BookUsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookUsPage.swift; sourceTree = "<group>"; };
@@ -1147,6 +1153,7 @@
 		B00CA270000000000000003C /* BookModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookModels.swift; sourceTree = "<group>"; };
 		B00CA270000000000000003A /* BookPaletteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPaletteTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000038 /* BookHoursTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookHoursTests.swift; sourceTree = "<group>"; };
+		C222BE7ECE867C17790C4DF4 /* BookPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000036 /* BookSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookSample.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000034 /* BookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookView.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000032 /* BookOpeningPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookOpeningPage.swift; sourceTree = "<group>"; };
@@ -1163,6 +1170,7 @@
 		B00CA2700000000000000022 /* BookAdvice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookAdvice.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000020 /* BookWeather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookWeather.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000018 /* BookLightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLightTests.swift; sourceTree = "<group>"; };
+		B00CA2700000000000000F03 /* BookLanternsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLanternsTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000026 /* BookAdviceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookAdviceTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000024 /* BookWeatherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookWeatherTests.swift; sourceTree = "<group>"; };
 		B00CA2700000000000000003 /* BookArt */ = {isa = PBXFileReference; lastKnownFileType = folder; path = BookArt; sourceTree = "<group>"; };
@@ -2437,9 +2445,11 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D700000000000000000006 /* BodyModelsTests.swift */,
 				B00CA2700000000000000005 /* BookArtTests.swift */,
 				B00CA2700000000000000018 /* BookLightTests.swift */,
+				B00CA2700000000000000F03 /* BookLanternsTests.swift */,
 				B00CA2700000000000000026 /* BookAdviceTests.swift */,
 				B00CA270000000000000003A /* BookPaletteTests.swift */,
 				B00CA2700000000000000038 /* BookHoursTests.swift */,
+				C222BE7ECE867C17790C4DF4 /* BookPageTests.swift */,
 				B00CA2700000000000000052 /* BookModelTests.swift */,
 				B00CA2700000000000000050 /* BookStoreTests.swift */,
 				B00CA270000000000000006A /* BookQuestionTests.swift */,
@@ -3429,6 +3439,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA270000000000000004A /* BookPager.swift */,
 				B00CA270000000000000009E /* BookPages.swift */,
 				B00CA2700000000000000098 /* BookMobile.swift */,
+				B00CA27000000000000000D1 /* BookDusting.swift */,
 				B00CA2700000000000000096 /* BookEntrances.swift */,
 				B00CA2700000000000000094 /* BookTurnGesture.swift */,
 				B00CA2700000000000000092 /* BookPageCapture.swift */,
@@ -3439,6 +3450,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000046 /* BookNowPage.swift */,
 				B00CA2700000000000000044 /* BookClosePage.swift */,
 				B00CA2700000000000000066 /* BookTraces.swift */,
+				B00CA2700000000000000F01 /* BookLanterns.swift */,
 				B00CA2700000000000000070 /* BookExchange.swift */,
 				B00CA2700000000000000072 /* BookDraft.swift */,
 				B00CA2700000000000000064 /* BookUsPage.swift */,
@@ -3918,6 +3930,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA270000000000000004B /* BookPager.swift in Sources */,
 				B00CA270000000000000009F /* BookPages.swift in Sources */,
 				B00CA2700000000000000099 /* BookMobile.swift in Sources */,
+				B00CA27000000000000000D2 /* BookDusting.swift in Sources */,
 				B00CA2700000000000000097 /* BookEntrances.swift in Sources */,
 				B00CA2700000000000000095 /* BookTurnGesture.swift in Sources */,
 				B00CA2700000000000000093 /* BookPageCapture.swift in Sources */,
@@ -3928,6 +3941,7 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B00CA2700000000000000047 /* BookNowPage.swift in Sources */,
 				B00CA2700000000000000045 /* BookClosePage.swift in Sources */,
 				B00CA2700000000000000067 /* BookTraces.swift in Sources */,
+				B00CA2700000000000000F02 /* BookLanterns.swift in Sources */,
 				B00CA2700000000000000071 /* BookExchange.swift in Sources */,
 				B00CA2700000000000000073 /* BookDraft.swift in Sources */,
 				B00CA2700000000000000065 /* BookUsPage.swift in Sources */,
@@ -4533,9 +4547,11 @@ AB95FB3D3F6A66DA3E53066D /* GoalRecordView.swift */ = {isa = PBXFileReference; l
 				B0D700000000000000000007 /* BodyModelsTests.swift in Sources */,
 				B00CA2700000000000000006 /* BookArtTests.swift in Sources */,
 				B00CA2700000000000000019 /* BookLightTests.swift in Sources */,
+				B00CA2700000000000000F04 /* BookLanternsTests.swift in Sources */,
 				B00CA2700000000000000027 /* BookAdviceTests.swift in Sources */,
 				B00CA270000000000000003B /* BookPaletteTests.swift in Sources */,
 				B00CA2700000000000000039 /* BookHoursTests.swift in Sources */,
+				6313AF1E5384B5742156ACE2 /* BookPageTests.swift in Sources */,
 				B00CA2700000000000000053 /* BookModelTests.swift in Sources */,
 				B00CA2700000000000000051 /* BookStoreTests.swift in Sources */,
 				B00CA270000000000000006B /* BookQuestionTests.swift in Sources */,

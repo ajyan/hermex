@@ -165,7 +165,7 @@ final class BookLetterTests: XCTestCase {
             XCTAssertEqual(String(decoding: try encoder.encode(opening), as: UTF8.self), json)
         }
         XCTAssertEqual(BookOpening.age(18).words, "When she turns 18")
-        XCTAssertEqual(BookOpening.words(nil), "You'll decide later")
+        XCTAssertEqual(BookOpening.words(nil), "You’ll decide later")
     }
 
     func testTodaysChoiceTravelsWithTheDayAndSurvivesAnEdit() async throws {
@@ -392,11 +392,50 @@ final class BookLetterTests: XCTestCase {
         XCTAssertTrue(BookRoom(letters: letters(1), places: ["2029-11-01": 40]).placed.allSatisfy { $0.place < 8 })
     }
 
+    private func kept(_ day: Int, _ topic: String) -> BookToday.Kept {
+        try! JSONDecoder().decode(BookToday.Kept.self, from: Data(String(format: #"{"date": "2029-11-%02d", "topic": "%@"}"#, day, topic).utf8))
+    }
+
+    /// The first of a kind is natural, a twin beside it is not, and no color changes as letters come and go.
+    func testTheFirstOfAKindIsNaturalAndColorsStay() {
+        let kinds = ["advice", "mom", "world", "love", "thinking", "story"]
+        let mixed = BookRoom(letters: kinds.enumerated().map { kept(9 - $0.offset, $0.element) }, places: [:])
+        XCTAssertTrue(mixed.placed.allSatisfy { !mixed.isSecond($0.letter) }, "one of each")
+
+        for topics in [["advice"], ["advice", "love"], ["advice", "advice", "story"]] {
+            var letters: [BookToday.Kept] = [], room = BookRoom(letters: [], places: [:])
+            for day in 1...28 {
+                let letter = kept(day, topics[day % topics.count]), before = room
+                let isFirst = !letters.prefix(7).contains { BookKeepsake(of: $0) == BookKeepsake(of: letter) }
+                letters.insert(letter, at: 0)
+                room = BookRoom(letters: letters, places: before.places, colors: before.colors)
+                if isFirst { XCTAssertFalse(room.isSecond(letter), "\(topics) \(day)") }
+                for old in letters.dropFirst() { XCTAssertEqual(room.isSecond(old), before.isSecond(old), "\(topics) \(day)") }
+                let twins = room.placed.filter { other in
+                    BookRoom.beside[room.places[letter.date!]!].contains(other.place) && BookKeepsake(of: other.letter) == BookKeepsake(of: letter)
+                }
+                if Set(twins.map { room.isSecond($0.letter) }).count == 1 {
+                    XCTAssertNotEqual(room.isSecond(letter), room.isSecond(twins[0].letter), "\(topics) \(day)")
+                }
+            }
+        }
+    }
+
+    func testTwinsStandApartWhereThereIsRoom() {
+        let letters = [kept(4, "advice"), kept(3, "advice"), kept(2, "mom"), kept(1, "advice")]
+        let room = BookRoom(letters: letters, places: [:])
+        let stars = room.placed.filter { $0.letter.topic == "advice" }.map(\.place)
+        for star in stars { XCTAssertTrue(Set(BookRoom.beside[star]).isDisjoint(with: stars), "\(stars)") }
+        let next = BookRoom(letters: [kept(5, "advice")] + letters, places: room.places)
+        for placed in room.placed { XCTAssertEqual(next.places[placed.id], placed.place, "nothing that stands there moves") }
+    }
+
     func testPlacesAreKeptAcrossARelaunch() async {
         server.book.room = letters(8)
         let first = await launch().room.places
         server.book.room = letters(9)
-        let next = await launch().room.places
+        let model = await launch(), next = model.room.places
+        XCTAssertEqual(store.colors(for: home), model.room.colors)
         XCTAssertEqual(next["2029-11-05"], first["2029-11-05"])
         XCTAssertEqual(next["2029-11-09"], first["2029-11-01"])
     }

@@ -51,7 +51,7 @@ private extension BookSkyKind {
 
 /// The day the opening page shows: the light, the weather and the words for each of its hours.
 ///
-/// Hours run along the sun's path from 6 to 23 (`BookLight.sunPosition`). An hour here is a place on that path.
+/// Hours run along the sun's path from 6 to 23 (`BookLight.x`). An hour here is a place on that path.
 /// Earlier or later than its ends, now stands at the nearer end.
 struct BookDay: Equatable {
     let now: Date
@@ -124,13 +124,13 @@ struct BookDay: Equatable {
 
     // MARK: Weather
 
-    /// The sky to draw. It holds through each hour and turns into the next over that hour's last third.
+    /// The sky to draw. It turns from each hour into the next over the whole of it, so that it changes as his finger goes.
     func air(at hour: Double) -> BookAir {
         let date = date(at: hour)
         guard let current = forecast?.hour(covering: date) else { return BookAir() }
         guard let next = forecast?.hour(covering: current.date + 3600) else { return current.air }
         // Now shows its own hour alone, and the next one's sky comes in on the way from it.
-        let amount = BookLight.eased((date.timeIntervalSince(current.date) / 3600 - 2 / 3) * 3) * min(1, abs(hour - nowHour) * 2)
+        let amount = BookLight.eased(date.timeIntervalSince(current.date) / 3600) * min(1, abs(hour - nowHour) * 2)
         return current.air.mixed(with: next.air, amount)
     }
 
@@ -186,8 +186,7 @@ struct BookDay: Equatable {
     /// The picture in one sentence for VoiceOver: the weather, the hour, and what is new in it.
     func picture(of scene: BookScene = .wide, at hour: Double, isTodayLit: Bool, hasTraces: Bool = false) -> String {
         let place = switch scene {
-        case .wide, .far: "the house and the tree"
-        case .tree: "the tree"
+        case .wide, .far, .tree: "the house and the tree"
         case .door: "the door and the path"
         case .yard: "the yard"
         }
@@ -270,6 +269,12 @@ struct BookDayWords {
     /// "January 14. Now, clear, 30 degrees", for VoiceOver.
     let spokenNow: String
     let stops: [Stop]
+
+    /// Now and the two hours after it, or the last three of the day: what large text has room for.
+    var nearStops: [Stop] {
+        let now = stops.firstIndex { $0.hour == nowHour } ?? 0
+        return Array(stops.dropFirst(max(0, min(now, stops.count - 3))).prefix(3))
+    }
 
     init(_ day: BookDay) {
         nowHour = day.nowHour

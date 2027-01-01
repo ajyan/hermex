@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The day's six hours, each standing under the sun's place at that hour. Tap one or slide along them.
-/// At the largest text sizes they stack as rows, which are tapped.
+/// The day's six hours, evenly across the page's text. A light tile goes along them with the sun. Tap one or slide along
+/// them. At the largest text sizes they are three rows, which are tapped.
 struct BookHoursStrip: View {
     let day: BookDay
     let words: BookDayWords
@@ -15,9 +15,10 @@ struct BookHoursStrip: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.bookTouch) private var touch
     @GestureState private var isTouched = false
+    /// Half of an hour's words, so that the first and the last end at the margins.
+    @ScaledMetric(relativeTo: .footnote) private var halfName: CGFloat = 18
 
-    /// Half of an hour's column, in the picture's points.
-    private static let halfColumn: CGFloat = 26
+    private static let tile: CGFloat = 52
 
     var body: some View {
         Group {
@@ -35,29 +36,37 @@ struct BookHoursStrip: View {
         }
     }
 
-    /// The stop nearest the hour shown.
-    private var chosenStop: Double? { words.stops.map(\.hour).min { abs($0 - hour) < abs($1 - hour) } }
+    /// The stop nearest the hour shown, of those on the page.
+    private func chosen(of stops: [BookDayWords.Stop]) -> Double? { stops.map(\.hour).min { abs($0 - hour) < abs($1 - hour) } }
 
     // MARK: Columns
 
+    private var places: BookHourPlaces {
+        let inset = BookPageParts.gutter + halfName
+        return BookHourPlaces(hours: words.stops.map(\.hour), from: inset, to: BookArt.size.width * scale - inset)
+    }
+
     private var columns: some View {
-        BookHoursLayout(centers: words.stops.map { Self.x(of: $0.hour) * scale }) {
+        let places = places, chosen = chosen(of: words.stops)
+        // Without weather an hour is only its name, in one low row.
+        let hasWeather = words.stops.contains { $0.mark != nil || $0.temperature != nil }
+        return BookHoursLayout(centers: places.centers) {
             ForEach(words.stops) { stop in
                 VStack(spacing: 1) {
                     mark(stop)
                     temperature(stop)
-                    name(stop)
+                    name(stop, isChosen: stop.hour == chosen)
                 }
                 .padding(.vertical, HXSpace.sm)
-                .frame(minHeight: 88)
+                .frame(minHeight: hasWeather ? 88 : HXSpace.rowCompact)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .leading) {
             RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous)
                 .fill(palette.field.color())
-                .frame(width: Self.halfColumn * 2 * scale)
-                .offset(x: (Self.x(of: hour) - Self.halfColumn) * scale)
+                .frame(width: max(Self.tile, halfName * 2 + HXSpace.lg))
+                .offset(x: places.x(of: hour) - max(Self.tile, halfName * 2 + HXSpace.lg) / 2)
         }
         .contentShape(Rectangle())
         .gesture(
@@ -78,7 +87,7 @@ struct BookHoursStrip: View {
 
     private func move(_ value: DragGesture.Value, hasEnded: Bool) {
         let x = Self.touchedX(from: value.startLocation, to: value.location, hasEnded: hasEnded)
-        if let x { clock.slide(to: Self.hour(at: x / scale)) }
+        if let x { clock.slide(to: places.hour(at: x)) }
     }
 
     /// Where on the strip a touch chooses its hour. A touch that starts at the page's left edge may be opening
@@ -88,8 +97,8 @@ struct BookHoursStrip: View {
         return hasEnded && hypot(end.x - start.x, end.y - start.y) < 10 ? start.x : nil
     }
 
-    /// Where an hour stands in the picture, and the hour at a place in it.
-    static func x(of hour: Double) -> CGFloat { BookLight.sunPosition(hourFraction: hour).x }
+    /// Where the sun stands in the picture at an hour, and the hour at a place on its path.
+    static func x(of hour: Double) -> CGFloat { BookLight.x(of: hour) }
 
     static func hour(at x: CGFloat) -> Double {
         let first = Self.x(of: BookDay.path.lowerBound), last = Self.x(of: BookDay.path.upperBound)
@@ -100,14 +109,15 @@ struct BookHoursStrip: View {
     // MARK: Rows
 
     private var rows: some View {
-        VStack(spacing: 0) {
-            ForEach(words.stops) { stop in
+        let stops = words.nearStops, chosen = chosen(of: stops)
+        return VStack(spacing: 0) {
+            ForEach(stops) { stop in
                 Button {
                     clock.slide(to: stop.hour)
                     clock.release(reduceMotion: reduceMotion)
                 } label: {
                     HStack(spacing: HXSpace.md) {
-                        name(stop)
+                        name(stop, isChosen: stop.hour == chosen)
                         Spacer(minLength: 0)
                         mark(stop)
                         temperature(stop)
@@ -115,7 +125,7 @@ struct BookHoursStrip: View {
                     .padding(.horizontal, HXSpace.md)
                     .frame(minHeight: HXSpace.rowCompact)
                     .background {
-                        if stop.hour == chosenStop {
+                        if stop.hour == chosen {
                             RoundedRectangle(cornerRadius: HXRadius.md, style: .continuous).fill(palette.field.color())
                         }
                     }
@@ -146,11 +156,32 @@ struct BookHoursStrip: View {
         }
     }
 
-    private func name(_ stop: BookDayWords.Stop) -> some View {
+    private func name(_ stop: BookDayWords.Stop, isChosen: Bool) -> some View {
         Text(stop.name)
             .font(AppFont.display(style: .footnote))
-            .foregroundStyle((stop.hour == chosenStop ? palette.text : palette.quiet).color())
+            .foregroundStyle((isChosen ? palette.text : palette.quiet).color())
             .fixedSize()
+    }
+}
+
+/// Where the strip's hours stand, evenly from the first to the last, and any hour between two of them.
+struct BookHourPlaces {
+    private let hours: [Double]
+    let centers: [CGFloat]
+
+    init(hours: [Double], from first: CGFloat, to last: CGFloat) {
+        self.hours = hours
+        centers = hours.indices.map { first + (last - first) * CGFloat($0) / CGFloat(max(1, hours.count - 1)) }
+    }
+
+    /// Before the first and after the last it stays at that end.
+    func x(of hour: Double) -> CGFloat { Self.along(hour, hours, centers.map(Double.init)) }
+    func hour(at x: CGFloat) -> Double { Self.along(x, centers.map(Double.init), hours) }
+
+    private static func along(_ value: Double, _ from: [Double], _ to: [Double]) -> Double {
+        guard let first = from.first, let last = from.last, value > first else { return to.first ?? 0 }
+        guard value < last, let next = from.firstIndex(where: { $0 > value }) else { return to.last ?? 0 }
+        return to[next - 1] + (to[next] - to[next - 1]) * (value - from[next - 1]) / (from[next] - from[next - 1])
     }
 }
 

@@ -97,7 +97,9 @@ function woodField(c,chains,fuse=.9){const t=c.t||c.getTransform(),s=t.a,W0=c.w|
 const BARK=['#2E211D','#463329','#62493B','#836450','#A98670'];
 // By moonlight. The finer a branch, the lighter, so that the twigs show on the night sky.
 const BARKNIGHT=['#1E1833','#2F2749','#463B66','#65588A','#8E82B4'];
-const bark=(k,r)=>BARK.map((h,i)=>k.night?mix(moonlit(hex(h)),hex(BARKNIGHT[i]),Math.min(1,Math.max(.38,1.15-r*.2))):hex(h));
+// Warmer against a cold ground with no snow.
+const BARKWARM=['#33201B','#553228','#7C4F3A','#A26F50','#CFA07E'];
+const bark=(k,r)=>(k.se==='winter'&&!k.cover&&!k.night?BARKWARM:BARK).map((h,i)=>k.night?mix(moonlit(hex(h)),hex(BARKNIGHT[i]),Math.min(1,Math.max(.38,1.15-r*.2))):hex(h));
 /// The same field at one size for every scene, so bark, snow and lanterns land in the same places.
 const evenField=chains=>woodField({t:{a:5,e:50,f:-800},w:1050,h:1300},chains);
 const WOOD=(()=>{let m;return()=>m||(m=evenField(CHAINS()))})();
@@ -153,7 +155,7 @@ function drifts(c,k,list){for(const[x0,x1,y,h,d]of list)faded(c,x0,x1,g=>{const 
 
 // Leaves grow in rounded masses. Each mass is lit from the upper left in flat tones whose edges are leaves.
 const FOLIAGE={
- spring:['#A85E80','#CF7F9C','#E397AF','#F0AFC2','#FAD0DA','#FFE9EC'],
+ spring:['#B97293','#D58BA6','#E397AF','#F0AFC2','#FAD0DA','#FFE9EC'],
  summer:['#1F4F3A','#2F6B45','#3E7F4C','#55994F','#7DB65C','#A6D077'],
  autumn:['#6E2C1C','#93401E','#B65823','#D4722A','#EA9738','#F8C55C']};
 const SEASONS=['spring','summer','autumn'];
@@ -167,17 +169,19 @@ const CLUMPS=(()=>{const m={};return se=>{if(m[se])return m[se];const r=rng(17+S
 function clump(c,k,q,seed,cols,back){const r=rng(seed),{x,y,R}=q,layers=cols.map(()=>[]),bloom=k.se==='spring',size=back?5.2:bloom?3.9:4.7,n=Math.round(R*R*(back?.42:bloom?1.15:.8));
  const far=(-(x-CROWN.x)*.62-(y-CROWN.y)*.78)/90; // the whole crown is a mass too
  const lobes=[1,2,3].map(i=>[r()*6.3,.05+r()*.05]);
- for(let i=0;i<n;i++){const a=i*2.39996+r()*.5,u=Math.sqrt((i+.5)/n),out=1+lobes.reduce((s,[p,h],j)=>s+h*Math.sin(a*(j+2)+p),0),dx=Math.cos(a)*u*out*1.12,dy=Math.sin(a)*u*out*.86;if(back&&dy<-.35)continue; // none stands dark above the crown
+ for(let i=0;i<n;i++){const a=i*2.39996+r()*.5,u=Math.sqrt((i+.5)/n),out=1+lobes.reduce((s,[p,h],j)=>s+h*Math.sin(a*(j+2)+p),0),dx=Math.cos(a)*u*out*1.12,dy=Math.sin(a)*u*out*.86;if(back&&dy<-.35||bloom&&!back&&u>.8&&r()<.42)continue; // none stands dark above the crown
   const v=(-dx*.55-dy*.95)*1.12+far*.42+(r()-.5)*.26-.02;let tone=v<-.62?0:v<-.2?1:v<.16?2:v<.52?3:4;if(back)tone=Math.min(1,tone);
-  const turn=Math.atan2(dy+.35,dx)+(r()-.5)*1.3,l=size*(.75+r()*.5)*(u>.85?1.05:1);layers[tone].push([x+dx*R,y+dy*R,l,turn]);
+  const turn=Math.atan2(dy+.35,dx)+(r()-.5)*1.3,l=size*(bloom?.55+r()*.75:.75+r()*.5)*(u>.85?1.05:1);layers[tone].push([x+dx*R,y+dy*R,l,turn]);
   if(!back&&tone>=3&&r()<.2)layers[5].push([x+dx*R-.5,y+dy*R-.8,l*.72,turn+(r()-.5)])}
  // Solid underneath, leaves on top.
- const body=new Path2D(),pts=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI*2,out=1+lobes.reduce((s,[p,h],j)=>s+h*Math.sin(a*(j+2)+p),0);pts.push([x+Math.cos(a)*R*out*.94*.98,y+Math.sin(a)*R*out*.7])}
+ const body=new Path2D(),pts=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI*2,out=1+lobes.reduce((s,[p,h],j)=>s+h*Math.sin(a*(j+2)+p),0);pts.push([x+Math.cos(a)*R*out*(bloom?.8:.92),y+Math.sin(a)*R*out*(bloom?.6:.7)])}
+ // In bloom the edge is loose: sprays on thin twigs stand off it, with sky between.
+ if(bloom&&!back&&N2((x-CROWN.x)/CROWN.w,(y-CROWN.y)/CROWN.h)>.52)for(let i=0;i<7;i++){const a=-.35-i*.42+r()*.3,far=1.08+r()*.2,X=x+Math.cos(a)*R*far*1.1,Y=y+Math.sin(a)*R*far*.9;line(c,`M${x+Math.cos(a)*R*.7} ${y+Math.sin(a)*R*.6}Q${x+Math.cos(a)*R} ${y+Math.sin(a)*R*.7} ${X} ${Y}`,.42,k.C('#7A5248'));const v=(-Math.cos(a)*.55-Math.sin(a)*.95)+(r()-.5)*.3,t=v<0?2:v<.6?3:4;for(let j=0;j<4;j++)layers[Math.min(4,t+(r()*2|0))].push([X+(r()-.5)*4.2,Y+(r()-.5)*3.4,size*(.5+r()*.35),r()*6])}
  body.addPath(new Path2D(smooth(pts)+'Z'));c.fillStyle=k.C(cols[1]);c.fill(body);
  layers.forEach((l,i)=>{c.beginPath();l.forEach(z=>!bloom?plump(c,...z):i<5?petal(c,...z):blossom(c,...z));c.fillStyle=leafTone(k,cols,i);c.fill()});
  if(bloom){c.beginPath();layers[5].forEach(([x,y,l])=>{c.moveTo(x+l*.13,y);c.arc(x,y,l*.13,0,7)});c.fillStyle=k.C('#D9688C');c.fill()}}
 // Moonlight catches the tops of the masses, so the crown keeps its shape at night.
-const leafTone=(k,cols,i)=>k.night?css(mix(moonlit(hex(cols[i])),[112,122,168],[0,0,.06,.14,.24,.38][i])):k.C(cols[i]);
+const leafTone=(k,cols,i)=>k.night?css(mix(mix(moonlit(hex(cols[i])),moonground(hex(cols[i])),k.se==='summer'?.5:.2),k.se==='autumn'?[150,104,112]:[112,122,168],[0,0,.06,.14,.24,.38][i])):k.C(cols[i]);
 const blossom=(c,x,y,l,a)=>{for(let j=0;j<5;j++){const e=a+j*1.2566;petal(c,x+Math.cos(e)*l*.42,y+Math.sin(e)*l*.42,l*.72,e)}};
 const petal=(c,x,y,l,a)=>{const s=Math.sin(a),k=Math.cos(a),q=l*.62;c.moveTo(x-k*l*.5,y-s*l*.5);c.bezierCurveTo(x-s*q-k*l*.2,y+k*q-s*l*.2,x-s*q*.8+k*l*.5,y+k*q*.8+s*l*.5,x+k*l*.44,y+s*l*.44);c.bezierCurveTo(x+s*q*.8+k*l*.5,y-k*q*.8+s*l*.5,x+s*q-k*l*.2,y-k*q-s*l*.2,x-k*l*.5,y-s*l*.5)};
 const plump=(c,x,y,l,a)=>{const s=Math.sin(a),k=Math.cos(a),q=l*.46;c.moveTo(x-k*l*.5,y-s*l*.5);c.quadraticCurveTo(x-s*q-k*l*.08,y+k*q-s*l*.08,x+k*l*.5,y+s*l*.5);c.quadraticCurveTo(x+s*q-k*l*.08,y-k*q-s*l*.08,x-k*l*.5,y-s*l*.5)};
@@ -203,5 +207,8 @@ function litter(c,k,r,n){for(let i=0;i<n;i++){const a=r()*6.3,d=Math.sqrt(r()),x
 const hang=(()=>{let m;return()=>{if(m)return m;const r=rng(77),f=WOOD(),all=[];
  CHAINS().forEach(l=>{if(l.root||l.limb===0)return;l.p.forEach((z,i)=>{const s=z[3]>0?1:-1,x=z[0]-z[4]*s*z[2]*.85,y=z[1]+z[3]*s*z[2]*.85;if(i<3||Math.abs(z[3])<(z[2]>1.5?.42:.3)||x<5||y>353||y<181||f.d[woodAt(f,x,y)]<-.7||x>78&&x<117&&y>326)return;// None hangs from the trunk itself.
   if(SEASONS.every(se=>CLUMPS(se).some(q=>N2((q.x-x)/1.05,(q.y-y)/.82)<q.R)||GAPS[se].some(g=>N2(g[0]-x,g[1]-y)<g[2]+2)||z[2]>1.6))all.push([x,y,z[2]])})});
- const strong=all.filter(z=>z[2]>.42),out=[];while(out.length<380){const from=out.length<150?strong:all;let best=null,far=-1;for(let i=0;i<30;i++){const z=from[r()*from.length|0];let d=99;for(const q of out)d=Math.min(d,N2(q[0]-z[0],q[1]-z[1]));if(d>far)far=d,best=z}out.push(best)}
+ const strong=all.filter(z=>z[2]>.42),out=[];while(out.length<60){const from=out.length<150?strong:all;let best=null,far=-1;for(let i=0;i<30;i++){const z=from[r()*from.length|0];let d=99;for(const q of out)d=Math.min(d,N2(q[0]-z[0],q[1]-z[1]));if(d>far)far=d,best=z}out.push(best)}
+ // The app hangs single days in the first 60 and a month's larger lantern in each one after (`BookLantern`), so those
+ // keep as far as they can from every one before.
+ const open=(from,n)=>{const free=from.map(z=>Math.min(...out.map(q=>N2(q[0]-z[0],(q[1]-z[1])*.65))));while(out.length<n){let i=0;free.forEach((d,j)=>{if(d>free[i])i=j});const q=from[i];out.push(q);from.forEach((z,j)=>{free[j]=Math.min(free[j],N2(q[0]-z[0],(q[1]-z[1])*.65))})}};open(all,380);
  return m=out}})();

@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// Rain, snow, leaves and wind in front of the land. They move while `isStirring`, ease to a stop
-/// after it or after the page has landed, and hang where they stopped. Reduce Motion keeps them still.
+/// after it or after the page has landed, and hang where they stopped. The wind's own lines go as it does.
+/// Reduce Motion keeps them still.
 struct BookAirView: View {
     let land: BookLand
     let isDay: Bool
     let air: BookAir
     let isStirring: Bool
+    /// The sun or moon, where this scene shows one. Nothing drifts across it.
+    var disc: CGPoint?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookArrival) private var arrival
@@ -26,7 +29,8 @@ struct BookAirView: View {
                     let pace = isStirring ? 1 : Self.pace(afterRelease: timeline.date.timeIntervalSince(releasedAt ?? timeline.date))
                     field.advance(to: timeline.date, pace: pace, air: air)
                 }
-                field.draw(in: context, air: air, land: land, isDay: isDay)
+                // A page that turns keeps its wind as it was.
+                field.draw(in: context, air: air, land: land, isDay: isDay, wind: paused && arrival.isUp ? 0 : field.pace, disc: disc)
             }
         }
         .onChange(of: isStirring) { _, isStirring in
@@ -34,11 +38,13 @@ struct BookAirView: View {
         }
         .onChange(of: arrival.stirsAir, initial: true) {
             // One breath of it as the page lands.
-            if arrival.stirsAir, !isStirring { releasedAt = .now }
+            if arrival.stirsAir, !isStirring { releasedAt = .now + arrival.airHolds }
         }
         .task(id: releasedAt) {
-            guard releasedAt != nil, (try? await Task.sleep(for: .seconds(Self.settleTime))) != nil else { return }
-            releasedAt = nil
+            guard let releasedAt else { return }
+            let left = releasedAt.timeIntervalSinceNow + Self.settleTime
+            guard (try? await Task.sleep(for: .seconds(max(0, left)))) != nil else { return }
+            self.releasedAt = nil
         }
     }
 
@@ -69,6 +75,9 @@ final class BookAirField {
     }
 
     private(set) var particles = BookAirField.start
+    /// How fast it moved in the last frame, 0 to 1, and how far the wind has come.
+    private(set) var pace = 0.0
+    private var blown = 0.0
     private var random = BookRandom(seed: 71)
     private var lastFrame: Date?
 
@@ -96,8 +105,10 @@ final class BookAirField {
     func advance(to date: Date, pace: Double, air: BookAir) {
         let elapsed = lastFrame.map { date.timeIntervalSince($0) } ?? 0
         lastFrame = date
+        self.pace = pace
         guard elapsed > 0 else { return }
         let frames = (elapsed > 0.1 ? 1 : elapsed * 60) * pace
+        blown += 2.2 * frames
         let width = BookArt.size.width, height = BookArt.size.height
         for index in particles.indices {
             var particle = particles[index]
@@ -122,60 +133,89 @@ final class BookAirField {
         }
     }
 
-    func draw(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool) {
+    /// - Parameters:
+    ///   - wind: how strongly the wind's lines show.
+    ///   - disc: where the sun or moon is, if the scene shows it.
+    func draw(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool, wind: Double = 0, disc: CGPoint? = nil) {
         if air.rain > 0 { drawRain(in: context, air: air, isDay: isDay) }
         if air.snow > 0 {
-            drawSnow(in: context, air: air)
+            drawSnow(in: context, air: air, disc: disc)
         } else {
-            drawLeaves(in: context, air: air, land: land, isDay: isDay)
+            drawLeaves(in: context, air: air, land: land, isDay: isDay, disc: disc)
+            drawGusts(in: context, strength: air.wind * wind)
         }
+    }
+
+    /// How strongly a particle shows when there are `count` of them: the last one comes and goes softly.
+    static func presence(_ index: Int, of count: Double) -> Double { min(1, max(0, count - Double(index))) }
+
+    /// How much of a leaf or flake is seen `reach` from its middle to its tip: none on the sun or moon, where two side by
+    /// side would be eyes, and all of it a little way off.
+    static func seen(at point: CGPoint, reach: Double, by disc: CGPoint?) -> Double {
+        guard let disc else { return 1 }
+        return BookLight.eased((hypot(point.x - disc.x, point.y - disc.y) - BookLight.discRadius - reach - 3) / 12)
     }
 
     private static func rainSlant(_ air: BookAir) -> Double { 0.2 + air.storm * 0.35 }
 
     private func drawRain(in context: GraphicsContext, air: BookAir, isDay: Bool) {
-        for drop in particles.prefix(Int(air.rain * 210)) {
+        let count = air.rain * 210
+        for (index, drop) in particles.prefix(Int(count.rounded(.up))).enumerated() {
+            let here = Self.presence(index, of: count)
             let length = 9 + drop.nearness * 20
             var streak = Path()
             streak.move(to: CGPoint(x: drop.x, y: drop.y))
             streak.addLine(to: CGPoint(x: drop.x - length * Self.rainSlant(air), y: drop.y + length))
             let color = isDay
-                ? BookTint(250, 253, 255).color(0.4 + drop.nearness * 0.5)
-                : BookTint(196, 210, 246).color(0.22 + drop.nearness * 0.38)
+                ? BookTint(250, 253, 255).color((0.4 + drop.nearness * 0.5) * here)
+                : BookTint(196, 210, 246).color((0.22 + drop.nearness * 0.38) * here)
             context.stroke(streak, with: .color(color), lineWidth: 0.5 + drop.nearness * 0.9)
         }
     }
 
-    private func drawSnow(in context: GraphicsContext, air: BookAir) {
-        for flake in particles.prefix(Int(air.snow * 230)) {
+    private func drawSnow(in context: GraphicsContext, air: BookAir, disc: CGPoint?) {
+        let count = air.snow * 230
+        for (index, flake) in particles.prefix(Int(count.rounded(.up))).enumerated() {
             let radius = 0.7 + flake.nearness * flake.nearness * 2.6
+            let seen = Self.seen(at: CGPoint(x: flake.x, y: flake.y), reach: radius, by: disc)
+            guard seen > 0 else { continue }
             context.fillOval(
                 at: CGPoint(x: flake.x, y: flake.y), radii: CGSize(width: radius, height: radius),
-                BookTint(255, 255, 255), 0.45 + flake.nearness * 0.5
+                BookTint(255, 255, 255), (0.45 + flake.nearness * 0.5) * Self.presence(index, of: count) * seen
             )
         }
     }
 
-    private func drawLeaves(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool) {
+    private func drawLeaves(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool, disc: CGPoint?) {
         let amount = Self.drift(air, over: land)
         guard amount > 0 else { return }
         let tints = isDay ? Self.leafTints(land) : Self.leafTints(land).map(\.moonlit)
         // A third of them are left out, which is as full as the approved picture is.
-        for leaf in particles.prefix(Int(amount * 70)) where Int(leaf.turn) % 3 > 0 {
+        let count = amount * 70
+        for (index, leaf) in particles.prefix(Int(count.rounded(.up))).enumerated() where Int(leaf.turn) % 3 > 0 {
+            let place = CGPoint(x: leaf.x, y: 150 + leaf.y * 0.65)
             var turned = context
-            turned.translateBy(x: leaf.x, y: 150 + leaf.y * 0.65)
+            turned.opacity *= Self.seen(at: place, reach: 2 + leaf.nearness * 2.4, by: disc)
+            guard turned.opacity > 0 else { continue }
+            turned.translateBy(x: place.x, y: place.y)
             turned.rotate(by: .radians(leaf.turn + leaf.y * 0.02))
             let radii = CGSize(width: 2 + leaf.nearness * 2.4, height: 1 + leaf.nearness * 1.2)
-            turned.fillOval(at: .zero, radii: radii, tints[Int(leaf.turn) % 3 - 1])
+            turned.fillOval(at: .zero, radii: radii, tints[Int(leaf.turn) % 3 - 1], Self.presence(index, of: count))
         }
-        guard air.wind > 0 else { return }
+    }
+
+    /// The wind's lines blow across while it blows, and none hangs there afterwards.
+    private func drawGusts(in context: GraphicsContext, strength: Double) {
+        guard strength > 0 else { return }
+        let across = BookArt.size.width + 200
         for index in 0..<7 {
-            let start = CGPoint(x: Double(index * 70 - 30), y: Double(190 + index * 37 % 150))
+            let x = (Double(index * 70 + 100) + blown).truncatingRemainder(dividingBy: across) - 130
+            let start = CGPoint(x: x, y: Double(190 + index * 37 % 150))
             var gust = Path()
             gust.move(to: start)
             gust.addQuadCurve(to: CGPoint(x: start.x + 74, y: start.y), control: CGPoint(x: start.x + 40, y: start.y - 9))
             gust.addQuadCurve(to: CGPoint(x: start.x + 126, y: start.y - 4), control: CGPoint(x: start.x + 108, y: start.y + 9))
-            context.stroke(gust, with: .color(BookTint(255, 255, 255).color(air.wind * 0.4)), lineWidth: 1.2)
+            context.stroke(gust, with: .color(BookTint(255, 255, 255).color(strength * 0.4)), lineWidth: 1.2)
         }
     }
 

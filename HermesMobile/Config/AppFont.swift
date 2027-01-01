@@ -57,6 +57,8 @@ enum AppFont {
 
     /// What the book asks him, 22 pt (DESIGN.md § Who is speaking).
     static let bookQuestion: Font = display(style: .title2, weight: .bold)
+    /// A question too long for three lines, 20 pt, so that it doesn't outweigh his own.
+    static let bookLongQuestion: Font = display(style: .title3, weight: .bold)
 
     /// Saved words set as a block: serif with loose leading.
     static let quote: Font = serif().leading(.loose)

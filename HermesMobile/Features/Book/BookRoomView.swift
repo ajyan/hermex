@@ -8,6 +8,8 @@ struct BookRoomView: View {
     var time: () -> Date = { Date() }
 
     @Environment(\.dismiss) private var dismiss
+    /// The letter's page, when it is opened from there.
+    @Environment(\.bookArrival) private var arrival
     @State private var shown: Shown?
 
     enum Shown: Identifiable, Hashable {
@@ -20,10 +22,10 @@ struct BookRoomView: View {
         let room = model.room
         BookNowPage(
             weather: weather, showsTemperature: false,
-            top: .init(title: "Her room", closes: true), pictureFade: 64, wordsFollowPicture: true, time: time, openMenu: { dismiss() }
+            top: .init(isIndoors: true, title: "Her room", closes: true), pictureFade: 64, wordsFillPage: true, time: time, openMenu: { dismiss() }
         ) { moment, isStirring in
             BookRoomPicture(
-                room: room, moment: moment, lanterns: model.lanterns, isTodayLit: model.isLit, isStirring: isStirring,
+                room: room, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring,
                 open: { letter in shown = letter.date.map { .letter($0) } }, openBox: { shown = .box }
             )
             .accessibilityElement(children: .contain)
@@ -36,20 +38,24 @@ struct BookRoomView: View {
                 // The letters whose things stand in the room. The box has its own list.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(room.placed) { placed in
-                        Button { shown = .letter(placed.id) } label: { BookLetterRow(letter: placed.letter, palette: moment.palette) }
+                        Button { shown = .letter(placed.id) } label: {
+                            BookLetterRow(letter: placed.letter, palette: moment.palette, isSecond: room.isSecond(placed.letter))
+                        }
                             .buttonStyle(.hxPress(.row))
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, HXSpace.md)
             .sheet(item: $shown) { shown in
                 switch shown {
                 case .letter(let date): BookLetterSheet(model: model, date: date, palette: moment.palette)
                 case .box: BookBoxSheet(model: model, palette: moment.palette)
                 }
             }
+        } main: { _ in
+        } choices: { _ in
         }
+        .bookClock(of: arrival.page)
         .task { await model.syncIfOff() }
         // Paused, here or on the Mac.
         .onChange(of: model.isHerPaused) { _, isPaused in if isPaused { dismiss() } }
@@ -62,21 +68,20 @@ struct BookRoomView: View {
 /// The way into her room from a screen outside the book. Nothing while pages about her are paused, or where the server
 /// has no room.
 struct BookRoomLink: View {
-    @State private var weather: BookWeatherModel
+    private let server: URL
+    /// The sky over the open room, made as he opens it.
+    @State private var opened: BookWeatherModel?
     @Environment(BookModel.self) private var book: BookModel?
-    @State private var isOpen = false
 
-    init(server: URL) {
-        _weather = State(initialValue: BookWeatherModel(server: server))
-    }
+    init(server: URL) { self.server = server }
 
     var body: some View {
         if let book, book.hasRoom {
-            Button { isOpen = true } label: {
+            Button { opened = BookWeatherModel(server: server) } label: {
                 Label { Text(verbatim: "Her room") } icon: { Image(systemName: "door.left.hand.open") }
             }
             .buttonStyle(.hxSecondary)
-            .fullScreenCover(isPresented: $isOpen) { BookRoomView(model: book, weather: weather) }
+            .fullScreenCover(item: $opened) { BookRoomView(model: book, weather: $0) }
         }
     }
 }

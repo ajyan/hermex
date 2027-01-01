@@ -4,6 +4,8 @@ import SwiftUI
 enum BookPageParts {
     /// A page's side margin (DESIGN.md § Space).
     static let gutter: CGFloat = 26
+    /// A page's foot at the ordinary text size, with the room under it: the capsule and its quiet choices.
+    static let footHeight: CGFloat = 138
 }
 
 extension View {
@@ -42,7 +44,9 @@ struct BookPageLabels: View {
                 dateLabel.fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, HXSpace.lg)
+        // Small labels over a picture, which the words need more than they do.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, BookPageParts.gutter)
         .padding(.top, HXSpace.xs)
     }
 
@@ -91,7 +95,7 @@ struct BookPillSymbol: View {
     }
 }
 
-/// A quiet choice: plain words beside or under the main action.
+/// A quiet choice: plain words under the main action.
 struct BookQuietButton: View {
     let name: String
     let palette: BookPalette
@@ -115,36 +119,27 @@ struct BookQuietButton: View {
     }
 }
 
-/// Quiet choices in a row, or one under another where they don't fit.
+/// Quiet choices in one row. Where they don't fit, they are set a little smaller, so that the capsule above keeps its place.
+/// At the accessibility sizes, where they come after the words, they stand one under another instead.
 struct BookQuietRow<Choices: View>: View {
     @ViewBuilder let choices: Choices
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: HXSpace.lg) { choices }
+            HStack(spacing: HXSpace.sm) { choices }
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: HXSpace.md) { choices }.dynamicTypeSize(...DynamicTypeSize.large)
+                HStack(spacing: HXSpace.md) { choices }.dynamicTypeSize(...DynamicTypeSize.small)
+            }
             VStack(spacing: 0) { choices }
         }
         .frame(maxWidth: .infinity)
     }
 }
 
-/// What a page offers beside a field while there are no words in it, or with no field. Only this follows the typing:
-/// `content` is made here, so what it reads of the words is read here too.
-struct BookWhileEmpty<Content: View>: View {
-    let draft: BookModel.Draft?
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        if draft?.text.isBlank != false { VStack(spacing: 0) { content() } }
-    }
-}
-
 extension View {
-    /// Keeps its place on the page while it isn't shown, so that nothing moves under a thumb.
-    func bookShown(_ isShown: Bool) -> some View {
-        opacity(isShown ? 1 : 0).allowsHitTesting(isShown).accessibilityHidden(!isShown)
-    }
-
     /// Covers a private page's words while the app isn't in front: the app switcher, Control Center, a locked phone.
     /// Money does the same, but these come back by themselves.
     func bookCovered(on page: BookPageKind) -> some View { modifier(BookCover(isPrivate: page.isPrivate)) }
@@ -177,42 +172,36 @@ struct BookUnsentNote: View {
     }
 }
 
-/// The last row of a page that speaks of weather: how the morning goes, and whose weather it is and how old, or the
-/// way to have some. Its height is kept while there is nothing to say, so weather arriving moves nothing.
-struct BookPageFoot: View {
-    /// Switches between the whole morning and one line.
-    struct Choice {
-        let name: String
-        let choose: () -> Void
-    }
-
+/// The quiet row of a page that speaks of weather: how the morning goes, and whose weather it is, or the way to have some.
+/// How old the weather is stands by its line (`BookWeatherLine`).
+struct BookWeatherRow<Choice: View>: View {
     let weather: BookWeatherModel
-    let now: Date
     let palette: BookPalette
-    let isDay: Bool
-    var choice: Choice?
+    @ViewBuilder let choice: Choice
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var creditHeight: CGFloat = 13
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                choiceButton
-                if choice != nil { Spacer(minLength: HXSpace.lg) }
-                source
-            }
+            row
+            // As in `BookQuietRow`.
+            if !typeSize.isAccessibilitySize { row.dynamicTypeSize(...DynamicTypeSize.large) }
             VStack(spacing: 0) {
-                choiceButton
+                choice
                 source
             }
         }
-        .frame(maxWidth: .infinity, minHeight: HXSpace.rowCompact)
+        .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private var choiceButton: some View {
-        if let choice { BookQuietButton(name: choice.name, palette: palette, action: choice.choose) }
+    private var row: some View {
+        HStack(spacing: 0) {
+            choice
+            Spacer(minLength: HXSpace.lg)
+            source
+        }
     }
 
     @ViewBuilder
@@ -222,22 +211,8 @@ struct BookPageFoot: View {
             if weather.needsPermission {
                 BookQuietButton(name: "Show the weather here", palette: palette) { Task { await weather.allowLocation() } }
             }
-        case .live:
+        case .live, .old:
             credit
-        case .old(let forecast):
-            let age = Text("From \(forecast.fetchedTime(now: now))")
-                .font(AppFont.display(style: .footnote))
-                .foregroundStyle(palette.quiet.color())
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: HXSpace.md) {
-                    age.fixedSize()
-                    credit
-                }
-                VStack(spacing: 0) {
-                    age.padding(.top, HXSpace.sm)
-                    credit
-                }
-            }
         }
     }
 
@@ -245,7 +220,7 @@ struct BookPageFoot: View {
     private var credit: some View {
         let credit = weather.attribution
         return Button { openURL(credit.legalPageURL) } label: {
-            let mark = AsyncImage(url: isDay ? credit.lightMarkURL : credit.darkMarkURL) { mark in
+            let mark = AsyncImage(url: palette == .night ? credit.darkMarkURL : credit.lightMarkURL) { mark in
                 mark.resizable().scaledToFit().frame(height: creditHeight)
             } placeholder: {
                 Text(credit.serviceName)
@@ -269,5 +244,44 @@ struct BookPageFoot: View {
         .buttonStyle(.hxPress(.row))
         .accessibilityLabel("\(credit.serviceName), data sources")
         .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// What the weather asks of him, and when a saved forecast is from.
+struct BookWeatherLine: View {
+    let text: String
+    let weather: BookWeatherModel
+    let now: Date
+    let palette: BookPalette
+
+    /// "From 6:00 AM", when the forecast isn't this hour's.
+    static func age(_ weather: BookWeatherModel, now: Date) -> String? {
+        guard case .old(let forecast) = weather.state else { return nil }
+        return "From \(forecast.fetchedTime(now: now))"
+    }
+
+    var body: some View {
+        let line = Text(text)
+            .font(AppFont.display(style: .body, weight: .medium))
+            .foregroundStyle(palette.text.color())
+        if let age = Self.age(weather, now: now) {
+            let note = Text(age)
+                .font(AppFont.display(style: .footnote))
+                .foregroundStyle(palette.quiet.color())
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: HXSpace.md) {
+                    line.fixedSize()
+                    Spacer(minLength: 0)
+                    note.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: HXSpace.xxs) {
+                    line.fixedSize(horizontal: false, vertical: true)
+                    note.fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            line.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

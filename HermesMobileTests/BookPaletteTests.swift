@@ -3,7 +3,7 @@ import XCTest
 
 final class BookPaletteTests: XCTestCase {
     private var palettes: [(String, BookPalette)] {
-        [("night", .night)] + BookLand.allCases.map { ($0.rawValue, .day($0)) }
+        [("night", .night), ("her room", .room)] + BookLand.allCases.map { ($0.rawValue, .day($0)) }
     }
 
     func testTextIsReadableOnEveryGround() {
@@ -13,6 +13,7 @@ final class BookPaletteTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(contrast(tint, palette.field), 4.5, "\(name): \(word) on a field")
             }
             XCTAssertGreaterThanOrEqual(contrast(palette.onAction, palette.action), 4.5, "\(name): the main action")
+            XCTAssertGreaterThanOrEqual(contrast(palette.action, palette.field), 4.5, "\(name): the quiet capsule")
         }
     }
 
@@ -35,6 +36,14 @@ final class BookPaletteTests: XCTestCase {
             let light = BookLight.typical(at: Date(timeIntervalSince1970: hour * 3600), timeZone: .gmt)
             XCTAssertEqual(BookPalette(light: light, land: .winterBare), light.isDay ? .day(.winterBare) : .night, "\(hour)")
         }
+    }
+
+    func testHerRoomIsWarmByDayWhateverTheSeason() {
+        let noon = BookLight.typical(at: Date(timeIntervalSince1970: 12 * 3600), timeZone: .gmt)
+        for land in BookLand.allCases { XCTAssertEqual(BookPalette(light: noon, land: land, isIndoors: true), .room) }
+        XCTAssertGreaterThan(BookPalette.room.ground.red, BookPalette.room.ground.blue + 15)
+        let midnight = BookLight.typical(at: Date(timeIntervalSince1970: 0), timeZone: .gmt)
+        XCTAssertEqual(BookPalette(light: midnight, land: .spring, isIndoors: true), .night)
     }
 
     private func contrast(_ a: BookTint, _ b: BookTint) -> Double {
