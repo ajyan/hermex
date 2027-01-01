@@ -440,6 +440,8 @@ struct HXNeedsYouCard<Content: View>: View {
 struct HXNavigationTitle: View {
     let title: String
     var subtitle: String?
+    /// A screen with a ground of its own passes its text color.
+    var color = Color.hxTextPrimary
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -448,7 +450,7 @@ struct HXNavigationTitle: View {
         VStack(spacing: 1) {
             Text(verbatim: title)
                 .font(AppFont.display(style: .headline, weight: .semibold))
-                .foregroundStyle(Color.hxTextPrimary)
+                .foregroundStyle(color)
                 .lineLimit(1)
                 .truncationMode(.tail)
             if let subtitle, !dynamicTypeSize.isAccessibilitySize {
@@ -469,15 +471,23 @@ struct HXNavigationTitle: View {
     }
 }
 
+extension ToolbarContent {
+    /// A bar button on a ground of its own, without the system's glass under it.
+    @ToolbarContentBuilder
+    func hxWithoutGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, *) { sharedBackgroundVisibility(.hidden) } else { self }
+    }
+}
+
 extension View {
     /// The shared header: an inline navigation title (it still names the back button) drawn as
     /// `HXNavigationTitle`.
-    func hxNavigationTitle(_ title: String, subtitle: String? = nil) -> some View {
+    func hxNavigationTitle(_ title: String, subtitle: String? = nil, color: Color = .hxTextPrimary) -> some View {
         navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    HXNavigationTitle(title: title, subtitle: subtitle)
+                    HXNavigationTitle(title: title, subtitle: subtitle, color: color)
                 }
             }
     }
