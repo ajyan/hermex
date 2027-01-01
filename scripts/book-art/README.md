@@ -14,7 +14,7 @@ scripts/book-art/export.sh             # add a folder to also keep the lossless 
 - `walls.js` paints her room around the furniture the same way: paper, window and sill, curtains, floor and rug.
 - `dusting.js` paints the light snow that lies on a green season, as one see-through layer a scene (`wide`, `yard`, `far`) that fits over every land.
 - `furniture.js` models the room's furniture as such solids: the crib, its bedding and cloth, the lamp, the bookcase and the box for older keepsakes. At night the lamp reaches less of what is far from it (`LAMP`). Nothing in the bed may look like someone lying there. It also says where a keepsake can stand (`PLACES`).
-- `keepsakes.js` models the six keepsakes, also as solids. Each is painted as it looks beside the lamp, and the app dims it by where it stands. `SECOND` holds the other color each has in every other place (`BookRoom.second`).
+- `keepsakes.js` models the six keepsakes, also as solids. Each is painted as it looks beside the lamp, and the app dims it by where it stands. `SECOND` holds the other color each has when it comes to stand beside its twin (`BookRoom.isSecond`).
 - `export.html` asks them for one picture, or for the positions. `export.sh` runs it for each one and converts to HEIC.
 
 `ONLY="room-day keepsake-star-day" scripts/book-art/export.sh` makes just those, and the positions. Four pictures are drawn at once; `JOBS=2` makes it two.

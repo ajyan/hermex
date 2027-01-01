@@ -141,13 +141,13 @@ struct BookRoom: Equatable {
 
     /// The places next to each one: along the window sill, the shelf and the board under it, and from one to the other.
     static let beside: [[Int]] = [[2, 5], [2, 3], [0, 1], [1], [5, 7], [4, 6, 0], [5, 7], [4, 6]]
-    /// The places whose object is in its second color. Of two side by side, one always is, so twins are never the same,
-    /// and an object keeps its color for as long as it stands there.
-    static let second: Set<Int> = [2, 3, 5, 7]
 
     /// The newest first.
     let placed: [Placed]
     let box: [BookToday.Kept]
+    /// Whether each letter's object is in its second color, by its day, for the room and the box. It is settled when the
+    /// object comes and never changes.
+    let colors: [String: Bool]
     /// The place of each letter that has one, by its day.
     var places: [String: Int] { Dictionary(uniqueKeysWithValues: placed.map { ($0.id, $0.place) }) }
 
@@ -155,7 +155,9 @@ struct BookRoom: Equatable {
     ///   - letters: newest first, one a day.
     ///   - places: where they were. An object stays there, and a new one takes the first free place that isn't beside another
     ///     of its kind, or the first free one if they all are.
-    init(letters: [BookToday.Kept], places: [String: Int]) {
+    ///   - colors: which were in their second color. An object that comes with none of its kind in the room wears its
+    ///     natural one. A later one wears the second only beside a twin in the natural color.
+    init(letters: [BookToday.Kept], places: [String: Int], colors: [String: Bool] = [:]) {
         let shown = letters.prefix(Self.size)
         var taken: [String: Int] = [:], free = Set(0..<Self.size)
         for letter in shown {
@@ -168,9 +170,23 @@ struct BookRoom: Equatable {
             taken[date] = place
             free.remove(place)
         }
+        let days = Set(letters.compactMap(\.date))
+        var settled = colors.filter { days.contains($0.key) }
+        for letter in shown.reversed() {
+            guard let date = letter.date, settled[date] == nil, let place = taken[date] else { continue }
+            let twins = shown.compactMap { other -> Bool? in
+                guard let day = other.date, BookKeepsake(of: other) == BookKeepsake(of: letter), let near = taken[day], Self.beside[place].contains(near) else { return nil }
+                return settled[day]
+            }
+            settled[date] = twins.filter { !$0 }.count > twins.filter { $0 }.count
+        }
+        self.colors = settled
         placed = shown.compactMap { letter in letter.date.flatMap { taken[$0] }.map { Placed(place: $0, letter: letter) } }
         box = Array(letters.dropFirst(Self.size))
     }
+
+    /// The letter's object is in its second color, here and wherever else it is shown.
+    func isSecond(_ letter: BookToday.Kept) -> Bool { letter.date.flatMap { colors[$0] } ?? false }
 }
 
 /// Her letters, and what he may do with them. Writing one is the same as on any other page.
@@ -190,13 +206,14 @@ extension BookModel {
         return letters.sorted { ($0.date ?? "") > ($1.date ?? "") }
     }
 
-    var room: BookRoom { BookRoom(letters: letters, places: places) }
+    var room: BookRoom { BookRoom(letters: letters, places: places, colors: colors) }
 
-    /// Finds the letters only this phone has, and keeps each object's place.
+    /// Finds the letters only this phone has, and keeps each object's place and color.
     func settleRoom() {
         if !hasReadPlaces {
             hasReadPlaces = true
             places = store.places(for: server)
+            colors = store.colors(for: server)
         }
         let today = isOpen ? day.answers : store.answers(for: server, date: date) ?? day.answers
         let days = store.unsent(for: server).filter { $0.date != date } + [today]
@@ -207,10 +224,15 @@ extension BookModel {
         }
         if own != ownLetters { ownLetters = own }
         guard !isHerPaused, hasPages else { return }
-        let settled = room.places
-        guard settled != places else { return }
-        places = settled
-        store.save(places: settled, for: server)
+        let settled = room
+        if settled.places != places {
+            places = settled.places
+            store.save(places: places, for: server)
+        }
+        if settled.colors != colors {
+            colors = settled.colors
+            store.save(colors: colors, for: server)
+        }
     }
 
     /// She may have letters older than the room and its box know. The Mac names no more than these, and doesn't say.
