@@ -77,12 +77,6 @@ struct BookWorldView: View {
         guard let loaded, loaded.scene == scene else { return held }
         return loaded.land == land ? loaded.pictures : held ?? loaded.pictures
     }
-
-    /// How far a lantern's light reaches in the whole scene's points: less on a full tree, and most for today's.
-    static func lanternGlowRadius(count: Int, isTodays: Bool = false) -> CGFloat {
-        isTodays ? 34 : count > 60 ? 12 : 15
-    }
-
 }
 
 /// Everything but the falling air. It redraws only when one of its values changes.
@@ -228,7 +222,7 @@ private struct BookStillView: View, Equatable {
         case .spring: [BookTint(95, 158, 90), BookTint(125, 181, 108)]
         case .summer: [BookTint(63, 124, 65), BookTint(92, 150, 80)]
         case .autumn: [BookTint(143, 107, 52), BookTint(181, 135, 63)]
-        case .winterBare: [BookTint(124, 112, 92), BookTint(151, 138, 114)]
+        case .winterBare: [BookTint(108, 97, 89), BookTint(148, 129, 92)]
         case .winterSnow: []
         }
         guard !day.isEmpty else { return }
@@ -252,32 +246,21 @@ private struct BookStillView: View, Equatable {
         context.fill(Path(everywhere), with: .color(BookTint(120, 132, 166).color(strength)))
     }
 
-    /// Past 60 they are smaller, and only every fourth one glows, so a full tree stays a tree. Today's is last.
+    /// The older ones first, so that today's hangs in front.
     private func drawLanterns(in context: GraphicsContext) {
-        let spots = BookArt.lanternSpots.prefix(max(0, lanterns)), small = lanterns > 60, unlit = BookTint(110, 78, 56)
-        if entrance == .todaysLantern, isTodayLit, let spot = spots.last {
+        let spots = BookArt.lanternSpots, hung = BookLantern.hung(count: lanterns, isTodayLit: isTodayLit)
+        if entrance == .todaysLantern, let today = hung.last, today.kind == .today, spots.indices.contains(today.spot) {
+            let spot = spots[today.spot]
             context.fillGlow(
                 at: CGPoint(x: spot.x, y: spot.y + 8), radius: 84, BookTint(255, 184, 84), (1.45 - dark * 0.85) * BookEntrance.flare(share)
             )
         }
-        for (index, spot) in spots.enumerated() {
-            let isTodays = isTodayLit && index == spots.count - 1
-            let size = isTodays ? 1.7 : small ? 0.62 : 1, lit = lit(index, of: spots.count, isTodays: isTodays)
-            if isTodays || !small || index.isMultiple(of: 4) {
-                context.fillGlow(
-                    at: CGPoint(x: spot.x, y: spot.y + 4),
-                    radius: BookWorldView.lanternGlowRadius(count: lanterns, isTodays: isTodays),
-                    BookTint(255, 196, 110), (0.3 + dark * 0.7) * lit
-                )
-            }
-            var string = Path()
-            string.move(to: spot)
-            string.addLine(to: CGPoint(x: spot.x, y: spot.y + 2.4 * size))
-            context.stroke(string, with: .color(BookTint(74, 55, 45).color()), lineWidth: 0.7)
-            let body = CGPoint(x: spot.x, y: spot.y + 5 * size)
-            context.fillOval(at: body, radii: CGSize(width: 2.3 * size, height: 2.8 * size), unlit.mixed(with: BookTint(226, 139, 62), lit))
-            context.fillOval(at: body, radii: CGSize(width: 1.7 * size, height: 2.3 * size), BookTint(141, 104, 74).mixed(with: BookTint(255, 227, 160), lit))
+        guard !spots.isEmpty else { return }
+        let hanging = hung.enumerated().map { index, lantern in
+            (lantern, spots[lantern.spot % spots.count], lit(index, of: hung.count, isTodays: lantern.kind == .today))
         }
+        for (lantern, spot, lit) in hanging { lantern.drawGlow(in: context, from: spot, lit: lit, dark: dark) }
+        for (lantern, spot, lit) in hanging { lantern.draw(in: context, from: spot, on: land, lit: lit, dark: dark) }
     }
 
     /// How brightly a lantern burns while its page arrives.

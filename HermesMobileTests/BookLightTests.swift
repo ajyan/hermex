@@ -158,11 +158,6 @@ final class BookLightTests: XCTestCase {
         XCTAssertTrue(drawn(held: summer.pictures, loaded: tree) === summer.pictures)
     }
 
-    func testLanternsGlowLessOnAFullTree() {
-        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 60), 15)
-        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 61), 12)
-    }
-
     // MARK: Air
 
     func testSkyRestsWhenNotStirring() {
