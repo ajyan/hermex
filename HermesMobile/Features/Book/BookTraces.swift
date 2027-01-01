@@ -76,6 +76,9 @@ enum BookTraces {
         return prints
     }()
 
+    /// Works out the prints away from the main thread, once.
+    static func prepare() async { await Task.detached(priority: .userInitiated) { _ = prints }.value }
+
     /// Halfway down the path a print is its own size, and by the door little more than half of it.
     private static func nearness(at y: Double) -> Double { min(1.15, max(0.5, 1 + (y - 495) / 190)) }
 

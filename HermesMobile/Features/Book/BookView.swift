@@ -267,6 +267,8 @@ struct BookView: View {
             held.append(await BookArt.pictures(scene, land))
             if isDusted { held.append(await BookArt.dusting(on: scene)) }
         }
+        // Each step looks for a place clear of the others, which would hold up the page as they come in.
+        if pages.contains(.us), land == .winterSnow { await BookTraces.prepare() }
         if pages.contains(.letter) {
             held.append(await BookRoomLook.current.pictures())
             for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) { held.append(await BookArt.pictures(of: keepsake)) }
