@@ -20,46 +20,78 @@ enum BookTraces {
         (236, 560), (243, 540), (249, 520), (250, 502), (244, 487), (233, 473), (222, 461), (217, 448), (221, 435), (232, 426), (242, 417),
     ].map { CGPoint(x: $0.0, y: $0.1) }
 
+    /// The ground is seen at a slant, so a print is this much shorter up the page than it is long.
+    private static let slant = 0.6
+
     /// Two people side by side, each with a left and a right foot of their own size and stride, smaller as they near
-    /// the house.
+    /// the house. No two steps are quite alike.
     private static func drawFootprints(in context: GraphicsContext, isDark: Bool, share: Double) {
         // They walk side by side, so both have come as far.
         let reached = share * zip(path, path.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
-        // Which way the path goes at each of its points.
+        // Which way the path goes at each of its points, on the ground and not on the page.
         let headings = path.indices.map { index in
             let from = path[max(0, index - 1)], to = path[min(path.count - 1, index + 1)]
-            return atan2(to.y - from.y, to.x - from.x)
+            return atan2((to.y - from.y) / slant, to.x - from.x)
         }
-        for (beside, size, stride, start) in [(-5.6, 1.0, 9.5, 0.0), (5.4, 0.8, 8.4, 3.5)] {
-            var isLeft = beside < 0, next = start, walked = 0.0
+        for (person, (beside, size, stride)) in [(-6.0, 1.0, 11.5), (5.8, 0.78, 9.4)].enumerated() {
+            var random = BookRandom(seed: UInt32(41 + person * 7))
+            var isLeft = person == 0, next = Double(person) * 4, walked = 0.0
             for index in path.indices.dropLast() {
                 let from = path[index], to = path[index + 1]
                 let length = hypot(to.x - from.x, to.y - from.y)
                 while next <= walked + length, next < reached {
                     let part = (next - walked) / length
                     let near = (from.y + (to.y - from.y) * part) / 480
-                    var print = context
-                    print.translateBy(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
-                    print.rotate(by: .radians(headings[index] + (headings[index + 1] - headings[index]) * part + .pi / 2))
-                    print.scaleBy(x: near, y: near)
-                    print.translateBy(x: beside + (isLeft ? -1.7 : 1.7) * size, y: 0)
-                    print.scaleBy(x: size, y: size)
-                    drawFootprint(in: print, isDark: isDark)
+                    let angle = headings[index] + (headings[index + 1] - headings[index]) * part + .pi / 2
+                    let side = isLeft ? -1.0 : 1
+                    // Toes turn out a little. Where a step fell, and how hard, is its own.
+                    let turn = angle + side * 0.13 + (random.next() - 0.5) * 0.24, aside = beside * near * near + side * 2.3 * size + (random.next() - 0.5) * 0.9
+                    let long = (random.next() - 0.5) * 1.4, depth = 0.78 + random.next() * 0.22
+                    let place = CGAffineTransform(translationX: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
+                        .scaledBy(x: near, y: near * slant)
+                        .rotated(by: angle).translatedBy(x: aside, y: long).rotated(by: turn - angle)
+                        .scaledBy(x: size * side, y: size)
+                    drawFootprint(sole.applying(place), in: context, near: near, depth: depth, isDark: isDark)
                     isLeft.toggle()
-                    next += stride * near
+                    next += (stride + (random.next() - 0.5) * 1.6) * near
                 }
                 walked += length
             }
         }
     }
 
-    /// One print, its toe up. The light comes from the upper left, so the far edge catches it.
-    private static func drawFootprint(in context: GraphicsContext, isDark: Bool) {
-        let hollow = BookTint(110, 130, 180), rim = BookTint(255, 255, 255)
-        for (tint, shift) in [(isDark ? rim.moonlit : rim, 0.45), (isDark ? hollow.moonlit : hollow, 0)] {
-            context.fillOval(at: CGPoint(x: shift, y: shift - 0.9), radii: CGSize(width: 1.35, height: 2), tint, 0.95)
-            context.fillOval(at: CGPoint(x: shift, y: shift + 2.1), radii: CGSize(width: 1.05, height: 1), tint, 0.95)
+    /// One print pressed into the snow. The light comes low from the upper left, so the wall on that side is in shade
+    /// and the far rim catches it. Further off it is fainter.
+    private static func drawFootprint(_ print: Path, in context: GraphicsContext, near: Double, depth: Double, isDark: Bool) {
+        func seen(_ tint: BookTint) -> BookTint { isDark ? tint.moonlit : tint }
+        let strength = min(1, max(0.5, (near - 0.86) * 2.6 + 0.5)) * depth
+        var snow = context
+        // The snow it pushed up, in the light.
+        snow.fill(print.applying(.init(translationX: 0.5 * near, y: 0.5 * near)), with: .color(seen(BookTint(255, 255, 255)).color(0.95 * strength)))
+        let box = print.boundingRect
+        snow.fill(print, with: .linearGradient(
+            Gradient(colors: [BookTint(160, 176, 214), BookTint(186, 200, 229), BookTint(212, 221, 240)].map { seen($0).color(strength) }),
+            startPoint: CGPoint(x: box.minX, y: box.minY), endPoint: CGPoint(x: box.maxX, y: box.maxY)
+        ))
+        // The shaded wall, softer the further it reaches in.
+        snow.clip(to: print)
+        for reach in [0.95, 0.62, 0.3] {
+            var wall = Path(box.insetBy(dx: -4, dy: -4))
+            wall.addPath(print.applying(.init(translationX: reach * near, y: reach * 0.8 * near)))
+            snow.fill(wall, with: .color(seen(BookTint(112, 130, 182)).color(0.3 * strength)), style: FillStyle(eoFill: true))
         }
+    }
+
+    /// The sole of a right boot, its toe up: broad at the ball, narrow at the instep, round at the heel.
+    private static let sole = Path { path in
+        path.move(to: CGPoint(x: -0.25, y: -4.3))
+        path.addCurve(to: CGPoint(x: 1.95, y: -1.5), control1: CGPoint(x: 1.1, y: -4.35), control2: CGPoint(x: 2, y: -3))
+        path.addCurve(to: CGPoint(x: 1.2, y: 1.5), control1: CGPoint(x: 1.9, y: -0.2), control2: CGPoint(x: 1.15, y: 0.4))
+        path.addCurve(to: CGPoint(x: 0.05, y: 4.2), control1: CGPoint(x: 1.5, y: 3.2), control2: CGPoint(x: 1.05, y: 4.2))
+        path.addCurve(to: CGPoint(x: -1.1, y: 1.6), control1: CGPoint(x: -0.95, y: 4.2), control2: CGPoint(x: -1.35, y: 3.1))
+        path.addCurve(to: CGPoint(x: -1.6, y: -1.9), control1: CGPoint(x: -0.9, y: 0.4), control2: CGPoint(x: -1.55, y: -0.5))
+        path.addCurve(to: CGPoint(x: -0.25, y: -4.3), control1: CGPoint(x: -1.65, y: -3.3), control2: CGPoint(x: -1.2, y: -4.25))
+        path.closeSubpath()
     }
 
     /// Two pairs of boots on the ground beside the step, in front of the shrubs, the second pair smaller.
@@ -71,41 +103,80 @@ enum BookTraces {
             context.fillGlow(at: CGPoint(x: lamp.center.x, y: lamp.center.y + 12), radius: isDark ? 58 : 56, warm, (isDark ? 0.8 : 1.1) * light)
             context.fillGlow(at: lamp.center, radius: isDark ? 14 : 24, BookTint(255, 244, 206), (isDark ? 1 : 1.6) * light)
         }
-        for (pair, (x, size, tint)) in [(261.5, 1.0, BookTint(62, 90, 134)), (272, 0.82, BookTint(217, 89, 63))].enumerated() {
+        for (pair, (x, size, tint)) in [(266.5, 1.15, BookTint(66, 96, 142)), (278.5, 0.94, BookTint(212, 88, 64))].enumerated() {
             // Their shadow falls to the lower right, like the house's.
-            for (reach, blur, strength) in [(5.5, 1.1, 0.3), (4, 0.4, 0.4)] {
+            for (reach, blur, strength) in [(6.2, 1.1, 0.3), (4.6, 0.4, 0.4)] {
                 var shadow = context
                 shadow.translateBy(x: x + (4 + reach * 0.3) * size, y: ground + 0.1)
                 shadow.addFilter(.blur(radius: blur))
                 shadow.fillOval(at: .zero, radii: CGSize(width: reach * size, height: 1.1 * size), BookTint(24, 26, 52), strength * BookEntrance.setDown(boot: pair * 2, at: share))
             }
-            for (foot, (step, shade)) in [(0.0, 0.16), (3.4, 0)].enumerated() {
+            for (foot, (step, shade)) in [(0.0, 0.2), (3.5, 0)].enumerated() {
                 // Set down from a hand's height, one boot after another.
                 let down = BookEntrance.setDown(boot: pair * 2 + foot, at: share)
                 guard down > 0 else { continue }
                 var boot = context
                 boot.opacity = min(1, down * 3)
-                boot.translateBy(x: x + step * size, y: ground + (step == 0 ? -0.5 : 0) - 5 * (1 - down))
+                boot.translateBy(x: x + step * size, y: ground + (step == 0 ? -0.7 : 0) - 5 * (1 - down))
                 boot.scaleBy(x: size, y: size)
-                func color(_ tint: BookTint) -> GraphicsContext.Shading { .color((isDark ? tint.moonlit : tint).color()) }
-                let dark = BookTint(38, 34, 48), light = BookTint(255, 246, 232)
-                boot.fill(Self.boot, with: color(tint.mixed(with: dark, shade)))
-                boot.fill(Capsule().path(in: CGRect(x: -0.15, y: -6.3, width: 2.9, height: 1.1)), with: color(tint.mixed(with: light, 0.4)))
-                boot.fill(Capsule().path(in: CGRect(x: -0.1, y: -0.6, width: 4.7, height: 0.7)), with: color(tint.mixed(with: dark, 0.6)))
+                drawBoot(in: boot, tint.mixed(with: BookTint(38, 34, 48), shade), isDark: isDark)
             }
         }
     }
 
-    /// Where the boots stand: as far forward as the step's own foot.
-    private static let ground = 405.0
+    /// One rubber boot from the side, lit from the upper left: a round toe, a turned cuff with its dark opening, a sole.
+    private static func drawBoot(in context: GraphicsContext, _ tint: BookTint, isDark: Bool) {
+        func seen(_ tint: BookTint) -> Color { (isDark ? tint.moonlit : tint).color() }
+        let dark = BookTint(34, 28, 48), light = BookTint(255, 246, 232)
+        context.fill(boot, with: .linearGradient(
+            Gradient(colors: [tint.mixed(with: light, 0.3), tint, tint.mixed(with: dark, 0.38)].map(seen)),
+            startPoint: CGPoint(x: 0, y: -5), endPoint: CGPoint(x: 4.2, y: -1)
+        ))
+        // The toe's own roundness, and the long light down the shaft.
+        context.fill(Path(ellipseIn: CGRect(x: 2.7, y: -2.25, width: 1.5, height: 0.75)), with: .color(seen(tint.mixed(with: light, 0.5)).opacity(0.75)))
+        var shine = Path()
+        shine.move(to: CGPoint(x: 0.75, y: -5.4))
+        shine.addQuadCurve(to: CGPoint(x: 0.85, y: -2), control: CGPoint(x: 0.95, y: -3.6))
+        context.stroke(shine, with: .color(seen(tint.mixed(with: light, 0.55)).opacity(0.8)), style: StrokeStyle(lineWidth: 0.42, lineCap: .round))
+        context.fill(Path(ellipseIn: CGRect(x: 0.1, y: -7, width: 2.7, height: 0.95)), with: .color(seen(tint.mixed(with: dark, 0.72))))
+        context.fill(cuff, with: .linearGradient(
+            Gradient(colors: [tint.mixed(with: light, 0.62), tint.mixed(with: light, 0.28)].map(seen)),
+            startPoint: CGPoint(x: 0, y: -6), endPoint: CGPoint(x: 2.9, y: -6)
+        ))
+        context.fill(bootSole, with: .color(seen(tint.mixed(with: dark, 0.66))))
+    }
+
+    /// Where the boots stand: a little in front of the shrubs, clear of the step.
+    private static let ground = 406.5
 
     /// One boot from the side, its toe to the right, standing on y 0.
     private static let boot = Path { path in
-        path.move(to: CGPoint(x: 0.1, y: -6))
-        path.addLine(to: CGPoint(x: 2.6, y: -6))
-        path.addQuadCurve(to: CGPoint(x: 3.1, y: -2.6), control: CGPoint(x: 2.4, y: -3.4))
-        path.addQuadCurve(to: CGPoint(x: 4.5, y: -0.2), control: CGPoint(x: 4.6, y: -2.2))
-        path.addLine(to: CGPoint(x: 0, y: -0.2))
-        path.addQuadCurve(to: CGPoint(x: 0.1, y: -6), control: CGPoint(x: 0.35, y: -3))
+        path.move(to: CGPoint(x: 0.05, y: -6.4))
+        path.addLine(to: CGPoint(x: 2.85, y: -6.4))
+        path.addCurve(to: CGPoint(x: 3.35, y: -2.75), control1: CGPoint(x: 2.65, y: -4.8), control2: CGPoint(x: 2.5, y: -3.1))
+        path.addCurve(to: CGPoint(x: 5.1, y: -0.3), control1: CGPoint(x: 4.5, y: -2.6), control2: CGPoint(x: 5.3, y: -1.7))
+        path.addLine(to: CGPoint(x: 0.1, y: -0.3))
+        path.addCurve(to: CGPoint(x: 0.05, y: -6.4), control1: CGPoint(x: -0.35, y: -2), control2: CGPoint(x: 0.35, y: -4))
+    }
+
+    /// The front of the turned cuff, under the opening.
+    private static let cuff = Path { path in
+        path.move(to: CGPoint(x: -0.05, y: -6.55))
+        path.addQuadCurve(to: CGPoint(x: 2.95, y: -6.55), control: CGPoint(x: 1.45, y: -5.75))
+        path.addLine(to: CGPoint(x: 2.85, y: -5.55))
+        path.addQuadCurve(to: CGPoint(x: 0.05, y: -5.55), control: CGPoint(x: 1.45, y: -4.8))
+        path.closeSubpath()
+    }
+
+    /// Thick under the heel and the ball, with the arch between.
+    private static let bootSole = Path { path in
+        path.move(to: CGPoint(x: -0.05, y: -0.75))
+        path.addLine(to: CGPoint(x: 5.15, y: -0.75))
+        path.addQuadCurve(to: CGPoint(x: 4.9, y: 0), control: CGPoint(x: 5.35, y: -0.05))
+        path.addLine(to: CGPoint(x: 2.5, y: 0))
+        path.addLine(to: CGPoint(x: 2.1, y: -0.32))
+        path.addLine(to: CGPoint(x: 1.7, y: 0))
+        path.addLine(to: CGPoint(x: 0.1, y: 0))
+        path.closeSubpath()
     }
 }
