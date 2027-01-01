@@ -274,6 +274,8 @@ private final class FakeAlarmSystem: AlarmScheduling {
 
 @MainActor
 private struct FakeLocation: PhoneLocating {
+    let permission = PhonePermission.allowed
+
     func requestAccess() async throws {}
 
     func current() async throws -> PhonePlace {

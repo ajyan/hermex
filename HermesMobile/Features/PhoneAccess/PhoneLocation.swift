@@ -7,13 +7,16 @@ struct PhonePlace: Equatable {
     let latitude: Double
     let longitude: Double
     let accuracyMeters: Double
+    var timeZoneID: String? = nil
 
-    /// Coordinates are rounded to three decimals, about 100 m.
+    /// What leaves the phone: rounded to three decimals, about 100 m.
+    var roundedLatitude: Double { (latitude * 1000).rounded() / 1000 }
+    var roundedLongitude: Double { (longitude * 1000).rounded() / 1000 }
+
     var json: JSONValue {
-        func rounded(_ value: Double) -> JSONValue { .number((value * 1000).rounded() / 1000) }
         var fields: [String: JSONValue] = [
-            "latitude": rounded(latitude),
-            "longitude": rounded(longitude),
+            "latitude": .number(roundedLatitude),
+            "longitude": .number(roundedLongitude),
             "accuracy_meters": .number(max(100, accuracyMeters.rounded()))
         ]
         if let name { fields["place"] = .string(name) }
@@ -30,7 +33,14 @@ struct PhonePlace: Equatable {
     }
 }
 
+/// Where the iOS location permission stands.
+enum PhonePermission {
+    case notAsked, denied, allowed
+}
+
 @MainActor protocol PhoneLocating {
+    /// Reading this shows no prompt.
+    var permission: PhonePermission { get }
     /// The iOS permission, asked for the first time it's needed.
     func requestAccess() async throws
     /// One reading, now.
@@ -39,6 +49,14 @@ struct PhonePlace: Equatable {
 
 @MainActor
 struct PhoneLocation: PhoneLocating {
+    var permission: PhonePermission {
+        switch CLLocationManager().authorizationStatus {
+        case .notDetermined: .notAsked
+        case .authorizedWhenInUse, .authorizedAlways: .allowed
+        default: .denied
+        }
+    }
+
     func requestAccess() async throws {
         let request = LocationRequest()
         try await request.authorize()
@@ -57,7 +75,8 @@ struct PhoneLocation: PhoneLocating {
             name: PhonePlace.name(neighborhood: mark?.subLocality, city: mark?.locality, region: mark?.administrativeArea),
             latitude: fix.coordinate.latitude,
             longitude: fix.coordinate.longitude,
-            accuracyMeters: fix.horizontalAccuracy
+            accuracyMeters: fix.horizontalAccuracy,
+            timeZoneID: mark?.timeZone?.identifier
         )
     }
 }

@@ -83,7 +83,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         if HabitReminders.isHabit(response.notification.request.content.userInfo) {
             let content = response.notification.request.content
             Task { @MainActor in
-                await HabitReminders.respond(to: response.actionIdentifier, content: content)
+                let server = ServerRegistry.shared.activeServerID.flatMap(URL.init(string:))
+                await HabitReminders.respond(
+                    to: response.actionIdentifier, content: content, isHerPaused: server.map { BookSettings().isHerPaused(for: $0) } ?? false
+                )
                 completionHandler()
             }
             return

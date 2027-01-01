@@ -10,13 +10,15 @@ struct DeckGoalCard: View {
     let palette: DeckPalette
     /// The deck's day ("2026-10-15"): the card checks in only when it is the server's today.
     let deckDate: String
+    /// Pages about her are paused: the checks the served card left out aren't asked here either.
+    let isHerPaused: Bool
 
     @Environment(GoalsHomeViewModel.self) private var model: GoalsHomeViewModel?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let goals = model?.isLive(for: deckDate) == true ? model?.goals(for: card) ?? [] : []
+        let goals = model?.isLive(for: deckDate) == true ? model?.goals(for: card, herPaused: isHerPaused) ?? [] : []
         VStack(alignment: .leading, spacing: 0) {
             if goals.isEmpty {
                 placeholder

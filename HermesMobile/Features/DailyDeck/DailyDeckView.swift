@@ -26,6 +26,7 @@ struct DailyDeckView: View {
     @State private var dailyAsk: DailyAskModel
     /// The search card's interviews and numbers, read once per screen from /api/jobs/pipeline.
     @State private var search: JobPipelineModel
+    @Environment(BookModel.self) private var book: BookModel?
     @Environment(FeedbackAvailability.self) private var availability: FeedbackAvailability?
     private let openSession: (String) -> Void
 
@@ -58,6 +59,7 @@ struct DailyDeckView: View {
             .environment(showsLabels ? labels : nil)
             .environment(showsLabels && viewModel.date == viewModel.today && !viewModel.isReview ? labelQueue : nil)
             .environment(goals)
+            .modifier(DeckHerPause(viewModel: viewModel, goals: goals, book: book))
             .environment(dailyAsk)
             .environment(search)
             .task(id: labelsAvailable) {
@@ -434,5 +436,31 @@ private struct DeckLoadingPlaceholder: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "Loading \(name)"))
+    }
+}
+
+/// Keeps the deck to what he chose about pages about her.
+private struct DeckHerPause: ViewModifier {
+    let viewModel: DailyDeckViewModel
+    let goals: GoalsHomeViewModel
+    let book: BookModel?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: book?.isHerPaused, initial: true) { _, isPaused in viewModel.pauseHer(isPaused == true) }
+            // An older Mac says nothing of it, and hides nothing.
+            .onChange(of: book?.book?.herPaused != nil && book?.isHerPauseHeard == false, initial: true) { _, isUnheard in
+                viewModel.isHerPauseHeard = !isUnheard
+            }
+            .onChange(of: book?.book?.herPaused == true, initial: true) { _, isServed in viewModel.isHerPauseServed = isServed }
+            // The Mac may have written the deck anew, with something else in her place.
+            .onChange(of: book?.book?.herPaused) { before, isPaused in
+                guard before != nil || isPaused == true else { return }
+                Task { await viewModel.herPauseWasHeard() }
+                Task { await goals.load() }
+            }
+            // This phone's copy of a deck may have what the pause hides.
+            .task { await book?.syncIfOff() }
+            .task(id: viewModel.pausedReminders) { await viewModel.setPausedReminders() }
     }
 }

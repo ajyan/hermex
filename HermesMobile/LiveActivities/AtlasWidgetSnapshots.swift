@@ -71,6 +71,8 @@ struct AtlasWidgetGoals: AtlasWidgetSnapshot {
     var syncFailed = false
     /// The phone's day (`yyyy-MM-dd`) when the app saved this; nil in older snapshots.
     var savedDay: String?
+    /// The app read these while pages about her were paused, which a check-in from here tells the server; nil otherwise.
+    var isHerPaused: Bool?
 
     /// Whether the phone's day has turned since the app saved this, so its check-ins may land on
     /// a day the server has left. Compares the phone's days with each other, never with the

@@ -22,6 +22,8 @@ struct ContentView: View {
     /// The share that alert offers to discard; nil for a new chat or session link.
     @State private var unroutableShare: SharedImportReservation?
     @State private var didCheckInitialPendingShare = false
+    /// Tells the app's launch from a server switch, so only a launch opens the book.
+    @State private var launch = ShellLaunch()
     @State private var intentRouter = AppIntentRouter.shared
     @AppStorage(BotModeGate.isEnabledKey) private var isBotModeEnabled = false
 
@@ -40,6 +42,8 @@ struct ContentView: View {
                 // Warm launch: the intent set the deep link after the view appeared.
                 drainPendingIntentDeepLink()
             }
+            // Runs after the first screen for a state is made, which is when that screen asks.
+            .onChange(of: authManager.state, initial: true) { _, state in launch.showed(state) }
             .task(id: authManager.state) { await refreshGoalsWidget() }
             .onChange(of: authManager.state) {
                 // A held conversation link resolves again once sign-in or a server switch
@@ -130,7 +134,8 @@ struct ContentView: View {
                 requestedNewChat: $pendingNewChatRequest,
                 requestedScreen: $pendingScreen,
                 pendingBotDestination: $pendingBotDestination,
-                pendingWebuiPush: $pendingWebuiPush
+                pendingWebuiPush: $pendingWebuiPush,
+                isLaunch: launch.isLaunch(on: server)
             )
             .environment(\.dictationServer, server)
             .environment(\.transcriptServerOrigin, server)

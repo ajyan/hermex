@@ -56,7 +56,8 @@ struct BrainShelfView: View {
             BrainShelfPage(kind: kind, cards: viewModel.cards, isShowingCachedCopy: viewModel.isShowingCachedCopy,
                            photo: server.map { server in { [viewModel] photo in
                                BrainPagePhoto(photo: photo, server: server) { await viewModel.photoData(id: $0) }
-                           } })
+                           } }, server: server)
+                .bookCovered(on: kind == .letters ? .letter : .close)
                 .refreshable { await viewModel.load() }
         }
     }
@@ -95,6 +96,8 @@ struct BrainShelfPage: View {
     var isShowingCachedCopy = false
     /// How a memory's photo loads; nil shows none.
     var photo: ((DeckPhoto) -> BrainPagePhoto)?
+    /// For her room's weather, on Letters; nil for a fixture page.
+    var server: URL?
 
     var body: some View {
         ScrollView {
@@ -107,6 +110,7 @@ struct BrainShelfPage: View {
                     }
                     .padding(.top, HXSpace.xl)
                 }
+                if kind == .letters, let server { BookRoomLink(server: server) }
                 ForEach(cards) { card in
                     BrainShelfCard(card: card, paper: kind.paper, photo: card.photo.flatMap { p in photo.map { $0(p) } })
                 }
@@ -160,6 +164,7 @@ struct BrainShelfCard: View {
                     .padding(.top, HXSpace.xs)
             }
         } footer: {
+            if let date = card.letterDate { BookOpeningChip(date: date, paper: paper) }
             if let route = card.source {
                 NavigationLink(value: ShellPushDestination.brainRoute(route)) {
                     // A secondary button in the card's own paper, like "Open the diagram".

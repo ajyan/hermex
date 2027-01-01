@@ -14,8 +14,10 @@ struct DeckHabit: Decodable, Equatable, Identifiable {
     let planned: String?
     let remind: String?
     let remindDays: String?
+    /// The server marks it while pages about her are paused, and the card, its plan and its reminders leave it out.
+    let isAboutHer: Bool
 
-    private enum CodingKeys: String, CodingKey { case id, label, paper, days, rule, minimum, planned, remind, remindDays }
+    private enum CodingKeys: String, CodingKey { case id, label, paper, days, rule, minimum, planned, remind, remindDays, aboutHer }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -28,6 +30,7 @@ struct DeckHabit: Decodable, Equatable, Identifiable {
         planned = Self.text(c, .planned)
         remind = Self.text(c, .remind).flatMap { DeckClock.minutes($0) == nil ? nil : $0 }
         remindDays = Self.text(c, .remindDays)
+        isAboutHer = (try? c.decodeIfPresent(Bool.self, forKey: .aboutHer)) ?? false
     }
 
     private static func text(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {

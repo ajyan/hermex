@@ -1,0 +1,190 @@
+import SwiftUI
+
+/// Rain, snow, leaves and wind in front of the land. They move while `isStirring`, ease to a stop
+/// after it or after the page has landed, and hang where they stopped. Reduce Motion keeps them still.
+struct BookAirView: View {
+    let land: BookLand
+    let isDay: Bool
+    let air: BookAir
+    let isStirring: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.bookArrival) private var arrival
+    @State private var field = BookAirField()
+    /// When the touch ended, until the air has settled.
+    @State private var releasedAt: Date?
+
+    var body: some View {
+        let paused = Self.isPaused(
+            isStirring: isStirring, isSettling: releasedAt != nil, reduceMotion: reduceMotion,
+            hasAir: BookAirField.hasAir(air, over: land), isHeld: !arrival.isUp
+        )
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: paused)) { timeline in
+            Canvas { context, size in
+                context.scaleBy(x: size.width / BookArt.size.width, y: size.width / BookArt.size.width)
+                if !paused {
+                    let pace = isStirring ? 1 : Self.pace(afterRelease: timeline.date.timeIntervalSince(releasedAt ?? timeline.date))
+                    field.advance(to: timeline.date, pace: pace, air: air)
+                }
+                field.draw(in: context, air: air, land: land, isDay: isDay)
+            }
+        }
+        .onChange(of: isStirring) { _, isStirring in
+            releasedAt = isStirring ? nil : .now
+        }
+        .onChange(of: arrival.stirsAir, initial: true) {
+            // One breath of it as the page lands.
+            if arrival.stirsAir, !isStirring { releasedAt = .now }
+        }
+        .task(id: releasedAt) {
+            guard releasedAt != nil, (try? await Task.sleep(for: .seconds(Self.settleTime))) != nil else { return }
+            releasedAt = nil
+        }
+    }
+
+    /// Whether the timeline stands still, so nothing redraws. A page that turns holds its air, so that it is the same
+    /// when it lies flat again.
+    static func isPaused(isStirring: Bool, isSettling: Bool, reduceMotion: Bool, hasAir: Bool, isHeld: Bool = false) -> Bool {
+        isHeld || reduceMotion || !hasAir || !(isStirring || isSettling)
+    }
+
+    /// How fast the air still moves, 1 at the moment of release. It loses 3.5% each 60th of a second.
+    static func pace(afterRelease seconds: TimeInterval) -> Double {
+        pow(0.965, max(0, seconds) * 60)
+    }
+
+    /// How long until the pace is down to 3%, too slow to see stop: about 1.6 s.
+    static let settleTime: TimeInterval = log(0.03) / log(0.965) / 60
+}
+
+/// The drops, flakes and leaves, and where each one is now. One set serves every kind of air, so an hour
+/// that turns rain to snow changes them in place.
+final class BookAirField {
+    struct Particle: Equatable {
+        var x, y: Double
+        /// How near it is, 0...1: nearer is larger and faster.
+        let nearness: Double
+        /// Its own turn, 0..<7, so no two sway or face alike.
+        let turn: Double
+    }
+
+    private(set) var particles = BookAirField.start
+    private var random = BookRandom(seed: 71)
+    private var lastFrame: Date?
+
+    private static let start: [Particle] = {
+        var random = BookRandom(seed: 5)
+        return (0..<240).map { _ in
+            Particle(
+                x: random.next() * BookArt.size.width, y: random.next() * BookArt.size.height,
+                nearness: random.next(), turn: random.next() * 7
+            )
+        }
+    }()
+
+    static func hasAir(_ air: BookAir, over land: BookLand) -> Bool {
+        air.rain > 0 || air.snow > 0 || drift(air, over: land) > 0
+    }
+
+    /// How much is blowing about. Autumn always loses a few leaves in dry air.
+    private static func drift(_ air: BookAir, over land: BookLand) -> Double {
+        if air.wind > 0 { return air.wind }
+        return land == .autumn && air.rain == 0 && air.snow == 0 ? 0.25 : 0
+    }
+
+    /// Moves everything by the time since the last frame. The first frame after a rest counts as one frame.
+    func advance(to date: Date, pace: Double, air: BookAir) {
+        let elapsed = lastFrame.map { date.timeIntervalSince($0) } ?? 0
+        lastFrame = date
+        guard elapsed > 0 else { return }
+        let frames = (elapsed > 0.1 ? 1 : elapsed * 60) * pace
+        let width = BookArt.size.width, height = BookArt.size.height
+        for index in particles.indices {
+            var particle = particles[index]
+            if air.rain > 0 {
+                let fall = (9 + particle.nearness * 9) * frames
+                particle.y += fall
+                particle.x -= fall * Self.rainSlant(air)
+            } else if air.snow > 0 {
+                particle.y += (0.5 + particle.nearness * 1.5) * frames
+                particle.x += (sin(particle.y * 0.02 + particle.turn) * 0.4 - air.wind * 2) * frames
+            } else {
+                particle.y += (0.3 + particle.nearness * 0.6) * frames
+                particle.x += (0.4 + air.wind * 4 + particle.nearness) * frames
+            }
+            if particle.y > height {
+                particle.y = -12
+                particle.x = random.next() * width
+            }
+            if particle.x < -12 { particle.x = width + 8 }
+            if particle.x > width + 12 { particle.x = -8 }
+            particles[index] = particle
+        }
+    }
+
+    func draw(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool) {
+        if air.rain > 0 { drawRain(in: context, air: air, isDay: isDay) }
+        if air.snow > 0 {
+            drawSnow(in: context, air: air)
+        } else {
+            drawLeaves(in: context, air: air, land: land, isDay: isDay)
+        }
+    }
+
+    private static func rainSlant(_ air: BookAir) -> Double { 0.2 + air.storm * 0.35 }
+
+    private func drawRain(in context: GraphicsContext, air: BookAir, isDay: Bool) {
+        for drop in particles.prefix(Int(air.rain * 210)) {
+            let length = 9 + drop.nearness * 20
+            var streak = Path()
+            streak.move(to: CGPoint(x: drop.x, y: drop.y))
+            streak.addLine(to: CGPoint(x: drop.x - length * Self.rainSlant(air), y: drop.y + length))
+            let color = isDay
+                ? BookTint(250, 253, 255).color(0.4 + drop.nearness * 0.5)
+                : BookTint(196, 210, 246).color(0.22 + drop.nearness * 0.38)
+            context.stroke(streak, with: .color(color), lineWidth: 0.5 + drop.nearness * 0.9)
+        }
+    }
+
+    private func drawSnow(in context: GraphicsContext, air: BookAir) {
+        for flake in particles.prefix(Int(air.snow * 230)) {
+            let radius = 0.7 + flake.nearness * flake.nearness * 2.6
+            context.fillOval(
+                at: CGPoint(x: flake.x, y: flake.y), radii: CGSize(width: radius, height: radius),
+                BookTint(255, 255, 255), 0.45 + flake.nearness * 0.5
+            )
+        }
+    }
+
+    private func drawLeaves(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool) {
+        let amount = Self.drift(air, over: land)
+        guard amount > 0 else { return }
+        let tints = isDay ? Self.leafTints(land) : Self.leafTints(land).map(\.moonlit)
+        // A third of them are left out, which is as full as the approved picture is.
+        for leaf in particles.prefix(Int(amount * 70)) where Int(leaf.turn) % 3 > 0 {
+            var turned = context
+            turned.translateBy(x: leaf.x, y: 150 + leaf.y * 0.65)
+            turned.rotate(by: .radians(leaf.turn + leaf.y * 0.02))
+            let radii = CGSize(width: 2 + leaf.nearness * 2.4, height: 1 + leaf.nearness * 1.2)
+            turned.fillOval(at: .zero, radii: radii, tints[Int(leaf.turn) % 3 - 1])
+        }
+        guard air.wind > 0 else { return }
+        for index in 0..<7 {
+            let start = CGPoint(x: Double(index * 70 - 30), y: Double(190 + index * 37 % 150))
+            var gust = Path()
+            gust.move(to: start)
+            gust.addQuadCurve(to: CGPoint(x: start.x + 74, y: start.y), control: CGPoint(x: start.x + 40, y: start.y - 9))
+            gust.addQuadCurve(to: CGPoint(x: start.x + 126, y: start.y - 4), control: CGPoint(x: start.x + 108, y: start.y + 9))
+            context.stroke(gust, with: .color(BookTint(255, 255, 255).color(air.wind * 0.4)), lineWidth: 1.2)
+        }
+    }
+
+    private static func leafTints(_ land: BookLand) -> [BookTint] {
+        switch land {
+        case .spring: [BookTint(240, 175, 194), BookTint(255, 224, 230)]
+        case .summer: [BookTint(76, 145, 82), BookTint(143, 196, 104)]
+        case .autumn: [BookTint(212, 114, 42), BookTint(244, 176, 68)]
+        case .winterBare, .winterSnow: [BookTint(201, 191, 168), BookTint(230, 221, 203)]
+        }
+    }
+}

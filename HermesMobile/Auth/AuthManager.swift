@@ -427,6 +427,8 @@ final class AuthManager {
         try? await BotHistoryCache.shared.removeServer(active, activeConnectionID: (try? BotConnectionStore(keychain: keychain).load(server: active))?.id)
         SessionUnreadStore().remove(for: active)
         DailyDeckStore().remove(for: active)
+        BookWeatherModel.forget(server: active)
+        BookModel.forget(server: active, keepsRecentDays: true)
         BrainReviewStore().remove(for: active)
         AtlasWidgetRecentsStore().remove(for: active)
         AtlasWidgetGoalsStore().remove(for: active)
@@ -445,11 +447,14 @@ final class AuthManager {
         try? await BotHistoryCache.shared.removeServer(serverURL, activeConnectionID: (try? BotConnectionStore(keychain: keychain).load(server: serverURL))?.id)
         SessionUnreadStore().remove(for: serverURL)
         DailyDeckStore().remove(for: serverURL)
+        BookWeatherModel.forget(server: serverURL)
+        BookModel.forget(server: serverURL, keepsRecentDays: false)
         BrainReviewStore().remove(for: serverURL)
         AtlasWidgetRecentsStore().remove(for: serverURL)
         AtlasWidgetGoalsStore().remove(for: serverURL)
         PhoneAccessSettings(server: serverURL).forget()
         AutoArchiveStore().remove(for: serverURL)
+        BookSettings().remove(for: serverURL)
         await ChatDraftStore.shared.discardBotDrafts(server: serverURL)
         // A Hermes server has no push pairing until #706, so the relay is never called for one.
         if account.kind == .webui { await PushRegistrar.shared?.forget(for: serverURL) }

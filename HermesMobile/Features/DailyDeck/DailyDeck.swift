@@ -255,6 +255,31 @@ struct DeckCard: Decodable, Equatable, Identifiable {
     /// (then her age) in `lines`. Its answer is filed as a letter to her, not into the journal.
     var isLetter: Bool { self.type == .prompt && self.itemKind == "letter" }
 
+    /// The season front about being her father.
+    static let herFront = "fatherhood"
+
+    /// Asks for a letter to her or for words said to her, or belongs to the front about being her father. None of them
+    /// shows while pages about her are paused (`BookModel.isHerPaused`). The weekly review's choice of a front stays:
+    /// there `front` is only the one suggested.
+    var isAboutHer: Bool {
+        isLetter || (isMandarin && self.speaker == "baby") || (self.front == Self.herFront && self.fronts.isEmpty)
+    }
+
+    // What a card that stays leaves out while pages about her are paused.
+
+    func shownTags(herPaused: Bool) -> [DeckTag] { openerTags.filter { !herPaused || !$0.isAboutHer } }
+    func shownLines(herPaused: Bool) -> [String] {
+        guard herPaused else { return self.lines }
+        let hers = Set(self.headlineTags.filter(\.isAboutHer).map(\.text))
+        return self.lines.filter { !hers.contains($0) }
+    }
+    func shownOptions(herPaused: Bool) -> [DeckSleepTag] { self.options.filter { !herPaused || $0.front != Self.herFront } }
+    func shownFronts(herPaused: Bool) -> [DeckSleepTag] { self.fronts.filter { !herPaused || $0.id != Self.herFront } }
+    func shownWeekRows(herPaused: Bool) -> [DeckFrontRow] { self.weekRows.filter { !herPaused || $0.front != Self.herFront } }
+    func shownYesterdayOne(herPaused: Bool) -> DeckYesterdayOne? {
+        herPaused && self.yesterdayOne?.front == Self.herFront ? nil : self.yesterdayOne
+    }
+
     /// The Mandarin practice card: one question from his life to tell out loud, hear retold naturally,
     /// and tell again. Its answer is filed to the vault's Mandarin log.
     var isMandarin: Bool { self.type == .prompt && self.itemKind == "mandarin" }
@@ -606,12 +631,15 @@ struct DeckCard: Decodable, Equatable, Identifiable {
             weekRows = ((try? c.decodeIfPresent([Lossy<DeckFrontRow>].self, forKey: .weekRows)) ?? []).compactMap(\.value)
             todayAction = (try? c.decodeIfPresent(String.self, forKey: .todayAction)).flatMap { $0.isEmpty ? nil : $0 }
             yesterdayOne = try? c.decodeIfPresent(DeckYesterdayOne.self, forKey: .yesterdayOne)
-            habits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
+            let allHabits = ((try? c.decodeIfPresent([Lossy<DeckHabit>].self, forKey: .habits)) ?? []).compactMap(\.value)
+            habits = allHabits.filter { !$0.isAboutHer }
             habitsDay = (try? c.decodeIfPresent(String.self, forKey: .habitsDay)).flatMap { $0.isEmpty ? nil : $0 }
             hardHour = try? c.decodeIfPresent(DeckHardHour.self, forKey: .hardHour)
             habitReasons = ((try? c.decodeIfPresent([String].self, forKey: .habitReasons)) ?? []).filter { !$0.isEmpty }
             startTimes = ((try? c.decodeIfPresent([String].self, forKey: .startTimes)) ?? []).filter { DeckClock.minutes($0) != nil }
-            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { $0.isEmpty ? nil : $0 }
+            askHabit = (try? c.decodeIfPresent(String.self, forKey: .askHabit)).flatMap { asked in
+                asked.isEmpty || allHabits.contains { $0.id == asked && $0.isAboutHer } ? nil : asked
+            }
             askMinimum = (try? c.decodeIfPresent(String.self, forKey: .askMinimum)).flatMap { $0.isEmpty ? nil : $0 }
             act = (try? c.decodeIfPresent(String.self, forKey: .act)).flatMap { $0.isEmpty ? nil : $0 }
             headlineTags = ((try? c.decodeIfPresent([Lossy<DeckTag>].self, forKey: .tags)) ?? []).compactMap(\.value)
@@ -648,6 +676,9 @@ struct DeckCard: Decodable, Equatable, Identifiable {
 struct DeckTag: Decodable, Equatable, Hashable {
     let icon: String?
     let text: String
+
+    /// It counts the days to her.
+    var isAboutHer: Bool { icon == "due" }
 
     /// The tag's mark; an icon the app doesn't know yet gets a plain dot.
     var symbol: String {
@@ -1395,7 +1426,7 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
     let date: String
     let kind: String
     let completedAt: String
-    let answers: [DeckAnswer]
+    private(set) var answers: [DeckAnswer]
     /// The style learner's signals (`DeckSignals`), each left out when empty.
     let style: [DeckSignalRows.Style]?
     let usage: [DeckSignalRows.Usage]?
@@ -1433,12 +1464,15 @@ struct DeckAnswersPayload: Encodable, Equatable, Sendable {
         """
     }
 
-    /// The answers file's JSON, as the vault keeps it (`DeckAnswersFile` reads it back).
-    func fileContent() throws -> String {
+    /// The answers file's JSON, as the vault keeps it (`DeckAnswersFile` reads it back). `keeping` is what the vault
+    /// holds on to for cards this deck doesn't show.
+    func fileContent(keeping hidden: [DeckAnswer] = []) throws -> String {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return String(decoding: try encoder.encode(self), as: UTF8.self)
+        var file = self
+        file.answers += hidden
+        return String(decoding: try encoder.encode(file), as: UTF8.self)
     }
 
     /// After the server filed the deck: the follow-ups only the agent can do, in order.
@@ -1527,7 +1561,7 @@ struct DailyDeckStore {
     }
 
     /// Unsent answers per deck, kept for the most recent `draftDays` decks so editing an
-    /// older deck never wipes today's.
+    /// older deck never wipes today's. One held by `holdDrafts` stays until it is filed.
     func answers(for server: URL, date: String, kind: String) -> [String: DeckAnswer] {
         drafts(for: server)["\(date).\(kind)"] ?? [:]
     }
@@ -1535,7 +1569,9 @@ struct DailyDeckStore {
     func setAnswers(_ answers: [String: DeckAnswer], for server: URL, date: String, kind: String) {
         var all = drafts(for: server)
         all["\(date).\(kind)"] = answers.isEmpty ? nil : answers
-        for stale in all.keys.sorted(by: >).dropFirst(Self.draftDays) { all[stale] = nil }
+        let held = heldDrafts(for: server)
+        for stale in all.keys.filter({ !held.contains($0) }).sorted(by: >).dropFirst(Self.draftDays) { all[stale] = nil }
+        if !held.isEmpty { defaults.set(held.filter { all[$0] != nil }.sorted(), forKey: key("held", server)) }
         let k = key("drafts", server)
         if all.isEmpty {
             defaults.removeObject(forKey: k)
@@ -1545,6 +1581,17 @@ struct DailyDeckStore {
     }
 
     static let draftDays = 7
+
+    /// Keeps every draft there is now until it is filed, however many decks come after: he paused pages about her,
+    /// and any of them may hold words on a card he can't see to file.
+    func holdDrafts(for server: URL) {
+        let drafts = drafts(for: server)
+        if !drafts.isEmpty { defaults.set(drafts.keys.sorted(), forKey: key("held", server)) }
+    }
+
+    private func heldDrafts(for server: URL) -> Set<String> {
+        Set(defaults.stringArray(forKey: key("held", server)) ?? [])
+    }
 
     /// The page he was on when he left a deck he hasn't filed, by its id. One deck per server: the last one left.
     func place(for server: URL, date: String, kind: String) -> String? {

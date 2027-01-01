@@ -2,6 +2,24 @@ import ActivityKit
 import Foundation
 import UserNotifications
 
+/// Where the reminders wait to fire, and stay once they have.
+protocol HabitReminderCenter {
+    func pendingIDs() async -> [String]
+    func remove(_ ids: [String])
+    /// The ones in Notification Center.
+    func deliveredIDs() async -> [String]
+    func removeDelivered(_ ids: [String])
+    func schedule(_ request: UNNotificationRequest) async
+}
+
+extension UNUserNotificationCenter: HabitReminderCenter {
+    func pendingIDs() async -> [String] { await pendingNotificationRequests().map(\.identifier) }
+    func remove(_ ids: [String]) { removePendingNotificationRequests(withIdentifiers: ids) }
+    func deliveredIDs() async -> [String] { await deliveredNotifications().map(\.request.identifier) }
+    func removeDelivered(_ ids: [String]) { removeDeliveredNotifications(withIdentifiers: ids) }
+    func schedule(_ request: UNNotificationRequest) async { try? await add(request) }
+}
+
 /// The habit card's local notifications, all ones he set: today's start reminder at the time he picked under the
 /// morning's plan, each habit's fixed `remind` time (weekdays only for a weekdays habit), and his plan for the
 /// hard hour at its time. Rebuilt from today's card whenever it shows or the plan changes; nothing leaves the
@@ -70,14 +88,16 @@ enum HabitReminders {
     }
 
     /// Replaces every pending habit notification with `plan`. Permission is asked when the Daily Brief first
-    /// opens (`DailyBriefReminder`); without it the adds quietly do nothing.
-    static func refresh(card: DeckCard, answer: DeckAnswer?, deckDate: String, now: Date = Date()) async {
+    /// opens (`DailyBriefReminder`); without it the adds quietly do nothing. False when it was stopped on the way, by
+    /// his pausing what is about her or by the card's leaving: the next one starts over.
+    @discardableResult
+    static func refresh(card: DeckCard, answer: DeckAnswer?, deckDate: String, now: Date = Date(),
+                        center: any HabitReminderCenter = UNUserNotificationCenter.current()) async -> Bool {
         let planned = plan(card: card, answer: answer, deckDate: deckDate, now: now)
-        guard deckDate == DailyDeckPaths.day(now) else { return }
-        let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
-        center.removePendingNotificationRequests(withIdentifiers: pending)
+        guard deckDate == DailyDeckPaths.day(now) else { return true }
+        await clear(center)
         for item in planned {
+            guard !Task.isCancelled else { return false }
             let content = UNMutableNotificationContent()
             content.title = item.title
             content.body = item.body
@@ -93,8 +113,83 @@ enum HabitReminders {
             content.userInfo = info
             if item.kind == "start" { content.categoryIdentifier = startCategory }
             let trigger = UNCalendarNotificationTrigger(dateMatching: item.components, repeats: item.repeats)
-            try? await center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))
+            await center.schedule(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))
         }
+        return true
+    }
+
+    static func clear(_ center: any HabitReminderCenter) async {
+        center.remove(await center.pendingIDs().filter { $0.hasPrefix(prefix) })
+    }
+
+    /// Takes the ones that have fired out of Notification Center.
+    static func clearDelivered(_ center: any HabitReminderCenter) async {
+        center.removeDelivered(await center.deliveredIDs().filter { $0.hasPrefix(prefix) })
+    }
+}
+
+/// Keeps the reminders to his choice about pages about her, wherever in the app he makes it. The phone can't tell
+/// which are about her, so pausing takes them all, and the Mac's next card without her brings the rest back.
+struct HabitHerPause {
+    let server: URL
+    let client: any DailyDeckDataClient
+    var store = DailyDeckStore()
+    var defaults = UserDefaults.standard
+    var center: any HabitReminderCenter = UNUserNotificationCenter.current()
+    var now: () -> Date = Date.init
+
+    /// Call it when the pause changes, when the Mac has heard, and when he is back in the app. `isHeard`: the Mac serves
+    /// his choice.
+    func follow(isPaused: Bool, isHeard: Bool) async {
+        if isPaused {
+            if stage == nil || stage == .resumed {
+                await HabitReminders.clear(center)
+                await HabitReminders.clearDelivered(center)
+                stage = .cleared
+            }
+            if isHeard, stage == .cleared, await rebuild(whilePaused: true) { stage = .rebuilt }
+        } else if stage != nil {
+            stage = .resumed
+            if isHeard, await rebuild(whilePaused: false) { stage = nil }
+        } else {
+            // Another server's: what is pending is no longer only what its pause left.
+            defaults.removeObject(forKey: Self.key)
+        }
+    }
+
+    /// How far the pending reminders are, for the server whose pause they last followed. Nil when it isn't this one.
+    private enum Stage: String { case cleared, rebuilt, resumed }
+    private static let key = "habits.herPause"
+    private var stage: Stage? {
+        get {
+            let kept = defaults.stringArray(forKey: Self.key) ?? []
+            return kept.first == server.absoluteString ? kept.last.flatMap(Stage.init) : nil
+        }
+        nonmutating set { defaults.set(newValue.map { [server.absoluteString, $0.rawValue] }, forKey: Self.key) }
+    }
+
+    /// Sets them from this morning's card as the Mac serves it now. False when it couldn't be read, or isn't there yet.
+    private func rebuild(whilePaused: Bool) async -> Bool {
+        let day = DailyDeckPaths.day(now()), path = DailyDeckPaths.deck(date: day, kind: "morning")
+        let filedPath = DailyDeckPaths.answers(date: day, kind: "morning")
+        func isListed(_ path: String, in names: [String]) -> Bool { names.contains { path.hasSuffix("/" + $0) } }
+        guard let session = store.latestSession(for: server)?.id,
+              let names = try? await client.entryNames(sessionID: session, path: DailyDeckPaths.directory), isListed(path, in: names),
+              let content = try? await client.fileContent(sessionID: session, path: path),
+              let deck = try? DailyDeck.decode(content) else { return false }
+        var answers = store.answers(for: server, date: day, kind: "morning")
+        if answers.isEmpty, isListed(filedPath, in: names) {
+            guard let filed = try? await client.fileContent(sessionID: session, path: filedPath) else { return false }
+            answers = DeckAnswersFile.decodeAnswers(filed)
+        }
+        // He may have changed his mind meanwhile.
+        guard !Task.isCancelled else { return false }
+        if let card = deck.cards.first(where: { $0.type == .habits }) {
+            return await HabitReminders.refresh(card: card, answer: answers[card.id], deckDate: day, now: now(), center: center)
+        } else if whilePaused {
+            await HabitReminders.clear(center)
+        }
+        return true
     }
 }
 
@@ -124,21 +219,28 @@ extension HabitReminders {
         }
     }
 
-    /// A tap or an action on a habit notification: start the timer, or ask again in 30 minutes.
+    /// A tap or an action on a habit notification: start the timer, or ask again in 30 minutes. Nothing while what is
+    /// about her is paused, since this one may be.
     @MainActor
-    static func respond(to action: String, content: UNNotificationContent) async {
+    static func respond(
+        to action: String, content: UNNotificationContent, isHerPaused: Bool,
+        center: any HabitReminderCenter = UNUserNotificationCenter.current(),
+        start: (_ minutes: Int, _ title: String, _ plan: String?, _ paper: String?) async -> Void = {
+            await FocusTimer.start(minutes: $0, title: $1, plan: $2, paper: $3)
+        }
+    ) async {
+        guard !isHerPaused else { return }
         let info = content.userInfo
         let kind = info[userInfoKey] as? String
         if kind == "start", action == laterAction {
             let again = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 30 * 60, repeats: false)
-            try? await UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: prefix + "start.later", content: again, trigger: trigger))
+            await center.schedule(UNNotificationRequest(identifier: prefix + "start.later", content: again, trigger: trigger))
             return
         }
         guard let minutes = minutes(kind: kind, action: action) else { return }
         let text = { (key: String) in (info[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-        await FocusTimer.start(minutes: minutes, title: text("title") ?? "Focus", plan: text("plan"), paper: text("paper"))
+        await start(minutes, text("title") ?? "Focus", text("plan"), text("paper"))
     }
 }
 

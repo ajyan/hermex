@@ -397,6 +397,26 @@ final class AuthManagerStateTests: XCTestCase {
         XCTAssertTrue(store.load(for: second).isEmpty)
     }
 
+    func testOnlyServerRemovalDropsItsBookSwitch() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let first = try XCTUnwrap(URL(string: "https://a.test"))
+        let second = try XCTUnwrap(URL(string: "https://b.test"))
+        let settings = BookSettings()
+        defer { [first, second].forEach(settings.remove) }
+        for server in [first, second] {
+            UserDefaults.standard.set(true, forKey: BookSettings.opensOnBookKey(for: server))
+        }
+
+        await manager.signOut()
+        XCTAssertTrue(settings.opensOnBook(for: first), "his choice is there when he signs back in")
+
+        await manager.removeServer(bAccount)
+        XCTAssertFalse(settings.opensOnBook(for: second))
+        XCTAssertTrue(settings.opensOnBook(for: first))
+    }
+
     func testSignOutAndServerRemovalDropOnlyTheirModuleHomes() async throws {
         let keychain = InMemoryKeychainStore()
         let registry = ServerRegistry.inMemory(keychain: keychain)
@@ -422,6 +442,56 @@ final class AuthManagerStateTests: XCTestCase {
         await manager.removeServer(bAccount)
         XCTAssertNil(cache.value(String.self, for: second))
         XCTAssertEqual(cache.value(String.self, for: third), "c's home", "removal drops only the removed server's")
+    }
+
+    func testSignOutAndServerRemovalDropOnlyTheirBookWeather() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let keys = try ["https://a.test", "https://b.test", "https://c.test"]
+            .map { BookWeatherModel.savedKey(for: try XCTUnwrap(URL(string: $0))) }
+        let defaults = UserDefaults.standard
+        defer { keys.forEach { defaults.removeObject(forKey: $0) } }
+        keys.forEach { defaults.set(Data("forecast".utf8), forKey: $0) }
+
+        await manager.signOut()
+        XCTAssertNil(defaults.data(forKey: keys[0]))
+        XCTAssertNotNil(defaults.data(forKey: keys[1]))
+
+        await manager.removeServer(bAccount)
+        XCTAssertNil(defaults.data(forKey: keys[1]))
+        XCTAssertNotNil(defaults.data(forKey: keys[2]))
+    }
+
+    func testSignOutKeepsAWeekOfBookDaysAndRemovalOnlyUnsentWords() async throws {
+        let keychain = InMemoryKeychainStore()
+        let registry = ServerRegistry.inMemory(keychain: keychain)
+        let (manager, _, bAccount) = try await makeTwoServerManager(keychain: keychain, registry: registry)
+        let urls = try ["https://a.test", "https://b.test", "https://c.test"].map { try XCTUnwrap(URL(string: $0)) }
+        let store = BookStore(), style = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
+        let old = "2020-01-13", waiting = "2020-01-14", recent = Date().formatted(style)
+        func send(_ date: String, _ url: URL) throws {
+            let day = try store.change(date, for: url) { $0.answers = [BookAnswer(card: "line", text: "Snow.")] }
+            store.confirm(day.answers, as: BookRevision(rev: "r"), isFiled: true, for: url)
+        }
+        defer {
+            for url in urls {
+                try? send(waiting, url)
+                store.forget(for: url, keepingSince: nil)
+            }
+        }
+        for url in urls {
+            try send(old, url)
+            try send(recent, url)
+            try store.change(waiting, for: url) { $0.answers = [BookAnswer(card: "line", text: "Waiting.")] }
+        }
+        func kept(_ url: URL) -> [String] { [old, waiting, recent].filter { store.day($0, for: url) != nil } }
+
+        await manager.signOut()
+        XCTAssertEqual(kept(urls[0]), [waiting, recent])
+        await manager.removeServer(bAccount)
+        XCTAssertEqual(kept(urls[1]), [waiting])
+        XCTAssertEqual(kept(urls[2]), [old, waiting, recent])
     }
 
     /// Runs `body` against the app-group widget stores AuthManager clears, restoring

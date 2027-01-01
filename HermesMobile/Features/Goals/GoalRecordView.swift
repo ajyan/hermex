@@ -73,7 +73,7 @@ struct GoalRecordContent: View {
                     if !story.isEmpty { GoalStorySection(record: record, story: story, ink: palette.ink) }
                     everyDay(record, tint: GoalTint(palette, scheme: colorScheme))
                     totals(record)
-                    GoalReflectionSection(viewModel: viewModel, record: record, paper: palette.colors)
+                    if !record.hidesReflection { GoalReflectionSection(viewModel: viewModel, record: record, paper: palette.colors) }
                 }
                 .padding(HXSpace.lg)
                 .adaptiveReadableContent(maxWidth: AdaptiveReadableContentWidth.secondaryDestination)

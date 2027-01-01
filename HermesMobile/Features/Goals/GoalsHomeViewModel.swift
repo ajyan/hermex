@@ -100,10 +100,26 @@ final class GoalsHomeViewModel {
     }
 
     /// The card's goals as the server has them now, in the card's order; a goal closed since the
-    /// deck was built drops out.
-    func goals(for card: DeckCard) -> [GoalSummary] {
+    /// deck was built drops out. While pages about her are paused, a daily check shows (with its nudge) only if the
+    /// card's own line still lists it: the server takes the ones about her out of that line, "Stretch 2/6 · Foot today?".
+    func goals(for card: DeckCard, herPaused: Bool = false) -> [GoalSummary] {
         guard case .loaded(let home) = state else { return [] }
-        return card.goals.compactMap { slug in home.goals.first { $0.slug == slug } }
+        let goals = card.goals.compactMap { slug in home.goals.first { $0.slug == slug } }
+        guard herPaused else { return goals }
+        let line = " · \(card.fallback ?? "") · "
+        return goals.map { goal in
+            var goal = goal
+            goal.dailyChecks.removeAll { !line.contains(" · \(Self.shortQuestion($0)) · ") }
+            let asked = Set(goal.dailyChecks.map(\.id))
+            goal.flags.escalations.removeAll { !asked.contains($0.check) }
+            return goal
+        }
+    }
+
+    /// "Foot today: better, same, or worse?" as the card's line has it, "Foot today?" (vault `daily_deck._goal_fallback`).
+    private static func shortQuestion(_ check: GoalDailyCheck) -> String {
+        let start = check.question.prefix { $0 != ":" }.trimmingCharacters(in: .whitespacesAndNewlines)
+        return start.replacing(/\?+$/, with: "") + "?"
     }
 
     /// Yesterday's commitments: the ones due then, plus any already checked in for that day.
@@ -214,7 +230,7 @@ final class GoalsHomeViewModel {
         let key = Self.key(slug, row)
         guard case .loaded = state, var pendingEdits = edits, !pendingEdits.contains(key),
               pendingEdits.base.goals.contains(where: { $0.slug == slug }) else { return false }
-        let request = makeRequest(pendingEdits.base)
+        let request = makeRequest(pendingEdits.base).read(whilePaused: pendingEdits.base.isHerPaused)
         pendingEdits.add(key) { home in
             guard let i = home.goals.firstIndex(where: { $0.slug == slug }) else { return }
             let dates = home
@@ -248,8 +264,11 @@ final class GoalsHomeViewModel {
 
     private func take(_ result: GoalCheckInResult) {
         guard let i = edits?.base.goals.firstIndex(where: { $0.slug == result.goal.slug }) else { return }
-        edits?.base.goals[i] = result.goal
+        // Paused meanwhile from elsewhere, and the goal is about her.
+        if result.goal.isAboutHer { edits?.base.goals.remove(at: i) } else { edits?.base.goals[i] = result.goal }
         edits?.base.streak = result.streak
+        // Until the whole home is read again, the rest is still what the last reading left.
+        if result.isHerPaused { edits?.base.isHerPaused = true }
         // The server's own home, without the taps still in flight, for the next open.
         if let base = edits?.base { cache?.save(base) }
     }

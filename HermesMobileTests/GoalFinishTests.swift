@@ -396,8 +396,8 @@ private final class FinishClient: GoalsDataClient, @unchecked Sendable {
         return try next(&finishes)
     }
     func record(slug: String) async throws -> GoalRecord { try next(&records) }
-    func reopen(slug: String) async throws -> GoalDetail {
-        reopenRequests.append(slug)
+    func reopen(_ r: GoalReopenRequest) async throws -> GoalDetail {
+        reopenRequests.append(r.slug)
         return try next(&reopens)
     }
     func saveReflection(_ r: GoalReflectionRequest) async throws -> GoalRecord {

@@ -321,6 +321,13 @@ Debug builds read these launch arguments; Release builds compile none of them in
 | `--rating-prompt-eligible` | Makes this launch eligible for the App Store rating prompt, so its real navigation and stream guards can be exercised. It rewrites the stored rating and tip-jar counters. |
 | `--stale-runtime-send` | Fails the first chat send of this launch with hermes-webui's `agent_runtime_stale` 409 instead of sending it, so the composer's restart banner and **Copy fix prompt** can be checked without updating Hermes on a server (#955). Later sends go to the server as usual. |
 | `--hitch-meter` | Shows a frame-hitch readout in the top-leading corner, such as `12.4 ms/s · 3 hitches · 60 Hz`: late-frame milliseconds per second, hitch count, and the refresh rate the display link reports, over the last second. It takes no touches, VoiceOver skips it, and it updates at most twice a second. Each changed readout is also logged (category `HitchMeter`), for a screen that covers the overlay, such as the Daily Brief: `xcrun simctl spawn <simulator-udid> log stream --predicate 'category == "HitchMeter"'`. |
+| `--book-day <season>:<sky>` | Shows the book's opening page on an invented day (`BookSample`), with no location or weather request. Season: `winter`, `spring`, `summer`, `autumn`. Sky: `day` (that season's mixed day), `clear`, `cloudy`, `rain`, `storm`, `snow`, `fog`, `windy`, `old` (a three-hour-old forecast), `none` (no weather), `ask` (location never asked for). Add `--book-now <hour>`, such as `16.5`, for the time, and `--book-hour <hour>` to hold the page on another hour. |
+| `--book-page <page>` | With `--book-day`: opens an invented book on `oneLine`, `question`, `us`, `letter` or `close`. Add `--book-state <state>`: `writing` (a line half said), `yesterday` (one half said the night before), `waiting` (saved, server away) or `lit` (saved and sent). On `question` also `asking` (a follow-up is awaited, for 12 seconds), `follow` (it is there), `rest` (both answered), `else` (at rest, another theme chosen), `plain` (at rest, with no theme) and `another` (after **Ask me another**); `--book-quotes <1 to 3>` starts the question from that many of his lines, invented, three being the longest case. On `letter` also `arriving` (just written, so its object comes in) and `chosen` (an opening chosen). |
+| `--book-letters <count>` | With `--book-page letter`: how many invented letters are already in her room. `--book-room` opens the room, and `--book-read <index>` or `--book-read box` opens one of its letters, newest first, or the box. |
+| `--book-lanterns <count>` | With `--book-day`: how many lanterns hang in the tree, 29 if left out. 365 is a year of them. |
+| `--book-live` | With `--book-day`: keeps the invented day, but the pages, words and lanterns are the signed-in server's. Use a mock server: words said this way are filed. |
+| `--book-line <words>`, `--book-quick <words>`, `--book-draft <words>`, `--book-rest`, `--book-write` | Saves words as the one line or a quick line, or leaves a quick line unfinished, as if he had. `--book-rest` lets her letter be, as **Not today** does on a hard day; the page shows it once it has turned. `--book-write` opens it, as **Write to her** does. `--book-turn <count>` with `--book-day` then turns that many pages, one every 3 seconds, or back when it is below zero. |
+| `--book-hold <0 to 1>`, `--book-entrance <0 to 1>` | With `--book-day`: holds the first page of `--book-turn` that far through its turn, or holds each page's entrance at that share of its time. `--book-state morning` answers every page, so that all of them have their entrance; `hard` is the same on a hard morning. |
 
 ```zsh
 xcrun simctl launch <simulator-udid> com.uzairansar.hermesmobile --hitch-meter
@@ -394,7 +401,8 @@ directly instead:
    ([CONTRIBUTING.md](CONTRIBUTING.md) § Code signing for contributors). On a free
    team, also set `APP_ENTITLEMENTS = Config/HermesMobile.FreeTeam.entitlements`,
    since a free team can't sign Push. The file is gitignored, so each new worktree
-   needs its own copy.
+   needs its own copy. A free team can't sign WeatherKit either, so it must remove
+   the `com.apple.developer.weatherkit` key from that file to sign.
 2. Connect the phone (cable or wireless pairing) and find its UDID:
 
    ```zsh

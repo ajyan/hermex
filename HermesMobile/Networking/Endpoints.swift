@@ -291,6 +291,15 @@ enum Endpoint {
     /// Files a Daily Deck's answers without the model (this user's webui fork):
     /// POST `{date, kind, answers}`. Servers without it answer 404.
     case briefFile
+    /// The morning book (this user's webui fork): GET a day's book, POST `{on}` for the Mac's switch, and POST
+    /// `{date, question, answer}` for one question that follows from his answer.
+    /// Servers without it answer 404.
+    case bookToday(date: String)
+    case bookSettings
+    case bookFollowUp
+    /// GET one letter to her by its day, and POST `{date, opens}` for when she may open it.
+    case bookLetter(date: String)
+    case bookLetterOpening
     /// The Brain pages an answer touches (this user's webui fork): POST `{text, date}`, read-only.
     /// Servers without it answer 404.
     case briefConnects
@@ -749,6 +758,16 @@ enum Endpoint {
             return "/api/meals/season"
         case .briefFile:
             return "/api/brief/file"
+        case .bookToday:
+            return "/api/book/today"
+        case .bookSettings:
+            return "/api/book/settings"
+        case .bookFollowUp:
+            return "/api/book/follow-up"
+        case .bookLetter:
+            return "/api/book/letter"
+        case .bookLetterOpening:
+            return "/api/book/letter-opening"
         case .briefConnects:
             return "/api/brief/connects"
         case .briefsList:
@@ -1009,6 +1028,8 @@ enum Endpoint {
             return [URLQueryItem(name: "id", value: id)]
         case let .mealsHome(day), let .mealsBook(day), let .mealsPlanReview(day):
             return [URLQueryItem(name: "day", value: day)]
+        case let .bookToday(date), let .bookLetter(date):
+            return [URLQueryItem(name: "date", value: date)]
         case let .mealsRecipe(slug):
             return [URLQueryItem(name: "slug", value: slug)]
         case let .mealsSeason(day, today):

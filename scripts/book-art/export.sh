@@ -1,0 +1,44 @@
+#!/bin/bash
+# Renders the book's pictures and light positions into HermesMobile/Resources/BookArt.
+# Usage: scripts/book-art/export.sh [folder for the lossless PNGs]
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+art="$here/../../HermesMobile/Resources/BookArt"
+chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+quality="${QUALITY:-88}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+png="${1:-$work/png}"
+mkdir -p "$png" "$art"
+
+render() { # job
+    "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$work/profile" \
+        --dump-dom "file://$here/export.html?$1" 2>/dev/null |
+        sed -n 's/.*<pre id="out">\([^<]*\)<\/pre>.*/\1/p'
+}
+
+# Set ONLY to a few names, such as "room-day room-night", to make just those.
+names=(room-day room-night)
+for keepsake in star book flower globe heart moon; do
+    names+=("keepsake-$keepsake-day" "keepsake-$keepsake-night")
+done
+for scene in wide far tree door yard; do
+    for land in winterBare winterSnow spring summer autumn; do
+        names+=("$scene-$land-day" "$scene-$land-night")
+    done
+done
+
+[ -z "${ONLY:-}" ] || read -ra names <<< "$ONLY"
+for name in "${names[@]}"; do
+    render "$name" | sed 's/^data:image\/png;base64,//' | base64 -D > "$png/$name.png"
+    sips -s format heic -s formatOptions "$quality" "$png/$name.png" --out "$art/$name.heic" >/dev/null
+    echo "$name"
+done
+render spots > "$work/lanterns.json"
+if ! grep -q '"lanterns":\[\[' "$work/lanterns.json"; then
+    echo "Chrome returned no light positions; lanterns.json was left as it was." >&2
+    exit 1
+fi
+mv "$work/lanterns.json" "$art/lanterns.json"
+du -sh "$art"

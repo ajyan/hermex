@@ -8,6 +8,8 @@ struct DrawerContainer<Main: View, Drawer: View>: View {
     let isOpen: Bool
     /// Whether a rightward pan may open the drawer (the chat root is on screen).
     let canEdgeOpen: Bool
+    /// The book is on screen, so only a pan from the first 24 pt opens the drawer and the rest of the page is the book's.
+    var edgeOnly = false
     /// Called once a drag starts that can open the drawer, so it can be built in time.
     let willOpen: () -> Void
     let setOpen: (Bool) -> Void
@@ -104,6 +106,7 @@ struct DrawerContainer<Main: View, Drawer: View>: View {
             startX: value.startLocation.x,
             translationX: value.translation.width,
             pathIsEmpty: canEdgeOpen,
+            edgeOnly: edgeOnly,
             startsOnSidewaysScroller: startProbe.startsOnSidewaysScroller(value.startLocation)
         )
     }

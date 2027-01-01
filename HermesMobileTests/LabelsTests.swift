@@ -931,7 +931,7 @@ private final class QueueDeckClient: DailyDeckDataClient, @unchecked Sendable {
     func draftIntention(date: String, answers: DeckAnswersPayload) async throws -> WeekIntentionDraft {
         XCTFail("draftIntention"); return WeekIntentionDraft()
     }
-    func goalsToday() async throws -> String { XCTFail("goalsToday"); return "" }
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool) { XCTFail("goalsToday"); return ("", false) }
     func confirmWeek(_ request: GoalWeekRequest) async throws { XCTFail("confirmWeek") }
 
     func fileContent(sessionID: String, path: String) async throws -> String {

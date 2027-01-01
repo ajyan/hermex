@@ -94,6 +94,44 @@ _Avoid_: Bulk update, batch operation
 The mode for choosing Cards before applying a Bulk Action.
 _Avoid_: Multi-select, bulk mode
 
+## Book
+
+**Book**:
+The illustrated morning book: a few pages a day, turned one at a time, that ask him something and keep what he says. It is always in the menu. The app opens on it only once he turns on "Open on the book" in Settings; from then on its question, the page about the two of them and the letter leave the Daily Brief.
+_Avoid_: journal, diary, story; "book" for a recipe book or a saved book's highlights is another thing
+
+**Page**:
+One screen of the Book: the opening, the question, the two of them, the letter, the close. A page is there only when the day has it.
+_Avoid_: card, screen, step
+
+**Theme**:
+A Topic the Book stays with for some days, which that day's question comes from. He can keep it or leave it.
+_Avoid_: series, streak
+
+**Line**:
+A sentence or two he adds to a day at any hour, kept with its time. "One line a day" makes a line the whole morning.
+_Avoid_: note, entry, log
+
+**Lantern**:
+The light on the tree for a day he wrote. Lanterns are never counted aloud, and a day without one is never mentioned.
+_Avoid_: streak, score
+
+**Letter**:
+Words to his daughter, written in the Book or, while the Book is off, in the Daily Brief. A day's letters are one file on the Mac. Each may have a time she can open it (an age or a moment); that is his note for later, and locks nothing. Letters are private: they go to their own file, never to the journal.
+_Avoid_: message, entry
+
+**Her room**:
+The picture where each letter has a place. The eight newest stand as objects; the older ones are in **the box** by the crib.
+_Avoid_: nursery, gallery, archive
+
+**Not today**:
+What the letter's page offers first on a hard day. Only this phone knows he chose it, and only for that day.
+_Avoid_: skip, dismiss, snooze
+
+**Pause**:
+His one switch that takes everything about her out of the Book, the Daily Brief, Goals and reminders until he resumes. Nothing he wrote is touched.
+_Avoid_: hide, mute, delete
+
 ## Brain
 
 **Brain module**:
@@ -117,7 +155,7 @@ The Brain's daily deck of Bites, opened from Today on the Brain home: ten cards 
 _Avoid_: quiz, rediscover, feed
 
 **Writing shelf**:
-The Brain's three read-only pages of his own words, under Your writing on the Brain home: **Letters** (to his daughter, oldest first, one book), **My takes** (his answers on idea cards, newest first, each under the idea it answered) and **Memories** (his answers to Looking back, oldest first). Each grows when he files an answer from the Daily Brief; nothing is edited here.
+The Brain's three read-only pages of his own words, under Your writing on the Brain home: **Letters** (to his daughter, oldest first, one book), **My takes** (his answers on idea cards, newest first, each under the idea it answered) and **Memories** (his answers to Looking back, oldest first). Each grows when he files an answer, from the Daily Brief or, for letters, from the Book. The words are not edited here; when she may open a letter can be.
 _Avoid_: archive, journal, notes
 
 **Hub**:

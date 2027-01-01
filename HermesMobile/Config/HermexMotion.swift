@@ -92,6 +92,25 @@ enum HXMotion {
             .delay(1.6 * Double(step) / Double(max(steps, 1)))
     }
 
+    /// The book's sun drifting back to now after the reader lets the hours go. Reduce Motion snaps.
+    static func drift(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.9)
+    }
+
+    /// The rest of a page's turn once he lets go, or all of it for a button. `left` is the share still to go. It
+    /// is over as the paper leaves the screen, so it doesn't slow to a stop there.
+    static func turn(left: Double) -> Animation {
+        .timingCurve(0.3, 0.4, 0.7, 0.85, duration: max(0.18, 0.42 * left))
+    }
+
+    /// How long a page of the book takes to arrive.
+    static let arrivalDuration = 1.2
+
+    /// A page of the book arriving in its own way (`BookEntrance`), which shapes this even pace itself.
+    static func arrive(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .linear(duration: arrivalDuration)
+    }
+
     // MARK: Light
 
     /// A shell of light crossing a card's stars once, as the card comes on top or opens

@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import Observation
 import OSLog
 
@@ -31,8 +32,8 @@ protocol DailyDeckDataClient: Sendable {
     func draftIntention(date: String, answers: DeckAnswersPayload) async throws -> WeekIntentionDraft
     /// The Brain pages an answer touches. Read-only.
     func connections(text: String, date: String) async throws -> [BrainRef]
-    /// The Goals server's today, sent as `as_of` with a week confirm.
-    func goalsToday() async throws -> String
+    /// The Goals server's today, sent as `as_of` with a week confirm, and whether it has pages about her paused.
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool)
     /// Confirms a goal's commitments for a week (`POST /api/goals/week`).
     func confirmWeek(_ request: GoalWeekRequest) async throws
 }
@@ -239,14 +240,98 @@ final class DailyDeckViewModel {
     /// The day's variant card (written two ways), whose faces the close card offers to pick between.
     var variantCard: DeckCard? { cards.first { $0.variant != nil } }
 
-    /// Cards answered (the headline and close cards never count, nor feedback alone).
-    var answeredCount: Int { cards.filter { answers[$0.id]?.isAnswer(for: $0) == true }.count }
+    /// Cards answered (the headline and close cards never count, nor feedback alone, nor what the pause hides).
+    var answeredCount: Int {
+        let hidden = herCards
+        return cards.filter { !hidden.contains($0.id) && answers[$0.id]?.isAnswer(for: $0) == true }.count
+    }
+
+    /// Pages about her are paused, so the deck leaves its own out. Words already on them wait in the draft until he
+    /// resumes: filing sends only what the server has of them (`toSend`, `markFiled`).
+    private(set) var isHerPaused = false
+    /// The server knows whether they are, so the decks it serves follow his choice.
+    var isHerPauseHeard = true
+    /// The Mac serves decks without what is about her.
+    var isHerPauseServed = false
+    /// The deck on screen is one of those.
+    private(set) var isDeckWithoutHer = false
+    /// Its habit card may set reminders: none may be about her.
+    var setsHabitReminders: Bool { !isHerPaused || isDeckWithoutHer }
+
+    /// While paused the card can be gone, or have nothing to show, so its reminders are set from here.
+    func setPausedReminders(center: any HabitReminderCenter = UNUserNotificationCenter.current()) async {
+        guard isHerPaused, isDeckWithoutHer, state == .ready, kind == "morning", date == DailyDeckPaths.day(now()) else { return }
+        guard let card = cards.first(where: { $0.type == .habits }) else { return await HabitReminders.clear(center) }
+        await HabitReminders.refresh(card: card, answer: answer(for: card), deckDate: date, now: now(), center: center)
+    }
+
+    /// Changes when they have to be set again.
+    var pausedReminders: String {
+        guard isHerPaused, isDeckWithoutHer else { return "" }
+        return ([date, kind] + cards.filter { $0.type == .habits }.flatMap(\.habits).map(\.id)).joined(separator: "|")
+    }
+
+    /// The cards of this deck the pause hides.
+    private var herCards: Set<String> {
+        guard isHerPaused else { return [] }
+        let hidesWeek = cards.contains { $0.type == .section && $0.isAboutHer }
+        return Set(cards.filter {
+            $0.isAboutHer || (hidesWeek && $0.weekVariant != nil)
+                // Every habit on it was about her.
+                || ($0.type == .habits && $0.habits.isEmpty && $0.question?.isBlank != false)
+        }.map(\.id))
+    }
+
+    /// The answers that may leave the phone: of a hidden card, only the one already filed, since the server would take
+    /// none for one he took out.
+    private var toSend: [String: DeckAnswer] {
+        herCards.reduce(into: answers) { $0[$1] = filedAnswers?[$1] }
+    }
+
+    private var signalsToSend: DeckSignals {
+        herCards.reduce(into: signals) {
+            ($0.style[$1], $0.usage[$1]) = (filedSignals.style[$1], filedSignals.usage[$1])
+            if $0.pick?.card == $1 { $0.pick = filedSignals.pick }
+        }
+    }
+    /// The deck on screen may be the one without her cards, though he has resumed: filing it would tell the Mac he
+    /// took those answers out, so `file` reads it again first.
+    @ObservationIgnored private var mayLackHerCards = false
+    /// So may this phone's copy, when it holds an answer for a card that isn't in it.
+    private var lacksHerCards: Bool {
+        let shown = Set(cards.map(\.id))
+        return mayLackHerCards || (isOfflineCopy && !isHerPaused && (filedAnswers ?? [:]).keys.contains { !shown.contains($0) })
+    }
+
+    /// The Mac has his choice, and may have written the deck anew.
+    func herPauseWasHeard() async {
+        mayLackHerCards = !isHerPaused
+        await reload()
+    }
+
+    func pauseHer(_ isPaused: Bool) {
+        guard isPaused != isHerPaused else { return }
+        mayLackHerCards = !isPaused
+        if isPaused {
+            saveDraft()
+            store.holdDrafts(for: server)
+        }
+        // The card on screen stays, or the one after it takes its place.
+        isDeckWithoutHer = false
+        let onScreen = currentPage?.id, ahead = Set(visiblePages.prefix(index).map(\.id))
+        isHerPaused = isPaused
+        let visible = visiblePages
+        index = visible.firstIndex { $0.id == onScreen }
+            ?? min(visible.filter { ahead.contains($0.id) }.count, max(0, visible.count - 1))
+    }
 
     /// What the deck shows: every page but cards marked "Not for Me". `index` counts these.
     var visiblePages: [DeckPage] {
         let visibility = visibility
+        let hidden = herCards
         return pages.filter { page in
             guard case .card(let card) = page else { return true }
+            if hidden.contains(card.id) { return false }
             if Self.isHiddenWeekCard(card, shownVariant: visibility.weekVariant) { return false }
             return !visibility.dismissed.contains(card.id)
         }
@@ -367,7 +452,8 @@ final class DailyDeckViewModel {
     /// Whether the answers differ from what was filed (always true before the first filing).
     var hasChanges: Bool {
         guard isFiled, let filedAnswers else { return true }
-        return meaningful(answers) != meaningful(filedAnswers) || Self.decided(signals) != Self.decided(filedSignals)
+        // What the pause hides isn't his to file now.
+        return meaningful(toSend) != meaningful(filedAnswers) || Self.decided(signalsToSend) != Self.decided(filedSignals)
     }
 
     /// The signals the user chose (chips, pick, undo): reading a filed deck again changes its usage, not this.
@@ -493,6 +579,7 @@ final class DailyDeckViewModel {
             isAwaitingLiveRead = false
         }
         let (date, kind) = (date, kind)
+        let wasHeard = isHerPauseHeard, paused = isHerPaused, wasServed = isHerPauseServed
         do {
             guard let workspace = try await resolveWorkspace() else {
                 isAwaitingLiveRead = false
@@ -507,6 +594,9 @@ final class DailyDeckViewModel {
             let opened = try await readDeck(names: names ?? [], sessionID: sessionID, date: date, kind: kind)
             // Another deck was opened while this one was read: it owns the screen.
             guard date == self.date, kind == self.kind else { return }
+            // Read while the server still had the pause, it lacks them yet.
+            if wasHeard, isHerPauseHeard, paused == isHerPaused { mayLackHerCards = false }
+            isDeckWithoutHer = wasServed && isHerPauseServed && paused && isHerPaused
             if inPlace, isOfflineCopy == false, let opened, let shownFiles,
                shownFiles.deck == opened.deck, shownFiles.answers == opened.answers {
                 lastRead = now()
@@ -552,6 +642,7 @@ final class DailyDeckViewModel {
         hasWeekRecord = false
         shownFiles = nil
         lastRead = nil
+        isDeckWithoutHer = false
         show(decoded, inPlace: false)
         isOfflineCopy = offline
         isAwaitingLiveRead = !offline
@@ -1479,7 +1570,7 @@ final class DailyDeckViewModel {
     func intentionDraft() -> Task<Void, Never>? {
         if isDraftingIntention { return intentionDraftTask }
         guard let deck, let card = cards.first(where: { $0.type == .intention }), !isFiled else { return nil }
-        let payload = DeckAnswersPayload(deck: deck, answers: answers, completedAt: now())
+        let payload = DeckAnswersPayload(deck: deck, answers: toSend, completedAt: now())
         let earlier = Set(deck.cards.prefix { $0.id != card.id }.map(\.id))
         let from = payload.answers.filter { earlier.contains($0.card) }
         if let drafted = intentionDraftedFrom {
@@ -1560,10 +1651,13 @@ final class DailyDeckViewModel {
         acceptingChanges.insert(change.goal)
         defer { acceptingChanges.remove(change.goal) }
         let (date, kind) = (date, kind)
+        // The week is the deck's, which may have been read while pages about her were paused.
+        let lacksHers = isHerPaused || mayLackHerCards
         do {
-            let asOf = try await client.goalsToday()
-            try await client.confirmWeek(GoalWeekRequest(slug: change.goal, start: change.start, asOf: asOf,
-                                                         commitments: change.commitments))
+            let today = try await client.goalsToday()
+            try await client.confirmWeek(GoalWeekRequest(slug: change.goal, start: change.start, asOf: today.day,
+                                                         commitments: change.commitments,
+                                                         herPaused: lacksHers || today.isHerPaused ? true : nil))
         } catch {
             return false
         }
@@ -1794,6 +1888,13 @@ final class DailyDeckViewModel {
     /// the filer gets the whole filing as one message in a fresh session, as before. Filing
     /// again sends every answer; the server updates only what changed. Returns nil on failure.
     func file() async -> DailyDeckFilingResult? {
+        if canFile, lacksHerCards {
+            await reload()
+            if canFile, lacksHerCards {
+                filing = .failed("The brief couldn't be read again, so nothing was filed. Your answers are kept.")
+                return nil
+            }
+        }
         guard canFile, let deck, let workspace else { return nil }
         filing = .filing
         saveDraft()
@@ -1808,7 +1909,7 @@ final class DailyDeckViewModel {
                 }
             }
         }
-        let (date, kind, sent, sentSignals) = (date, kind, answers, signals)
+        let (date, kind, sent, sentSignals) = (date, kind, toSend, signalsToSend)
         let payload = DeckAnswersPayload(deck: deck, answers: sent, signals: sentSignals, completedAt: now())
         let refiling = isFiled
         let filed: BriefFileResponse?
@@ -1823,7 +1924,7 @@ final class DailyDeckViewModel {
             do {
                 let sessionID = try await startSession(
                     message: try payload.message(refiling: refiling), title: Self.sessionTitle(for: date, kind: kind), workspace: workspace)
-                markFiled(sent, sentSignals, date: date, kind: kind, confirmed: false, note: nil, file: try? payload.fileContent())
+                markFiled(sent, sentSignals, deck: deck, date: date, kind: kind, confirmed: false, note: nil, payload: payload)
                 return .openSession(sessionID)
             } catch {
                 filing = .failed(error.localizedDescription)
@@ -1835,11 +1936,11 @@ final class DailyDeckViewModel {
             return nil
         }
         // The answers are filed now (a seal's record written); a failure below only loses the follow-ups.
-        markFiled(sent, sentSignals, date: date, kind: kind, confirmed: true, note: DailyDeckFiledNote(
+        markFiled(sent, sentSignals, deck: deck, date: date, kind: kind, confirmed: true, note: DailyDeckFiledNote(
             summary: Self.trimmed(filed.summary),
             failures: (filed.ran ?? []).filter { $0.ok == false }.map { step in
                 [step.step, step.error].compactMap { $0 }.joined(separator: ": ")
-            }), file: try? payload.fileContent())
+            }), payload: payload)
         let steps = (filed.agentSteps ?? []).compactMap(Self.trimmed)
         guard !steps.isEmpty else { return .filed }
         do {
@@ -1856,19 +1957,26 @@ final class DailyDeckViewModel {
         return text
     }
 
-    /// Records `sent` as filed for its deck; `confirmed` when the server's filer did it (a seal's
-    /// record now exists). The draft is cleared only if it still matches what was sent, so edits
-    /// made while filing stay unsent; another deck on screen is left alone. `file` is the answers file as
-    /// sent: this device's copy of the deck takes it, so the brief reopens filed (`showKeptCopy`) and not as
-    /// the unfiled deck it was when last read.
-    private func markFiled(_ sent: [String: DeckAnswer], _ sentSignals: DeckSignals, date: String, kind: String,
-                           confirmed: Bool, note: DailyDeckFiledNote?, file: String?) {
+    /// Records what `payload` carried as filed for its deck; `confirmed` when the server's filer did it (a seal's
+    /// record now exists). The draft is cleared only if it still matches what was sent, so edits made while filing stay
+    /// unsent; and only if all of it was sent: words on a card the deck no longer has (pages about her are paused) wait
+    /// there, with the rest, until a deck that has the card is filed. Another deck on screen is left alone. This
+    /// device's copy of the deck takes the answers, so the brief reopens filed (`showKeptCopy`) and not as the unfiled
+    /// deck it was when last read.
+    private func markFiled(_ sent: [String: DeckAnswer], _ sentSignals: DeckSignals, deck: DailyDeck, date: String, kind: String,
+                           confirmed: Bool, note: DailyDeckFiledNote?, payload: DeckAnswersPayload) {
         saveDraft()  // edits made while filing count as unsent
-        if let file, var copy = store.deckCopy(for: server, date: date, kind: kind) {
+        let shown = Set(deck.cards.map(\.id))
+        let copy = store.deckCopy(for: server, date: date, kind: kind)
+        let isOnScreen = date == self.date && kind == self.kind
+        // What the server holds on to for cards it left out of the deck.
+        let before = isOnScreen ? filedAnswers : copy?.answers.map(DeckAnswersFile.decodeAnswers)
+        let hidden = (before ?? [:]).filter { !shown.contains($0.key) }
+        if var copy, let file = try? payload.fileContent(keeping: hidden.values.sorted { $0.card < $1.card }) {
             copy.answers = file
             store.setDeckCopy(copy, for: server)
         }
-        if store.answers(for: server, date: date, kind: kind) == sent {
+        if store.answers(for: server, date: date, kind: kind) == sent, sent.filter({ !shown.contains($0.key) }) == hidden {
             store.setAnswers([:], for: server, date: date, kind: kind)
         }
         if store.signals(for: server, date: date, kind: kind) == sentSignals {
@@ -1876,8 +1984,8 @@ final class DailyDeckViewModel {
         }
         filing = .idle
         if confirmed { landedFilings += 1 }
-        guard date == self.date, kind == self.kind else { return }
-        filedAnswers = sent
+        guard isOnScreen else { return }
+        filedAnswers = sent.filter { shown.contains($0.key) }.merging(hidden) { $1 }
         filedSignals = sentSignals
         filedNote = note
         if confirmed { hasWeekRecord = true }
@@ -1980,8 +2088,9 @@ struct APIClientDailyDeckAdapter: DailyDeckDataClient {
         try await apiClient.briefConnections(text: text, date: date)
     }
 
-    func goalsToday() async throws -> String {
-        try await APIClientGoalsAdapter(apiClient: apiClient).home().today
+    func goalsToday() async throws -> (day: String, isHerPaused: Bool) {
+        let home = try await APIClientGoalsAdapter(apiClient: apiClient).home()
+        return (home.today, home.isHerPaused)
     }
 
     func confirmWeek(_ request: GoalWeekRequest) async throws {

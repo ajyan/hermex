@@ -17,7 +17,7 @@ protocol GoalsDataClient: Sendable {
     func record(slug: String) async throws -> GoalRecord
     /// Reopens a finished goal and returns it as `detail(slug:)` would: 404 when it isn't a
     /// finished goal, 409 when an open goal already has its slug.
-    func reopen(slug: String) async throws -> GoalDetail
+    func reopen(_ r: GoalReopenRequest) async throws -> GoalDetail
     /// Saves his reflection on a finished goal and returns the record.
     func saveReflection(_ r: GoalReflectionRequest) async throws -> GoalRecord
 }
@@ -52,8 +52,8 @@ struct APIClientGoalsAdapter: GoalsDataClient {
         try decode(try await apiClient.sendData(endpoint: .goalRecord(slug: slug), method: "GET"))
     }
 
-    func reopen(slug: String) async throws -> GoalDetail {
-        try decode(try await apiClient.sendData(endpoint: .goalReopen, method: "POST", body: GoalReopenRequest(slug: slug)))
+    func reopen(_ r: GoalReopenRequest) async throws -> GoalDetail {
+        try decode(try await apiClient.sendData(endpoint: .goalReopen, method: "POST", body: r))
     }
 
     func saveReflection(_ r: GoalReflectionRequest) async throws -> GoalRecord {

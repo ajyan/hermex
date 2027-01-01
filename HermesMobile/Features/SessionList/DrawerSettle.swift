@@ -6,6 +6,8 @@ enum DrawerSettle {
     /// A pan that starts this close to the left edge opens the drawer even over
     /// sideways-scrolling content; an open drawer's close pan starts this close to its trailing edge.
     static let edgeWidth: CGFloat = 20
+    /// Over the book, a pan opens the drawer only from this close to the left edge.
+    static let bookEdgeWidth: CGFloat = 24
     /// Open fraction at or past which a slow release settles open.
     static let openThreshold: CGFloat = 0.4
     /// Horizontal speed (pt/s) above which a release settles in its direction.
@@ -37,14 +39,17 @@ enum DrawerSettle {
     /// A closed drawer opens from a rightward pan that starts anywhere on the chat
     /// root; pushed screens keep the system back-swipe. A pan that starts on content
     /// that scrolls sideways (a code block, the composer's chips) stays with that
-    /// content, except at the left edge, which always opens.
+    /// content, except at the left edge, which always opens. `edgeOnly` is for the book:
+    /// a pan anywhere past `bookEdgeWidth` belongs to the page.
     static func allowsOpenDrag(
         startX: CGFloat,
         translationX: CGFloat,
         pathIsEmpty: Bool,
+        edgeOnly: Bool = false,
         startsOnSidewaysScroller: Bool
     ) -> Bool {
         guard pathIsEmpty, translationX > 0 else { return false }
+        if edgeOnly { return startX <= bookEdgeWidth }
         return startX <= edgeWidth || !startsOnSidewaysScroller
     }
 }

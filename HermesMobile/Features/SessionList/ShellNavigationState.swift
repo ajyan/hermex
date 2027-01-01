@@ -62,19 +62,47 @@ enum ShellPushDestination: Hashable {
     #endif
 }
 
-/// Navigation for the chat-first shell: one chat root, a push path over it, and
+/// Whether a server's screens are the app's launch or came from switching servers. It is a launch for the first
+/// server the app shows, of either kind, until that server's screens have been up.
+struct ShellLaunch {
+    private var firstServer: URL?
+    private var isOver = false
+
+    func isLaunch(on server: URL) -> Bool { !isOver && (firstServer ?? server) == server }
+
+    /// Call after each change of sign-in state.
+    mutating func showed(_ state: AuthManager.State) {
+        guard let server = state.server else { return }
+        if case .loggedIn = state { isOver = true }
+        if firstServer != nil, firstServer != server { isOver = true }
+        firstServer = firstServer ?? server
+    }
+}
+
+/// Navigation for the chat-first shell: one chat root, the book over it, a push path over both, and
 /// whether the drawer is open. Every launch and server switch starts on a new chat.
 struct ShellNavigationState: Equatable {
     private(set) var root: ShellRoot = .newChat(PendingNewChatRoute())
     var path: [ShellPushDestination] = [] {
         // Any other change to the stack (a deep link, a route, Back) takes back a drawer row's
         // screen that was waiting for the drawer to close, so it never lands on top of it.
-        didSet { if path != oldValue { pendingDrawerPush = nil } }
+        didSet {
+            if path != oldValue { pendingDrawerPush = nil }
+            if path.isEmpty { bookIsLeaving = false }
+        }
     }
     var isDrawerOpen = false {
         // Opening the drawer again takes back a row's screen that was waiting for it to close.
         didSet { if isDrawerOpen { pendingDrawerPush = nil } }
     }
+    /// The book shows in place of the chat root. Pushed screens and the drawer go over it, and it is
+    /// there again when they leave, unless the drawer opened the screen.
+    private(set) var isBookOpen = false
+    /// Goes up each time the book opens, so it always opens on its first page.
+    private(set) var bookRevision = 0
+    /// The drawer's screen is sliding over the book it closed. Drawing the book until it is covered keeps
+    /// the chat from showing under the slide.
+    private var bookIsLeaving = false
     private(set) var rootRevision = 0
     /// The session a new-chat root created, once the server returns it. The root
     /// stays `.newChat` so its view (and any live stream) is never rebuilt.
@@ -82,6 +110,41 @@ struct ShellNavigationState: Equatable {
     /// True once the new-chat root has a first turn (typed or spoken on a call).
     private var newChatHasStarted = false
     private var deepLinkedSessionLoadID: String?
+
+    /// How the shell starts. A plain launch opens the book, or the drawer when the book is off here; after
+    /// a server switch it is the drawer. Anything already asked for is shown by its own route.
+    static func opening(isLaunch: Bool, somethingPending: Bool, opensOnBook: Bool) -> ShellNavigationState {
+        var state = ShellNavigationState()
+        guard !somethingPending else { return state }
+        if isLaunch, opensOnBook { state.openBook() } else { state.isDrawerOpen = true }
+        return state
+    }
+
+    /// Whether to draw the book over the chat root.
+    var showsBook: Bool { isBookOpen || bookIsLeaving }
+
+    /// He is on the menu or the book itself, not in a chat or a screen.
+    var isAtHome: Bool { path.isEmpty && pendingDrawerPush == nil && (isDrawerOpen || isBookOpen) }
+
+    /// Shows the book on its first page, over the chat, with nothing pushed and the drawer closed.
+    mutating func openBook() {
+        path = []
+        returnsToDrawer = false
+        pendingDrawerPush = nil
+        isDrawerOpen = false
+        isBookOpen = true
+        bookRevision += 1
+    }
+
+    /// Leaves the book for the chat under it.
+    mutating func closeBook() {
+        isBookOpen = false
+    }
+
+    /// A pushed screen now covers the root completely.
+    mutating func rootWasCovered() {
+        bookIsLeaving = false
+    }
 
     var selectedSessionID: String? {
         switch root {
@@ -156,15 +219,18 @@ struct ShellNavigationState: Equatable {
     /// The screen a drawer row asked for, waiting for the drawer to finish closing.
     private(set) var pendingDrawerPush: ShellPushDestination?
 
-    /// Something is over the chat (the drawer, a pushed screen, a screen about to push, or the
+    /// Something is over the chat (the book, the drawer, a pushed screen, a screen about to push, or the
     /// drawer about to return), so the chat must not raise the keyboard.
-    var coversChat: Bool { isDrawerOpen || !path.isEmpty || returnsToDrawer || pendingDrawerPush != nil }
+    var coversChat: Bool { isBookOpen || isDrawerOpen || !path.isEmpty || returnsToDrawer || pendingDrawerPush != nil }
 
-    /// A drawer row opening its screen.
+    /// A drawer row opening its screen. It closes the book: Back leads to the drawer.
     mutating func pushFromDrawer(_ destination: ShellPushDestination) {
         let wasAtRoot = path.isEmpty
         push(destination)
-        if wasAtRoot { returnsToDrawer = true }
+        guard wasAtRoot else { return }
+        returnsToDrawer = true
+        bookIsLeaving = isBookOpen
+        isBookOpen = false
     }
 
     /// A drawer row opening its screen, in two steps so only one surface moves at a time
@@ -253,11 +319,12 @@ struct ShellNavigationState: Equatable {
     }
 
     /// A removed (deleted or archived) current chat leaves the user on a fresh new
-    /// chat. The drawer stays as it was, since that is usually where the removal happened.
+    /// chat. The drawer and the book stay as they were: the removal usually happened in the drawer.
     mutating func remove(sessionID: String?) {
         guard let sessionID = Self.normalized(sessionID), sessionID == selectedSessionID else { return }
-        let wasDrawerOpen = isDrawerOpen
+        let wasDrawerOpen = isDrawerOpen, wasBookOpen = isBookOpen
         select(PendingNewChatRoute())
+        isBookOpen = wasBookOpen
         isDrawerOpen = wasDrawerOpen
     }
 
@@ -284,6 +351,7 @@ struct ShellNavigationState: Equatable {
         newChatHasStarted = false
         root = newRoot
         path = []
+        isBookOpen = false
         returnsToDrawer = false
         pendingDrawerPush = nil
         isDrawerOpen = false

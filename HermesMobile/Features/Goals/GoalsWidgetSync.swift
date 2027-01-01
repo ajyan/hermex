@@ -9,6 +9,7 @@ extension AtlasWidgetGoals {
         today = home.today
         streakDays = home.streak.days
         savedDay = Self.phoneDay(savedAt)
+        isHerPaused = home.isHerPaused ? true : nil
         items = home.goals
             .flatMap { goal in
                 goal.week.commitments
@@ -31,6 +32,12 @@ extension AtlasWidgetGoals {
             .prefix(Self.limit)
             .map { $0 }
     }
+}
+
+extension Notification.Name {
+    /// Goals came with what is about her paused. The object is the server's URL. Goals are read anyway, so this is how a
+    /// phone whose book is off hears of a pause made on another (`BookModel.goalsSaidHerPaused`).
+    static let goalsSaidHerPaused = Notification.Name("goalsSaidHerPaused")
 }
 
 /// Keeps the Goals widget's snapshot current and performs its check-ins in the app process.
@@ -100,6 +107,14 @@ enum GoalsWidgetSync {
         Task { await refresh(server: server, force: true) }
     }
 
+    /// The server began or stopped marking what is about her: what this phone kept of its goals is read again, for the
+    /// widget, the next screen and Siri.
+    static func herPauseChanged(server: URL) async {
+        ModuleHomeCache.shared.remove(GoalsHome.self, for: server)
+        await refresh(server: server, force: true)
+        HermexShortcuts.updateAppShortcutParameters()
+    }
+
     /// Takes a home the app already holds (the Deck's goal card after a check-in), for the
     /// active server only.
     static func update(
@@ -146,7 +161,8 @@ enum GoalsWidgetSync {
         let server = snapshot.server
         let client = makeClient(server)
         let request = GoalCheckInRequest.commitment(
-            slug: slug, date: snapshot.today, asOf: snapshot.today, id: commitment, status: done ? .done : .clear
+            slug: slug, date: snapshot.today, asOf: snapshot.today, id: commitment, status: done ? .done : .clear,
+            herPaused: snapshot.isHerPaused == true
         )
         do {
             _ = try await client.checkIn(request, clientID: UUID().uuidString)
@@ -171,6 +187,7 @@ enum GoalsWidgetSync {
 
     private static func save(_ home: GoalsHome, server: URL, store: AtlasWidgetGoalsStore) {
         store.save(replayed(AtlasWidgetGoals(server: server, home: home)))
+        if home.isHerPaused { NotificationCenter.default.post(name: .goalsSaidHerPaused, object: server) }
     }
 
     private static func replayed(_ goals: AtlasWidgetGoals) -> AtlasWidgetGoals {

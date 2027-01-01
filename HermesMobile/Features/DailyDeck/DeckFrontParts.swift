@@ -369,7 +369,7 @@ struct DeckTodaysOne: View {
                 .font(AppFont.subheadline(weight: .semibold))
                 .padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(card.options) { option in
+            ForEach(card.shownOptions(herPaused: viewModel.isHerPaused)) { option in
                 let front = DeckPalette.front(option.front)
                 let isPicked = picked == option.id
                 Button {
