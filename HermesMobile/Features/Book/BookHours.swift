@@ -186,8 +186,7 @@ struct BookDay: Equatable {
     /// The picture in one sentence for VoiceOver: the weather, the hour, and what is new in it.
     func picture(of scene: BookScene = .wide, at hour: Double, isTodayLit: Bool, hasTraces: Bool = false) -> String {
         let place = switch scene {
-        case .wide, .far: "the house and the tree"
-        case .tree: "the tree"
+        case .wide, .far, .tree: "the house and the tree"
         case .door: "the door and the path"
         case .yard: "the yard"
         }

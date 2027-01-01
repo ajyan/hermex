@@ -12,10 +12,17 @@ trap 'rm -rf "$work"' EXIT
 png="${1:-$work/png}"
 mkdir -p "$png" "$art"
 
-render() { # job
-    "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$work/profile" \
+render() { # job; each has its own Chrome profile, so that several can run at once
+    "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$work/profile-$1" \
         --dump-dom "file://$here/export.html?$1" 2>/dev/null |
         sed -n 's/.*<pre id="out">\([^<]*\)<\/pre>.*/\1/p'
+    rm -rf "$work/profile-$1"
+}
+
+picture() { # name
+    render "$1" | sed 's/^data:image\/png;base64,//' | base64 -D > "$png/$1.png"
+    sips -s format heic -s formatOptions "$quality" "$png/$1.png" --out "$art/$1.heic" >/dev/null
+    echo "$1"
 }
 
 # Set ONLY to a few names, such as "room-day room-night", to make just those.
@@ -30,11 +37,9 @@ for scene in wide far tree door yard; do
 done
 
 [ -z "${ONLY:-}" ] || read -ra names <<< "$ONLY"
-for name in "${names[@]}"; do
-    render "$name" | sed 's/^data:image\/png;base64,//' | base64 -D > "$png/$name.png"
-    sips -s format heic -s formatOptions "$quality" "$png/$name.png" --out "$art/$name.heic" >/dev/null
-    echo "$name"
-done
+export -f render picture
+export here art chrome quality work png
+printf '%s\n' "${names[@]}" | xargs -P "${JOBS:-4}" -I{} bash -euo pipefail -c 'picture "$1"' _ {}
 render spots > "$work/lanterns.json"
 if ! grep -q '"lanterns":\[\[' "$work/lanterns.json"; then
     echo "Chrome returned no light positions; lanterns.json was left as it was." >&2

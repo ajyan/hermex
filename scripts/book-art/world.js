@@ -4,8 +4,11 @@ const W=390,H=560,Q=3;
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),css=(a,o=1)=>`rgba(${a.map(v=>Math.max(0,Math.min(255,v))|0).join()},${o})`;
+const asHex=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),lerp=(a,b,t)=>a+(b-a)*t,sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const moonlit=a=>[a[0]*.36+10,a[1]*.34+8,a[2]*.54+24];
+// The ground by moonlight: its own brightness, in blue, so that green and brown grass don't turn to mud.
+const moonground=a=>{const l=a[0]*.3+a[1]*.59+a[2]*.11;return mix(moonlit(a),[l*.27+10,l*.36+14,l*.6+36],.72)};
 const ink=night=>(h,o=1)=>css(night?moonlit(hex(h)):hex(h),o);
 const lg=(c,x0,y0,x1,y1,st)=>{const g=c.createLinearGradient(x0,y0,x1,y1);st.forEach((s,i)=>g.addColorStop(i/(st.length-1),s));return g};
 const glow=(c,x,y,r,rgb,a=1)=>{const g=c.createRadialGradient(x,y,0,x,y,r);[.62,.22,.06,0].forEach((v,i)=>g.addColorStop(i/3,css(rgb,v*a)));c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)};
@@ -19,7 +22,7 @@ const LAND={
  spring:[['#E3EBC4','#BBD3A2','#9CC08E'],['#DDEBA6','#A9CF82','#7DB56C'],['#CDE490','#93C472','#74AC62']],
  summer:[['#D6E3AC','#A6C68C','#82AE7A'],['#CBDD88','#86B563','#5C9650'],['#B4D070','#6EA552','#4F8A48']],
  autumn:[['#F0DDB0','#D9B884','#BE9868'],['#F1D08A','#D2A35A','#AE7C44'],['#E7BE72','#C08C4A','#9C6C3C']],
- winter:[['#D9D3C6','#BDB5A4','#A19A8C'],['#CFC6B2','#AFA48E','#8E8470'],['#BDB29B','#9C917B','#857A66']]};
+ winter:[['#D5DADD','#B3B8BE','#9299B2'],['#CBCDBE','#A3A59A','#858999'],['#C2C2AE','#999A8D','#80839A']]};
 const LEAF={spring:['#CF7F9C','#F0AFC2','#FFE0E6'],summer:['#2F6B45','#4C9152','#8FC468'],autumn:['#93401E','#D4722A','#F4B044']};
 const PAPER={spring:'#F1F5E4',summer:'#EDF4DC',autumn:'#FBF0DD',winter:'#F6F2EE'};
 const FAR='M-20 352C40 318 96 330 150 340S270 322 320 312S390 322 420 316V640H-20Z',MID='M-20 418C40 384 120 366 200 368S340 384 420 404V640H-20Z',NEAR='M-20 476C60 446 130 462 210 470S340 458 420 474V640H-20Z';
@@ -29,19 +32,19 @@ const PATHWAY='M246 400C250 420 214 428 218 450S262 484 236 580';
 // and no roll crosses it (`k.whole`).
 const LEFT=['M-20 338C60 320 130 326 200 344S350 380 400 352H402V900H-20Z','M-20 396C70 374 170 382 250 408S350 446 400 418H402V900H-20Z','M-20 470C60 450 170 462 230 482S320 506 400 476H402V900H-20Z'];
 
-const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-6,172,1.72],door:[128,262,1.56],lights:[108,262,1.95]};
+const CAM={wide:[0,0,1],far:[-430,168.5,.46],yard:[0,0,1],tree:[-14,133,1.32],door:[128,262,1.56],lights:[108,262,1.95]};
 const cache=new Map();
 function land(se,cover,night,cam,lit){const key=[se,cover,night,cam,lit].join();if(cache.has(key))return cache.get(key);if(cache.size>26)cache.delete(cache.keys().next().value);
- const o=cv(W*Q,H*Q),c=o.getContext('2d'),[x,y,z]=CAM[cam],k={se,cover,night,C:ink(night)};c.scale(Q*z,Q*z);c.translate(-x,-y);c.lineCap=c.lineJoin='round';
+ const o=cv(W*Q,H*Q),c=o.getContext('2d'),[x,y,z]=CAM[cam],k={se,cover,night,C:ink(night),G:night&&!cover?(h,o=1)=>css(moonground(hex(h)),o):ink(night)};c.scale(Q*z,Q*z);c.translate(-x,-y);c.lineCap=c.lineJoin='round';
  if(cam==='far'){leftward(c,{...k,whole:q=>q[1]<=400});k.whole=q=>q[0]>=-20}
  const seen=k.path=cam!=='yard';hill(c,k,FAR,320,420,0);village(c,k);hill(c,k,MID,368,560,1);
  if(seen){c.save();c.clip(new Path2D(MID));pathway(c,k,399,480);c.restore()}
- meadow(c,k,1,408,466);tree(c,k);pine(c,k,304,398,58,5);pine(c,k,338,404,112,2);pine(c,k,368,414,78,3);if(seen)house(c,k,214,398,1.05,lit);
+ meadow(c,k,1,408,466);if(seen&&night)windowlight(c,k);tree(c,k);pine(c,k,304,398,58,5);pine(c,k,338,404,112,2);pine(c,k,368,414,78,3);if(seen)house(c,k,214,398,1.05,lit);
  const near=cam==='far'?NEAR.replace('V640','V900'):NEAR;hill(c,k,near,456,580,2);if(seen){c.save();c.clip(new Path2D(near));pathway(c,k,466,640);c.restore()}meadow(c,k,2,478,620);pine(c,k,14,496,96,7);if(cam==='far'){c.setTransform(Q,0,0,Q,0,0);foreground(c,k)}cache.set(key,o);return o}
 
 // Open land to the left of the tree, with pines across the hollow and no one's house.
 function leftward(c,k){c.save();c.translate(-420,0);hill(c,k,LEFT[0],320,420,0);for(const[x,y,h,s]of[[96,342,26,11],[112,344,34,12],[131,345,24,13],[262,372,20,14],[274,375,27,15]])pine(c,k,x,y,h,s);
- hill(c,k,LEFT[1],368,560,1);meadow(c,k,1,424,470);pine(c,k,40,404,74,16);pine(c,k,66,408,52,17);hill(c,k,LEFT[2],456,580,2);meadow(c,k,2,492,620);c.restore()}
+ hill(c,k,LEFT[1],368,560,1);meadow(c,k,1,424,470);pond(c,k,160,455,84,12);pine(c,k,40,404,74,16);pine(c,k,66,408,52,17);hill(c,k,LEFT[2],456,580,2);shrub(c,k,262,470,26,5);meadow(c,k,2,492,620);c.restore()}
 
 // The hour: how much daylight, how much of the low gold light.
 const SUN={winter:[7.3,16.6],spring:[6.3,19.5],summer:[5.5,20.4],autumn:[7,18.3]};
@@ -90,8 +93,8 @@ function footprints(c,s,dark){const t=new Path2D(PATHWAY);if(s.cover){const col=
 
 // Her room, at every age. The window looks out on the same tree, and the star stays on the sill.
 function room(c,w,h,s,age,item){const L=light(s.se,s.h),k=w/W;c.save();c.scale(k,k);c.lineCap=c.lineJoin='round';
- const paint=night=>{const o=cv(W*Q,H*Q),c=o.getContext('2d'),C=ink(night);c.scale(Q,Q);c.lineCap='round';const wl=[['#F6DDCB','#FBEEDF'],['#DCEBE6','#F2F5EA'],['#D3DAEC','#EDEBF4'],['#F0E4D6','#FAF3EA']][age];
-  c.fillStyle=lg(c,0,0,0,400,wl.map(x=>C(x)));c.fillRect(0,0,W,H);const q=rng(3);for(let i=0;i<80;i++){const x=(i%10)*42+((i/10|0)%2)*21,y=(i/10|0)*(age?50:52)+(age?14:34);if(age===0){line(c,`M${x-1.500} ${y+8}Q${x+1.500} ${y+1} ${x} ${y-6}`,.8,C('#B06E5A',.24));c.beginPath();leafAt(c,x+.1,y-8.500,6,-1.65);for(const[a,b,e]of[[3.600,-3.400,-.75],[-3,-2,-2.3],[4,2.600,-.6],[-2.900,3.800,-2.45]])leafAt(c,x+a,y+b,6,e);c.fillStyle=C('#B06E5A',.2);c.fill()}if(age===1)star(c,x,y,3,C('#5E9A8A',.16))}
+ const paint=night=>{const o=cv(W*Q,H*Q),c=o.getContext('2d'),C=ink(night);c.scale(Q,Q);c.lineCap='round';if(age===0){WALLS.paint(c,night);return o}const wl=[['#F6DDCB','#FBEEDF'],['#DCEBE6','#F2F5EA'],['#D3DAEC','#EDEBF4'],['#F0E4D6','#FAF3EA']][age];
+  c.fillStyle=lg(c,0,0,0,400,wl.map(x=>C(x)));c.fillRect(0,0,W,H);const q=rng(3);for(let i=0;i<80;i++){const x=(i%10)*42+((i/10|0)%2)*21,y=(i/10|0)*50+14;if(age===1)star(c,x,y,3,C('#5E9A8A',.16))}
   c.fillStyle=lg(c,0,396,0,560,[C('#D9AE84'),C('#F3E2CC')]);c.fillRect(0,396,W,170);for(let i=0;i<9;i++)line(c,`M${i*56-30} 396L${i*76-110} 560`,1,C('#8A5A38',.22));box(c,0,388,W,9,C('#FFFFFF'));
   c.clearRect(98,104,194,214);c.strokeStyle=C('#E2CDB6');c.lineWidth=14;c.strokeRect(98,104,194,214);c.strokeStyle=C('#FFF8EC');c.lineWidth=8;c.strokeRect(97,103,194,214);line(c,'M195 104V318M98 200H292',4.5,C('#FFF8EC'));box(c,80,322,230,12,C('#FFF8EC'),2);box(c,80,332,230,4,C('#D9BFA4'));
   const cu=[['#EDB99F','#F9DCC6'],['#8EC1B4','#CDE6DC'],['#8D94C4','#C9CDE8'],['#E0C4A6','#F5E6D4']][age];for(const f of[0,1]){c.save();if(f){c.translate(W,0);c.scale(-1,1)}c.beginPath();c.moveTo(-6,66);c.lineTo(104,66);c.bezierCurveTo(108,180,74,300,92,392);for(let q=92;q>-6;q-=14)c.quadraticCurveTo(q-7,396.500,q-14,392.500);c.lineTo(-6,66);c.closePath();c.save();c.shadowColor=C('#4A2A3A',.45);c.shadowBlur=9;c.shadowOffsetY=5;c.fillStyle=C(cu[0]);c.fill();c.restore();c.clip();c.fillStyle=lg(c,0,0,110,0,[C(cu[0]),C(cu[1]),C(cu[0])]);c.fillRect(-6,60,120,340);for(let i=0;i<8;i++)line(c,`M${i*14} 66Q${i*14+8} 230 ${i*13} 392`,5,i%2?C('#FFFFFF',.16):C('#4A2A3A',.12));c.fillStyle=lg(c,0,372,0,397,[C('#4A2A3A',0),C('#4A2A3A',.1)]);c.fillRect(-6,372,120,26);line(c,'M-6 387.500H100',.8,C('#4A2A3A',.2));c.restore()}line(c,'M-4 66H396',6,C('#9C6B4C'));

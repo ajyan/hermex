@@ -6,16 +6,17 @@ Draws the 64 pictures of the book and the light positions that go with them, and
 scripts/book-art/export.sh             # add a folder to also keep the lossless PNGs
 ```
 
-- `world.js` puts a scene together: cameras (`CAM`), seasons, colors, the room's walls and window. It leaves the room's furniture to `furniture.js` and the mobile over the crib to the app (`BookMobile.swift`), where it stirs. `Q` is the pixels per point.
-- `tree.js` draws the old tree. The main limbs are drawn by hand (`LIMBS`) and smaller branches grow from them without crossing. All of it becomes one body of wood, so forks blend; light, bark, limb snow, leaf masses (`CLUMPS`, with sky in the `GAPS`) and lantern spots (`hang`) follow from that body. Every season shares one tree; each leafy one has its own outline (`DIPS`) and its own gaps, never two alike on one level, which would look like eyes. Moving a limb, a gap or a dip moves lanterns that are already lit.
-- `ground.js` draws the hills with their rolls or drifts, the path, grass and flowers, the village and the pines. The app's footprints follow the path's middle (`PATH`, `BookTraces.swift`), so move both together.
+- `world.js` puts a scene together: cameras (`CAM`), seasons, colors, and how the ground looks by moonlight (`moonground`). It leaves her room to `walls.js` and `furniture.js`, and the mobile over the crib to the app (`BookMobile.swift`), where it stirs. `Q` is the pixels per point.
+- `tree.js` draws the old tree. The main limbs are drawn by hand (`LIMBS`) and smaller branches grow from them without crossing. All of it becomes one body of wood, so forks blend; light, bark, limb snow, leaf masses (`CLUMPS`, with sky in the `GAPS`) and lantern spots (`hang`: 60 for single days, then the ones for months) follow from that body. Every season shares one tree; each leafy one has its own outline (`DIPS`) and its own gaps, never two alike on one level, which would look like eyes. Moving a limb, a gap or a dip moves lanterns that are already lit.
+- `ground.js` draws the hills with their rolls or drifts, the path, grass, frost and flowers, the village, the pines, the light the windows throw on the grass, and what only `far` shows: a pond, a fence, a wall and shrubs. The app's footprints follow the path's middle (`PATH`, `BookTraces.swift`), so move both together.
 - `nature.js` has the shared drawing helpers and the house.
 - `solids.js` paints a solid the way everything in her room is painted: soft steps of three colors, a shadow side, the dark where things meet, and a shadow on the floor. The light is the window's by day and the lamp's by night.
+- `walls.js` paints her room around the furniture the same way: paper, window and sill, curtains, floor and rug.
 - `furniture.js` models the room's furniture as such solids: the crib, its bedding and cloth, the lamp, the bookcase and the box for older keepsakes. At night the lamp reaches less of what is far from it (`LAMP`). Nothing in the bed may look like someone lying there. It also says where a keepsake can stand (`PLACES`).
 - `keepsakes.js` models the six keepsakes, also as solids. Each is painted as it looks beside the lamp, and the app dims it by where it stands.
 - `export.html` asks them for one picture, or for the positions. `export.sh` runs it for each one and converts to HEIC.
 
-`ONLY="room-day keepsake-star-day" scripts/book-art/export.sh` makes just those, and the positions.
+`ONLY="room-day keepsake-star-day" scripts/book-art/export.sh` makes just those, and the positions. Four pictures are drawn at once; `JOBS=2` makes it two.
 
 ## Pictures
 

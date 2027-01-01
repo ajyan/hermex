@@ -81,23 +81,43 @@ final class BookArtTests: XCTestCase {
         ])
     }
 
+    /// A month's lantern is half as large again as a day's, so it needs more room about it.
+    func testTheFirstYearsMonthsHangClearOfEverything() {
+        let spots = BookArt.lanternSpots
+        for month in 60..<72 {
+            for other in 0..<72 where other != month {
+                XCTAssertGreaterThan(hypot(spots[month].x - spots[other].x, spots[month].y - spots[other].y), 9, "\(month) \(other)")
+            }
+        }
+    }
+
     func testLanternsKeepTheirPlaceInEveryScene() throws {
         XCTAssertGreaterThanOrEqual(BookArt.lanternSpots.count, 365)
         XCTAssertEqual(BookArt.treeLanternSpots.count, BookArt.lanternSpots.count)
         for (wide, tree) in zip(BookArt.lanternSpots, BookArt.treeLanternSpots) {
             XCTAssertTrue(CGRect(origin: .zero, size: BookArt.size).contains(wide))
-            // The tree scene is the same world from (-6, 172), 1.72 times closer.
-            XCTAssertEqual(tree.x, (wide.x + 6) * 1.72, accuracy: 0.05)
-            XCTAssertEqual(tree.y, (wide.y - 172) * 1.72, accuracy: 0.05)
+            // The tree scene is the same world from (-14, 133), 1.32 times closer.
+            XCTAssertEqual(tree.x, (wide.x + 14) * 1.32, accuracy: 0.05)
+            XCTAssertEqual(tree.y, (wide.y - 133) * 1.32, accuracy: 0.05)
         }
     }
 
     // MARK: How far back a page stands from the tree
 
     func testAPageWithRoomForTheTreeStandsClose() {
-        XCTAssertEqual(BookFraming(room: 560), BookFraming(scene: .tree, lift: 0))
+        XCTAssertEqual(BookFraming(room: 560), BookFraming(scene: .tree, lift: 44))
         XCTAssertEqual(BookFraming(room: BookFraming.closeRoom), BookFraming(scene: .tree, lift: 0), "exactly enough")
         XCTAssertEqual(BookFraming(room: BookFraming.closeRoom - 0.5).scene, .far, "a little less")
+    }
+
+    /// Its crown starts under the clock, and its foot and some ground are clear of the words.
+    func testTheCloseTreeIsWholeAndClearOfTheClock() {
+        let tree = BookArt.spots(in: .tree)
+        for room in stride(from: BookFraming.closeRoom, through: 560, by: 4) {
+            let lift = BookFraming(room: room).lift
+            XCTAssertGreaterThanOrEqual((175 - tree.origin.y) * tree.zoom + lift, 54, "\(room)")
+            XCTAssertLessThanOrEqual((412 - tree.origin.y) * tree.zoom + lift, room - 27, "\(room)")
+        }
     }
 
     /// The crown, the trunk and some ground under it, and the whole house.
