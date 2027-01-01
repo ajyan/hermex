@@ -39,7 +39,7 @@ A page of the book bends like paper under his finger, both ways, and is still wh
 
 Each page of the book then arrives in its own way (`BookEntrance`), from something in its picture, once a day and only after the turn has landed. It never holds up a tap or a word. A turn that begins meanwhile holds it where it is; if the page falls back, it goes on from there. Whenever a page lands, its air stirs once and settles in under two seconds (`BookArrival.stirsAir`), not on a hard morning. Under the opening page's dark it keeps its pace until the light is up (`airHolds`), so that he sees it settle. What else stirs on a landing, the fireflies and a storm's one flash, plays on `landed` and ends where it began (`BookLanding`). A turn holds that too, and it goes on if the page falls back.
 
-The book opens with its picture there, not fading in: the light coming up is its entrance. A later forecast, and a page outside the book, fade in on `panel`.
+The book opens with its picture there, not fading in: the light coming up is its entrance. An entrance starts once the page’s picture has been drawn and three frames in a row were on time (`BookFrames`), and `arrive`, `daylight` and `landed` count only the time that was shown (`HXSteady`), so a busy moment makes one longer, never makes it jump. A later forecast, and a page outside the book, fade in on `panel`.
 
 | Page | What plays, on `arrive` (the opening page's on `daylight`) |
 |---|---|

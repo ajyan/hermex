@@ -357,4 +357,15 @@ final class BookEntranceTests: XCTestCase {
         show(isUp: true)
         await fulfillment(of: [seen], timeout: 10)
     }
+
+    /// A page the app has no time to draw finds its entrance where it left it.
+    func testAStallDoesNotCarryAnEntranceAway() {
+        var clock = HXSteady.Clock()
+        for frame in 0...6 { clock.frame(at: Double(frame) / 60) }
+        XCTAssertEqual(clock.gone, 0.1, accuracy: 0.0001)
+        clock.frame(at: 0.9)
+        XCTAssertEqual(clock.gone, 0.1 + HXSteady.longestFrame, accuracy: 0.0001)
+        clock.frame(at: 0.9 + 1.0 / 60)
+        XCTAssertEqual(clock.gone, 0.1 + HXSteady.longestFrame + 1.0 / 60, accuracy: 0.0001)
+    }
 }

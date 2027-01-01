@@ -228,6 +228,8 @@ final class BookTouch {
     var palettes: [BookPageKind: BookPalette] = [:]
     /// How much of each page's entrance has been drawn.
     var shares: [BookPageKind: Double] = [:]
+    /// The pages whose picture has been drawn.
+    var drawn: Set<BookPageKind> = []
 }
 
 extension EnvironmentValues {

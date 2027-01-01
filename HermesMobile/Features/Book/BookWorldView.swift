@@ -27,6 +27,7 @@ struct BookWorldView: View {
     @Environment(\.bookArrival) private var arrival
     @Environment(\.bookOutlook) private var outlook
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.bookTouch) private var touch
     @State private var order = Order()
 
     /// Holding them here is what keeps them in memory.
@@ -150,7 +151,7 @@ struct BookWorldView: View {
         BookStillView(
             part: part, scene: scene, lift: lift, land: land, light: light, air: air, lanterns: lanterns, isTodayLit: isTodayLit,
             hasTraces: hasTraces, day: pictures.day, night: pictures.night,
-            entrance: entrance, share: share
+            entrance: entrance, share: share, drew: { [touch, page = arrival.page] in if let page { touch?.drawn.insert(page) } }
         )
         .equatable()
     }
@@ -186,6 +187,8 @@ private struct BookStillView: View, Equatable {
     let entrance: BookEntrance
     /// How much of the entrance has been.
     let share: Double
+    /// Told each time it has been drawn. It is not compared.
+    let drew: () -> Void
 
     static func == (a: Self, b: Self) -> Bool {
         a.part == b.part && a.scene == b.scene && a.lift == b.lift && a.land == b.land && a.light == b.light && a.air == b.air
@@ -197,7 +200,9 @@ private struct BookStillView: View, Equatable {
         Canvas(opaque: part == .ground) { context, size in
             let (page, world) = context.look(at: scene, lift: lift, width: size.width)
             switch part {
-            case .ground: drawGround(in: context, page, world)
+            case .ground:
+                drawGround(in: context, page, world)
+                drew()
             case .marks: drawMarks(in: context, page, world)
             }
         }

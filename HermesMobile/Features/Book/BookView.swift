@@ -224,8 +224,11 @@ struct BookView: View {
     }
 
     private func arrive(_ page: BookPageKind?) async {
-        // Without its picture nothing has been seen to arrive. Coming back to the app tries again.
-        guard let page, await !first(of: page, look).isEmpty else { return }
+        guard let page else { return }
+        // It waits until the page is drawn and the work of opening is over. Without its picture nothing has been seen to
+        // arrive, SwiftUI drops an animation that begins with what it moves, and a page the app has no time to draw would
+        // jump through it.
+        guard await BookFrames.areSteady(once: { turner.touch.drawn.contains(page) }) else { return }
         guard (try? await Task.sleep(for: .seconds(arrival(on: page).settle))) != nil else { return }
         model.entered(page)
     }
@@ -246,19 +249,13 @@ struct BookView: View {
         return [index, index + 1, index - 1].filter(kinds.indices.contains).map { kinds[$0] }
     }
 
-    /// What a page shows at this hour. Less of it, or none, when it can't be had or the task is over.
-    private func first(of page: BookPageKind, _ look: BookLook) async -> [AnyObject] {
-        var held: [AnyObject] = []
-        for scene in page.scenes where !Task.isCancelled { held += await look.pictures(of: scene) }
-        return held
-    }
-
     /// This page as it is now, then all of it and of the pages beside it, for the hours he may look at. It stops where the
     /// land turns out to be another, which a new task then gets.
     private func holdPictures(_ pages: [BookPageKind]) async {
         guard turner.pager.turn == nil, let page = pages.first else { return }
         let look = look
-        var held = await first(of: page, look)
+        var held: [AnyObject] = []
+        for scene in page.scenes where !Task.isCancelled { held += await look.pictures(of: scene) }
         for scene in pages.flatMap(\.scenes) where !Task.isCancelled {
             if let pictures = await BookArt.pictures(scene, look.land) { held.append(pictures) }
             if look.isDusted, !Task.isCancelled, let snow = await BookArt.dusting(on: scene) { held.append(snow) }
@@ -274,6 +271,44 @@ struct BookView: View {
         guard !Task.isCancelled else { return }
         pictures = held
         start.pictures = []
+    }
+}
+
+/// Watches the screen's frames for a moment when the app keeps up with them.
+@MainActor
+private final class BookFrames {
+    private var link: CADisplayLink?
+    private var next: CheckedContinuation<CFTimeInterval, Never>?
+
+    /// True after three frames in a row on time, counted from when `isReady`. It waits two seconds more for them at
+    /// most, and ten for `isReady`. False without it, or when the task is cancelled.
+    static func areSteady(once isReady: () -> Bool) async -> Bool {
+        let frames = BookFrames()
+        var steady = 0, last = await frames.time()
+        let start = last
+        var ready: CFTimeInterval?
+        while !Task.isCancelled, steady < 3, last - (ready ?? last) < 2, ready != nil || last - start < 10 {
+            let now = await frames.time()
+            if ready == nil, isReady() { ready = now }
+            steady = ready != nil && now - last < 0.04 ? steady + 1 : 0
+            last = now
+        }
+        return ready != nil && !Task.isCancelled
+    }
+
+    private func time() async -> CFTimeInterval {
+        await withCheckedContinuation { continuation in
+            next = continuation
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        link.invalidate()
+        next?.resume(returning: link.timestamp)
+        next = nil
     }
 }
 
