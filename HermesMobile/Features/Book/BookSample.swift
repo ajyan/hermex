@@ -15,6 +15,8 @@ struct BookSample {
     let startingHour: Double?
     /// How many pages to turn once the book is open (`--book-turn`), as a finger would. Below zero turns back.
     let turns: Int
+    /// How often to do so, there and back by turns (`--book-rounds`).
+    let rounds: Int
     /// Holds the first of those turns on its way (`--book-hold`), 0 to 1.
     let heldTurn: Double?
     /// Holds each page's entrance at a share of its time (`--book-entrance`), 0 to 1.
@@ -50,6 +52,7 @@ struct BookSample {
         time = { now }
         startingHour = value("--book-hour").flatMap(Double.init)
         turns = value("--book-turn").flatMap(Int.init) ?? 0
+        rounds = max(1, value("--book-rounds").flatMap(Int.init) ?? 1)
         heldTurn = value("--book-hold").flatMap(Double.init)
         entrance = value("--book-entrance").flatMap(Double.init)
         page = value("--book-page").flatMap(BookPageKind.init).flatMap {
@@ -206,9 +209,10 @@ struct BookSample {
     static func play(model: BookModel, turner: BookTurner) async {
         await speak(into: model)
         guard let launch, launch.turns != 0 else { return }
-        for _ in 0..<abs(launch.turns) {
+        let count = abs(launch.turns)
+        for turn in 0..<count * launch.rounds {
             guard (try? await Task.sleep(for: .seconds(launch.heldTurn == nil ? 3 : 2))) != nil else { return }
-            let step = launch.turns.signum()
+            let step = (turn / count).isMultiple(of: 2) ? launch.turns.signum() : -launch.turns.signum()
             guard let progress = launch.heldTurn else {
                 turner.turn(step)
                 continue

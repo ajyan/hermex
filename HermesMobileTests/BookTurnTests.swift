@@ -455,6 +455,29 @@ final class BookTurnTests: XCTestCase {
         XCTAssertEqual(pager.shown, -1, "nothing draws at rest")
     }
 
+    /// An animation that starts in the pass that first draws a turn is sometimes dropped, and the page would jump.
+    func testATurnIsOnScreenBeforeItMoves() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for reduceMotion in [false, true] {
+            let window = UIWindow(windowScene: scene), turner = turner(on: .question, reduceMotion: reduceMotion), pager = turner.pager
+            window.rootViewController = UIHostingController(rootView: BookTurnLayer(pager: pager))
+            window.isHidden = false
+            defer { window.isHidden = true }
+            window.layoutIfNeeded()
+            turner.turn(1)
+            XCTAssertEqual(pager.turn?.to, .us)
+            XCTAssertEqual(pager.progress, 0, "it lies there as it began")
+            XCTAssertTrue(pager.isSettling, "and is on its way: a touch may take hold of it")
+            let moves = expectation(description: "moves")
+            withObservationTracking { _ = pager.progress } onChange: { moves.fulfill() }
+            await fulfillment(of: [moves], timeout: 10)
+            await Task.yield()
+            XCTAssertEqual(pager.current, .question, "it takes its time")
+            turner.finishNow()
+            XCTAssertEqual(pager.current, .us)
+        }
+    }
+
     private static func leaves(in view: UIView) -> [BookLeafView] {
         (view as? BookLeafView).map { [$0] } ?? view.subviews.flatMap(leaves)
     }

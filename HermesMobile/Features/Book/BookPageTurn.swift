@@ -55,9 +55,16 @@ struct BookTurnLayer: View {
     let pager: BookPager
 
     var body: some View {
-        BookTurningLeaf(turn: pager.turn, progress: pager.progress) { pager.shown = $0 }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        ZStack {
+            // Always there, unlike the leaf: a view that is empty never appears.
+            Color.clear
+                .onAppear { pager.isOnScreen = true }
+                .onDisappear { pager.isOnScreen = false }
+                .onChange(of: pager.turnCount) { pager.turnIsDrawn() }
+            BookTurningLeaf(turn: pager.turn, progress: pager.progress) { pager.drew($0) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
