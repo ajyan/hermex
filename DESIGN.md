@@ -32,7 +32,12 @@ Every page is a picture above and words below, on one 390 by 800 pt layout that 
 | Close | The whole house and tree | Today's lantern, and a place for a quick line |
 | One line a day | The whole house and tree | One large microphone |
 
-- The main action is one full-width capsule, 50 pt, at the foot of every page. Quieter choices are plain text beside or under it.
+- **One foot.** Every page ends in the same full-width 50 pt capsule in the same place, with one row under it for quiet choices, kept when there are none. Never two capsules, and never a loose link to turn the page.
+- While a page waits for his words, the capsule is **Turn the page** in the quiet style: the field's color, its words in the main action's color. Once there are words, the same place holds **Done** in the main style.
+- Words start a short, steady distance under the picture and the foot stays put. Room that short words leave is between them and the foot, never between them and the picture.
+- The microphone says nothing while it waits. What it is doing stands centered under it, in room that is always kept.
+- A question over three lines is set at 20 pt instead of 22.
+- The clock and battery are dark or light by the sky, or the wallpaper, behind them (`BookClockInk`), on every page and while the hours are dragged.
 - Once he has answered, the field becomes his words in serif. The question leaves; the words stay.
 - A page that needs scrolling scrolls its words, never the picture.
 - Where the words would cover the close tree's crown or trunk, the question page stands further back, so crown, trunk, ground and house are above them, and the meadow or snow runs on down to the words. It chooses once, by the longest question it may ask, and the picture stays that size through the page. At the largest text sizes the date and the words still cover part of it.
@@ -65,7 +70,7 @@ Sizes are the default setting's; every one is Dynamic Type through `AppFont`.
 ### Weather and light
 
 - The season sets the land and the tree, the forecast sets the air, and the hour sets the light.
-- The hours run along the foot of the picture, right under the sun's path, with the weather and temperature of each. Sliding them, tapping one or dragging the sun all move the same clock. Let go and it drifts back to now.
+- The hours run evenly between the text margins, with the weather and temperature of each. Only the light tile behind them follows the sun. Sliding them, tapping one or dragging the sun all move the same clock. Let go and it drifts back to now.
 - The line of words says what to do about the weather, not only what it is: "Snow from 3 PM. Wear your boots."
 
 ### Its colors
@@ -75,6 +80,7 @@ A page is **night** or **day** by the light in its picture, not by the phone's a
 | Token | Night | Day |
 |---|---|---|
 | Ground | `#1C1F45` | The season's paper: winter `#F6F2EE`, spring `#F1F5E4`, summer `#EDF4DC`, autumn `#FBF0DD` |
+| Ground under her room | `#1C1F45` | `#FBEFE2`, in every season |
 | Text | `#FBEFE2` | `#26304A` |
 | Quiet text | `#CDC4DE` | `#4F5870` |
 | Question | `#FFD9A0` | `#7A3520` |
@@ -82,7 +88,7 @@ A page is **night** or **day** by the light in its picture, not by the phone's a
 | Field | `#2C3060` | `#FFFFFF` |
 | Weather marks: cloud, sun, drop | `#B9B4DA`, `#FFD27A`, `#A9D0FF` | `#7682A0`, `#B86A0A`, `#2F74B8` |
 
-All text clears 4.5:1 on its ground in every season, weather and hour, and the weather marks 3:1 (`BookPaletteTests`). Labels over a picture are white on a dark pill (`#161838` at 78%, `.bookPill()`). The tokens are `BookPalette`; a page sets `\.bookPalette`, which gives `HXButtonStyle`'s primary the main action's color. The book uses no papers and no Nous blue; the main action's color is its only tint.
+All text clears 4.5:1 on its ground in every season, weather and hour, and the weather marks 3:1 (`BookPaletteTests`). Labels over a picture are white on a dark pill (`#161838` at 78%, `.bookPill()`). The tokens are `BookPalette`; a page sets `\.bookPalette`, which gives `HXButtonStyle`'s primary the main action's color and its secondary the field's. The book uses no papers and no Nous blue; the main action's color is its only tint.
 
 ### How it moves
 
