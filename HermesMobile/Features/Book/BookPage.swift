@@ -34,6 +34,8 @@ struct BookPageLayout<Picture: View, Top: View, Words: View, Main: View, Choices
     var keepsFoot = false
     /// How much of the picture's foot fades into the ground, in the picture's points.
     var pictureFade: CGFloat = 160
+    /// The most the ground fades in over the picture above the words. Less where something stands right over them.
+    var wordsFade = BookPagePlan.wordsFade.upperBound
     /// There is no foot: the words fill all there is under the picture, and scroll there.
     var wordsFillPage = false
     /// Each part takes the page's points for one of the picture's.
@@ -64,7 +66,7 @@ struct BookPageLayout<Picture: View, Top: View, Words: View, Main: View, Choices
                 BookPageStack(
                     // A phone with no home bar still has a margin there.
                     above: proxy.safeAreaInsets.top, below: max(proxy.safeAreaInsets.bottom, HXSpace.lg),
-                    pictureFoot: BookArt.size.height * scale, wordsFillPage: wordsFillPage
+                    pictureFoot: BookArt.size.height * scale, mostFade: wordsFade, wordsFillPage: wordsFillPage
                 ) {
                     fade
                     palette.ground.color()
@@ -167,18 +169,18 @@ struct BookPagePlan: Equatable {
     ///   - labels: where the labels over the picture end.
     ///   - natural: how tall the words are, no more than `room`.
     ///   - foot: the foot's height, with the margin under it.
-    init(height: CGFloat, labels: CGFloat, pictureFoot: CGFloat, natural: CGFloat, foot: CGFloat, wordsFillPage: Bool = false) {
+    init(height: CGFloat, labels: CGFloat, pictureFoot: CGFloat, natural: CGFloat, foot: CGFloat, mostFade: CGFloat = wordsFade.upperBound, wordsFillPage: Bool = false) {
         let end = height - foot
         self.foot = end
         let start = min(pictureFoot, max(0, end - (wordsFillPage ? Self.leastWords : natural)))
         words = start...max(start, wordsFillPage ? end : min(end, start + natural))
-        fade = min(Self.wordsFade.upperBound, max(Self.wordsFade.lowerBound, start - labels))
+        fade = min(mostFade, max(Self.wordsFade.lowerBound, start - labels))
     }
 }
 
 /// Places a page's fade, ground, labels, words and foot by `BookPagePlan`.
 private struct BookPageStack: Layout {
-    let above, below, pictureFoot: CGFloat
+    let above, below, pictureFoot, mostFade: CGFloat
     let wordsFillPage: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -192,7 +194,8 @@ private struct BookPageStack: Layout {
         let room = BookPagePlan.room(height: bounds.height, labels: labels, foot: foot)
         let natural = min(room, subviews[3].sizeThatFits(ProposedViewSize(width: bounds.width, height: room)).height)
         let plan = BookPagePlan(
-            height: bounds.height, labels: labels, pictureFoot: pictureFoot, natural: natural, foot: foot, wordsFillPage: wordsFillPage
+            height: bounds.height, labels: labels, pictureFoot: pictureFoot, natural: natural, foot: foot,
+            mostFade: mostFade, wordsFillPage: wordsFillPage
         )
         func place(_ index: Int, from y: CGFloat, height: CGFloat?) {
             subviews[index].place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), proposal: ProposedViewSize(width: bounds.width, height: height))

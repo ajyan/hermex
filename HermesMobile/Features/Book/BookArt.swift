@@ -39,9 +39,9 @@ struct BookFraming: Equatable {
     /// How far down the page the land stands. The sky stays.
     var lift: CGFloat
 
-    /// The least room for the close tree: all of it, from a crown that starts under the clock to its foot at 368, and some
+    /// The least room for the close tree: all of it, from a crown that starts under the clock to its foot at 348, and some
     /// ground above the words.
-    static let closeRoom: CGFloat = 396
+    static let closeRoom: CGFloat = 376
 
     init(scene: BookScene, lift: CGFloat) { (self.scene, self.lift) = (scene, lift) }
 

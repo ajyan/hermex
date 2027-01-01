@@ -125,9 +125,9 @@ final class BookArtTests: XCTestCase {
         XCTAssertEqual(BookArt.treeLanternSpots.count, BookArt.lanternSpots.count)
         for (wide, tree) in zip(BookArt.lanternSpots, BookArt.treeLanternSpots) {
             XCTAssertTrue(CGRect(origin: .zero, size: BookArt.size).contains(wide))
-            // The tree scene is the same world from (-14, 133), 1.32 times closer.
-            XCTAssertEqual(tree.x, (wide.x + 14) * 1.32, accuracy: 0.05)
-            XCTAssertEqual(tree.y, (wide.y - 133) * 1.32, accuracy: 0.05)
+            // The tree scene is the same world from (-21, 131), 1.24 times closer.
+            XCTAssertEqual(tree.x, (wide.x + 21) * 1.24, accuracy: 0.05)
+            XCTAssertEqual(tree.y, (wide.y - 131) * 1.24, accuracy: 0.05)
         }
     }
 
@@ -147,6 +147,15 @@ final class BookArtTests: XCTestCase {
             XCTAssertGreaterThanOrEqual((175 - tree.origin.y) * tree.zoom + lift, 54, "\(room)")
             XCTAssertLessThanOrEqual((412 - tree.origin.y) * tree.zoom + lift, room - 27, "\(room)")
         }
+    }
+
+    /// An ordinary question page, two lines of his and two of the question, on an iPhone 15 Pro (393 x 852).
+    func testTheOrdinaryQuestionShowsTheWholeCloseTree() {
+        let asking = 139.0, scale = 393 / BookArt.size.width, room = (852 - BookTreePicture.underQuestion - asking) / scale
+        let framing = BookFraming(room: room), tree = BookArt.spots(in: .tree)
+        XCTAssertEqual(framing.scene, .tree)
+        let foot = (412 - tree.origin.y) * tree.zoom + framing.lift
+        XCTAssertLessThanOrEqual(foot, room - BookQuestionPage.wordsFade * 0.7, "the fade over the words hardly reaches it")
     }
 
     /// The crown, the trunk and some ground under it, and the whole house.

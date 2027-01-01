@@ -62,6 +62,7 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
     let keepsFoot: Bool
     let top: BookPageTop
     let pictureFade: CGFloat
+    let wordsFade: CGFloat
     let wordsFillPage: Bool
     let openMenu: () -> Void
     /// He tapped the picture. A finger that moves turns the page or stirs the air instead.
@@ -81,12 +82,13 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
 
     init(
         weather: BookWeatherModel, showsTemperature: Bool, keepsFoot: Bool = false,
-        top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFillPage: Bool = false,
+        top: BookPageTop = BookPageTop(), pictureFade: CGFloat = 160, wordsFade: CGFloat = BookPagePlan.wordsFade.upperBound, wordsFillPage: Bool = false,
         time: @escaping () -> Date, openMenu: @escaping () -> Void, tapPicture: (() -> Void)? = nil,
         @ViewBuilder picture: @escaping (BookMoment, Bool) -> Picture, @ViewBuilder words: @escaping (BookMoment) -> Words,
         @ViewBuilder main: @escaping (BookMoment) -> Main, @ViewBuilder choices: @escaping (BookMoment) -> Choices
     ) {
         self.weather = weather
+        self.wordsFade = wordsFade
         (self.showsTemperature, self.keepsFoot, self.top, self.pictureFade) = (showsTemperature, keepsFoot, top, pictureFade)
         (self.openMenu, self.picture, self.words, self.wordsFillPage) = (openMenu, picture, words, wordsFillPage)
         (self.main, self.choices) = (main, choices)
@@ -104,7 +106,7 @@ struct BookNowPage<Picture: View, Words: View, Main: View, Choices: View>: View 
         let palette = BookPalette(light: light, land: dayWords.land, isIndoors: top.isIndoors)
         let air = day.air(at: day.nowHour)
         let moment = BookMoment(day: day, words: dayWords, palette: palette, light: light, air: air)
-        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFillPage: wordsFillPage) { _ in
+        BookPageLayout(palette: palette, hasField: true, keepsFoot: keepsFoot, pictureFade: pictureFade, wordsFade: wordsFade, wordsFillPage: wordsFillPage) { _ in
             picture(moment, isTouched)
             .contentShape(Rectangle())
             .gesture(

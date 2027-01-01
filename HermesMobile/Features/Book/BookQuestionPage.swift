@@ -14,8 +14,13 @@ struct BookQuestionPage: View {
     @State private var heldAskings: [BookModel.Asking]?
     @State private var pens = BookPens()
 
+    /// The tree's foot stands right above the words, so the ground fades in over less of it.
+    static let wordsFade: CGFloat = 36
+
     var body: some View {
-        BookNowPage(weather: weather, showsTemperature: false, keepsFoot: keepsFoot, time: time, openMenu: openMenu) { moment, isStirring in
+        BookNowPage(
+            weather: weather, showsTemperature: false, keepsFoot: keepsFoot, wordsFade: Self.wordsFade, time: time, openMenu: openMenu
+        ) { moment, isStirring in
             BookTreePicture(
                 askings: heldAskings ?? model.askings, moment: moment, lanterns: model.lanternsHung, isTodayLit: model.hangsTodaysLantern, isStirring: isStirring
             )
