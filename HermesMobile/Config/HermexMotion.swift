@@ -5,7 +5,8 @@ import SwiftUI
 /// change, crossfades instead. Do not substitute a shorter ease.
 enum HXMotion {
     /// What a panel does under Reduce Motion, and what the deck does instead of flying a card.
-    static let crossfade: Animation = .easeInOut(duration: 0.2)
+    static let crossfade: Animation = .easeInOut(duration: crossfadeDuration)
+    static let crossfadeDuration = 0.2
     /// Rows in a list arriving one after another.
     static let rowStagger = 0.08
     /// Dots in a calendar or strip filling one after another.
@@ -65,6 +66,10 @@ enum HXMotion {
     static func card(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.15)
     }
+
+    /// Under Reduce Motion, content that has to change its place: it fades out where it was (`hxFadesBetweenPlaces`), is
+    /// moved by this while it can't be seen, and fades in where it is now.
+    static let changePlaces = Animation(HXStep(at: crossfadeDuration))
 
     // MARK: Reveals
 
@@ -194,5 +199,26 @@ private struct HXLoadSwap: ViewModifier {
 
     func body(content: Content) -> some View {
         content.animation(HXMotion.swap(reduceMotion: reduceMotion), value: phase)
+    }
+}
+
+/// Holds everything where it was until `at`, and then has it where it belongs.
+struct HXStep: CustomAnimation {
+    let at: TimeInterval
+
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        time < at ? .zero : nil
+    }
+}
+
+extension View {
+    /// Under Reduce Motion, fades out and in again as `value` changes, around `HXMotion.changePlaces`.
+    func hxFadesBetweenPlaces<Value: Equatable>(reduceMotion: Bool, value: Value) -> some View {
+        keyframeAnimator(initialValue: 1.0, trigger: reduceMotion ? value : nil) { content, opacity in
+            content.opacity(opacity)
+        } keyframes: { _ in
+            CubicKeyframe(0, duration: HXMotion.crossfadeDuration)
+            CubicKeyframe(1, duration: HXMotion.crossfadeDuration)
+        }
     }
 }

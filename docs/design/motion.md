@@ -49,6 +49,8 @@ Each page of the book then arrives in its own way (`BookEntrance`), from somethi
 
 On a hard morning only the opening page's light comes up, without the weather; on every other page all is simply there. Under Reduce Motion the entrance is already finished.
 
+When the question's page changes (his answer makes room for the follow-up, a gentler question comes), what goes is gone before what comes shows, and his words slide up on `swap`. Under Reduce Motion the words fade out where they were and in where they are now: `HXMotion.changePlaces` moves them in between, while `hxFadesBetweenPlaces` has them out of sight.
+
 `clarificationToggle` (easeOut 0.22 s, the keyboard's clock) and the transcript's row transitions stay chat-only.
 
 **Reduce Motion.** Every curve takes `reduceMotion` and returns `nil`, so the change snaps, never a shorter ease. The one exception is `panel`, which returns `HXMotion.crossfade` (easeInOut 0.2 s), because a surface appearing must still read as a change. The deck uses the same crossfade to turn a page instead of flying a card, and its fan opens and closes without moving. No light plays (§ Light): a wake, a spark and the swipe's gathering light are skipped, and what they would have lit is simply there. Movement transitions (`bottomOverlayTransition`, `disclosureTransition`) become a plain fade, and `replaceTransition` (one piece of content replacing another in place: a card's front and back, a question and its answer) is a blur crossfade that becomes a plain fade.

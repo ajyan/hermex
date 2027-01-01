@@ -34,17 +34,20 @@ struct BookQuestionPage: View {
                     BookNoteUntilBegun(draft: draft, saving: model.saving, palette: palette)
                 }
             }
+            .hxFadesBetweenPlaces(reduceMotion: reduceMotion, value: showing)
         } main: { _ in
             let draft = model.questionDraft
             BookWritingMain(pen: draft.map(pens.pen), turn: turn) {
                 if let draft { Task { await model.finish(draft) } }
             }
+            // It stays where it is, so it only changes its colors.
+            .animation(HXMotion.panel(reduceMotion: reduceMotion), value: showing)
         } choices: { moment in
             BookQuestionChoices(model: model, pens: pens, palette: moment.palette, talk: talk)
         }
         // The whole page moves as one: his answer makes room for the question after it, and a gentler question, which the
         // Mac may serve after a line about something hard, takes the place of the day's.
-        .animation(HXMotion.swap(reduceMotion: reduceMotion), value: Showing(stage: model.questionStage, question: model.card(on: .question)?.question))
+        .animation(HXMotion.swap(reduceMotion: reduceMotion) ?? HXMotion.changePlaces, value: showing)
         // From here on the picture keeps its size, whatever the Mac serves or he answers.
         .onChange(of: arrival.isUp, initial: true) { _, isUp in heldAskings = isUp ? model.askings : nil }
         .onChange(of: model.date) { heldAskings = model.askings }
@@ -59,6 +62,8 @@ struct BookQuestionPage: View {
         let stage: BookModel.QuestionStage
         let question: String?
     }
+
+    private var showing: Showing { Showing(stage: model.questionStage, question: model.card(on: .question)?.question) }
 
     /// A long question opens at its first line. Once he has begun, what is under his thumb stays there.
     private var keepsFoot: Bool { model.questionStage != .asking || model.questionDraft?.hasBegun == true }
@@ -130,12 +135,13 @@ struct BookQuestionPage: View {
 }
 
 private extension AnyTransition {
-    /// What goes is gone before what comes shows, so that one never passes over the other. Under Reduce Motion they crossfade.
+    /// What goes is gone before what comes shows, so that one never passes over the other.
     static func bookInTurn(reduceMotion: Bool) -> AnyTransition {
-        guard !reduceMotion else { return .opacity.animation(HXMotion.panel(reduceMotion: true)) }
-        return .asymmetric(
-            insertion: .opacity.animation(HXMotion.reveal(reduceMotion: false, delay: 0.16)),
-            removal: .opacity.animation(HXMotion.quickState(reduceMotion: false))
+        .asymmetric(
+            insertion: .opacity.animation(
+                reduceMotion ? HXMotion.crossfade.delay(HXMotion.crossfadeDuration) : HXMotion.reveal(reduceMotion: false, delay: 0.16)
+            ),
+            removal: .opacity.animation(HXMotion.quickState(reduceMotion: reduceMotion) ?? HXMotion.crossfade)
         )
     }
 }
