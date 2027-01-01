@@ -69,23 +69,19 @@ struct BookRoomView: View {
 /// has no room.
 struct BookRoomLink: View {
     private let server: URL
-    /// Made as he opens the room.
-    @State private var weather: BookWeatherModel?
+    /// The sky over the open room, made as he opens it.
+    @State private var opened: BookWeatherModel?
     @Environment(BookModel.self) private var book: BookModel?
-    @State private var isOpen = false
 
     init(server: URL) { self.server = server }
 
     var body: some View {
         if let book, book.hasRoom {
-            Button {
-                weather = weather ?? BookWeatherModel(server: server)
-                isOpen = true
-            } label: {
+            Button { opened = BookWeatherModel(server: server) } label: {
                 Label { Text(verbatim: "Her room") } icon: { Image(systemName: "door.left.hand.open") }
             }
             .buttonStyle(.hxSecondary)
-            .fullScreenCover(isPresented: $isOpen) { if let weather { BookRoomView(model: book, weather: weather) } }
+            .fullScreenCover(item: $opened) { BookRoomView(model: book, weather: $0) }
         }
     }
 }

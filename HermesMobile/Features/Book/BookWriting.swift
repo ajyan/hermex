@@ -209,6 +209,8 @@ struct BookMicrophone: View {
         .padding(.bottom, HXSpace.md)
         .tint(palette.question.color())
         .environment(\.dictationServer, pen.server(macServer))
+        // Another draft is another recording: the last one stops as its button goes.
+        .id(ObjectIdentifier(pen))
     }
 
     /// What the microphone is doing, or the way back to the words as he said them. Nothing while it waits for him: its own

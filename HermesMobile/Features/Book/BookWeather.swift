@@ -233,7 +233,7 @@ struct WeatherKitForecaster: BookForecasting {
 
 /// The weather for one server's book. The last forecast is kept, so the page has weather without a connection.
 @MainActor @Observable
-final class BookWeatherModel {
+final class BookWeatherModel: Identifiable {
     enum State: Equatable {
         case none
         case live(BookForecast)
