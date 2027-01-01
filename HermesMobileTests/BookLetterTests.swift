@@ -392,6 +392,28 @@ final class BookLetterTests: XCTestCase {
         XCTAssertTrue(BookRoom(letters: letters(1), places: ["2029-11-01": 40]).placed.allSatisfy { $0.place < 8 })
     }
 
+    /// Places side by side never hold the same thing in the same color, whatever the letters are about.
+    func testTwinsSideBySideAreOfDifferentColors() {
+        for (place, near) in BookRoom.beside.enumerated() {
+            for other in near {
+                XCTAssertNotEqual(BookRoom.second.contains(place), BookRoom.second.contains(other), "\(place) \(other)")
+                XCTAssertTrue(BookRoom.beside[other].contains(place))
+            }
+        }
+    }
+
+    func testTwinsStandApartWhereThereIsRoom() {
+        func kept(_ day: Int, _ topic: String) -> BookToday.Kept {
+            try! JSONDecoder().decode(BookToday.Kept.self, from: Data(#"{"date": "2029-11-0\#(day)", "topic": "\#(topic)"}"#.utf8))
+        }
+        let letters = [kept(4, "advice"), kept(3, "advice"), kept(2, "mom"), kept(1, "advice")]
+        let room = BookRoom(letters: letters, places: [:])
+        let stars = room.placed.filter { $0.letter.topic == "advice" }.map(\.place)
+        for star in stars { XCTAssertTrue(Set(BookRoom.beside[star]).isDisjoint(with: stars), "\(stars)") }
+        let next = BookRoom(letters: [kept(5, "advice")] + letters, places: room.places)
+        for placed in room.placed { XCTAssertEqual(next.places[placed.id], placed.place, "nothing that stands there moves") }
+    }
+
     func testPlacesAreKeptAcrossARelaunch() async {
         server.book.room = letters(8)
         let first = await launch().room.places

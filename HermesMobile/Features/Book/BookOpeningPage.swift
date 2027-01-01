@@ -165,7 +165,7 @@ private struct BookOpeningScene: View, Animatable {
 
     private func drag(_ value: DragGesture.Value, _ scale: CGFloat) {
         guard let hold else {
-            let sun = BookLight.sunPosition(hourFraction: hour)
+            let sun = day.light(at: hour).sunOrMoon
             let start = CGPoint(x: value.startLocation.x / scale, y: value.startLocation.y / scale)
             // A drag from the page's left edge opens the menu.
             let isSun = hypot(start.x - sun.x, start.y - sun.y) < 44 && value.startLocation.x > DrawerSettle.bookEdgeWidth

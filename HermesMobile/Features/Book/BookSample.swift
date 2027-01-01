@@ -317,7 +317,7 @@ struct BookSample {
 
     private static func air(named sky: String) -> BookAir? {
         switch sky {
-        case "clear": BookAir(cloud: 0.05)
+        case "clear", "bare": BookAir(cloud: 0.05)
         case "cloudy": BookAir(cloud: 0.85)
         case "rain": BookAir(cloud: 0.95, rain: 0.75)
         case "storm": BookAir(cloud: 1, rain: 1, wind: 0.5, storm: 1)
@@ -376,7 +376,7 @@ struct BookSample {
                 sunset: start + season.sun.set * 3600,
                 fetchedAt: sky == "old" ? now - 3 * 3600 : now,
                 timeZoneID: TimeZone.current.identifier,
-                snowOnGround: season == .winter && !isWetWinter
+                snowOnGround: season == .winter && !isWetWinter && sky != "bare"
             )
         }
     }

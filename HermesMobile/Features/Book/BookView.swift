@@ -22,7 +22,7 @@ struct BookView: View {
     /// No other screen lies over the book.
     @State private var isShowing = false
     /// The pictures of this page and the ones beside it, so that a page is whole from the first moment of its turn.
-    @State private var pictures: [BookPictures] = []
+    @State private var pictures: [AnyObject] = []
 
     init(
         server: URL, model: BookModel, isUnderMenu: Bool = false, openMenu: @escaping () -> Void, openBrief: @escaping () -> Void,
@@ -100,7 +100,7 @@ struct BookView: View {
             model.leftBook()
         }
         .task(id: model.date) { await model.sync() }
-        .task(id: PicturesNeeded(pages: beside(kinds), land: land, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }
+        .task(id: PicturesNeeded(pages: beside(kinds), land: land, isDusted: isDusted, isUp: pager.turn == nil)) { await holdPictures(beside(kinds)) }
         .task(id: cue) { await arrive(cue) }
         .onChange(of: [model.isHardDay, isOpen]) { before, now in
             // It turned hard under his hands: the page he is on is not darkened to come up again.
@@ -238,16 +238,20 @@ struct BookView: View {
     private struct PicturesNeeded: Equatable {
         let pages: [BookPageKind]
         let land: BookLand
+        let isDusted: Bool
         let isUp: Bool
     }
 
-    private var land: BookLand {
+    private var day: BookDay {
         let forecast: BookForecast? = switch weather.state {
         case .none: nil
         case .live(let forecast), .old(let forecast): forecast
         }
-        return BookDayWords(BookDay(now: BookPages.time(), forecast: forecast, hemisphere: weather.hemisphere)).land
+        return BookDay(now: BookPages.time(), forecast: forecast, hemisphere: weather.hemisphere)
     }
+    private var land: BookLand { BookDayWords(day).land }
+    /// Snow lies on the pictures of a land without any (`BookDusting`).
+    private var isDusted: Bool { land != .winterSnow && day.air(at: day.nowHour).snow > 0 }
 
     private func beside(_ kinds: [BookPageKind]) -> [BookPageKind] {
         guard let index = kinds.firstIndex(of: turner.pager.current) else { return [] }
@@ -257,9 +261,12 @@ struct BookView: View {
 
     private func holdPictures(_ pages: [BookPageKind]) async {
         guard turner.pager.turn == nil else { return }
-        let land = land
-        var held: [BookPictures?] = []
-        for scene in pages.flatMap(\.scenes) { held.append(await BookArt.pictures(scene, land)) }
+        let land = land, isDusted = isDusted
+        var held: [AnyObject?] = []
+        for scene in pages.flatMap(\.scenes) {
+            held.append(await BookArt.pictures(scene, land))
+            if isDusted { held.append(await BookArt.dusting(on: scene)) }
+        }
         if pages.contains(.letter) {
             held.append(await BookRoomLook.current.pictures())
             for keepsake in Set(model.room.placed.map { BookKeepsake(of: $0.letter) }) { held.append(await BookArt.pictures(of: keepsake)) }

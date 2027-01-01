@@ -139,6 +139,12 @@ struct BookRoom: Equatable {
         var id: String { letter.date ?? "" }
     }
 
+    /// The places next to each one: along the window sill, the shelf and the board under it, and from one to the other.
+    static let beside: [[Int]] = [[2, 5], [2, 3], [0, 1], [1], [5, 7], [4, 6, 0], [5, 7], [4, 6]]
+    /// The places whose object is in its second color. Of two side by side, one always is, so twins are never the same,
+    /// and an object keeps its color for as long as it stands there.
+    static let second: Set<Int> = [2, 3, 5, 7]
+
     /// The newest first.
     let placed: [Placed]
     let box: [BookToday.Kept]
@@ -147,7 +153,8 @@ struct BookRoom: Equatable {
 
     /// - Parameters:
     ///   - letters: newest first, one a day.
-    ///   - places: where they were. An object stays there, and a new one takes the first place that is free.
+    ///   - places: where they were. An object stays there, and a new one takes the first free place that isn't beside another
+    ///     of its kind, or the first free one if they all are.
     init(letters: [BookToday.Kept], places: [String: Int]) {
         let shown = letters.prefix(Self.size)
         var taken: [String: Int] = [:], free = Set(0..<Self.size)
@@ -155,7 +162,9 @@ struct BookRoom: Equatable {
             if let date = letter.date, let place = places[date], free.remove(place) != nil { taken[date] = place }
         }
         for letter in shown.reversed() {
-            guard let date = letter.date, taken[date] == nil, let place = free.min() else { continue }
+            let kinds = Dictionary(uniqueKeysWithValues: shown.compactMap { other in other.date.flatMap { taken[$0] }.map { ($0, BookKeepsake(of: other)) } })
+            let apart = free.filter { place in !Self.beside[place].contains { kinds[$0] == BookKeepsake(of: letter) } }
+            guard let date = letter.date, taken[date] == nil, let place = apart.min() ?? free.min() else { continue }
             taken[date] = place
             free.remove(place)
         }

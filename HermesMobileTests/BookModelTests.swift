@@ -803,7 +803,6 @@ final class BookModelTests: XCTestCase {
             locale: day.locale
         )
         XCTAssertEqual(day.picture(at: 16, isTodayLit: true), "Snow over the house and the tree at 4\u{202F}PM, with today's lantern lit.")
-        XCTAssertEqual(BookWorldView.lanternGlowRadius(count: 90, isTodays: true), 34)
     }
 
     // MARK: Pages

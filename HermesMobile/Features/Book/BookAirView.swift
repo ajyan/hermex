@@ -8,6 +8,8 @@ struct BookAirView: View {
     let isDay: Bool
     let air: BookAir
     let isStirring: Bool
+    /// The sun or moon, where this scene shows one. Nothing drifts across it.
+    var disc: CGPoint?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.bookArrival) private var arrival
@@ -28,7 +30,7 @@ struct BookAirView: View {
                     field.advance(to: timeline.date, pace: pace, air: air)
                 }
                 // A page that turns keeps its wind as it was.
-                field.draw(in: context, air: air, land: land, isDay: isDay, wind: paused && arrival.isUp ? 0 : field.pace)
+                field.draw(in: context, air: air, land: land, isDay: isDay, wind: paused && arrival.isUp ? 0 : field.pace, disc: disc)
             }
         }
         .onChange(of: isStirring) { _, isStirring in
@@ -131,19 +133,28 @@ final class BookAirField {
         }
     }
 
-    /// - Parameter wind: how strongly the wind's lines show.
-    func draw(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool, wind: Double = 0) {
+    /// - Parameters:
+    ///   - wind: how strongly the wind's lines show.
+    ///   - disc: where the sun or moon is, if the scene shows it.
+    func draw(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool, wind: Double = 0, disc: CGPoint? = nil) {
         if air.rain > 0 { drawRain(in: context, air: air, isDay: isDay) }
         if air.snow > 0 {
-            drawSnow(in: context, air: air)
+            drawSnow(in: context, air: air, disc: disc)
         } else {
-            drawLeaves(in: context, air: air, land: land, isDay: isDay)
+            drawLeaves(in: context, air: air, land: land, isDay: isDay, disc: disc)
             drawGusts(in: context, strength: air.wind * wind)
         }
     }
 
     /// How strongly a particle shows when there are `count` of them: the last one comes and goes softly.
     static func presence(_ index: Int, of count: Double) -> Double { min(1, max(0, count - Double(index))) }
+
+    /// How much of a leaf or flake is seen `reach` from its middle to its tip: none on the sun or moon, where two side by
+    /// side would be eyes, and all of it a little way off.
+    static func seen(at point: CGPoint, reach: Double, by disc: CGPoint?) -> Double {
+        guard let disc else { return 1 }
+        return BookLight.eased((hypot(point.x - disc.x, point.y - disc.y) - BookLight.discRadius - reach - 3) / 12)
+    }
 
     private static func rainSlant(_ air: BookAir) -> Double { 0.2 + air.storm * 0.35 }
 
@@ -162,26 +173,31 @@ final class BookAirField {
         }
     }
 
-    private func drawSnow(in context: GraphicsContext, air: BookAir) {
+    private func drawSnow(in context: GraphicsContext, air: BookAir, disc: CGPoint?) {
         let count = air.snow * 230
         for (index, flake) in particles.prefix(Int(count.rounded(.up))).enumerated() {
             let radius = 0.7 + flake.nearness * flake.nearness * 2.6
+            let seen = Self.seen(at: CGPoint(x: flake.x, y: flake.y), reach: radius, by: disc)
+            guard seen > 0 else { continue }
             context.fillOval(
                 at: CGPoint(x: flake.x, y: flake.y), radii: CGSize(width: radius, height: radius),
-                BookTint(255, 255, 255), (0.45 + flake.nearness * 0.5) * Self.presence(index, of: count)
+                BookTint(255, 255, 255), (0.45 + flake.nearness * 0.5) * Self.presence(index, of: count) * seen
             )
         }
     }
 
-    private func drawLeaves(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool) {
+    private func drawLeaves(in context: GraphicsContext, air: BookAir, land: BookLand, isDay: Bool, disc: CGPoint?) {
         let amount = Self.drift(air, over: land)
         guard amount > 0 else { return }
         let tints = isDay ? Self.leafTints(land) : Self.leafTints(land).map(\.moonlit)
         // A third of them are left out, which is as full as the approved picture is.
         let count = amount * 70
         for (index, leaf) in particles.prefix(Int(count.rounded(.up))).enumerated() where Int(leaf.turn) % 3 > 0 {
+            let place = CGPoint(x: leaf.x, y: 150 + leaf.y * 0.65)
             var turned = context
-            turned.translateBy(x: leaf.x, y: 150 + leaf.y * 0.65)
+            turned.opacity *= Self.seen(at: place, reach: 2 + leaf.nearness * 2.4, by: disc)
+            guard turned.opacity > 0 else { continue }
+            turned.translateBy(x: place.x, y: place.y)
             turned.rotate(by: .radians(leaf.turn + leaf.y * 0.02))
             let radii = CGSize(width: 2 + leaf.nearness * 2.4, height: 1 + leaf.nearness * 1.2)
             turned.fillOval(at: .zero, radii: radii, tints[Int(leaf.turn) % 3 - 1], Self.presence(index, of: count))

@@ -79,6 +79,7 @@ struct BookRoomPicture: View {
                             let side = Self.keepsakeSize * scale, foot = spots.places[placed.place]
                             BookKeepsakeView(
                                 keepsake: BookKeepsake(of: placed.letter), day: light.day, foot: spots.keepsakeFoot,
+                                isSecond: BookRoom.second.contains(placed.place),
                                 lamplight: spots.lamplight(at: CGPoint(x: foot.x, y: foot.y - Self.keepsakeSize / 2)), isArriving: arriving == placed.id, arrived: arrived
                             )
                             .frame(width: side, height: side)
@@ -175,6 +176,8 @@ struct BookKeepsakeView: View {
     let day: Double
     /// Its foot, as a share of the picture's height.
     let foot: CGFloat
+    /// In its second color (`BookRoom.second`).
+    var isSecond = false
     /// The lamp's light where it stands, 0 to 1. Its night picture is painted beside the lamp.
     var lamplight = 1.0
     var isArriving = false
@@ -191,7 +194,8 @@ struct BookKeepsakeView: View {
     var body: some View {
         let isThere = !isArriving || hasLanded || reduceMotion
         GeometryReader { proxy in
-            BookPainted(pictures: BookArt.heldPictures(of: keepsake) ?? pictures, day: day, shade: Self.shade(lamplight))
+            let painted = BookArt.heldPictures(of: keepsake) ?? pictures
+            BookPainted(pictures: isSecond ? painted?.twin ?? painted : painted, day: day, shade: Self.shade(lamplight))
                 .scaleEffect(isThere ? 1 : 0.7, anchor: UnitPoint(x: 0.5, y: foot))
                 .offset(y: isThere ? 0 : -proxy.size.height * 0.3)
                 .opacity(isThere ? 1 : 0)
@@ -207,7 +211,7 @@ struct BookKeepsakeView: View {
 
     /// What is left of a night picture's colors where that much of the lamp reaches: less of the warm ones.
     private static func shade(_ lamplight: Double) -> BookTint {
-        BookTint(110, 104, 184).mixed(with: BookTint(255, 255, 255), min(1, lamplight * 1.25))
+        BookTint(158, 148, 206).mixed(with: BookTint(255, 255, 255), min(1, lamplight * 1.25))
     }
 
     private struct Entrance: Hashable {

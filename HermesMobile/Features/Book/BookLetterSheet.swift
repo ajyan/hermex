@@ -48,11 +48,15 @@ struct BookBoxSheet: View {
 struct BookLetterRow: View {
     let letter: BookToday.Kept
     let palette: BookPalette
+    /// Its object is in its second color in the room (`BookRoom.second`).
+    var isSecond = false
 
     var body: some View {
         HStack(spacing: HXSpace.md) {
             // What it left in the room, so that the two are seen to be one.
-            BookKeepsakeView(keepsake: BookKeepsake(of: letter), day: palette == .night ? 0 : 1, foot: BookArt.roomSpots?.keepsakeFoot ?? 1)
+            BookKeepsakeView(
+                keepsake: BookKeepsake(of: letter), day: palette == .night ? 0 : 1, foot: BookArt.roomSpots?.keepsakeFoot ?? 1, isSecond: isSecond
+            )
                 .frame(width: HXSpace.rowCompact, height: HXSpace.rowCompact)
             VStack(alignment: .leading, spacing: HXSpace.xxs) {
                 Text(letter.name)

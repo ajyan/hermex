@@ -98,7 +98,7 @@ struct BookHoursStrip: View {
     }
 
     /// Where the sun stands in the picture at an hour, and the hour at a place on its path.
-    static func x(of hour: Double) -> CGFloat { BookLight.sunPosition(hourFraction: hour).x }
+    static func x(of hour: Double) -> CGFloat { BookLight.x(of: hour) }
 
     static func hour(at x: CGFloat) -> Double {
         let first = Self.x(of: BookDay.path.lowerBound), last = Self.x(of: BookDay.path.upperBound)

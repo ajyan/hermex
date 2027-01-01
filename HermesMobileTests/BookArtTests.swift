@@ -40,6 +40,35 @@ final class BookArtTests: XCTestCase {
         }
     }
 
+    func testEveryKeepsakeHasASecondColor() async throws {
+        for keepsake in BookKeepsake.allCases {
+            let loaded = await BookArt.pictures(of: keepsake)
+            let twin = try XCTUnwrap(loaded?.twin, keepsake.rawValue)
+            XCTAssertEqual(twin.day.size, CGSize(width: 120, height: 120))
+            XCTAssertNotEqual(twin.day.pngData(), loaded?.day.pngData(), keepsake.rawValue)
+        }
+    }
+
+    /// A light snow for a land without any lies on the hills and leaves the sky and the path clear.
+    func testEverySceneHasALightSnow() async throws {
+        for scene in BookScene.allCases {
+            let loaded = await BookArt.dusting(on: scene), snow = try XCTUnwrap(loaded, scene.rawValue)
+            XCTAssertEqual(snow.size, BookArt.size)
+            XCTAssertEqual(try alpha(of: snow, at: CGPoint(x: 370, y: 4)), 0, scene.rawValue)
+        }
+        let loaded = await BookArt.dusting(on: .wide), snow = try XCTUnwrap(loaded)
+        XCTAssertEqual(try alpha(of: snow, at: CGPoint(x: 240, y: 482)), 0, "the path")
+        XCTAssertGreaterThan(try alpha(of: snow, at: CGPoint(x: 330, y: 472)), 100, "the near rise")
+    }
+
+    /// The last glow is the porch lamp's, in the wall between the door and the corner.
+    func testThePorchLampHangsOnTheWall() throws {
+        let lamp = try XCTUnwrap(BookArt.spots(in: .wide).glows.last), door = try XCTUnwrap(BookArt.spots(in: .wide).windows.last)
+        XCTAssertGreaterThan(lamp.center.x, door.maxX + 4)
+        XCTAssertLessThan(lamp.center.x, 262)
+        XCTAssertTrue((door.minY...door.maxY + 4).contains(lamp.center.y))
+    }
+
     func testSkyAndRoomWindowAreClear() async throws {
         let sky = CGPoint(x: 370, y: 20)
         let loadedLand = await BookArt.pictures(.wide, .winterSnow)
@@ -69,7 +98,7 @@ final class BookArtTests: XCTestCase {
     func testArtStaysUnder25MB() throws {
         let folder = try XCTUnwrap(Bundle.main.url(forResource: "BookArt", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
-        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 64)
+        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 79)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
     }
@@ -81,23 +110,43 @@ final class BookArtTests: XCTestCase {
         ])
     }
 
+    /// A month's lantern is half as large again as a day's, so it needs more room about it.
+    func testTheFirstYearsMonthsHangClearOfEverything() {
+        let spots = BookArt.lanternSpots
+        for month in 60..<72 {
+            for other in 0..<72 where other != month {
+                XCTAssertGreaterThan(hypot(spots[month].x - spots[other].x, spots[month].y - spots[other].y), 9, "\(month) \(other)")
+            }
+        }
+    }
+
     func testLanternsKeepTheirPlaceInEveryScene() throws {
         XCTAssertGreaterThanOrEqual(BookArt.lanternSpots.count, 365)
         XCTAssertEqual(BookArt.treeLanternSpots.count, BookArt.lanternSpots.count)
         for (wide, tree) in zip(BookArt.lanternSpots, BookArt.treeLanternSpots) {
             XCTAssertTrue(CGRect(origin: .zero, size: BookArt.size).contains(wide))
-            // The tree scene is the same world from (-6, 172), 1.72 times closer.
-            XCTAssertEqual(tree.x, (wide.x + 6) * 1.72, accuracy: 0.05)
-            XCTAssertEqual(tree.y, (wide.y - 172) * 1.72, accuracy: 0.05)
+            // The tree scene is the same world from (-14, 133), 1.32 times closer.
+            XCTAssertEqual(tree.x, (wide.x + 14) * 1.32, accuracy: 0.05)
+            XCTAssertEqual(tree.y, (wide.y - 133) * 1.32, accuracy: 0.05)
         }
     }
 
     // MARK: How far back a page stands from the tree
 
     func testAPageWithRoomForTheTreeStandsClose() {
-        XCTAssertEqual(BookFraming(room: 560), BookFraming(scene: .tree, lift: 0))
+        XCTAssertEqual(BookFraming(room: 560), BookFraming(scene: .tree, lift: 44))
         XCTAssertEqual(BookFraming(room: BookFraming.closeRoom), BookFraming(scene: .tree, lift: 0), "exactly enough")
         XCTAssertEqual(BookFraming(room: BookFraming.closeRoom - 0.5).scene, .far, "a little less")
+    }
+
+    /// Its crown starts under the clock, and its foot and some ground are clear of the words.
+    func testTheCloseTreeIsWholeAndClearOfTheClock() {
+        let tree = BookArt.spots(in: .tree)
+        for room in stride(from: BookFraming.closeRoom, through: 560, by: 4) {
+            let lift = BookFraming(room: room).lift
+            XCTAssertGreaterThanOrEqual((175 - tree.origin.y) * tree.zoom + lift, 54, "\(room)")
+            XCTAssertLessThanOrEqual((412 - tree.origin.y) * tree.zoom + lift, room - 27, "\(room)")
+        }
     }
 
     /// The crown, the trunk and some ground under it, and the whole house.

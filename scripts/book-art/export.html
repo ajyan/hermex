@@ -2,10 +2,11 @@
 <html lang="en"><meta charset="utf-8"><title>Book art exporter</title>
 <body><pre id="out"></pre>
 <script src="world.js"></script><script src="nature.js"></script><script src="tree.js"></script><script src="ground.js"></script>
-<script src="solids.js"></script><script src="furniture.js"></script><script src="keepsakes.js"></script>
+<script src="dusting.js"></script><script src="solids.js"></script><script src="furniture.js"></script><script src="walls.js"></script><script src="keepsakes.js"></script>
 <script>
 // export.html?wide-spring-night   one picture, as a PNG data URL in #out
-// export.html?keepsake-star-day   one of her keepsakes, 120 points square
+// export.html?keepsake-star-day   one of her keepsakes, 120 points square; `star2` is its second color
+// export.html?dusting-wide        a light snow to lay over a land without any; also `yard` and `far`
 // export.html?spots               lanterns.json in #out
 const LANDS = {
   winterBare: ['winter', false], winterSnow: ['winter', true],
@@ -32,6 +33,7 @@ function picture(name) {
     painted.getContext('2d').putImageData(new ImageData(keepsake(second, third === 'night', side, 3), side, side), 0, 0);
     return painted;
   }
+  if (scene === 'dusting') return dusting(second);
   const [season, cover] = LANDS[second];
   return land(season, cover, third === 'night', scene);
 }
@@ -52,12 +54,15 @@ function spots() {
       // The glows outdoors() adds: one for each house window, then the lamp by the door.
       glows: hasHouse ? [
         ...LIGHTS.map(([x, y, w, h]) => ({ center: point(...house(x + w / 2, y + h / 2)), radius: round(42 * zoom) })),
-        { center: point(262, 371), radius: round(30 * zoom) },
+        { center: point(...porchLight()), radius: round(30 * zoom) },
       ] : [],
     };
   }
+  // Lanterns whose glass hangs clear of the leaves in some season, by their place in `lanterns`.
+  const inLeaf = (x, y) => SEASONS.every(season => CLUMPS(season).some(q => Math.hypot((q.x - x) / 1.05, (q.y - y) / 0.82) < q.R * 0.9));
   return JSON.stringify({
     size: [W, H],
+    clear: hang().flatMap(([x, y], i) => inLeaf(x, y + 5) ? [] : [i]),
     scenes,
     room: {
       window: [[98, 104], [194, 214]],
