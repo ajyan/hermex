@@ -113,12 +113,41 @@ final class BookLightTests: XCTestCase {
     }
 
     func testSunFollowsTheHoursStrip() {
-        let start = BookLight.sunPosition(hourFraction: 6), top = BookLight.sunPosition(hourFraction: 14.5)
-        XCTAssertEqual(start, CGPoint(x: 34, y: 168))
-        XCTAssertEqual(top.x, 195, accuracy: 0.001)
-        XCTAssertEqual(top.y, 108, accuracy: 0.001)
-        XCTAssertEqual(BookLight.sunPosition(hourFraction: 3), start)
-        XCTAssertEqual(BookLight.sunPosition(hourFraction: 23.9), BookLight.sunPosition(hourFraction: 23))
+        XCTAssertEqual(light(at: 6).sunOrMoon.x, 34)
+        XCTAssertEqual(light(at: 14.5).sunOrMoon.x, 195, accuracy: 0.001)
+        XCTAssertEqual(light(at: 3).sunOrMoon.x, 34, "It holds at the strip's ends")
+        XCTAssertEqual(light(at: 23.9).sunOrMoon.x, 356)
+        for hour in stride(from: 6.0, through: 23, by: 0.5) { XCTAssertEqual(light(at: hour).sunOrMoon.x, BookHoursStrip.x(of: hour), accuracy: 0.001) }
+    }
+
+    func testTheSunRisesAndSetsBehindTheFarHillAndIsHighestAtMidday() {
+        for (rise, set) in [(7.3, 16.6), (5.5, 20.4)] {
+            func y(_ hour: Double) -> Double { light(at: hour, sunrise: rise, sunset: set).sunOrMoon.y }
+            XCTAssertEqual(y(rise), 314, accuracy: 1)
+            XCTAssertEqual(y(set), 314, accuracy: 1)
+            XCTAssertEqual(y((rise + set) / 2), 134, accuracy: 0.1)
+            XCTAssertLessThan(y(rise + 1.5), y(rise + 0.5))
+            XCTAssertGreaterThan(y(set - 0.5), y(set - 1.5))
+        }
+    }
+
+    /// The moon is lowest where the sun went under, so one turns into the other behind the hill and nothing jumps.
+    func testTheMoonComesUpWhereTheSunWentUnder() {
+        let change = (0...3600).first { !light(at: 16.6 + Double($0) / 3600).isSunUp }
+        let gone = 16.6 + Double(change ?? 0) / 3600
+        XCTAssertEqual(light(at: gone - 0.001).sunOrMoon.y, light(at: gone + 0.001).sunOrMoon.y, accuracy: 1)
+        XCTAssertGreaterThan(light(at: gone).sunOrMoon.y, 335)
+        XCTAssertLessThan(light(at: 20).sunOrMoon.y, 200)
+        XCTAssertLessThan(light(at: 23).sunOrMoon.y, light(at: 18).sunOrMoon.y)
+    }
+
+    /// The clock, the menu and the date end 101 points down the page.
+    func testTheSunAndMoonStayClearOfTheClockAndTheDate() {
+        for (rise, set) in [(7.3, 16.6), (6.3, 19.5), (5.5, 20.4)] {
+            for hour in stride(from: 0.0, to: 24, by: 0.1) {
+                XCTAssertGreaterThan(light(at: hour, sunrise: rise, sunset: set).sunOrMoon.y - BookLight.discRadius, 101, "\(hour)")
+            }
+        }
     }
 
     // MARK: Land
@@ -199,6 +228,26 @@ final class BookLightTests: XCTestCase {
         for particle in field.particles {
             XCTAssertTrue((-12...402).contains(particle.x) && (-12...560).contains(particle.y), "\(particle)")
         }
+    }
+
+    /// Two leaves side by side on the moon were eyes.
+    func testNothingDriftsAcrossTheSunOrMoon() {
+        let moon = CGPoint(x: 300, y: 140), reach = 4.4
+        for (x, y) in [(300.0, 140.0), (292, 134), (326, 140), (300, 170)] {
+            XCTAssertEqual(BookAirField.seen(at: CGPoint(x: x, y: y), reach: reach, by: moon), 0, "\(x) \(y)")
+        }
+        // The edge of the disc is 27 from its middle, and a leaf's tip stays off it.
+        XCTAssertEqual(BookAirField.seen(at: CGPoint(x: 300 + 27 + reach, y: 140), reach: reach, by: moon), 0)
+        XCTAssertEqual(BookAirField.seen(at: CGPoint(x: 350, y: 140), reach: reach, by: moon), 1, "It fades on its way, and never pops")
+        XCTAssertGreaterThan(BookAirField.seen(at: CGPoint(x: 340, y: 140), reach: reach, by: moon), 0)
+        XCTAssertEqual(BookAirField.seen(at: moon, reach: reach, by: nil), 1)
+    }
+
+    func testFirefliesAndSnowFollowTheWeather() {
+        XCTAssertEqual(BookAir(cloud: 1).calm, 1)
+        for air in [BookAir(rain: 0.5), BookAir(snow: 0.5), BookAir(wind: 0.5), BookAir(storm: 1)] { XCTAssertEqual(air.calm, 0) }
+        XCTAssertEqual(BookDusting.depth(BookAir()), 0)
+        XCTAssertEqual(BookDusting.depth(BookAir(snow: 0.9)), 1)
     }
 
     func testARestIsNotCaughtUpInOneFrame() {

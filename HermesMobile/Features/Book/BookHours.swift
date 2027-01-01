@@ -51,7 +51,7 @@ private extension BookSkyKind {
 
 /// The day the opening page shows: the light, the weather and the words for each of its hours.
 ///
-/// Hours run along the sun's path from 6 to 23 (`BookLight.sunPosition`). An hour here is a place on that path.
+/// Hours run along the sun's path from 6 to 23 (`BookLight.x`). An hour here is a place on that path.
 /// Earlier or later than its ends, now stands at the nearer end.
 struct BookDay: Equatable {
     let now: Date

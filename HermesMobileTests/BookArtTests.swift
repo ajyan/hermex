@@ -40,6 +40,35 @@ final class BookArtTests: XCTestCase {
         }
     }
 
+    func testEveryKeepsakeHasASecondColor() async throws {
+        for keepsake in BookKeepsake.allCases {
+            let loaded = await BookArt.pictures(of: keepsake)
+            let twin = try XCTUnwrap(loaded?.twin, keepsake.rawValue)
+            XCTAssertEqual(twin.day.size, CGSize(width: 120, height: 120))
+            XCTAssertNotEqual(twin.day.pngData(), loaded?.day.pngData(), keepsake.rawValue)
+        }
+    }
+
+    /// A light snow for a land without any lies on the hills and leaves the sky and the path clear.
+    func testEverySceneHasALightSnow() async throws {
+        for scene in BookScene.allCases {
+            let loaded = await BookArt.dusting(on: scene), snow = try XCTUnwrap(loaded, scene.rawValue)
+            XCTAssertEqual(snow.size, BookArt.size)
+            XCTAssertEqual(try alpha(of: snow, at: CGPoint(x: 370, y: 4)), 0, scene.rawValue)
+        }
+        let loaded = await BookArt.dusting(on: .wide), snow = try XCTUnwrap(loaded)
+        XCTAssertEqual(try alpha(of: snow, at: CGPoint(x: 240, y: 482)), 0, "the path")
+        XCTAssertGreaterThan(try alpha(of: snow, at: CGPoint(x: 330, y: 472)), 100, "the near rise")
+    }
+
+    /// The last glow is the porch lamp's, in the wall between the door and the corner.
+    func testThePorchLampHangsOnTheWall() throws {
+        let lamp = try XCTUnwrap(BookArt.spots(in: .wide).glows.last), door = try XCTUnwrap(BookArt.spots(in: .wide).windows.last)
+        XCTAssertGreaterThan(lamp.center.x, door.maxX + 4)
+        XCTAssertLessThan(lamp.center.x, 262)
+        XCTAssertTrue((door.minY...door.maxY + 4).contains(lamp.center.y))
+    }
+
     func testSkyAndRoomWindowAreClear() async throws {
         let sky = CGPoint(x: 370, y: 20)
         let loadedLand = await BookArt.pictures(.wide, .winterSnow)
@@ -69,7 +98,7 @@ final class BookArtTests: XCTestCase {
     func testArtStaysUnder25MB() throws {
         let folder = try XCTUnwrap(Bundle.main.url(forResource: "BookArt", withExtension: nil))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
-        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 64)
+        XCTAssertEqual(files.filter { $0.pathExtension == "heic" }.count, 79)
         let bytes = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         XCTAssertLessThan(bytes, 25_000_000)
     }

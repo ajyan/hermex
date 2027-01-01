@@ -4,6 +4,9 @@ import UIKit
 enum BookLand: String, CaseIterable {
     case winterBare, winterSnow, spring, summer, autumn
 
+    /// The tree has its leaves, or its blossom.
+    var isInLeaf: Bool { self != .winterBare && self != .winterSnow }
+
     enum Hemisphere {
         case northern, southern
     }
@@ -68,9 +71,33 @@ enum BookArt {
         await pictures(named: roomName)
     }
 
-    /// One of her keepsakes, by day and night: 120 points square, on its own contact shadow. Held the same way.
+    /// One of her keepsakes, by day and night: 120 points square, on its own contact shadow. Held the same way, with the
+    /// same thing in its second color as its `twin`.
     @MainActor static func pictures(of keepsake: BookKeepsake) async -> BookPictures? {
-        await pictures(named: "keepsake-\(keepsake.rawValue)")
+        await pictures(named: "keepsake-\(keepsake.rawValue)", hasTwin: true)
+    }
+
+    /// A light snow to lay over a land without any, which three scenes share: closer ones look at the whole one's.
+    @MainActor static func dusting(on scene: BookScene) async -> UIImage? {
+        let name = dustingName(scene)
+        if let picture = dustings[name]?.picture { return picture }
+        let picture = await decoded(name)
+        dustings[name] = Dusting(picture: picture)
+        return picture
+    }
+
+    @MainActor static func heldDusting(on scene: BookScene) -> UIImage? { dustings[dustingName(scene)]?.picture }
+
+    private struct Dusting {
+        weak var picture: UIImage?
+    }
+    @MainActor private static var dustings: [String: Dusting] = [:]
+
+    private static func dustingName(_ scene: BookScene) -> String {
+        switch scene {
+        case .wide, .tree, .door: "dusting-wide"
+        case .far, .yard: "dusting-\(scene.rawValue)"
+        }
     }
 
     @MainActor static func heldPictures(of keepsake: BookKeepsake) -> BookPictures? {
@@ -86,6 +113,9 @@ enum BookArt {
 
     static let lanternSpots: [CGPoint] = spots(in: .wide).lanterns
     static let treeLanternSpots: [CGPoint] = spots(in: .tree).lanterns
+
+    /// Spots where a lantern hangs clear of the leaves in some season, on bare wood or below the crown's edge.
+    static let clearLanternSpots = Set(layout?.clear ?? [])
 
     static func spots(in scene: BookScene) -> Spots {
         layout?.scenes[scene.rawValue] ?? Spots(origin: .zero, zoom: 1, lanterns: [], windows: [], glows: [])
@@ -135,6 +165,7 @@ enum BookArt {
 
     private struct Layout: Decodable {
         let scenes: [String: Spots]
+        let clear: [Int]?
         let room: RoomSpots
     }
 
@@ -158,13 +189,17 @@ enum BookArt {
     /// Loads under way, so everyone who asks for the same pictures meanwhile gets the same ones.
     @MainActor private static var loading: [String: Task<BookPictures?, Never>] = [:]
 
-    @MainActor private static func pictures(named name: String) async -> BookPictures? {
+    @MainActor private static func pictures(named name: String, hasTwin: Bool = false) async -> BookPictures? {
         if let pictures = held[name]?.pictures { return pictures }
         if let load = loading[name] { return await load.value }
         let load = Task { @MainActor () -> BookPictures? in
             defer { loading[name] = nil }
-            guard let day = await decoded(name, "day"), let night = await decoded(name, "night") else { return nil }
-            let pictures = BookPictures(day: day, night: night)
+            guard let day = await decoded("\(name)-day"), let night = await decoded("\(name)-night") else { return nil }
+            var twin: BookPictures?
+            if hasTwin, let day = await decoded("\(name)2-day"), let night = await decoded("\(name)2-night") {
+                twin = BookPictures(day: day, night: night)
+            }
+            let pictures = BookPictures(day: day, night: night, twin: twin)
             held[name] = Held(pictures: pictures)
             return pictures
         }
@@ -176,10 +211,10 @@ enum BookArt {
     /// decoder finds threads of its own, so a room's worth at once would leave none, and nothing would ever load.
     private static let decoder = DispatchQueue(label: "BookArt.decoder", qos: .userInitiated)
 
-    private static func decoded(_ name: String, _ time: String) async -> UIImage? {
+    private static func decoded(_ name: String) async -> UIImage? {
         await withCheckedContinuation { continuation in
             decoder.async {
-                let data = url("\(name)-\(time)", "heic").flatMap { try? Data(contentsOf: $0) }
+                let data = url(name, "heic").flatMap { try? Data(contentsOf: $0) }
                 continuation.resume(returning: data.flatMap { UIImage(data: $0, scale: scale)?.preparingForDisplay() })
             }
         }
@@ -190,13 +225,16 @@ enum BookArt {
     }
 }
 
-/// One scene painted twice, ready to draw. Night goes down whole and day over it at the hour's strength.
+/// One scene painted twice, ready to draw, by day and by night. The hours between are some of each.
 final class BookPictures: Sendable {
     let day: UIImage
     let night: UIImage
+    /// The same thing in another color.
+    let twin: BookPictures?
 
-    init(day: UIImage, night: UIImage) {
+    init(day: UIImage, night: UIImage, twin: BookPictures? = nil) {
         self.day = day
         self.night = night
+        self.twin = twin
     }
 }

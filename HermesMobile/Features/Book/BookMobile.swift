@@ -50,7 +50,9 @@ struct BookMobile: View {
             ))
         }
         line(context) { $0.addLines([CGPoint(x: 196, y: 0), CGPoint(x: 196, y: 66)]) }
-        let bar = turned(context, about: CGPoint(x: 196, y: 66), lean)
+        var bar = turned(context, about: CGPoint(x: 196, y: 66), lean)
+        // High in the window, so that what hangs from it is against the sky and not in the tree.
+        bar.translateBy(x: 0, y: -18)
         line(bar) { $0.addLines([CGPoint(x: 196, y: 66), CGPoint(x: 196, y: 130)]) }
         // The bar is a turned stick, dark below and light above, with a bead where it hangs.
         for (tint, width, rise) in [(seen(wood.mixed(with: shade, 0.5)), 3.2, 0.5), (seen(wood), 2.5, 0), (seen(wood.mixed(with: light, 0.45)), 0.8, isDark ? 0.6 : -0.7)] {
@@ -60,19 +62,19 @@ struct BookMobile: View {
             }, with: .color(tint.color()), style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
         stuffed(bar, ball(x: 196, y: 130, radius: 3.4), wood, at: CGPoint(x: 196, y: 130), radius: 3.4)
-        for (x, top, foot) in [(136.0, 142.0, 176.0), (174, 133, 194), (218, 133, 172), (256, 142, 186)] {
+        for (x, top, foot) in [(136.0, 142.0, 152.0), (174, 133, 156), (218, 133, 146), (256, 142, 158)] {
             let thing = turned(bar, about: CGPoint(x: x, y: top), lean * 1.4)
             line(thing, width: 0.8) { $0.addLines([CGPoint(x: x, y: top), CGPoint(x: x, y: foot)]) }
             switch x {
-            case 136: stuffed(thing, star(at: CGPoint(x: 136, y: 184), radius: 11), gold, at: CGPoint(x: 136, y: 184), radius: 9)
-            case 256: stuffed(thing, star(at: CGPoint(x: 256, y: 196), radius: 12), gold, at: CGPoint(x: 256, y: 196), radius: 10)
-            case 174: stuffed(thing, ball(x: 174, y: 204, radius: 10), cream, at: CGPoint(x: 174, y: 204), radius: 10)
+            case 136: stuffed(thing, star(at: CGPoint(x: 136, y: 160), radius: 11), gold, at: CGPoint(x: 136, y: 160), radius: 9)
+            case 256: stuffed(thing, star(at: CGPoint(x: 256, y: 168), radius: 12), gold, at: CGPoint(x: 256, y: 168), radius: 10)
+            case 174: stuffed(thing, ball(x: 174, y: 166, radius: 10), cream, at: CGPoint(x: 174, y: 166), radius: 10)
             default:
                 // One cushion with a flat foot, its puffs only hinted at by the light on each.
-                let puffs = [(208.5, 181.0, 7.5), (230, 181.5, 7), (219.5, 177, 10)]
-                var cloud = Capsule().path(in: CGRect(x: 201.5, y: 180, width: 35, height: 9))
+                let puffs = [(208.5, 155.0, 7.5), (230, 155.5, 7), (219.5, 151, 10)]
+                var cloud = Capsule().path(in: CGRect(x: 201.5, y: 154, width: 35, height: 9))
                 for (x, y, radius) in puffs { cloud = cloud.union(ball(x: x, y: y, radius: radius)) }
-                stuffed(thing, cloud, milk, at: CGPoint(x: 219, y: 180), radius: 13)
+                stuffed(thing, cloud, milk, at: CGPoint(x: 219, y: 154), radius: 13)
                 var inside = thing
                 inside.clip(to: cloud)
                 for (x, y, radius) in puffs {

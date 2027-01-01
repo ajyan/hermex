@@ -44,9 +44,10 @@ struct BookWorldView: View {
         ZStack {
             BookArriving(entrance: entrance) { share in
                 still(.ground, share: entrance == .sun ? share : 1)
+                if land != .winterSnow, air.snow > 0 { BookDusting(scene: scene, lift: lift, light: light, air: air) }
                 still(.marks, share: [.lanterns, .footprints, .todaysLantern].contains(entrance) ? share : 1)
             }
-            BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring)
+            BookAirView(land: land, isDay: light.isDay, air: air, isStirring: isStirring, disc: scene == .wide || scene == .yard ? light.sunOrMoon : nil)
         }
         .aspectRatio(BookArt.size, contentMode: .fit)
         .clipped()
@@ -134,6 +135,7 @@ private struct BookStillView: View, Equatable {
         // From far back the sky is as wide as the page, not as the world.
         sky.drawContents(in: scene == .far ? context : world, scene: scene, sun: entrance == .sun ? BookLight.eased(share) : 1)
         drawLand(in: page)
+        if scene == .wide || scene == .yard { drawSunThrough(in: world) }
         drawLowSun(in: world)
         if scene != .yard { drawHouseGlow(in: world) }
         if air.rain > 0.2 { drawPuddles(in: world, reflecting: sky.colors[2]) }
@@ -144,17 +146,38 @@ private struct BookStillView: View, Equatable {
     private func drawMarks(in context: GraphicsContext, _ page: GraphicsContext, _ world: GraphicsContext) {
         if hasTraces { BookTraces(on: land).draw(in: world, isDark: dark > 0.5, share: entrance == .footprints ? share : 1) }
         drawLanterns(in: world)
-        if land == .summer, dark > 0.6, air.rain == 0 { drawFireflies(in: world) }
-        if air.fog > 0 { drawFog(in: context, page) }
+        if air.fog > 0 {
+            drawFog(in: world)
+            drawLanternsThroughFog(in: world)
+        }
+        if land == .summer, dark > 0.6, air.calm > 0 { drawFireflies(in: world) }
     }
 
     private func drawLand(in context: GraphicsContext) {
         guard let pictures else { return }
         let frame = CGRect(origin: .zero, size: BookArt.size)
-        context.draw(Image(uiImage: pictures.night), in: frame)
-        var day = context
-        day.opacity = light.day
-        day.draw(Image(uiImage: pictures.day), in: frame)
+        // Smoke and twigs are clear in part, and would show the one picture through the other. So a whole hour draws one,
+        // and between them each adds its own share.
+        guard light.day > 0, light.day < 1 else {
+            return context.draw(Image(uiImage: light.day > 0 ? pictures.day : pictures.night), in: frame)
+        }
+        context.drawLayer { layer in
+            layer.opacity = 1 - light.day
+            layer.draw(Image(uiImage: pictures.night), in: frame)
+            layer.opacity = light.day
+            layer.blendMode = .plusLighter
+            layer.draw(Image(uiImage: pictures.day), in: frame)
+        }
+    }
+
+    /// A low sun stands behind the tree or the house, and its light comes round them and through the leaves.
+    private func drawSunThrough(in context: GraphicsContext) {
+        let low = BookLight.eased((light.sunOrMoon.y - 145) / 60)
+        guard light.isSunUp, low > 0, air.cloud < 0.9 else { return }
+        var context = context
+        context.blendMode = .screen
+        let out = (entrance == .sun ? BookLight.eased(share) : 1) * low * (1 - air.cloud)
+        context.fillGlow(at: light.sunOrMoon, radius: 96, BookTint(255, 206, 124).mixed(with: BookTint(255, 158, 88), light.gold), 0.9 * out)
     }
 
     private func drawLowSun(in context: GraphicsContext) {
@@ -186,7 +209,8 @@ private struct BookStillView: View, Equatable {
     /// Water lying in the hollows of the grass, clear of the path: the sky in it, a soft uneven edge, and blades in front.
     private func drawPuddles(in context: GraphicsContext, reflecting sky: BookTint) {
         let white = BookTint(255, 255, 255)
-        let blue = sky.mixed(with: BookTint(122, 164, 208), 0.45 * light.day)
+        // After dark it is still sky, which is lighter than the ground about it.
+        let blue = sky.mixed(with: BookTint(122, 164, 208), 0.45 * light.day).mixed(with: BookTint(132, 138, 196), 0.5 * dark)
         for (x, y, width, turn) in [(146.0, 443.0, 17.0, 0.4), (322, 456, 22, 2.9), (172, 504, 14, 4.6)] {
             func pool(_ share: Double) -> Path {
                 Path.throughMidpoints((0...26).map { step in
@@ -210,7 +234,7 @@ private struct BookStillView: View, Equatable {
             water.clip(to: pool(0.94))
             water.addFilter(.blur(radius: 0.7))
             for (side, reach) in [(-0.35, 0.34), (-0.05, 0.24)] {
-                water.fillOval(at: CGPoint(x: x + width * side, y: y - width * 0.03), radii: CGSize(width: width * reach, height: width * 0.045), white, 0.45)
+                water.fillOval(at: CGPoint(x: x + width * side, y: y - width * 0.03), radii: CGSize(width: width * reach, height: width * 0.045), white, 0.45 - 0.3 * dark)
             }
             drawBlades(in: context, along: x, y + width * 0.15, width)
         }
@@ -263,6 +287,17 @@ private struct BookStillView: View, Equatable {
         for (lantern, spot, lit) in hanging { lantern.draw(in: context, from: spot, on: land, lit: lit, dark: dark) }
     }
 
+    /// Their light comes through the fog, each a soft ball with a bright heart.
+    private func drawLanternsThroughFog(in context: GraphicsContext) {
+        let spots = BookArt.lanternSpots, hung = BookLantern.hung(count: lanterns, isTodayLit: isTodayLit)
+        guard !spots.isEmpty else { return }
+        for (index, lantern) in hung.enumerated() {
+            let spot = spots[lantern.spot % spots.count], lit = lit(index, of: hung.count, isTodays: lantern.kind == .today) * air.fog
+            lantern.drawGlow(in: context, from: spot, lit: lit * 0.8, dark: dark)
+            context.fillGlow(at: CGPoint(x: spot.x, y: spot.y + 5.2 * lantern.size), radius: 5.5 * lantern.size, BookTint(255, 236, 186), (0.5 + 0.8 * dark) * lit)
+        }
+    }
+
     /// How brightly a lantern burns while its page arrives.
     private func lit(_ index: Int, of count: Int, isTodays: Bool) -> Double {
         switch entrance {
@@ -278,22 +313,18 @@ private struct BookStillView: View, Equatable {
         let depth: Double = scene == .far ? 560 : 130
         for _ in 0..<30 {
             let center = CGPoint(x: field.lowerBound + random.next() * (field.upperBound - field.lowerBound), y: 380 + random.next() * depth)
-            context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9)
-            context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194))
+            context.fillGlow(at: center, radius: 9, BookTint(226, 255, 140), 0.9 * air.calm)
+            context.fillOval(at: center, radii: CGSize(width: 1.3, height: 1.3), BookTint(244, 255, 194), air.calm)
         }
     }
 
-    private func drawFog(in context: GraphicsContext, _ page: GraphicsContext) {
-        let bank = BookTint(104, 104, 152).mixed(with: BookTint(240, 242, 244), light.day)
-        for (y, strength) in [(300.0, 0.7), (370, 0.85), (440, 0.8)] {
-            // It lies about the tree's foot, which stands 300 higher from far back.
-            let y = scene == .far ? y - 300 : y
-            page.fill(Path(CGRect(x: 0, y: y - 80, width: BookArt.size.width, height: 160)), with: .linearGradient(
-                Gradient(colors: [bank.color(0), bank.color(air.fog * strength), bank.color(0)]),
-                startPoint: CGPoint(x: 0, y: y - 80), endPoint: CGPoint(x: 0, y: y + 80)
-            ))
-        }
-        let veil = BookTint(104, 104, 152).mixed(with: BookTint(236, 239, 243), light.day)
-        context.fill(Path(everywhere), with: .color(veil.color(air.fog * 0.25)))
+    /// Thickest about the far hills and thinner toward us, so that what is near stands out of it.
+    private func drawFog(in context: GraphicsContext) {
+        let bank = BookTint(112, 114, 166).mixed(with: BookTint(238, 241, 244), light.day)
+        let stops = [(150.0, 0.1), (250, 0.4), (325, 0.92), (365, 0.78), (420, 0.46), (500, 0.2), (620, 0.1)]
+        context.fill(Path(everywhere), with: .linearGradient(
+            Gradient(stops: stops.map { y, strength in .init(color: bank.color(air.fog * strength), location: (y - 150) / 470) }),
+            startPoint: CGPoint(x: 0, y: 150), endPoint: CGPoint(x: 0, y: 620)
+        ))
     }
 }

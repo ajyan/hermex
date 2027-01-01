@@ -32,7 +32,7 @@ struct BookSky {
     /// The sun and moon are only in `wide` and `yard`: the closer scenes look below them, and `far` has no room.
     /// - Parameter sun: how far the sun or moon has come out.
     func drawContents(in context: GraphicsContext, scene: BookScene, sun: Double = 1) {
-        drawStars(in: context)
+        drawStars(in: context, scene: scene)
         if scene == .wide || scene == .yard { drawSunOrMoon(in: context, out: sun) }
         drawClouds(in: context)
         if scene == .wide || scene == .yard, !light.isSunUp, air.cloud <= 0.55 {
@@ -46,9 +46,9 @@ struct BookSky {
         }
     }
 
-    private var sunOrMoon: CGPoint { BookLight.sunPosition(hourFraction: light.hour) }
+    private var sunOrMoon: CGPoint { light.sunOrMoon }
 
-    private func drawStars(in context: GraphicsContext) {
+    private func drawStars(in context: GraphicsContext, scene: BookScene) {
         let dark = 1 - light.day
         guard dark > 0.35, air.cloud < 0.8 else { return }
         var random = BookRandom(seed: 12)
@@ -56,12 +56,19 @@ struct BookSky {
         for _ in 0..<46 {
             let center = CGPoint(x: random.next() * BookArt.size.width, y: 20 + random.next() * 250)
             let glow = 5 + random.next() * 7
-            let radii = CGSize(width: 0.7 + random.next(), height: 0.7 + random.next())
-            // None shines through the moon.
-            guard hypot(center.x - sunOrMoon.x, center.y - sunOrMoon.y) > 30 else { continue }
+            let size = 0.45 + (random.next() + random.next()) * 0.3, radii = CGSize(width: size, height: size)
+            // None shines through the moon, or among the twigs, where it would pass for a lantern.
+            guard hypot(center.x - sunOrMoon.x, center.y - sunOrMoon.y) > 30, !Self.isInCrown(center, of: scene) else { continue }
             context.fillGlow(at: center, radius: glow, BookTint(255, 236, 200), strength * 0.6)
             context.fillOval(at: center, radii: radii, BookTint(255, 246, 220), strength)
         }
+    }
+
+    /// The tree's crown, with a little room about it. From far back the sky is drawn in the page's points, and the tree
+    /// stands lower on some pages.
+    private static func isInCrown(_ point: CGPoint, of scene: BookScene) -> Bool {
+        if scene == .far { return (185...290).contains(point.x) && point.y < 230 }
+        return pow((point.x - 96) / 104, 2) + pow((point.y - 268) / 98, 2) < 1
     }
 
     private func drawSunOrMoon(in context: GraphicsContext, out: Double) {
@@ -70,10 +77,12 @@ struct BookSky {
         context.opacity = (1 - BookLight.eased((air.cloud - 0.4) / 0.4)) * out
         guard context.opacity > 0 else { return }
         context.fillGlow(
-            at: center, radius: (isSun ? 120 : 100) * (0.4 + 0.6 * out), isSun ? BookTint(255, 224, 150) : BookTint(255, 230, 190), 0.95
+            at: center, radius: (isSun ? 120 : 100) * (0.4 + 0.6 * out), isSun ? BookTint(255, 224, 150).mixed(with: BookTint(255, 176, 104), light.gold) : BookTint(255, 230, 190), 0.95
         )
+        // The lower the sun, the deeper its color.
         let face = isSun
-            ? [BookTint(255, 253, 240), BookTint(255, 233, 168), BookTint(255, 200, 104)]
+            ? zip([BookTint(255, 253, 240), BookTint(255, 233, 168), BookTint(255, 200, 104)], [BookTint(255, 240, 200), BookTint(255, 196, 112), BookTint(248, 142, 74)])
+                .map { $0.mixed(with: $1, light.gold * 0.9) }
             : [BookTint(255, 249, 230), BookTint(255, 235, 194), BookTint(239, 203, 148)]
         let opacity = context.opacity
         context.withCGContext { cg in
@@ -87,12 +96,21 @@ struct BookSky {
             )
         }
         guard !isSun else { return }
-        for (x, y, radius) in [(8.0, -6.0, 5.0), (-7, 7, 7), (5, 12, 4)] {
-            context.fillOval(
-                at: CGPoint(x: center.x + x, y: center.y + y), radii: CGSize(width: radius, height: radius * 0.8),
-                BookTint(206, 164, 116), 0.35
-            )
+        var seas = context
+        seas.clip(to: Path(ellipseIn: CGRect(x: center.x - 27, y: center.y - 27, width: 54, height: 54)))
+        seas.translateBy(x: center.x, y: center.y)
+        seas.addFilter(.blur(radius: 2))
+        seas.fill(Self.seas, with: .color(BookTint(206, 164, 116).color(0.24)))
+    }
+
+    /// The moon's dark seas, one faint shade down its right side with a ragged shore: no marks that could make a face.
+    private static let seas = Path { path in
+        path.move(to: CGPoint(x: 6, y: -34))
+        for (x, y, bendX, bendY) in [(9.0, -14.0, 3.0, -21.0), (4, -4, 14, -6), (10, 5, 1, 3), (3, 13, 13, 11), (-3, 34, -4, 17)] {
+            path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: bendX, y: bendY))
         }
+        path.addLines([CGPoint(x: -3, y: 34), CGPoint(x: 40, y: 34), CGPoint(x: 40, y: -34)])
+        path.closeSubpath()
     }
 
     /// One bolt from the cloud to the far hill, narrow at both ends, with two short forks, in its own light.
@@ -142,7 +160,7 @@ struct BookSky {
                 let x = random.next() * 450 - 30
                 let y = ceiling > 0 ? 112 + Double(index % 4) * 32 + random.next() * 16 : 104 + random.next() * 120
                 let scale = 0.7 + random.next() * 0.65 + cloud * 0.5
-                Self.drawCloud(in: cg, at: CGPoint(x: x, y: y), scale: scale, index: index, top: top, low: low, opacity: opacity)
+                Self.drawCloud(in: cg, at: CGPoint(x: x, y: y), scale: scale, index: index, top: top, low: low, opacity: opacity, moon: light.isSunUp ? nil : sunOrMoon)
             }
         }
     }
@@ -150,7 +168,7 @@ struct BookSky {
     /// One mass with a flat, thinning foot, lit from above: the puffs share one outline and one shading, and each
     /// only adds light to its own upper left.
     private static func drawCloud(
-        in cg: CGContext, at center: CGPoint, scale: CGFloat, index: Int, top: BookTint, low: BookTint, opacity: Double
+        in cg: CGContext, at center: CGPoint, scale: CGFloat, index: Int, top: BookTint, low: BookTint, opacity: Double, moon: CGPoint?
     ) {
         let puffs = clouds[index % clouds.count]
         cg.saveGState()
@@ -177,7 +195,17 @@ struct BookSky {
             )
         }
         cg.restoreGState()
-        // The foot thins out, so a cloud over the moon veils it and never cuts it.
+        if let moon {
+            // Before the moon it is a mist that the moon shines through, and it closes again a way off. So no edge of
+            // either cuts the other.
+            cg.saveGState()
+            cg.scaleBy(x: index.isMultiple(of: 2) ? 1 / scale : -1 / scale, y: 1 / (scale * 0.62))
+            cg.translateBy(x: -center.x, y: -center.y)
+            cg.setBlendMode(.destinationOut)
+            cg.drawBookGradient([(top, 0.72), (top, 0.66), (top, 0)], at: [0, 0.5, 1], from: moon, 0, to: moon, 54)
+            cg.restoreGState()
+        }
+        // The foot thins out, so that a cloud rests on nothing.
         cg.setBlendMode(.destinationIn)
         if let foot = CGGradient.book([(top, 1), (top, 0.75), (top, 0)], at: [0, 0.4, 1]) {
             cg.drawLinearGradient(
@@ -207,10 +235,6 @@ struct BookSky {
                 Gradient(colors: [top.color(0), top.mixed(with: low, 0.35).color(0.75), low.color(0.95)]),
                 startPoint: CGPoint(x: 0, y: foot - 46), endPoint: CGPoint(x: 0, y: foot + 14)
             ))
-            context.stroke(
-                Path.throughMidpoints(edge.map { CGPoint(x: $0.x, y: $0.y + 1.2) }),
-                with: .color(top.color(strength * 0.34)), lineWidth: 1.6
-            )
         }
     }
 
@@ -248,6 +272,12 @@ struct BookTint: Equatable {
 
     /// The same color seen by moonlight.
     var moonlit: BookTint { BookTint(red * 0.36 + 10, green * 0.34 + 8, blue * 0.54 + 24) }
+
+    /// Snow by moonlight, as `snowlit` in `scripts/book-art/world.js` has it: toward the blue of the ground at night.
+    var snowlit: BookTint {
+        let bright = red * 0.3 + green * 0.59 + blue * 0.11
+        return moonlit.mixed(with: BookTint(bright * 0.31 + 14, bright * 0.385 + 14, bright * 0.6 + 28), 0.72)
+    }
 
     func mixed(with other: BookTint, _ amount: Double) -> BookTint {
         BookTint(

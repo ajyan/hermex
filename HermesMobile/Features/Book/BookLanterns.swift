@@ -64,9 +64,11 @@ struct BookLantern: Equatable {
         hanging.scaleBy(x: size, y: size)
         let iron = seen(BookTint(74, 50, 40))
         var string = Path()
-        string.move(to: .zero)
+        // Its loop goes round the twig. Below the crown's edge, the cord comes down out of the leaves.
+        let isClear = BookArt.clearLanternSpots.contains(spot)
+        string.move(to: CGPoint(x: 0, y: (isClear && land.isInLeaf ? -2.4 : -0.9) / size))
         string.addLine(to: CGPoint(x: 0, y: 2))
-        hanging.stroke(string, with: .color(iron.color()), lineWidth: 0.55)
+        hanging.stroke(string, with: .color(iron.color()), lineWidth: 0.6)
         // The glass, warm at its heart and deeper at its edge.
         let unlit = (heart: BookTint(150, 116, 86), edge: BookTint(110, 78, 56))
         let fire = kind == .month ? (heart: BookTint(255, 226, 150), edge: BookTint(226, 112, 44)) : (heart: BookTint(255, 240, 190), edge: BookTint(240, 168, 72))
@@ -77,7 +79,7 @@ struct BookLantern: Equatable {
         hanging.stroke(Self.ribs, with: .color(iron.color(0.8)), lineWidth: 0.3)
         hanging.fill(Self.cap, with: .color(iron.color()))
         hanging.fill(Self.foot, with: .color(iron.color()))
-        if spot.isMultiple(of: 3), kind != .today { drawLeaves(in: hanging, on: land, seen) }
+        if spot.isMultiple(of: 3), kind != .today, !isClear { drawLeaves(in: hanging, on: land, seen) }
     }
 
     /// A few of the crown's own leaves over its shoulder, so that it hangs in the tree and not in front of it.
