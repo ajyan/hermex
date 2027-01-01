@@ -22,7 +22,7 @@ struct BookBoxSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(model.room.box, id: \.date) { letter in
-                        Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette) }
+                        Button { if let date = letter.date { path.append(date) } } label: { BookLetterRow(letter: letter, palette: palette, isSecond: model.room.isSecond(letter)) }
                             .buttonStyle(.hxPress(.row))
                     }
                     if model.mayHaveOlderLetters {
@@ -48,7 +48,7 @@ struct BookBoxSheet: View {
 struct BookLetterRow: View {
     let letter: BookToday.Kept
     let palette: BookPalette
-    /// Its object is in its second color in the room (`BookRoom.second`).
+    /// Its object is in its second color in the room (`BookRoom.isSecond`).
     var isSecond = false
 
     var body: some View {

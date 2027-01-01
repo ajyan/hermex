@@ -24,6 +24,7 @@ final class BookModel {
     /// Her room (`BookLetters.swift`): the letters only this phone has, where each object stands, and the new one.
     var ownLetters: [BookToday.Kept] = []
     var places: [String: Int] = [:]
+    var colors: [String: Bool] = [:]
     var arrivingLetter: String?
     /// The new one has come in on this day.
     var hasLandedObject = false

@@ -223,6 +223,10 @@ struct BookStore {
     func places(for server: URL) -> [String: Int] { (try? read(placesFile(server))) ?? [:] }
     func save(places: [String: Int], for server: URL) { try? write(places, to: placesFile(server)) }
 
+    /// Whether each object is in its second color, by its letter's day.
+    func colors(for server: URL) -> [String: Bool] { (try? read(colorsFile(server))) ?? [:] }
+    func save(colors: [String: Bool], for server: URL) { try? write(colors, to: colorsFile(server)) }
+
     // MARK: The last book
 
     func book(for server: URL) -> BookToday? { try? read(bookFile(server)) }
@@ -237,6 +241,7 @@ struct BookStore {
     func forget(for server: URL, keepingSince date: String?) {
         remove(bookFile(server))
         remove(placesFile(server))
+        remove(colorsFile(server))
         clean(before: date ?? "9999", for: server)
     }
 
@@ -256,6 +261,7 @@ struct BookStore {
     private func bookFile(_ server: URL) -> URL { folder(server).appending(path: "book.json") }
     private func openingsFile(_ server: URL) -> URL { folder(server).appending(path: "openings.json") }
     private func placesFile(_ server: URL) -> URL { folder(server).appending(path: "room.json") }
+    private func colorsFile(_ server: URL) -> URL { folder(server).appending(path: "colors.json") }
 
     private func days(of server: URL) -> [Day] {
         let folder = folder(server).appending(path: "days", directoryHint: .isDirectory)

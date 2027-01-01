@@ -79,7 +79,7 @@ struct BookRoomPicture: View {
                             let side = Self.keepsakeSize * scale, foot = spots.places[placed.place]
                             BookKeepsakeView(
                                 keepsake: BookKeepsake(of: placed.letter), day: light.day, foot: spots.keepsakeFoot,
-                                isSecond: BookRoom.second.contains(placed.place),
+                                isSecond: room.isSecond(placed.letter),
                                 lamplight: spots.lamplight(at: CGPoint(x: foot.x, y: foot.y - Self.keepsakeSize / 2)), isArriving: arriving == placed.id, arrived: arrived
                             )
                             .frame(width: side, height: side)
@@ -176,7 +176,7 @@ struct BookKeepsakeView: View {
     let day: Double
     /// Its foot, as a share of the picture's height.
     let foot: CGFloat
-    /// In its second color (`BookRoom.second`).
+    /// In its second color (`BookRoom.isSecond`).
     var isSecond = false
     /// The lamp's light where it stands, 0 to 1. Its night picture is painted beside the lamp.
     var lamplight = 1.0

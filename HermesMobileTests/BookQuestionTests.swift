@@ -554,6 +554,18 @@ final class BookQuestionTests: XCTestCase {
         XCTAssertEqual(pages.filter(\.isPrivate), [.us, .letter])
     }
 
+    /// Every print lies on the trodden path and clear of the others, and they get smaller toward the house.
+    func testFootprintsKeepToThePathAndOffEachOther() throws {
+        let prints = BookTraces.prints
+        XCTAssertGreaterThan(prints.count, 20)
+        for (index, print) in prints.enumerated() {
+            XCTAssertTrue(BookTraces.isOnPath(print), "\(index)")
+            for other in prints[(index + 1)...] { XCTAssertFalse(BookTraces.meets(print, other), "\(index)") }
+        }
+        let sizes = prints.sorted { $0.place.ty > $1.place.ty }.map(\.near)
+        XCTAssertLessThan(try XCTUnwrap(sizes.last), 0.7 * sizes[sizes.count / 2])
+    }
+
     func testFootprintsInSnowAndShoesWithoutIt() {
         XCTAssertEqual(BookTraces(on: .winterSnow), .footprints)
         for land in BookLand.allCases where land != .winterSnow { XCTAssertEqual(BookTraces(on: land), .shoes) }

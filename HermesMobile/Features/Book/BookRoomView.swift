@@ -37,7 +37,7 @@ struct BookRoomView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(room.placed) { placed in
                         Button { shown = .letter(placed.id) } label: {
-                            BookLetterRow(letter: placed.letter, palette: moment.palette, isSecond: BookRoom.second.contains(placed.place))
+                            BookLetterRow(letter: placed.letter, palette: moment.palette, isSecond: room.isSecond(placed.letter))
                         }
                             .buttonStyle(.hxPress(.row))
                     }
